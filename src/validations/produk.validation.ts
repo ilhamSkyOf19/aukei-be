@@ -12,7 +12,7 @@ export class ProdukValidation {
 
   static readonly CREATE = z
     .object({
-      kategoriId: z.coerce.number().int().positive(),
+      kategoriId: z.coerce.number().int().positive().max(2147483647),
 
       nama: this.stringSchema(3, 150),
 

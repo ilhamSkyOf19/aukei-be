@@ -58,17 +58,52 @@ model Produk {
   kategori   KategoriProduk @relation(fields: [kategoriId], references: [id])
 
   kode        String  @unique
-  nama        String  @unique
+  nama        String
   hargaBeli   Int
   hargaJual   Int
   stok        Int
   isiPerBox   Int
   stokMinimum Int
   isActive    Boolean @default(true)
+  img         String
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  detailBarangMasuks DetailBarangMasuk[]
 
   @@index([kategoriId])
   @@map("produk")
+}
+
+// barang masuk 
+model BarangMasuk {
+  id                 Int                 @id @default(autoincrement())
+  kodeReferensi      String              @unique
+  tanggalMasuk       DateTime
+  keterangan         String?             @db.VarChar(300)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  detailBarangMasuks DetailBarangMasuk[]
+
+  @@map("barang_masuk")
+}
+
+// detail barang masuk
+model DetailBarangMasuk {
+  id Int @id @default(autoincrement())
+
+  barangMasukId Int
+  barangMasuk   BarangMasuk @relation(fields: [barangMasukId], references: [id])
+
+  produkId Int
+  produk   Produk @relation(fields: [produkId], references: [id])
+
+  jumlahBox Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([barangMasukId, produkId])
+  @@index([barangMasukId])
+  @@index([produkId])
+  @@map("detail_barang_masuk")
 }

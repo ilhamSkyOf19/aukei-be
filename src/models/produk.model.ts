@@ -12,6 +12,7 @@ export interface IProduk {
   isiPerBox: number;
   stokMinimum: number;
   isActive: boolean;
+  img: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -37,16 +38,12 @@ export interface UpdateProdukType extends Partial<CreateProdukType> {}
 export interface ProdukResponseType extends IProduk {}
 
 // to response
-export const toProdukResponse = (produk: IProduk): ProdukResponseType => produk;
+export const toProdukResponse = (
+  produk: ProdukResponseType,
+): ProdukResponseType => produk;
 
 // response with meta
 export interface ResponseProdukWithMetaType {
   meta: MetaType;
   data: ProdukResponseType[];
 }
-
-// to response with meta
-export const toResponseProdukWithMeta = (
-  data: ProdukResponseType[],
-  meta: MetaType,
-): ResponseProdukWithMetaType => ({ meta, data });

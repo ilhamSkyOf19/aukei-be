@@ -8,6 +8,9 @@ import {
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { ProdukServices } from "../services/produk.service";
 import { PaginationType } from "../models/pagination.model";
+import { FileService } from "../services/file.service";
+import { validationFormData } from "../validations/validationFormData.validation";
+import { ProdukValidation } from "../validations/produk.validation";
 
 export class ProdukControllers {
   static async create(
@@ -16,33 +19,62 @@ export class ProdukControllers {
     next: NextFunction,
   ) {
     try {
-      const {
-        hargaBeli,
-        hargaJual,
-        isiPerBox,
-        kategoriId,
-        kode,
-        nama,
-        stok,
-        stokMinimum,
-      } = req.body;
+      // check req file
+      if (!req.file)
+        return ResponseResult.error(res, 400, "gambar produk wajib diupload");
+
+      const file = req.file;
+
+      const { hargaBeli, hargaJual, isiPerBox, kategoriId, stok, stokMinimum } =
+        req.body;
+
+      // validation form data
+      const validatedBody = validationFormData<CreateProdukType>(
+        ProdukValidation.CREATE,
+        {
+          ...req.body,
+          hargaBeli: Number(hargaBeli),
+          hargaJual: Number(hargaJual),
+          isiPerBox: Number(isiPerBox),
+          kategoriId: Number(kategoriId),
+          stok: Number(stok),
+          stokMinimum: Number(stokMinimum),
+        },
+      );
+
+      // check validation
+      // check body
+      if (validatedBody.meta.statusCode !== 200 || !validatedBody.data) {
+        // return
+        return ResponseResult.error(
+          res,
+          validatedBody.meta.statusCode,
+          validatedBody.meta.message,
+          validatedBody.meta.customField,
+        );
+      }
 
       const service = await ProdukServices.create({
-        kategoriId: kategoriId,
-        nama: nama.trim(),
-        kode: kode.trim(),
-        hargaBeli: hargaBeli,
-        hargaJual: hargaJual,
-        stok: stok,
-        isiPerBox: isiPerBox,
-        stokMinimum: stokMinimum,
+        kategoriId: validatedBody.data.kategoriId,
+        nama: validatedBody.data.nama,
+        kode: validatedBody.data.kode,
+        hargaBeli: validatedBody.data.hargaBeli,
+        hargaJual: validatedBody.data.hargaJual,
+        stok: validatedBody.data.stok,
+        isiPerBox: validatedBody.data.isiPerBox,
+        stokMinimum: validatedBody.data.stokMinimum,
+        img: file.filename,
       });
 
       return ResponseResult.success(service, res, 201, "success create produk");
     } catch (error) {
+      // delete form form request
+      if (req.file) await FileService.deleteFileFromRequest(req.file.path);
       next(error);
     }
   }
+
+  // tambahkan img pada update
 
   static async update(
     req: Request<{}, {}, UpdateProdukType>,
@@ -53,12 +85,66 @@ export class ProdukControllers {
     next: NextFunction,
   ) {
     try {
+      const { hargaBeli, hargaJual, isiPerBox, kategoriId, stok, stokMinimum } =
+        req.body;
+
+      // validation form data
+      const validatedBody = validationFormData<UpdateProdukType>(
+        ProdukValidation.UPDATE,
+        {
+          ...req.body,
+          ...(hargaBeli && { hargaBeli: Number(hargaBeli) }),
+          ...(hargaJual && { hargaJual: Number(hargaJual) }),
+          ...(isiPerBox && { isiPerBox: Number(isiPerBox) }),
+          ...(kategoriId && { kategoriId: Number(kategoriId) }),
+          ...(stok && { stok: Number(stok) }),
+          ...(stokMinimum && { stokMinimum: Number(stokMinimum) }),
+        },
+      );
+
+      // check validation
+      if (validatedBody.meta.statusCode !== 200 || !validatedBody.data) {
+        // return
+        return ResponseResult.error(
+          res,
+          validatedBody.meta.statusCode,
+          validatedBody.meta.message,
+          validatedBody.meta.customField,
+        );
+      }
+
       const { id } = res.locals.validatedParams;
 
-      const service = await ProdukServices.update(id, req.body);
+      // find produk by id
+      const findProduk = await ProdukServices.findById(id);
+
+      // check
+      if (!findProduk) {
+        return ResponseResult.error(res, 404, "produk tidak ditemukan");
+      }
+
+      // filename
+      let filename: string | null = null;
+
+      // check file req
+      if (req.file) {
+        filename = req.file.filename;
+
+        const fileOld = findProduk.img.split("/").pop();
+        // delete file old
+        await FileService.deleteFileFromPath("produk", fileOld!);
+      }
+
+      // service
+      const service = await ProdukServices.update(id, {
+        ...validatedBody.data,
+        ...(filename !== null && { img: filename }),
+      });
 
       return ResponseResult.success(service, res, 200, "success update produk");
     } catch (error) {
+      // delete form form request
+      if (req.file) await FileService.deleteFileFromRequest(req.file.path);
       next(error);
     }
   }
@@ -66,7 +152,7 @@ export class ProdukControllers {
   static async findAll(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseProdukWithMetaType>,
+      ResponseStructure<ResponseProdukWithMetaType | null>,
       {
         validatedQuery: PaginationType;
       }
@@ -83,7 +169,10 @@ export class ProdukControllers {
         sort,
       });
 
-      return ResponseResult.success<ResponseProdukWithMetaType>(service, res);
+      return ResponseResult.success<ResponseProdukWithMetaType | null>(
+        service,
+        res,
+      );
     } catch (error) {
       next(error);
     }
@@ -112,6 +201,33 @@ export class ProdukControllers {
     }
   }
 
+  // update is active
+  static async updateIsActive(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ProdukResponseType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id from validated params
+      const { id } = res.locals.validatedParams;
+
+      const service = await ProdukServices.updateIsActive({
+        id,
+        isActive: true,
+      });
+
+      if (!service)
+        return ResponseResult.error(res, 404, "produk tidak ditemukan");
+
+      return ResponseResult.success(service, res, 200, "success update produk");
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async delete(
     _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
@@ -121,7 +237,10 @@ export class ProdukControllers {
       // get id from validated params
       const { id } = res.locals.validatedParams;
 
-      const service = await ProdukServices.delete(id);
+      const service = await ProdukServices.updateIsActive({
+        id,
+        isActive: false,
+      });
 
       if (!service)
         return ResponseResult.error(res, 404, "produk tidak ditemukan");

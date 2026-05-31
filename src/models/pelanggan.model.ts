@@ -30,9 +30,3 @@ export interface ResponsePelangganWithMetaType {
   data: ResponsePelangganType[];
   meta: MetaType;
 }
-
-// to response with meta
-export const toResponsePelangganWithMeta = (
-  data: ResponsePelangganType[],
-  meta: MetaType,
-): ResponsePelangganWithMetaType => ({ meta, data });

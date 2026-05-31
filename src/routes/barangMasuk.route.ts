@@ -1,0 +1,53 @@
+import { Router } from "express";
+import { authMiddleware } from "../middlewares/auth.middleware";
+import { aclMiddleware } from "../middlewares/acl.middleware";
+import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
+import { validation } from "../middlewares/validation.middleware";
+import {
+  CreateBarangMasukForRequestType,
+  UpdateBarangMasukForRequestType,
+} from "../models/barangMasuk.model";
+import { BarangMasukValidation } from "../validations/barangMasuk.validation";
+import { BarangMasukControllers } from "../controllers/barangMasuk.controller";
+import { validationParams } from "../middlewares/validationParams.middleware";
+import { validationQuery } from "../middlewares/validationQuery.model";
+import { PaginationType } from "../models/pagination.model";
+import { GlobalValidation } from "../validations/global.validation";
+
+const barangMasukRoute: Router = Router();
+
+// create
+barangMasukRoute.post(
+  "/",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validation<CreateBarangMasukForRequestType>(BarangMasukValidation.CREATE),
+  BarangMasukControllers.create,
+);
+
+// update
+barangMasukRoute.patch(
+  "/:id",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validation<UpdateBarangMasukForRequestType>(BarangMasukValidation.UPDATE),
+  validationParams<{ id: number }>(BarangMasukValidation.PARAMS_ID),
+  BarangMasukControllers.update,
+);
+
+// find all
+barangMasukRoute.get(
+  "/",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  BarangMasukControllers.findAll,
+);
+
+// find by id
+barangMasukRoute.get(
+  "/:id",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(BarangMasukValidation.PARAMS_ID),
+  BarangMasukControllers.findDetail,
+);
+
+// exp
+export default barangMasukRoute;

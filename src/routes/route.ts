@@ -4,6 +4,8 @@ import authRoute from "./auth.route";
 import kategoriProdukRoute from "./kategoriProduk.route";
 import produkRoute from "./produk.route";
 import pelangganRoute from "./pelanggan.route";
+import barangMasukRoute from "./barangMasuk.route";
+import barangMasukDetailRoute from "./barangMasukDetail.route";
 
 const appRoute: Router = Router();
 
@@ -28,5 +30,11 @@ appRoute.use("/api/produk", produkRoute);
 
 // pelanggan router
 appRoute.use("/api/pelanggan", pelangganRoute);
+
+// barang masuk router
+appRoute.use("/api/barang-masuk", barangMasukRoute);
+
+// barang masuk detail router
+appRoute.use("/api/barang-masuk-detail", barangMasukDetailRoute);
 
 export default appRoute;

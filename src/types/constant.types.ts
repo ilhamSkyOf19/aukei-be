@@ -19,3 +19,10 @@ export interface MetaType {
   totalPage: number;
   limit: number;
 }
+
+// kode referensi prefix
+export const KODE_REFERENSI_PREFIX = {
+  BRAND: "AU",
+  BARANG_MASUK: "BM",
+  PENJUALAN: "PJ",
+};

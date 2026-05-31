@@ -6,9 +6,9 @@ import {
   ProdukResponseType,
   ResponseProdukWithMetaType,
   toProdukResponse,
-  toResponseProdukWithMeta,
   UpdateProdukType,
 } from "../models/produk.model";
+import { generateImgUrl } from "../utils/utils";
 
 export class ProdukServices {
   private static select = {
@@ -23,6 +23,7 @@ export class ProdukServices {
     isActive: true,
     createdAt: true,
     updatedAt: true,
+    img: true,
 
     kategori: {
       select: {
@@ -34,7 +35,7 @@ export class ProdukServices {
   };
 
   static async create(
-    req: CreateProdukType,
+    req: CreateProdukType & { img: string },
   ): Promise<ProdukResponseType | null> {
     const result = await prisma.produk.create({
       data: {
@@ -46,16 +47,25 @@ export class ProdukServices {
         stok: req.stok,
         isiPerBox: req.isiPerBox,
         stokMinimum: req.stokMinimum,
+        img: req.img,
       },
       select: this.select,
     });
 
-    return toProdukResponse(result as ProdukResponseType);
+    // generate img url
+    if (result.img) {
+      result.img = generateImgUrl({
+        filename: result.img,
+        folderPath: "produk",
+      });
+    }
+
+    return toProdukResponse(result);
   }
 
   static async update(
     id: number,
-    req: UpdateProdukType,
+    req: UpdateProdukType & { img?: string },
   ): Promise<ProdukResponseType | null> {
     const result = await prisma.produk.update({
       where: {
@@ -65,17 +75,26 @@ export class ProdukServices {
       select: this.select,
     });
 
-    return toProdukResponse(result as ProdukResponseType);
+    // generate img url
+    if (result.img) {
+      result.img = generateImgUrl({
+        filename: result.img,
+        folderPath: "produk",
+      });
+    }
+
+    return toProdukResponse(result);
   }
 
   static async findAll(
     query: PaginationType,
-  ): Promise<ResponseProdukWithMetaType> {
+  ): Promise<ResponseProdukWithMetaType | null> {
     const { page = 1, limit = 10, search, sort } = query;
 
     const currentPage = page < 1 ? 1 : page;
 
     const conditional: Prisma.ProdukWhereInput = {
+      isActive: true,
       ...(search && {
         OR: [
           {
@@ -121,15 +140,25 @@ export class ProdukServices {
       },
     });
 
-    return toResponseProdukWithMeta(
-      result.map((item) => toProdukResponse(item as ProdukResponseType)),
-      {
-        currentPage,
-        limit,
+    // generate img urls
+    result.forEach((item) => {
+      if (item.img) {
+        item.img = generateImgUrl({
+          filename: item.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    return {
+      data: result,
+      meta: {
         totalData,
         totalPage,
+        currentPage,
+        limit,
       },
-    );
+    };
   }
 
   static async findById(id: number): Promise<ProdukResponseType | null> {
@@ -142,16 +171,55 @@ export class ProdukServices {
 
     if (!result) return null;
 
+    // generate img url
+    result.img = generateImgUrl({
+      filename: result.img,
+      folderPath: "produk",
+    });
+
     return toProdukResponse(result as ProdukResponseType);
   }
 
-  static async delete(id: number): Promise<boolean> {
-    const result = await prisma.produk.deleteMany({
+  // check many produk by id
+  static async findManyProdukById(
+    ids: number[],
+  ): Promise<ProdukResponseType[]> {
+    const result = await prisma.produk.findMany({
+      where: {
+        id: {
+          in: ids,
+        },
+      },
+      select: this.select,
+    });
+
+    return result.map((item) => toProdukResponse(item));
+  }
+
+  // update is active
+  static async updateIsActive(params: {
+    id: number;
+    isActive: boolean;
+  }): Promise<ProdukResponseType | null> {
+    const { id, isActive } = params;
+    const result = await prisma.produk.update({
       where: {
         id,
       },
+      data: {
+        isActive,
+      },
+      select: this.select,
     });
 
-    return result.count > 0;
+    if (!result) return null;
+
+    // generate img url
+    result.img = generateImgUrl({
+      filename: result.img,
+      folderPath: "produk",
+    });
+
+    return toProdukResponse(result);
   }
 }

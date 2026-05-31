@@ -10,8 +10,17 @@ import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { validationQuery } from "../middlewares/validationQuery.model";
 import { PaginationType } from "../models/pagination.model";
 import { GlobalValidation } from "../validations/global.validation";
+import { FileService } from "../services/file.service";
 
 const produkRoute: Router = Router();
+
+// upload
+// inisialisasi file service
+const upload = FileService.upload({
+  pathname: "produk",
+  name: "produk",
+  allowMimeTypes: ["image/jpeg", "image/jpg", "image/png", "image/webp"],
+});
 
 // find all
 produkRoute.get(
@@ -31,7 +40,7 @@ produkRoute.get(
 produkRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validation<CreateProdukType>(ProdukValidation.CREATE),
+  upload.single("img"),
   ProdukControllers.create,
 );
 
@@ -39,8 +48,16 @@ produkRoute.patch(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validationParams<{ id: number }>(ProdukValidation.PARAMS_ID),
-  validation<UpdateProdukType>(ProdukValidation.UPDATE),
+  upload.single("img"),
   ProdukControllers.update,
+);
+
+// update is active
+produkRoute.patch(
+  "/:id/active",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(ProdukValidation.PARAMS_ID),
+  ProdukControllers.updateIsActive,
 );
 
 produkRoute.delete(

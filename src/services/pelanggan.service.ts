@@ -6,7 +6,6 @@ import {
   ResponsePelangganType,
   ResponsePelangganWithMetaType,
   toResponsePelanggan,
-  toResponsePelangganWithMeta,
   UpdatePelangganType,
 } from "../models/pelanggan.model";
 
@@ -93,12 +92,15 @@ export class PelangganServices {
       },
     });
 
-    return toResponsePelangganWithMeta(result.map(toResponsePelanggan), {
-      currentPage,
-      limit,
-      totalData,
-      totalPage,
-    });
+    return {
+      data: result.map(toResponsePelanggan),
+      meta: {
+        currentPage,
+        limit,
+        totalPage,
+        totalData,
+      },
+    };
   }
 
   static async delete(id: number): Promise<boolean> {

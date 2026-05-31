@@ -82,11 +82,7 @@ export const errorMiddleware = (
   // CUSTOM FILE TYPE ERROR
   // ===============================
   if (err instanceof Error && err.message === "Invalid file type") {
-    return ResponseResult.error(
-      res,
-      400,
-      "Tipe file tidak sesuai, hanya PDF yang diizinkan",
-    );
+    return ResponseResult.error(res, 400, "Tipe file tidak sesuai");
   }
 
   // error throw
