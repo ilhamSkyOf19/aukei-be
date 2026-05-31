@@ -27,3 +27,37 @@ model PenggunaInternal {
 
   @@map("pengguna_internal")
 }
+
+// kategori produk
+model KategoriProduk {
+  id         Int      @id @default(autoincrement())
+  nama       String   @unique
+  keterangan String?  @db.VarChar(100)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  produks    Produk[]
+
+  @@map("kategori_produk")
+}
+
+// produk 
+model Produk {
+  id         Int            @id @default(autoincrement())
+  kategoriId Int
+  kategori   KategoriProduk @relation(fields: [kategoriId], references: [id])
+
+  kode        String  @unique
+  nama        String  @unique
+  hargaBeli   Int
+  hargaJual   Int
+  stok        Int
+  isiPerBox   Int
+  stokMinimum Int
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([kategoriId])
+  @@map("produk")
+}
