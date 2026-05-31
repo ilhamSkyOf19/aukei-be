@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { ZodError } from "zod";
 import multer from "multer";
+import { Prisma } from "../../generated/prisma/client";
 
 export const errorMiddleware = (
   err: any,
@@ -11,37 +12,37 @@ export const errorMiddleware = (
 ) => {
   console.log(err);
   // prisma error catch
-  //   if (err instanceof Prisma.PrismaClientKnownRequestError) {
-  //     // switch case
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    // switch case
 
-  //     const modelName = err.meta?.modelName as unknown as string;
-  //     const message = err.message;
-  //     const match = message.match(/constraint:\s*`([^`]+)`/);
-  //     const constraintName = match?.[1] ?? null;
+    const modelName = err.meta?.modelName as unknown as string;
+    const message = err.message;
+    const match = message.match(/constraint:\s*`([^`]+)`/);
+    const constraintName = match?.[1] ?? null;
 
-  //     switch (err.code) {
-  //       case "P2002":
-  //         return ResponseResult.error(res, 409, `unique constraint failed `, [
-  //           constraintName || modelName,
-  //         ]);
+    switch (err.code) {
+      case "P2002":
+        return ResponseResult.error(res, 409, `unique constraint failed `, [
+          constraintName || modelName,
+        ]);
 
-  //       case "P2025":
-  //         return ResponseResult.error(res, 404, `Record not found`, [modelName]);
+      case "P2025":
+        return ResponseResult.error(res, 404, `Record not found`, [modelName]);
 
-  //       case "P2003":
-  //         return ResponseResult.error(
-  //           res,
-  //           400,
-  //           `Relationship constraint failed `,
-  //           [constraintName || modelName],
-  //         );
+      case "P2003":
+        return ResponseResult.error(
+          res,
+          400,
+          `Relationship constraint failed `,
+          [constraintName || modelName],
+        );
 
-  //       default:
-  //         return ResponseResult.error(res, 500, "Internal server error", [
-  //           "prisma",
-  //         ]);
-  //     }
-  //   }
+      default:
+        return ResponseResult.error(res, 500, "Internal server error", [
+          "prisma",
+        ]);
+    }
+  }
 
   //   zod error catch
   if (err instanceof ZodError) {

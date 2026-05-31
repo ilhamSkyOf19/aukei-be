@@ -1,0 +1,29 @@
+generator client {
+  provider      = "prisma-client"
+  output        = "../generated/prisma"
+  binaryTargets = ["native", "debian-openssl-1.1.x"]
+  engineType    = "binary"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// role internal 
+enum RoleInternal {
+  OWNER
+  KASIR
+}
+
+// model user internal 
+model PenggunaInternal {
+  id        Int          @id @default(autoincrement())
+  nama      String
+  username  String       @unique
+  password  String
+  role      RoleInternal
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@map("pengguna_internal")
+}
