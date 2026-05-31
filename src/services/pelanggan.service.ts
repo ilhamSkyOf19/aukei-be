@@ -1,0 +1,113 @@
+import { Prisma } from "../../generated/prisma/client";
+import prisma from "../libs/prisma";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+import {
+  CreatePelangganType,
+  ResponsePelangganType,
+  ResponsePelangganWithMetaType,
+  toResponsePelanggan,
+  toResponsePelangganWithMeta,
+  UpdatePelangganType,
+} from "../models/pelanggan.model";
+
+export class PelangganServices {
+  static async create(
+    req: CreatePelangganType,
+  ): Promise<ResponsePelangganType | null> {
+    const result = await prisma.pelanggan.create({
+      data: {
+        nama: req.nama,
+        noWa: req.noWa,
+      },
+    });
+
+    return toResponsePelanggan(result);
+  }
+
+  static async update(params: {
+    id: number;
+    req: UpdatePelangganType;
+  }): Promise<ResponsePelangganType | null> {
+    const { id, req } = params;
+    const result = await prisma.pelanggan.update({
+      where: {
+        id,
+      },
+      data: req,
+    });
+
+    return toResponsePelanggan(result);
+  }
+
+  static async findById(id: number): Promise<ResponsePelangganType | null> {
+    const result = await prisma.pelanggan.findUnique({
+      where: {
+        id,
+      },
+    });
+
+    if (!result) return null;
+
+    return toResponsePelanggan(result);
+  }
+
+  static async findAll(
+    query: PaginationType,
+  ): Promise<ResponsePelangganWithMetaType> {
+    const { page = 1, limit = 10, search, sort } = query;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    const conditional: Prisma.PelangganWhereInput = {
+      ...(search && {
+        OR: [
+          {
+            nama: {
+              contains: search,
+            },
+          },
+          {
+            noWa: {
+              contains: search,
+            },
+          },
+        ],
+      }),
+    };
+
+    const totalData = await prisma.pelanggan.count({
+      where: conditional,
+    });
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    const result = await prisma.pelanggan.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      orderBy: {
+        createdAt: (sort ?? "desc") as SORT_ORDER,
+      },
+    });
+
+    return toResponsePelangganWithMeta(result.map(toResponsePelanggan), {
+      currentPage,
+      limit,
+      totalData,
+      totalPage,
+    });
+  }
+
+  static async delete(id: number): Promise<boolean> {
+    const result = await prisma.pelanggan.deleteMany({
+      where: {
+        id,
+      },
+    });
+
+    return result.count > 0;
+  }
+}

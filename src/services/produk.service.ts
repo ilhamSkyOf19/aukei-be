@@ -1,6 +1,6 @@
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
-import { PaginationType } from "../models/pagination.model";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
   CreateProdukType,
   ProdukResponseType,
@@ -117,7 +117,7 @@ export class ProdukServices {
       select: this.select,
 
       orderBy: {
-        createdAt: sort ?? "desc",
+        createdAt: (sort ?? "desc") as SORT_ORDER,
       },
     });
 

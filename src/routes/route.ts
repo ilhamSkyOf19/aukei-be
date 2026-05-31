@@ -3,6 +3,7 @@ import LimiterMiddleware from "../middlewares/limiter.middleware";
 import authRoute from "./auth.route";
 import kategoriProdukRoute from "./kategoriProduk.route";
 import produkRoute from "./produk.route";
+import pelangganRoute from "./pelanggan.route";
 
 const appRoute: Router = Router();
 
@@ -24,5 +25,8 @@ appRoute.use("/api/kategori-produk", kategoriProdukRoute);
 
 // produk router
 appRoute.use("/api/produk", produkRoute);
+
+// pelanggan router
+appRoute.use("/api/pelanggan", pelangganRoute);
 
 export default appRoute;

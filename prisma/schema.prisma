@@ -28,6 +28,17 @@ model PenggunaInternal {
   @@map("pengguna_internal")
 }
 
+// pelanggan 
+model Pelanggan {
+  id        Int      @id @default(autoincrement())
+  nama      String
+  noWa      String   @unique @db.VarChar(15)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("pelanggan")
+}
+
 // kategori produk
 model KategoriProduk {
   id         Int      @id @default(autoincrement())
