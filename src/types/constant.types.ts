@@ -24,5 +24,12 @@ export interface MetaType {
 export const KODE_REFERENSI_PREFIX = {
   BRAND: "AU",
   BARANG_MASUK: "BM",
+  BARANG_KELUAR: "BK",
   PENJUALAN: "PJ",
 };
+
+// status barang masuk
+export enum STATUS_BARANG_MASUK_TYPE {
+  DRAFT = "DRAFT",
+  POSTED = "POSTED",
+}

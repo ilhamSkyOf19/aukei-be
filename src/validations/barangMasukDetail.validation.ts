@@ -1,37 +1,32 @@
 import { z } from "zod";
-import { CreateBarangMasukDetailType } from "../models/barangMasukDetail.model";
+import {
+  CreateBarangMasukDetailType,
+  UpdateBarangMasukDetailType,
+} from "../models/barangMasukDetail.model";
+import { STATUS_BARANG_MASUK_TYPE } from "../types/constant.types";
 
 export class BarangMasukDetailValidation {
-  // schema produk
-  private static readonly produkSchema = z
-    .object({
-      id: z.coerce.number().int().positive().max(2147483647),
-      jumlahBox: z.coerce.number().int().positive().max(2147483647),
-    })
-    .strict() satisfies z.ZodType<{ id: number; jumlahBox: number }>;
-
-  static readonly PARAMS_ID = z
+  static readonly PARAMS_ID_AND_STATUS = z
     .object({
       id: z.coerce.number().int().positive(),
+      status: z.enum(STATUS_BARANG_MASUK_TYPE),
     })
-    .strict() as z.ZodType<{ id: number }>;
+    .strict() as z.ZodType<{ id: number; status: STATUS_BARANG_MASUK_TYPE }>;
 
   // create barang masuk detail
   static readonly CREATE = z
     .object({
       barangMasukId: z.coerce.number().int().positive().max(2147483647),
-      produks: z.array(this.produkSchema),
-    })
-    .superRefine((data, ctx) => {
-      // check same id produk
-      const produkIds = data.produks.map((produk) => produk.id);
-      if (produkIds.length !== new Set(produkIds).size) {
-        ctx.addIssue({
-          code: "custom",
-          message: "produk tidak boleh sama",
-          path: ["produks"],
-        });
-      }
+      produkId: z.coerce.number().int().positive().max(2147483647),
+      jumlahBox: z.coerce.number().int().positive().max(2147483647),
     })
     .strict() satisfies z.ZodType<CreateBarangMasukDetailType>;
+
+  // update barang masuk detail
+  static readonly UPDATE = z
+    .object({
+      produkId: z.coerce.number().int().positive().max(2147483647),
+      jumlahBox: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<UpdateBarangMasukDetailType>;
 }

@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { aclMiddleware } from "../middlewares/acl.middleware";
-import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
+import {
+  ROLE_INTERNAL_TYPE,
+  STATUS_BARANG_MASUK_TYPE,
+} from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import {
   CreateBarangMasukForRequestType,
@@ -29,7 +32,7 @@ barangMasukRoute.patch(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validation<UpdateBarangMasukForRequestType>(BarangMasukValidation.UPDATE),
-  validationParams<{ id: number }>(BarangMasukValidation.PARAMS_ID),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangMasukControllers.update,
 );
 
@@ -45,8 +48,24 @@ barangMasukRoute.get(
 barangMasukRoute.get(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number }>(BarangMasukValidation.PARAMS_ID),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangMasukControllers.findDetail,
+);
+
+// posted
+barangMasukRoute.put(
+  "/:id/posted",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  BarangMasukControllers.posted,
+);
+
+// delete
+barangMasukRoute.delete(
+  "/:id",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  BarangMasukControllers.delete,
 );
 
 // exp

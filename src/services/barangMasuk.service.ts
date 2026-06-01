@@ -1,20 +1,23 @@
 import dayjs from "dayjs";
 import prisma from "../libs/prisma";
-import { KODE_REFERENSI_PREFIX } from "../types/constant.types";
+import {
+  KODE_REFERENSI_PREFIX,
+  STATUS_BARANG_MASUK_TYPE,
+} from "../types/constant.types";
 import {
   CreateBarangMasukType,
   ResponseBarangMasukWithDetailType,
   ResponseBarangMasukType,
   ResponseBarangMasukWithMetaType,
   toResponseBarangMasuk,
-  toResponseBarangMasukDetail,
   UpdateBarangMasukType,
+  toResponseBarangMasukWithDetail,
+  PostedForServiceType,
 } from "../models/barangMasuk.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
-import { ResponseProdukWithMetaType } from "../models/produk.model";
 import { Prisma } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
-import { CreateBarangMasukDetailType } from "../models/barangMasukDetail.model";
+import { Response } from "express";
 
 export class BarangMasukServices {
   private static select = {
@@ -23,6 +26,7 @@ export class BarangMasukServices {
     tanggalMasuk: true,
     keterangan: true,
     createdAt: true,
+    status: true,
     updatedAt: true,
   };
 
@@ -60,6 +64,24 @@ export class BarangMasukServices {
     };
   }
 
+  // get status by id
+  static async getStatusById(
+    id: number,
+  ): Promise<STATUS_BARANG_MASUK_TYPE | null> {
+    const result = await prisma.barangMasuk.findUnique({
+      where: {
+        id,
+      },
+      select: {
+        status: true,
+      },
+    });
+
+    if (!result) return null;
+
+    return result.status as STATUS_BARANG_MASUK_TYPE;
+  }
+
   //   create barang masuk
   static async create(
     req: CreateBarangMasukType,
@@ -74,17 +96,13 @@ export class BarangMasukServices {
         ...req,
         kodeReferensi: `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.BARANG_MASUK}-${today}-${req.kodeReferensi}`,
       },
-      select: {
-        id: true,
-        kodeReferensi: true,
-        tanggalMasuk: true,
-        keterangan: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: this.select,
     });
 
-    return toResponseBarangMasuk(result);
+    return toResponseBarangMasuk({
+      ...result,
+      status: result.status as STATUS_BARANG_MASUK_TYPE,
+    });
   }
 
   //   update data barang masuk
@@ -105,7 +123,10 @@ export class BarangMasukServices {
       select: this.select,
     });
 
-    return toResponseBarangMasuk(result);
+    return toResponseBarangMasuk({
+      ...result,
+      status: result.status as STATUS_BARANG_MASUK_TYPE,
+    });
   }
 
   // find all
@@ -157,6 +178,7 @@ export class BarangMasukServices {
       data: result.map((item) => ({
         ...item,
         countDetailBarangMasuk: getCountDetailBarangMasuk,
+        status: item.status as STATUS_BARANG_MASUK_TYPE,
       })),
       meta: {
         totalData,
@@ -221,8 +243,9 @@ export class BarangMasukServices {
       }
     });
 
-    return toResponseBarangMasukDetail({
+    return toResponseBarangMasukWithDetail({
       ...result,
+      status: result.status as STATUS_BARANG_MASUK_TYPE,
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
         produk: {
@@ -233,5 +256,124 @@ export class BarangMasukServices {
         },
       })),
     });
+  }
+
+  // posted
+  static async posted(
+    req: PostedForServiceType,
+  ): Promise<ResponseBarangMasukWithDetailType | null> {
+    // get request
+    const { barangMasukId, produks } = req;
+
+    // call transaction
+    const result = await prisma.$transaction(async (tx) => {
+      // update status barang masuk
+      await tx.barangMasuk.update({
+        where: {
+          id: barangMasukId,
+        },
+        data: {
+          status: STATUS_BARANG_MASUK_TYPE.POSTED,
+        },
+      });
+
+      // update stok produk
+      await Promise.all(
+        produks.map((item) =>
+          tx.produk.update({
+            where: {
+              id: item.id,
+            },
+            data: {
+              stok: item.stok,
+            },
+          }),
+        ),
+      );
+
+      // find barang masuk with detail
+      const findBarangMasuk = await tx.barangMasuk.findUnique({
+        where: {
+          id: barangMasukId,
+        },
+        select: {
+          ...this.select,
+          detailBarangMasuks: {
+            select: {
+              id: true,
+              jumlahBox: true,
+              createdAt: true,
+              updatedAt: true,
+              produk: {
+                select: {
+                  id: true,
+                  nama: true,
+                  kategori: {
+                    select: {
+                      id: true,
+                      nama: true,
+                      keterangan: true,
+                    },
+                  },
+                  img: true,
+                  kode: true,
+                  hargaBeli: true,
+                  stok: true,
+                  isiPerBox: true,
+                  isActive: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      // check result
+      if (!findBarangMasuk) return null;
+
+      return findBarangMasuk;
+    });
+
+    // check result
+    if (!result) return null;
+
+    // generate img urls
+    result.detailBarangMasuks.forEach((item) => {
+      if (item.produk.img) {
+        item.produk.img = generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    return toResponseBarangMasukWithDetail({
+      ...result,
+      status: result.status as STATUS_BARANG_MASUK_TYPE,
+      detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
+        ...item,
+        produk: {
+          ...item.produk,
+          kategori: {
+            ...item.produk.kategori,
+          },
+        },
+      })),
+    });
+  }
+
+  // delete barang masuk
+  static async delete(id: number): Promise<boolean> {
+    // call db
+    const result = await prisma.barangMasuk.delete({
+      where: {
+        id,
+      },
+    });
+
+    // check result
+    if (!result) return false;
+
+    return true;
   }
 }

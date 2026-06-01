@@ -13,4 +13,11 @@ export class GlobalValidation {
       sort: z.enum(SORT_ORDER).optional(),
     })
     .strict() satisfies z.ZodType<PaginationType>;
+
+  // params id
+  static readonly PARAMS_ID = z
+    .object({
+      id: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{ id: number }>;
 }

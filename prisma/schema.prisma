@@ -15,6 +15,12 @@ enum RoleInternal {
   KASIR
 }
 
+// status inventori 
+enum StatusInventori {
+  DRAF
+  POSTED
+}
+
 // model user internal 
 model PenggunaInternal {
   id        Int          @id @default(autoincrement())
@@ -67,9 +73,11 @@ model Produk {
   isActive    Boolean @default(true)
   img         String
 
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  detailBarangMasuks DetailBarangMasuk[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  detailBarangMasuks  DetailBarangMasuk[]
+  detailBarangKeluars DetailBarangKeluar[]
 
   @@index([kategoriId])
   @@map("produk")
@@ -83,6 +91,7 @@ model BarangMasuk {
   keterangan         String?             @db.VarChar(300)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
+  status             StatusInventori     @default(DRAF)
   detailBarangMasuks DetailBarangMasuk[]
 
   @@map("barang_masuk")
@@ -93,7 +102,7 @@ model DetailBarangMasuk {
   id Int @id @default(autoincrement())
 
   barangMasukId Int
-  barangMasuk   BarangMasuk @relation(fields: [barangMasukId], references: [id])
+  barangMasuk   BarangMasuk @relation(fields: [barangMasukId], references: [id], onDelete: Cascade)
 
   produkId Int
   produk   Produk @relation(fields: [produkId], references: [id])
@@ -106,4 +115,49 @@ model DetailBarangMasuk {
   @@index([barangMasukId])
   @@index([produkId])
   @@map("detail_barang_masuk")
+}
+
+model JenisKeluar {
+  id            Int            @id @default(autoincrement())
+  nama          String         @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  barangKeluars BarangKeluar[]
+}
+
+// barang keluar 
+model BarangKeluar {
+  id            Int      @id @default(autoincrement())
+  kodeReferensi String   @unique
+  tanggalKeluar DateTime
+
+  jenisKeluarId Int
+  jenisKeluar   JenisKeluar @relation(fields: [jenisKeluarId], references: [id])
+
+  keterangan          String?              @db.VarChar(300)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  detailBarangKeluars DetailBarangKeluar[]
+
+  @@map("barang_keluar")
+}
+
+// detail barang masuk
+model DetailBarangKeluar {
+  id Int @id @default(autoincrement())
+
+  barangKeluarId Int
+  barangKeluar   BarangKeluar @relation(fields: [barangKeluarId], references: [id])
+
+  produkId Int
+  produk   Produk @relation(fields: [produkId], references: [id])
+
+  jumlahStok Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([barangKeluarId, produkId])
+  @@index([barangKeluarId])
+  @@index([produkId])
+  @@map("detail_barang_keluar")
 }

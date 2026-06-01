@@ -17,14 +17,20 @@ export interface CreateBarangMasukDetailType extends Pick<
   IBarangMasukDetailType,
   "barangMasukId"
 > {
-  produks: {
-    id: number;
-    jumlahBox: number;
-  }[];
+  produkId: number;
+  jumlahBox: number;
 }
 
 // update
-export interface UpdateBarangMasukDetailType extends Partial<CreateBarangMasukDetailType> {}
+export interface UpdateBarangMasukDetailType extends Omit<
+  CreateBarangMasukDetailType,
+  "barangMasukId"
+> {}
 
 // response
-export interface BarangMasukDetailResponseType extends IBarangMasukDetailType {}
+export interface ResponseBarangMasukDetailType extends IBarangMasukDetailType {}
+
+// to response
+export const toResponseBarangMasukDetail = (
+  barangMasukDetail: ResponseBarangMasukDetailType,
+): ResponseBarangMasukDetailType => barangMasukDetail;

@@ -222,4 +222,33 @@ export class ProdukServices {
 
     return toProdukResponse(result);
   }
+
+  // decrement stok
+  static async decrementStok(params: {
+    id: number;
+    stok: number;
+  }): Promise<ProdukResponseType | null> {
+    const { id, stok } = params;
+    const result = await prisma.produk.update({
+      where: {
+        id,
+      },
+      data: {
+        stok: {
+          decrement: stok,
+        },
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    // generate img url
+    result.img = generateImgUrl({
+      filename: result.img,
+      folderPath: "produk",
+    });
+
+    return toProdukResponse(result);
+  }
 }

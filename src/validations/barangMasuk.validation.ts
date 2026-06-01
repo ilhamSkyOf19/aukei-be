@@ -1,19 +1,13 @@
-import { z } from "zod";
+import { number, z } from "zod";
 import {
   CreateBarangMasukForRequestType,
+  // PostedType,
   UpdateBarangMasukForRequestType,
 } from "../models/barangMasuk.model";
 import { CreateBarangMasukDetailType } from "../models/barangMasukDetail.model";
+import { STATUS_BARANG_MASUK_TYPE } from "../types/constant.types";
 
 export class BarangMasukValidation {
-  // schema produk
-  private static readonly produkSchema = z
-    .object({
-      id: z.coerce.number().int().positive().max(2147483647),
-      jumlahBox: z.coerce.number().int().positive().max(2147483647),
-    })
-    .strict() satisfies z.ZodType<{ id: number; jumlahBox: number }>;
-
   static readonly CREATE = z
     .object({
       tanggalMasuk: z
@@ -42,17 +36,11 @@ export class BarangMasukValidation {
     })
     .strict() satisfies z.ZodType<UpdateBarangMasukForRequestType>;
 
-  static readonly PARAMS_ID = z
-    .object({
-      id: z.coerce.number().int().positive(),
-    })
-    .strict() as z.ZodType<{ id: number }>;
-
-  // create barang masuk detail
-  static readonly CREATE_BARANG_MASUK_DETAIL = z
-    .object({
-      barangMasukId: z.coerce.number().int().positive().max(2147483647),
-      produks: z.array(this.produkSchema),
-    })
-    .strict() satisfies z.ZodType<CreateBarangMasukDetailType>;
+  // posted
+  // static readonly POSTED = z
+  //   .object({
+  //     barangMasukId: z.coerce.number().int().positive(),
+  //     barangMasukDetailIds: z.array(number().int().positive().max(2147483647)),
+  //   })
+  //   .strict() satisfies z.ZodType<PostedType>;
 }
