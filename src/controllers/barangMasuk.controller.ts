@@ -10,10 +10,9 @@ import {
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { PaginationType } from "../models/pagination.model";
-import { CreateBarangMasukDetailType } from "../models/barangMasukDetail.model";
 import { ProdukServices } from "../services/produk.service";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
-import { STATUS_BARANG_MASUK_TYPE } from "../types/constant.types";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 export class BarangMasukControllers {
   // create
@@ -141,6 +140,10 @@ export class BarangMasukControllers {
       // call service
       const service = await BarangMasukServices.findDetail(id);
 
+      // check service
+      if (!service)
+        return ResponseResult.error(res, 404, "Barang masuk tidak ditemukan");
+
       return ResponseResult.success(
         service,
         res,
@@ -173,6 +176,13 @@ export class BarangMasukControllers {
         return ResponseResult.error(res, 400, "Barang masuk tidak ditemukan");
       }
 
+      // check barang masuk detail
+      if (!findBarangMasuk.detailBarangMasuks.length)
+        return ResponseResult.error(
+          res,
+          400,
+          "Mohon lengkapi daftar barang masuk sebelum memposting",
+        );
       // find barang masuk detail
       const findBarangMasukDetails =
         await BarangMasukDetailServices.findManyByIds(
@@ -248,7 +258,7 @@ export class BarangMasukControllers {
       }
 
       // check status
-      if (findBarangMasuk.status === STATUS_BARANG_MASUK_TYPE.POSTED) {
+      if (findBarangMasuk.status === STATUS_INVENTORI_TYPE.POSTED) {
         // get stok
         const getFinalStok: {
           id: number;

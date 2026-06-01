@@ -1,7 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { ProdukServices } from "../services/produk.service";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
-import { ResponseBarangMasukWithDetailType } from "../models/barangMasuk.model";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
 import {
@@ -9,7 +8,7 @@ import {
   ResponseBarangMasukDetailType,
   UpdateBarangMasukDetailType,
 } from "../models/barangMasukDetail.model";
-import { STATUS_BARANG_MASUK_TYPE } from "../types/constant.types";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 export class BarangMasukDetailControllers {
   // add produk masuk
@@ -27,7 +26,7 @@ export class BarangMasukDetailControllers {
         await BarangMasukServices.getStatusById(barangMasukId);
 
       // check status posted
-      if (getStatusBarangMasuk === STATUS_BARANG_MASUK_TYPE.POSTED) {
+      if (getStatusBarangMasuk === STATUS_INVENTORI_TYPE.POSTED) {
         return ResponseResult.error(
           res,
           400,
@@ -75,26 +74,136 @@ export class BarangMasukDetailControllers {
     req: Request<{}, {}, UpdateBarangMasukDetailType>,
     res: Response<
       ResponseStructure<ResponseBarangMasukDetailType | null>,
-      { validatedParams: { id: number } }
+      { validatedParams: { id: number; status: STATUS_INVENTORI_TYPE } }
     >,
     next: NextFunction,
   ) {
     try {
       // get id from params
-      const { id } = res.locals.validatedParams;
+      const { id, status } = res.locals.validatedParams;
 
       // get body
       const { jumlahBox, produkId } = req.body;
 
-      // find produks
-      const findProduks = await ProdukServices.findById(produkId);
+      // find barang masuk detail
+      const findBarangMasukDetail =
+        await BarangMasukDetailServices.findById(id);
 
       // check
-      if (!findProduks) {
-        return ResponseResult.error(res, 400, "Produk tidak ditemukan");
+      if (!findBarangMasukDetail) {
+        return ResponseResult.error(res, 400, "Barang Masuk tidak ditemukan");
       }
 
-      // create barang masuk detail
+      // check produk id
+      if (produkId) {
+        // find produk id rquest
+        const findProduks = await ProdukServices.findById(produkId);
+
+        // check
+        if (!findProduks) {
+          return ResponseResult.error(res, 400, "Produk tidak ditemukan");
+        }
+
+        // check same produk id
+        if (findBarangMasukDetail.produk.id === produkId) {
+          return ResponseResult.error(res, 400, "Produk tidak boleh sama");
+        }
+
+        // check status
+        if (status === STATUS_INVENTORI_TYPE.POSTED) {
+          // get final stok old
+          const getFinalStokOld: number =
+            findBarangMasukDetail.produk.isiPerBox *
+            findBarangMasukDetail.jumlahBox;
+
+          // decrement stok produk old
+          const decrementStokProdukOld = await ProdukServices.decrementStok({
+            id: findBarangMasukDetail.produk.id,
+            stok: getFinalStokOld,
+          });
+
+          // check
+          if (!decrementStokProdukOld) {
+            return ResponseResult.error(
+              res,
+              400,
+              "Gagal mengupdate stok produk",
+            );
+          }
+
+          // get final stok new
+          const getFinalStokNew: number =
+            findProduks.isiPerBox *
+            (jumlahBox ? jumlahBox : findBarangMasukDetail.jumlahBox);
+
+          // increment stok produk new
+          const incrementStokProdukNew = await ProdukServices.incrementStok({
+            id: findProduks.id,
+            stok: getFinalStokNew,
+          });
+
+          // check
+          if (!incrementStokProdukNew) {
+            return ResponseResult.error(
+              res,
+              400,
+              "Gagal mengupdate stok produk",
+            );
+          }
+        }
+      }
+
+      // check jumlah box
+      if (jumlahBox) {
+        // check same jumlah box
+        if (findBarangMasukDetail.jumlahBox === jumlahBox) {
+          return ResponseResult.error(res, 400, "Jumlah box tidak boleh sama");
+        }
+
+        // check status
+        if (status === STATUS_INVENTORI_TYPE.POSTED) {
+          // get final stok old
+          const getFinalStokOld: number =
+            findBarangMasukDetail.produk.isiPerBox *
+            findBarangMasukDetail.jumlahBox;
+
+          // decrement stok produk old
+          const decrementStokProdukOld = await ProdukServices.decrementStok({
+            id: findBarangMasukDetail.produk.id,
+            stok: getFinalStokOld,
+          });
+
+          // check
+          if (!decrementStokProdukOld) {
+            return ResponseResult.error(
+              res,
+              400,
+              "Gagal mengupdate stok produk",
+            );
+          }
+
+          // get final stok new
+          const getFinalStokNew: number =
+            findBarangMasukDetail.produk.isiPerBox * jumlahBox;
+
+          // increment stok produk new
+          const incrementStokProdukNew = await ProdukServices.incrementStok({
+            id: findBarangMasukDetail.produk.id,
+            stok: getFinalStokNew,
+          });
+
+          // check
+          if (!incrementStokProdukNew) {
+            return ResponseResult.error(
+              res,
+              400,
+              "Gagal mengupdate stok produk",
+            );
+          }
+        }
+      }
+
+      // update barang masuk detail
       const service = await BarangMasukDetailServices.updateBarangMasuk({
         id,
         req: {
@@ -126,7 +235,7 @@ export class BarangMasukDetailControllers {
     _req: Request,
     res: Response<
       ResponseStructure<null>,
-      { validatedParams: { id: number; status: STATUS_BARANG_MASUK_TYPE } }
+      { validatedParams: { id: number; status: STATUS_INVENTORI_TYPE } }
     >,
     next: NextFunction,
   ) {
@@ -144,7 +253,7 @@ export class BarangMasukDetailControllers {
       }
 
       // check status
-      if (status === STATUS_BARANG_MASUK_TYPE.POSTED) {
+      if (status === STATUS_INVENTORI_TYPE.POSTED) {
         // get stok
         const stok: number =
           findBarangMasukDetail.produk.isiPerBox *

@@ -40,7 +40,12 @@ export class BarangKeluarValidation {
         .optional(),
 
       keterangan: z.string().trim().max(300).optional(),
-      jenisKeluarId: z.coerce.number().int().positive().max(2147483647),
+      jenisKeluarId: z.coerce
+        .number()
+        .int()
+        .positive()
+        .max(2147483647)
+        .optional(),
     })
     .strict() satisfies z.ZodType<UpdateBarangKeluarForRequestType>;
 

@@ -1,4 +1,4 @@
-import { MetaType } from "../types/constant.types";
+import { MetaType, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { IBarangKeluarDetailType } from "./barangKeluarDetail.model";
 import { IJenisKeluarType } from "./jenisKeluar.model";
 
@@ -9,6 +9,7 @@ export interface IBarangKeluarType {
   keterangan: string | null;
   detailBarangKeluars: Omit<IBarangKeluarDetailType, "barangKeluarId">[];
   jenisKeluar: Pick<IJenisKeluarType, "id" | "nama">;
+  status: STATUS_INVENTORI_TYPE;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -64,6 +65,15 @@ export interface ResponseBarangKeluarWithDetailType extends ResponseBarangKeluar
 }
 
 // to response detail
-export const toResponseBarangKeluarDetail = (
+export const toResponseBarangKeluarWithDetail = (
   barangKeluar: ResponseBarangKeluarWithDetailType,
 ): ResponseBarangKeluarWithDetailType => barangKeluar;
+
+// posted
+export interface PostedBarangKeluarForServiceType {
+  barangKeluarId: number;
+  produks: {
+    id: number;
+    stok: number;
+  }[];
+}

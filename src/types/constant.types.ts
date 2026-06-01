@@ -29,7 +29,7 @@ export const KODE_REFERENSI_PREFIX = {
 };
 
 // status barang masuk
-export enum STATUS_BARANG_MASUK_TYPE {
+export enum STATUS_INVENTORI_TYPE {
   DRAFT = "DRAFT",
   POSTED = "POSTED",
 }

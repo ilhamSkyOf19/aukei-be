@@ -5,7 +5,6 @@ import {
   toResponseBarangMasukDetail,
   UpdateBarangMasukDetailType,
 } from "../models/barangMasukDetail.model";
-import { STATUS_BARANG_MASUK_TYPE } from "../types/constant.types";
 
 export class BarangMasukDetailServices {
   // add barang masuk
@@ -18,9 +17,9 @@ export class BarangMasukDetailServices {
 
     const result = await prisma.detailBarangMasuk.create({
       data: {
-        barangMasukId: barangMasukId,
-        jumlahBox: jumlahBox,
-        produkId: produkId,
+        barangMasukId,
+        jumlahBox,
+        produkId,
       },
       select: {
         id: true,

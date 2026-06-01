@@ -45,8 +45,24 @@ barangKeluarRoute.get(
 barangKeluarRoute.get(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number }>(BarangKeluarValidation.PARAMS_ID),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangKeluarControllers.findDetail,
+);
+
+// posted
+barangKeluarRoute.put(
+  "/:id/posted",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  BarangKeluarControllers.posted,
+);
+
+// delete
+barangKeluarRoute.delete(
+  "/:id",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  BarangKeluarControllers.delete,
 );
 
 // exp

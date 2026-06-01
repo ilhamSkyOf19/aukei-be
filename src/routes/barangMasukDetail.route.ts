@@ -3,7 +3,7 @@ import { authMiddleware } from "../middlewares/auth.middleware";
 import { aclMiddleware } from "../middlewares/acl.middleware";
 import {
   ROLE_INTERNAL_TYPE,
-  STATUS_BARANG_MASUK_TYPE,
+  STATUS_INVENTORI_TYPE,
 } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import {
@@ -13,7 +13,6 @@ import {
 import { BarangMasukDetailValidation } from "../validations/barangMasukDetail.validation";
 import { BarangMasukDetailControllers } from "../controllers/barangMasukDetail.controller";
 import { validationParams } from "../middlewares/validationParams.middleware";
-import { GlobalValidation } from "../validations/global.validation";
 
 const barangMasukDetailRoute: Router = Router();
 
@@ -27,9 +26,11 @@ barangMasukDetailRoute.post(
 
 // update
 barangMasukDetailRoute.patch(
-  "/:id",
+  "/:id/status/:status",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationParams<{ id: number; status: STATUS_INVENTORI_TYPE }>(
+    BarangMasukDetailValidation.PARAMS_ID_AND_STATUS,
+  ),
   validation<UpdateBarangMasukDetailType>(BarangMasukDetailValidation.UPDATE),
   BarangMasukDetailControllers.updateBarangMasuk,
 );
@@ -38,7 +39,7 @@ barangMasukDetailRoute.patch(
 barangMasukDetailRoute.delete(
   "/:id/status/:status",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number; status: STATUS_BARANG_MASUK_TYPE }>(
+  validationParams<{ id: number; status: STATUS_INVENTORI_TYPE }>(
     BarangMasukDetailValidation.PARAMS_ID_AND_STATUS,
   ),
   BarangMasukDetailControllers.deleteBarangMasuk,

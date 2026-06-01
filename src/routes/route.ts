@@ -6,6 +6,8 @@ import produkRoute from "./produk.route";
 import pelangganRoute from "./pelanggan.route";
 import barangMasukRoute from "./barangMasuk.route";
 import barangMasukDetailRoute from "./barangMasukDetail.route";
+import barangKeluarRoute from "./barangKeluar.route";
+import barangKeluarDetailRoute from "./barangKeluarDetail.route";
 
 const appRoute: Router = Router();
 
@@ -36,5 +38,11 @@ appRoute.use("/api/barang-masuk", barangMasukRoute);
 
 // barang masuk detail router
 appRoute.use("/api/barang-masuk-detail", barangMasukDetailRoute);
+
+// barang keluar router
+appRoute.use("/api/barang-keluar", barangKeluarRoute);
+
+// barang masuk detail router
+appRoute.use("/api/barang-keluar-detail", barangKeluarDetailRoute);
 
 export default appRoute;

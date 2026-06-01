@@ -1,8 +1,8 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { ZodError } from "zod";
-import multer from "multer";
 import { Prisma } from "../../generated/prisma/client";
+import multer from "multer";
 
 export const errorMiddleware = (
   err: any,
@@ -82,7 +82,11 @@ export const errorMiddleware = (
   // CUSTOM FILE TYPE ERROR
   // ===============================
   if (err instanceof Error && err.message === "Invalid file type") {
-    return ResponseResult.error(res, 400, "Tipe file tidak sesuai");
+    return ResponseResult.error(
+      res,
+      400,
+      "Tipe file tidak sesuai, hanya PDF yang diizinkan",
+    );
   }
 
   // error throw

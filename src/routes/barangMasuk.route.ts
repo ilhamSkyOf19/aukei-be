@@ -1,10 +1,7 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { aclMiddleware } from "../middlewares/acl.middleware";
-import {
-  ROLE_INTERNAL_TYPE,
-  STATUS_BARANG_MASUK_TYPE,
-} from "../types/constant.types";
+import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import {
   CreateBarangMasukForRequestType,

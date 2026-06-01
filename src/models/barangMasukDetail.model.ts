@@ -15,16 +15,14 @@ export interface IBarangMasukDetailType {
 // create
 export interface CreateBarangMasukDetailType extends Pick<
   IBarangMasukDetailType,
-  "barangMasukId"
+  "barangMasukId" | "jumlahBox"
 > {
   produkId: number;
-  jumlahBox: number;
 }
 
 // update
-export interface UpdateBarangMasukDetailType extends Omit<
-  CreateBarangMasukDetailType,
-  "barangMasukId"
+export interface UpdateBarangMasukDetailType extends Partial<
+  Omit<CreateBarangMasukDetailType, "barangMasukId">
 > {}
 
 // response

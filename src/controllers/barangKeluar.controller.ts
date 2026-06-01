@@ -9,6 +9,9 @@ import {
   UpdateBarangKeluarForRequestType,
 } from "../models/barangKeluar.model";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
+import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import { ProdukServices } from "../services/produk.service";
 
 export class BarangKeluarControllers {
   // create
@@ -30,7 +33,7 @@ export class BarangKeluarControllers {
         ? String(getLastNumber.lastNumber + 1).padStart(4, "0")
         : "0001";
 
-      // create barang masuk
+      // create barang Keluar
       const service = await BarangKeluarServices.create({
         jenisKeluarId,
         keterangan,
@@ -67,14 +70,15 @@ export class BarangKeluarControllers {
       const { id } = res.locals.validatedParams;
 
       // get body
-      const { tanggalKeluar, keterangan } = req.body;
+      const { tanggalKeluar, keterangan, jenisKeluarId } = req.body;
 
-      // create barang masuk
+      // create barang Keluar
       const service = await BarangKeluarServices.update({
         id,
         req: {
           tanggalKeluar,
           keterangan,
+          jenisKeluarId,
         },
       });
 
@@ -137,11 +141,133 @@ export class BarangKeluarControllers {
       // call service
       const service = await BarangKeluarServices.findDetail(id);
 
-      return ResponseResult.success(
+      // check service
+      if (!service)
+        return ResponseResult.error(res, 404, "Barang keluar tidak ditemukan");
+
+      return ResponseResult.success<ResponseBarangKeluarWithDetailType | null>(
         service,
         res,
         200,
         "Success get detail barang keluar",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // posted
+  static async posted(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseBarangKeluarWithDetailType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // find barang Keluar detail
+      const findBarangKeluar = await BarangKeluarServices.findDetail(id);
+
+      // check
+      if (!findBarangKeluar) {
+        return ResponseResult.error(res, 400, "Barang Keluar tidak ditemukan");
+      }
+
+      // check barang Keluar detail
+      if (!findBarangKeluar.detailBarangKeluars.length)
+        return ResponseResult.error(
+          res,
+          400,
+          "Mohon lengkapi daftar barang Keluar sebelum memposting",
+        );
+      // find barang Keluar detail
+      const findBarangKeluarDetails =
+        await BarangKeluarDetailServices.findManyByIds(
+          findBarangKeluar.detailBarangKeluars.map((item) => item.id),
+        );
+
+      // check
+      if (!findBarangKeluarDetails) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Barang Keluar detail tidak ditemukan",
+        );
+      }
+
+      // service
+      const service = await BarangKeluarServices.posted({
+        barangKeluarId: id,
+        produks: findBarangKeluarDetails.map((item) => ({
+          id: item.produk.id,
+          stok: item.jumlahStok,
+        })),
+      });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal posted barang Keluar");
+      }
+
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Success posted barang Keluar",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // delete
+  static async delete(
+    _req: Request,
+    res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
+    next: NextFunction,
+  ) {
+    try {
+      // get id from params
+      const { id } = res.locals.validatedParams;
+
+      // find barang Keluar with detail
+      const findBarangKeluar = await BarangKeluarServices.findDetail(id);
+
+      // check
+      if (!findBarangKeluar) {
+        return ResponseResult.error(res, 404, "Barang Keluar tidak ditemukan");
+      }
+
+      // check status
+      if (findBarangKeluar.status === STATUS_INVENTORI_TYPE.POSTED) {
+        // update stock
+        await Promise.all(
+          findBarangKeluar.detailBarangKeluars.map(async (item) => {
+            const result = await ProdukServices.incrementStok({
+              id: item.produk.id,
+              stok: item.jumlahStok,
+            });
+
+            if (!result) return;
+          }),
+        );
+      }
+
+      // delete barang Keluar
+      const service = await BarangKeluarServices.delete(id);
+
+      // check
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal menghapus barang Keluar");
+      }
+
+      return ResponseResult.successNoContent(
+        res,
+        "Success delete barang Keluar",
       );
     } catch (error) {
       next(error);

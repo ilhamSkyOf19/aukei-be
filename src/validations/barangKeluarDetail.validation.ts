@@ -1,37 +1,32 @@
 import { z } from "zod";
-import { CreateBarangKeluarDetailType } from "../models/barangKeluarDetail.model";
+import {
+  CreateBarangKeluarDetailType,
+  UpdateBarangKeluarDetailType,
+} from "../models/barangKeluarDetail.model";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 export class BarangKeluarDetailValidation {
-  // schema produk
-  private static readonly produkSchema = z
-    .object({
-      id: z.coerce.number().int().positive().max(2147483647),
-      jumlahStok: z.coerce.number().int().positive().max(2147483647),
-    })
-    .strict() satisfies z.ZodType<{ id: number; jumlahStok: number }>;
-
-  static readonly PARAMS_ID = z
+  static readonly PARAMS_ID_AND_STATUS = z
     .object({
       id: z.coerce.number().int().positive(),
+      status: z.enum(STATUS_INVENTORI_TYPE),
     })
-    .strict() as z.ZodType<{ id: number }>;
+    .strict() as z.ZodType<{ id: number; status: STATUS_INVENTORI_TYPE }>;
 
   // create barang Keluar detail
   static readonly CREATE = z
     .object({
       barangKeluarId: z.coerce.number().int().positive().max(2147483647),
-      produks: z.array(this.produkSchema),
-    })
-    .superRefine((data, ctx) => {
-      // check same id produk
-      const produkIds = data.produks.map((produk) => produk.id);
-      if (produkIds.length !== new Set(produkIds).size) {
-        ctx.addIssue({
-          code: "custom",
-          message: "produk tidak boleh sama",
-          path: ["produks"],
-        });
-      }
+      produkId: z.coerce.number().int().positive().max(2147483647),
+      jumlahStok: z.coerce.number().int().positive().max(2147483647),
     })
     .strict() satisfies z.ZodType<CreateBarangKeluarDetailType>;
+
+  // update barang Keluar detail
+  static readonly UPDATE = z
+    .object({
+      produkId: z.coerce.number().int().positive().max(2147483647).optional(),
+      jumlahStok: z.coerce.number().int().positive().max(2147483647).optional(),
+    })
+    .strict() satisfies z.ZodType<UpdateBarangKeluarDetailType>;
 }

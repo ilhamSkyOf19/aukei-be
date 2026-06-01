@@ -2,7 +2,7 @@ import dayjs from "dayjs";
 import prisma from "../libs/prisma";
 import {
   KODE_REFERENSI_PREFIX,
-  STATUS_BARANG_MASUK_TYPE,
+  STATUS_INVENTORI_TYPE,
 } from "../types/constant.types";
 import {
   CreateBarangMasukType,
@@ -12,12 +12,11 @@ import {
   toResponseBarangMasuk,
   UpdateBarangMasukType,
   toResponseBarangMasukWithDetail,
-  PostedForServiceType,
+  PostedBarangMasukForServiceType,
 } from "../models/barangMasuk.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
-import { Response } from "express";
 
 export class BarangMasukServices {
   private static select = {
@@ -67,7 +66,7 @@ export class BarangMasukServices {
   // get status by id
   static async getStatusById(
     id: number,
-  ): Promise<STATUS_BARANG_MASUK_TYPE | null> {
+  ): Promise<STATUS_INVENTORI_TYPE | null> {
     const result = await prisma.barangMasuk.findUnique({
       where: {
         id,
@@ -79,7 +78,7 @@ export class BarangMasukServices {
 
     if (!result) return null;
 
-    return result.status as STATUS_BARANG_MASUK_TYPE;
+    return result.status as STATUS_INVENTORI_TYPE;
   }
 
   //   create barang masuk
@@ -101,7 +100,7 @@ export class BarangMasukServices {
 
     return toResponseBarangMasuk({
       ...result,
-      status: result.status as STATUS_BARANG_MASUK_TYPE,
+      status: result.status as STATUS_INVENTORI_TYPE,
     });
   }
 
@@ -125,7 +124,7 @@ export class BarangMasukServices {
 
     return toResponseBarangMasuk({
       ...result,
-      status: result.status as STATUS_BARANG_MASUK_TYPE,
+      status: result.status as STATUS_INVENTORI_TYPE,
     });
   }
 
@@ -178,7 +177,7 @@ export class BarangMasukServices {
       data: result.map((item) => ({
         ...item,
         countDetailBarangMasuk: getCountDetailBarangMasuk,
-        status: item.status as STATUS_BARANG_MASUK_TYPE,
+        status: item.status as STATUS_INVENTORI_TYPE,
       })),
       meta: {
         totalData,
@@ -245,7 +244,7 @@ export class BarangMasukServices {
 
     return toResponseBarangMasukWithDetail({
       ...result,
-      status: result.status as STATUS_BARANG_MASUK_TYPE,
+      status: result.status as STATUS_INVENTORI_TYPE,
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
         produk: {
@@ -260,7 +259,7 @@ export class BarangMasukServices {
 
   // posted
   static async posted(
-    req: PostedForServiceType,
+    req: PostedBarangMasukForServiceType,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     // get request
     const { barangMasukId, produks } = req;
@@ -273,7 +272,7 @@ export class BarangMasukServices {
           id: barangMasukId,
         },
         data: {
-          status: STATUS_BARANG_MASUK_TYPE.POSTED,
+          status: STATUS_INVENTORI_TYPE.POSTED,
         },
       });
 
@@ -349,7 +348,7 @@ export class BarangMasukServices {
 
     return toResponseBarangMasukWithDetail({
       ...result,
-      status: result.status as STATUS_BARANG_MASUK_TYPE,
+      status: result.status as STATUS_INVENTORI_TYPE,
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
         produk: {
