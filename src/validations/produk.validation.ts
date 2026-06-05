@@ -1,5 +1,10 @@
 import z from "zod";
-import { CreateProdukType, UpdateProdukType } from "../models/produk.model";
+import {
+  CreateProdukType,
+  UpdateProdukType,
+  UpdateStatusType,
+} from "../models/produk.model";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 
 export class ProdukValidation {
   private static stringSchema(min: number = 1, max: number = 100) {
@@ -50,9 +55,31 @@ export class ProdukValidation {
     })
     .strict() satisfies z.ZodType<UpdateProdukType>;
 
-  static readonly PARAMS_ID = z
+  static readonly QUERY_WITH_KATEGORI = z
     .object({
-      id: z.coerce.number().int().positive(),
+      page: z.coerce.number().optional(),
+
+      limit: z.coerce.number().optional(),
+
+      search: z.string().trim().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+
+      kategori: z.coerce.number().max(2147483647).optional(),
     })
-    .strict() as z.ZodType<{ id: number }>;
+    .strict() satisfies z.ZodType<PaginationType & { kategori?: number }>;
+
+  // update sttaus
+  static readonly UPDATE_STATUS = z
+    .object({
+      status: z.boolean(),
+    })
+    .strict() satisfies z.ZodType<UpdateStatusType>;
+
+  // query search
+  static readonly QUERY_SEARCH = z
+    .object({
+      search: z.string(),
+    })
+    .strict() satisfies z.ZodType<{ search: string }>;
 }

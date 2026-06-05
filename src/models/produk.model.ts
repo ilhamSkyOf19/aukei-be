@@ -47,3 +47,17 @@ export interface ResponseProdukWithMetaType {
   meta: MetaType;
   data: ProdukResponseType[];
 }
+
+// update status
+export interface UpdateStatusType {
+  status: boolean;
+}
+
+// resposne for choose
+export interface ResponseProdukForChooseType {
+  id: number;
+  nama: string;
+  kode: string;
+  img: string;
+  hargaBeli: number;
+}

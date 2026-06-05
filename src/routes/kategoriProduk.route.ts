@@ -14,11 +14,26 @@ import {
 } from "../models/kategoriProduk.model";
 
 import { KategoriProdukValidations } from "../validations/kategoriProduk.validation";
+import { validationQuery } from "../middlewares/validationQuery.model";
+import { PaginationType } from "../models/pagination.model";
+import { GlobalValidation } from "../validations/global.validation";
 
 const kategoriProdukRoute: Router = Router();
 
 // find all
-kategoriProdukRoute.get("/", authMiddleware, KategoriProdukController.findAll);
+kategoriProdukRoute.get(
+  "/",
+  authMiddleware,
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  KategoriProdukController.findAll,
+);
+
+// find all for choose
+kategoriProdukRoute.get(
+  "/for-choose",
+  authMiddleware,
+  KategoriProdukController.forChoose,
+);
 
 // find by id
 kategoriProdukRoute.get(

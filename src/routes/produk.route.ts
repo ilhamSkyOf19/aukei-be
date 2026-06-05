@@ -4,7 +4,11 @@ import { ProdukControllers } from "../controllers/produk.controller";
 import { validationParams } from "../middlewares/validationParams.middleware";
 import { ProdukValidation } from "../validations/produk.validation";
 import { aclMiddleware } from "../middlewares/acl.middleware";
-import { CreateProdukType, UpdateProdukType } from "../models/produk.model";
+import {
+  CreateProdukType,
+  UpdateProdukType,
+  UpdateStatusType,
+} from "../models/produk.model";
 import { validation } from "../middlewares/validation.middleware";
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { validationQuery } from "../middlewares/validationQuery.model";
@@ -26,14 +30,24 @@ const upload = FileService.upload({
 produkRoute.get(
   "/",
   authMiddleware,
-  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  validationQuery<PaginationType & { kategori?: number }>(
+    ProdukValidation.QUERY_WITH_KATEGORI,
+  ),
   ProdukControllers.findAll,
+);
+
+// find all for choose
+produkRoute.get(
+  "/for-choose",
+  authMiddleware,
+  validationQuery<{ search: string }>(ProdukValidation.QUERY_SEARCH),
+  ProdukControllers.findAllForChoose,
 );
 
 produkRoute.get(
   "/:id",
   authMiddleware,
-  validationParams<{ id: number }>(ProdukValidation.PARAMS_ID),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   ProdukControllers.findById,
 );
 
@@ -47,7 +61,7 @@ produkRoute.post(
 produkRoute.patch(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number }>(ProdukValidation.PARAMS_ID),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   upload.single("img"),
   ProdukControllers.update,
 );
@@ -56,14 +70,15 @@ produkRoute.patch(
 produkRoute.patch(
   "/:id/active",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number }>(ProdukValidation.PARAMS_ID),
+  validation<UpdateStatusType>(ProdukValidation.UPDATE_STATUS),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   ProdukControllers.updateIsActive,
 );
 
 produkRoute.delete(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number }>(ProdukValidation.PARAMS_ID),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   ProdukControllers.delete,
 );
 

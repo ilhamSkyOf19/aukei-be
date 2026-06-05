@@ -17,7 +17,7 @@ enum RoleInternal {
 
 // status inventori 
 enum StatusInventori {
-  DRAF
+  DRAFT
   POSTED
 }
 
@@ -63,15 +63,19 @@ model Produk {
   kategoriId Int
   kategori   KategoriProduk @relation(fields: [kategoriId], references: [id])
 
-  kode        String  @unique
-  nama        String
-  hargaBeli   Int
-  hargaJual   Int
-  stok        Int
-  isiPerBox   Int
-  stokMinimum Int
-  isActive    Boolean @default(true)
-  img         String
+  kode String @unique
+  nama String
+
+  hargaBeli Int
+  hargaJual Int
+
+  stok      Int @default(0)
+  isiPerBox Int
+
+  stokMinimum Int @default(0)
+
+  isActive Boolean @default(true)
+  img      String
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -91,7 +95,8 @@ model BarangMasuk {
   keterangan         String?             @db.VarChar(300)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
-  status             StatusInventori     @default(DRAF)
+  totalNilai         Int                 @default(0)
+  status             StatusInventori     @default(DRAFT)
   detailBarangMasuks DetailBarangMasuk[]
 
   @@map("barang_masuk")
@@ -107,7 +112,12 @@ model DetailBarangMasuk {
   produkId Int
   produk   Produk @relation(fields: [produkId], references: [id])
 
-  jumlahBox Int
+  hargaBeli Int
+
+  isiPerBox  Int
+  jumlahBox  Int
+  jumlahStok Int
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -137,7 +147,7 @@ model BarangKeluar {
   keterangan String?         @db.VarChar(300)
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
-  status     StatusInventori @default(DRAF)
+  status     StatusInventori @default(DRAFT)
 
   detailBarangKeluars DetailBarangKeluar[]
 

@@ -1,10 +1,14 @@
+import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import {
   CreateKategoriProdukType,
   KategoriProdukResponseType,
+  ResponseKategoriProdukChooseType,
+  ResponseKategoriProdukWithMetaType,
   toKategoriProdukResponse,
   UpdateKategoriProdukType,
 } from "../models/kategoriProduk.model";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 
 export class KategoriProdukServices {
   static async create(
@@ -43,14 +47,59 @@ export class KategoriProdukServices {
     return toKategoriProdukResponse(result);
   }
 
-  static async findAll(): Promise<KategoriProdukResponseType[]> {
+  static async findAll(
+    query: PaginationType,
+  ): Promise<ResponseKategoriProdukWithMetaType | null> {
+    const { page = 1, limit = 10, search, sort } = query;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    const conditional: Prisma.KategoriProdukWhereInput = {
+      ...(search && {
+        nama: {
+          contains: search,
+        },
+      }),
+    };
+
+    const totalData = await prisma.kategoriProduk.count({
+      where: conditional,
+    });
+
+    const totalPage = Math.ceil(totalData / limit);
+
     const result = await prisma.kategoriProduk.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
       orderBy: {
-        nama: "asc",
+        createdAt: sort ? (sort as SORT_ORDER) : "asc",
       },
     });
 
-    return result.map(toKategoriProdukResponse);
+    return {
+      data: result.map(toKategoriProdukResponse),
+      meta: {
+        currentPage,
+        limit,
+        totalPage,
+        totalData,
+      },
+    };
+  }
+
+  // find for choose
+  static async forChoose(): Promise<ResponseKategoriProdukChooseType[] | null> {
+    const result = await prisma.kategoriProduk.findMany({
+      select: {
+        id: true,
+        nama: true,
+      },
+    });
+
+    return result;
   }
 
   static async findById(

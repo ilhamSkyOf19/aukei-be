@@ -2,8 +2,10 @@ import { NextFunction, Request, Response } from "express";
 import {
   CreateProdukType,
   ProdukResponseType,
+  ResponseProdukForChooseType,
   ResponseProdukWithMetaType,
   UpdateProdukType,
+  UpdateStatusType,
 } from "../models/produk.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { ProdukServices } from "../services/produk.service";
@@ -154,22 +156,50 @@ export class ProdukControllers {
     res: Response<
       ResponseStructure<ResponseProdukWithMetaType | null>,
       {
-        validatedQuery: PaginationType;
+        validatedQuery: PaginationType & { kategori: number };
       }
     >,
     next: NextFunction,
   ) {
     try {
-      const { page, limit, search, sort } = res.locals.validatedQuery;
+      const { page, limit, search, sort, kategori } = res.locals.validatedQuery;
 
       const service = await ProdukServices.findAll({
         page,
         limit,
         search,
         sort,
+        kategori,
       });
 
       return ResponseResult.success<ResponseProdukWithMetaType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all for choose
+  static async findAllForChoose(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseProdukForChooseType[] | null>,
+      {
+        validatedQuery: { search: string };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { search } = res.locals.validatedQuery;
+
+      const service = await ProdukServices.findAllForChoose({
+        search,
+      });
+
+      return ResponseResult.success<ResponseProdukForChooseType[] | null>(
         service,
         res,
       );
@@ -203,7 +233,7 @@ export class ProdukControllers {
 
   // update is active
   static async updateIsActive(
-    _req: Request,
+    req: Request<{}, {}, UpdateStatusType>,
     res: Response<
       ResponseStructure<ProdukResponseType | null>,
       { validatedParams: { id: number } }
@@ -211,12 +241,15 @@ export class ProdukControllers {
     next: NextFunction,
   ) {
     try {
+      // get body
+      const { status } = req.body;
+
       // get id from validated params
       const { id } = res.locals.validatedParams;
 
       const service = await ProdukServices.updateIsActive({
         id,
-        isActive: true,
+        isActive: status,
       });
 
       if (!service)

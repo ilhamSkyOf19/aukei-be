@@ -27,6 +27,7 @@ export class BarangMasukServices {
     createdAt: true,
     status: true,
     updatedAt: true,
+    totalNilai: true,
   };
 
   // find barang masuk last
@@ -85,8 +86,6 @@ export class BarangMasukServices {
   static async create(
     req: CreateBarangMasukType,
   ): Promise<ResponseBarangMasukType | null> {
-    // call db
-
     // today
     const today = dayjs().format("YYYYMMDD");
 
@@ -157,26 +156,24 @@ export class BarangMasukServices {
 
       take: limit,
 
-      select: this.select,
+      select: {
+        ...this.select,
+        detailBarangMasuks: {
+          select: {
+            id: true,
+          },
+        },
+      },
 
       orderBy: {
-        createdAt: (sort ?? "desc") as SORT_ORDER,
-      },
-    });
-
-    // get count detailBarangMasuk by barangMasukId
-    const getCountDetailBarangMasuk = await prisma.detailBarangMasuk.count({
-      where: {
-        barangMasukId: {
-          in: result.map((item) => item.id),
-        },
+        tanggalMasuk: (sort ?? "desc") as SORT_ORDER,
       },
     });
 
     return {
       data: result.map((item) => ({
         ...item,
-        countDetailBarangMasuk: getCountDetailBarangMasuk,
+        countDetailBarangMasuk: item.detailBarangMasuks.length,
         status: item.status as STATUS_INVENTORI_TYPE,
       })),
       meta: {
@@ -205,6 +202,9 @@ export class BarangMasukServices {
             jumlahBox: true,
             createdAt: true,
             updatedAt: true,
+            hargaBeli: true,
+            jumlahStok: true,
+            isiPerBox: true,
             produk: {
               select: {
                 id: true,
@@ -218,9 +218,6 @@ export class BarangMasukServices {
                 },
                 img: true,
                 kode: true,
-                hargaBeli: true,
-                stok: true,
-                isiPerBox: true,
                 isActive: true,
               },
             },
@@ -249,6 +246,9 @@ export class BarangMasukServices {
         ...item,
         produk: {
           ...item.produk,
+          stok: item.jumlahStok,
+          hargaBeli: item.hargaBeli,
+          isiPerBox: item.isiPerBox,
           kategori: {
             ...item.produk.kategori,
           },

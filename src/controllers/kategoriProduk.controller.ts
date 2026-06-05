@@ -2,10 +2,13 @@ import { NextFunction, Request, Response } from "express";
 import {
   CreateKategoriProdukType,
   KategoriProdukResponseType,
+  ResponseKategoriProdukChooseType,
+  ResponseKategoriProdukWithMetaType,
   UpdateKategoriProdukType,
 } from "../models/kategoriProduk.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { KategoriProdukServices } from "../services/ketegoriProduk.service";
+import { PaginationType } from "../models/pagination.model";
 
 export class KategoriProdukController {
   static async create(
@@ -66,13 +69,47 @@ export class KategoriProdukController {
 
   static async findAll(
     _req: Request,
-    res: Response<ResponseStructure<KategoriProdukResponseType[]>>,
+    res: Response<
+      ResponseStructure<ResponseKategoriProdukWithMetaType | null>,
+      {
+        validatedQuery: PaginationType;
+      }
+    >,
     next: NextFunction,
   ) {
     try {
-      const service = await KategoriProdukServices.findAll();
+      // get query
+      const { limit, page, search, sort } = res.locals.validatedQuery;
 
-      return ResponseResult.success<KategoriProdukResponseType[]>(
+      const service = await KategoriProdukServices.findAll({
+        limit,
+        page,
+        search,
+        sort,
+      });
+
+      return ResponseResult.success<ResponseKategoriProdukWithMetaType | null>(
+        service,
+        res,
+        200,
+        "success get kategori produk",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find for choose
+  static async forChoose(
+    _req: Request,
+    res: Response<ResponseStructure<ResponseKategoriProdukChooseType[] | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      // call service
+      const service = await KategoriProdukServices.forChoose();
+
+      return ResponseResult.success<ResponseKategoriProdukChooseType[] | null>(
         service,
         res,
         200,

@@ -4,9 +4,11 @@ import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
   CreateProdukType,
   ProdukResponseType,
+  ResponseProdukForChooseType,
   ResponseProdukWithMetaType,
   toProdukResponse,
   UpdateProdukType,
+  UpdateStatusType,
 } from "../models/produk.model";
 import { generateImgUrl } from "../utils/utils";
 
@@ -87,14 +89,17 @@ export class ProdukServices {
   }
 
   static async findAll(
-    query: PaginationType,
+    query: PaginationType & {
+      kategori?: number;
+    },
   ): Promise<ResponseProdukWithMetaType | null> {
-    const { page = 1, limit = 10, search, sort } = query;
+    const { page = 1, limit = 10, search, sort, kategori } = query;
 
     const currentPage = page < 1 ? 1 : page;
 
     const conditional: Prisma.ProdukWhereInput = {
       isActive: true,
+      ...(kategori && { kategoriId: kategori }),
       ...(search && {
         OR: [
           {
@@ -159,6 +164,58 @@ export class ProdukServices {
         limit,
       },
     };
+  }
+
+  // find all for choose
+  static async findAllForChoose(query: {
+    search: string;
+  }): Promise<ResponseProdukForChooseType[] | null> {
+    const { search } = query;
+
+    const conditional: Prisma.ProdukWhereInput = {
+      isActive: true,
+      ...(search && {
+        OR: [
+          {
+            nama: {
+              contains: search,
+            },
+          },
+
+          {
+            kode: {
+              contains: search,
+            },
+          },
+        ],
+      }),
+    };
+
+    const result = await prisma.produk.findMany({
+      where: conditional,
+
+      take: 6,
+
+      select: {
+        id: true,
+        nama: true,
+        kode: true,
+        img: true,
+        hargaBeli: true,
+      },
+    });
+
+    // generate img
+    result.forEach((item) => {
+      if (item.img) {
+        item.img = generateImgUrl({
+          filename: item.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    return result;
   }
 
   static async findById(id: number): Promise<ProdukResponseType | null> {

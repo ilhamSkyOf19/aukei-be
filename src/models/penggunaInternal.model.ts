@@ -1,7 +1,7 @@
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 
 // Pengguna
-export interface IPenggunaType {
+export interface IPenggunaInternalType {
   id: number;
   nama: string;
   username: string;
@@ -13,7 +13,7 @@ export interface IPenggunaType {
 
 // register for request
 export interface RegisterPenggunaInternalType extends Omit<
-  IPenggunaType,
+  IPenggunaInternalType,
   "id" | "createdAt" | "updatedAt" | "role"
 > {
   role: Exclude<ROLE_INTERNAL_TYPE, "OWNER">;
@@ -22,7 +22,7 @@ export interface RegisterPenggunaInternalType extends Omit<
 
 // login for request
 export interface LoginPenggunaInternalType extends Pick<
-  IPenggunaType,
+  IPenggunaInternalType,
   "password"
 > {
   identifier: string;
@@ -30,7 +30,7 @@ export interface LoginPenggunaInternalType extends Pick<
 
 // create pengguna
 export interface CreatePenggunaInternalType extends Omit<
-  IPenggunaType,
+  IPenggunaInternalType,
   "id" | "createdAt" | "updatedAt" | "role"
 > {
   role: ROLE_INTERNAL_TYPE;
@@ -38,13 +38,13 @@ export interface CreatePenggunaInternalType extends Omit<
 
 // payload pengguna
 export interface PayloadPenggunaInternalType extends Omit<
-  IPenggunaType,
+  IPenggunaInternalType,
   "password" | "createdAt" | "updatedAt"
 > {}
 
 // response pengguna
 export interface ResponsePenggunaInternalType extends Omit<
-  IPenggunaType,
+  IPenggunaInternalType,
   "password" | "createdAt" | "updatedAt"
 > {}
 

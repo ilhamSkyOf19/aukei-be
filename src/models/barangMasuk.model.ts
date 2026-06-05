@@ -8,6 +8,7 @@ export interface IBarangMasukType {
   keterangan: string | null;
   status: STATUS_INVENTORI_TYPE;
   detailBarangMasuks: Omit<IBarangMasukDetailType, "barangMasukId">[];
+  totalNilai: number | null;
   createdAt: Date;
   updatedAt: Date;
 }

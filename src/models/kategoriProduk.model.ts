@@ -1,3 +1,5 @@
+import { MetaType } from "../types/constant.types";
+
 export interface IKategoriProdukType {
   id: number;
   nama: string;
@@ -24,3 +26,15 @@ export interface KategoriProdukResponseType extends IKategoriProdukType {}
 export const toKategoriProdukResponse = (
   kategoriProduk: IKategoriProdukType,
 ): KategoriProdukResponseType => kategoriProduk;
+
+// response with meta
+export interface ResponseKategoriProdukWithMetaType {
+  meta: MetaType;
+  data: KategoriProdukResponseType[];
+}
+
+// response for choose
+export interface ResponseKategoriProdukChooseType {
+  id: number;
+  nama: string;
+}

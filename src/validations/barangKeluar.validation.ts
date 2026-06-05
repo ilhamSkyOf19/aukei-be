@@ -54,12 +54,4 @@ export class BarangKeluarValidation {
       id: z.coerce.number().int().positive(),
     })
     .strict() as z.ZodType<{ id: number }>;
-
-  // create barang Keluar detail
-  static readonly CREATE_BARANG_KELUAR_DETAIL = z
-    .object({
-      barangKeluarId: z.coerce.number().int().positive().max(2147483647),
-      produks: z.array(this.produkSchema),
-    })
-    .strict() satisfies z.ZodType<CreateBarangKeluarDetailType>;
 }

@@ -5,7 +5,6 @@ import {
   UpdateBarangMasukForRequestType,
 } from "../models/barangMasuk.model";
 import { CreateBarangMasukDetailType } from "../models/barangMasukDetail.model";
-import { STATUS_BARANG_MASUK_TYPE } from "../types/constant.types";
 
 export class BarangMasukValidation {
   static readonly CREATE = z

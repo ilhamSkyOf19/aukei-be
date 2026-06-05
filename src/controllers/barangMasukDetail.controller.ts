@@ -14,7 +14,7 @@ export class BarangMasukDetailControllers {
   // add produk masuk
   static async addBarangMasuk(
     req: Request<{}, {}, CreateBarangMasukDetailType>,
-    res: Response<ResponseStructure<ResponseBarangMasukDetailType | null>>,
+    res: Response<ResponseStructure<null>>,
     next: NextFunction,
   ) {
     try {
@@ -35,7 +35,7 @@ export class BarangMasukDetailControllers {
       }
 
       // find produks
-      const findProduks = await ProdukServices.findById(produkId);
+      const findProduks = await ProdukServices.findManyProdukById(produkId);
 
       // check
       if (!findProduks) {
@@ -44,20 +44,24 @@ export class BarangMasukDetailControllers {
 
       // create barang masuk detail
       const service = await BarangMasukDetailServices.addBarangMasuk({
-        req: {
-          barangMasukId,
+        req: findProduks.map((produk) => ({
+          produkId: produk.id,
           jumlahBox,
-          produkId,
-        },
+          barangMasukId,
+          hargaBeli: produk.hargaBeli,
+          isiPerBox: produk.isiPerBox,
+          jumlahStok: jumlahBox * produk.isiPerBox,
+          totalNilai: produk.hargaBeli * (jumlahBox * produk.isiPerBox),
+        })),
       });
 
       // check
-      if (!service) {
+      if (!service || service < 1) {
         return ResponseResult.error(res, 400, "Gagal membuat barang masuk");
       }
 
-      return ResponseResult.success<ResponseBarangMasukDetailType | null>(
-        service,
+      return ResponseResult.success<null>(
+        null,
         res,
         201,
         "Success create barang masuk",
