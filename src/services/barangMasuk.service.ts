@@ -262,7 +262,7 @@ export class BarangMasukServices {
     req: PostedBarangMasukForServiceType,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     // get request
-    const { barangMasukId, produks } = req;
+    const { barangMasukId, produks, status } = req;
 
     // call transaction
     const result = await prisma.$transaction(async (tx) => {
@@ -272,7 +272,7 @@ export class BarangMasukServices {
           id: barangMasukId,
         },
         data: {
-          status: STATUS_INVENTORI_TYPE.POSTED,
+          status,
         },
       });
 
@@ -358,6 +358,58 @@ export class BarangMasukServices {
           },
         },
       })),
+    });
+  }
+
+  // increment total nilai
+  static async incrementTotalNilai(params: {
+    id: number;
+    totalNilai: number;
+  }): Promise<ResponseBarangMasukType | null> {
+    const { id, totalNilai } = params;
+    const result = await prisma.barangMasuk.update({
+      where: {
+        id,
+      },
+      data: {
+        totalNilai: {
+          increment: totalNilai,
+        },
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    return toResponseBarangMasuk({
+      ...result,
+      status: result.status as STATUS_INVENTORI_TYPE,
+    });
+  }
+
+  // decrement total nilai
+  static async decrementTotalNilai(params: {
+    id: number;
+    totalNilai: number;
+  }): Promise<ResponseBarangMasukType | null> {
+    const { id, totalNilai } = params;
+    const result = await prisma.barangMasuk.update({
+      where: {
+        id,
+      },
+      data: {
+        totalNilai: {
+          decrement: totalNilai,
+        },
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    return toResponseBarangMasuk({
+      ...result,
+      status: result.status as STATUS_INVENTORI_TYPE,
     });
   }
 

@@ -8,7 +8,7 @@ import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 export class BarangMasukDetailValidation {
   static readonly PARAMS_ID_AND_STATUS = z
     .object({
-      id: z.number().int().positive(),
+      id: z.coerce.number().int().positive(),
       status: z.enum(STATUS_INVENTORI_TYPE),
     })
     .strict() as z.ZodType<{ id: number; status: STATUS_INVENTORI_TYPE }>;
@@ -18,7 +18,7 @@ export class BarangMasukDetailValidation {
     .object({
       barangMasukId: z.number().int().positive().max(2147483647),
       jumlahBox: z.number().int().positive().max(2147483647),
-      produkId: z.array(z.number().int().positive().max(2147483647)),
+      produkId: z.array(z.number().int().positive().max(2147483647)).min(1),
     })
     .strict() satisfies z.ZodType<CreateBarangMasukDetailType>;
 

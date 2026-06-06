@@ -221,6 +221,105 @@ export class BarangMasukControllers {
       const service = await BarangMasukServices.posted({
         barangMasukId: id,
         produks: getFinalStok,
+        status: STATUS_INVENTORI_TYPE.POSTED,
+      });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal posted barang masuk");
+      }
+
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Success posted barang masuk",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // posted
+  static async cancelPosted(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseBarangMasukWithDetailType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // find barang masuk detail
+      const findBarangMasuk = await BarangMasukServices.findDetail(id);
+
+      // check
+      if (!findBarangMasuk) {
+        return ResponseResult.error(res, 400, "Barang masuk tidak ditemukan");
+      }
+
+      // check date posted
+      const isExpired =
+        Date.now() - new Date(findBarangMasuk.createdAt).getTime() >
+        24 * 60 * 60 * 1000;
+
+      if (isExpired) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Barang masuk sudah tidak dapat dibatalkan",
+        );
+      }
+
+      // check barang masuk detail
+      if (!findBarangMasuk.detailBarangMasuks.length)
+        return ResponseResult.error(
+          res,
+          400,
+          "Mohon lengkapi daftar barang masuk sebelum memposting",
+        );
+      // find barang masuk detail
+      const findBarangMasukDetails =
+        await BarangMasukDetailServices.findManyByIds(
+          findBarangMasuk.detailBarangMasuks.map((item) => item.id),
+        );
+
+      // check
+      if (!findBarangMasukDetails) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Barang masuk detail tidak ditemukan",
+        );
+      }
+
+      //  get stok
+      const getFinalStok: {
+        id: number;
+        stok: number;
+      }[] = findBarangMasukDetails.map((item) => {
+        // get kepingan
+        const getKepingan = item.produk.isiPerBox * item.jumlahBox;
+
+        // return
+        return {
+          id: item.produk.id,
+          stok: item.produk.stok - getKepingan,
+        };
+      });
+
+      if (getFinalStok.some((item) => item === null)) {
+        return ResponseResult.error(res, 400, "Produk tidak ditemukan");
+      }
+
+      // service
+      const service = await BarangMasukServices.posted({
+        barangMasukId: id,
+        produks: getFinalStok,
+        status: STATUS_INVENTORI_TYPE.DRAFT,
       });
 
       // check service

@@ -73,4 +73,5 @@ export interface PostedBarangMasukForServiceType {
     id: number;
     stok: number;
   }[];
+  status: STATUS_INVENTORI_TYPE;
 }

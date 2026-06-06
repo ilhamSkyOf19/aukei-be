@@ -57,6 +57,14 @@ barangMasukRoute.put(
   BarangMasukControllers.posted,
 );
 
+// cancel posted
+barangMasukRoute.put(
+  "/:id/cancel-posted",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  BarangMasukControllers.cancelPosted,
+);
+
 // delete
 barangMasukRoute.delete(
   "/:id",

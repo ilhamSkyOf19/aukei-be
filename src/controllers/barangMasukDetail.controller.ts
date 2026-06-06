@@ -51,7 +51,6 @@ export class BarangMasukDetailControllers {
           hargaBeli: produk.hargaBeli,
           isiPerBox: produk.isiPerBox,
           jumlahStok: jumlahBox * produk.isiPerBox,
-          totalNilai: produk.hargaBeli * (jumlahBox * produk.isiPerBox),
         })),
       });
 
@@ -59,6 +58,18 @@ export class BarangMasukDetailControllers {
       if (!service || service < 1) {
         return ResponseResult.error(res, 400, "Gagal membuat barang masuk");
       }
+
+      // get total nilai
+      const totalNilai = findProduks.reduce(
+        (sum, item) => sum + item.hargaBeli * (jumlahBox * item.isiPerBox),
+        0,
+      );
+
+      // update total nilai barang masuk
+      await BarangMasukServices.incrementTotalNilai({
+        id: barangMasukId,
+        totalNilai,
+      });
 
       return ResponseResult.success<null>(
         null,
@@ -85,6 +96,15 @@ export class BarangMasukDetailControllers {
     try {
       // get id from params
       const { id, status } = res.locals.validatedParams;
+
+      // check status
+      if (status === STATUS_INVENTORI_TYPE.POSTED) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Tidak dapat merubah produk pada barang masuk yang sudah diposting",
+        );
+      }
 
       // get body
       const { jumlahBox, produkId } = req.body;
@@ -113,48 +133,48 @@ export class BarangMasukDetailControllers {
           return ResponseResult.error(res, 400, "Produk tidak boleh sama");
         }
 
-        // check status
-        if (status === STATUS_INVENTORI_TYPE.POSTED) {
-          // get final stok old
-          const getFinalStokOld: number =
-            findBarangMasukDetail.produk.isiPerBox *
-            findBarangMasukDetail.jumlahBox;
+        // // check status
+        // if (status === STATUS_INVENTORI_TYPE.POSTED) {
+        //   // get final stok old
+        //   const getFinalStokOld: number =
+        //     findBarangMasukDetail.produk.isiPerBox *
+        //     findBarangMasukDetail.jumlahBox;
 
-          // decrement stok produk old
-          const decrementStokProdukOld = await ProdukServices.decrementStok({
-            id: findBarangMasukDetail.produk.id,
-            stok: getFinalStokOld,
-          });
+        //   // decrement stok produk old
+        //   const decrementStokProdukOld = await ProdukServices.decrementStok({
+        //     id: findBarangMasukDetail.produk.id,
+        //     stok: getFinalStokOld,
+        //   });
 
-          // check
-          if (!decrementStokProdukOld) {
-            return ResponseResult.error(
-              res,
-              400,
-              "Gagal mengupdate stok produk",
-            );
-          }
+        //   // check
+        //   if (!decrementStokProdukOld) {
+        //     return ResponseResult.error(
+        //       res,
+        //       400,
+        //       "Gagal mengupdate stok produk",
+        //     );
+        //   }
 
-          // get final stok new
-          const getFinalStokNew: number =
-            findProduks.isiPerBox *
-            (jumlahBox ? jumlahBox : findBarangMasukDetail.jumlahBox);
+        //   // get final stok new
+        //   const getFinalStokNew: number =
+        //     findProduks.isiPerBox *
+        //     (jumlahBox ? jumlahBox : findBarangMasukDetail.jumlahBox);
 
-          // increment stok produk new
-          const incrementStokProdukNew = await ProdukServices.incrementStok({
-            id: findProduks.id,
-            stok: getFinalStokNew,
-          });
+        //   // increment stok produk new
+        //   const incrementStokProdukNew = await ProdukServices.incrementStok({
+        //     id: findProduks.id,
+        //     stok: getFinalStokNew,
+        //   });
 
-          // check
-          if (!incrementStokProdukNew) {
-            return ResponseResult.error(
-              res,
-              400,
-              "Gagal mengupdate stok produk",
-            );
-          }
-        }
+        //   // check
+        //   if (!incrementStokProdukNew) {
+        //     return ResponseResult.error(
+        //       res,
+        //       400,
+        //       "Gagal mengupdate stok produk",
+        //     );
+        //   }
+        // }
       }
 
       // check jumlah box
@@ -165,46 +185,46 @@ export class BarangMasukDetailControllers {
         }
 
         // check status
-        if (status === STATUS_INVENTORI_TYPE.POSTED) {
-          // get final stok old
-          const getFinalStokOld: number =
-            findBarangMasukDetail.produk.isiPerBox *
-            findBarangMasukDetail.jumlahBox;
+        // if (status === STATUS_INVENTORI_TYPE.POSTED) {
+        //   // get final stok old
+        //   const getFinalStokOld: number =
+        //     findBarangMasukDetail.produk.isiPerBox *
+        //     findBarangMasukDetail.jumlahBox;
 
-          // decrement stok produk old
-          const decrementStokProdukOld = await ProdukServices.decrementStok({
-            id: findBarangMasukDetail.produk.id,
-            stok: getFinalStokOld,
-          });
+        //   // decrement stok produk old
+        //   const decrementStokProdukOld = await ProdukServices.decrementStok({
+        //     id: findBarangMasukDetail.produk.id,
+        //     stok: getFinalStokOld,
+        //   });
 
-          // check
-          if (!decrementStokProdukOld) {
-            return ResponseResult.error(
-              res,
-              400,
-              "Gagal mengupdate stok produk",
-            );
-          }
+        //   // check
+        //   if (!decrementStokProdukOld) {
+        //     return ResponseResult.error(
+        //       res,
+        //       400,
+        //       "Gagal mengupdate stok produk",
+        //     );
+        //   }
 
-          // get final stok new
-          const getFinalStokNew: number =
-            findBarangMasukDetail.produk.isiPerBox * jumlahBox;
+        //   // get final stok new
+        //   const getFinalStokNew: number =
+        //     findBarangMasukDetail.produk.isiPerBox * jumlahBox;
 
-          // increment stok produk new
-          const incrementStokProdukNew = await ProdukServices.incrementStok({
-            id: findBarangMasukDetail.produk.id,
-            stok: getFinalStokNew,
-          });
+        //   // increment stok produk new
+        //   const incrementStokProdukNew = await ProdukServices.incrementStok({
+        //     id: findBarangMasukDetail.produk.id,
+        //     stok: getFinalStokNew,
+        //   });
 
-          // check
-          if (!incrementStokProdukNew) {
-            return ResponseResult.error(
-              res,
-              400,
-              "Gagal mengupdate stok produk",
-            );
-          }
-        }
+        //   // check
+        //   if (!incrementStokProdukNew) {
+        //     return ResponseResult.error(
+        //       res,
+        //       400,
+        //       "Gagal mengupdate stok produk",
+        //     );
+        //   }
+        // }
       }
 
       // update barang masuk detail
@@ -281,6 +301,18 @@ export class BarangMasukDetailControllers {
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal menghapus barang masuk");
       }
+
+      // get total nilai
+      const totalNilai =
+        findBarangMasukDetail.produk.hargaBeli *
+        (findBarangMasukDetail.jumlahBox *
+          findBarangMasukDetail.produk.isiPerBox);
+
+      // decrement total nilai
+      await BarangMasukServices.decrementTotalNilai({
+        id: findBarangMasukDetail.barangMasukId,
+        totalNilai: totalNilai,
+      });
 
       return ResponseResult.success(
         null,

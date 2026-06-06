@@ -11,7 +11,6 @@ export class BarangMasukDetailServices {
   static async addBarangMasuk(params: {
     req: (Omit<CreateBarangMasukDetailType, "produkId"> & {
       produkId: number;
-      totalNilai: number;
       hargaBeli: number;
       isiPerBox: number;
       jumlahStok: number;
@@ -32,35 +31,21 @@ export class BarangMasukDetailServices {
         })),
       });
 
-      // update stok produk
-      await Promise.all(
-        req.map((item) =>
-          tx.produk.update({
-            where: {
-              id: item.produkId,
-            },
-            data: {
-              stok: {
-                increment: item.jumlahStok,
-              },
-            },
-          }),
-        ),
-      );
-
-      const totalNilai = req.reduce((sum, item) => sum + item.totalNilai, 0);
-
-      // update total nilai barang masuk
-      await tx.barangMasuk.update({
-        where: {
-          id: req[0].barangMasukId,
-        },
-        data: {
-          totalNilai: {
-            increment: totalNilai,
-          },
-        },
-      });
+      // // update stok produk
+      // await Promise.all(
+      //   req.map((item) =>
+      //     tx.produk.update({
+      //       where: {
+      //         id: item.produkId,
+      //       },
+      //       data: {
+      //         stok: {
+      //           increment: item.jumlahStok,
+      //         },
+      //       },
+      //     }),
+      //   ),
+      // );
 
       return create.count;
     });
