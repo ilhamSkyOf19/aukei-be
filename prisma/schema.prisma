@@ -95,7 +95,7 @@ model BarangMasuk {
   keterangan         String?             @db.VarChar(300)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
-  totalNilai         Int                 @default(0)
+  totalNilai         BigInt              @default(0)
   status             StatusInventori     @default(DRAFT)
   detailBarangMasuks DetailBarangMasuk[]
 

@@ -130,7 +130,9 @@ export class BarangMasukDetailControllers {
 
         // check same produk id
         if (findBarangMasukDetail.produk.id === produkId) {
-          return ResponseResult.error(res, 400, "Produk tidak boleh sama");
+          return ResponseResult.error(res, 400, "Produk tidak boleh sama", [
+            "same_produk",
+          ]);
         }
 
         // // check status
@@ -181,7 +183,9 @@ export class BarangMasukDetailControllers {
       if (jumlahBox) {
         // check same jumlah box
         if (findBarangMasukDetail.jumlahBox === jumlahBox) {
-          return ResponseResult.error(res, 400, "Jumlah box tidak boleh sama");
+          return ResponseResult.error(res, 400, "Jumlah box tidak boleh sama", [
+            "same_jumlah_box",
+          ]);
         }
 
         // check status
@@ -239,6 +243,33 @@ export class BarangMasukDetailControllers {
       // check
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal membuat barang masuk");
+      }
+
+      // total nilai old
+      const totalNilaiOld =
+        findBarangMasukDetail.produk.hargaBeli *
+        (findBarangMasukDetail.jumlahBox *
+          findBarangMasukDetail.produk.isiPerBox);
+
+      // total nilai new
+      const totalNilaiNew =
+        service.produk.hargaBeli *
+        (service.jumlahBox * service.produk.isiPerBox);
+
+      // selisih
+      const selisih = Math.abs(totalNilaiNew - totalNilaiOld);
+
+      // compare jumlah box old and new
+      if (totalNilaiNew < totalNilaiOld) {
+        await BarangMasukServices.decrementTotalNilai({
+          id: service.barangMasukId,
+          totalNilai: selisih,
+        });
+      } else if (totalNilaiNew > totalNilaiOld) {
+        await BarangMasukServices.incrementTotalNilai({
+          id: service.barangMasukId,
+          totalNilai: selisih,
+        });
       }
 
       return ResponseResult.success<ResponseBarangMasukDetailType | null>(

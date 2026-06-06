@@ -100,6 +100,7 @@ export class BarangMasukServices {
     return toResponseBarangMasuk({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
     });
   }
 
@@ -124,6 +125,7 @@ export class BarangMasukServices {
     return toResponseBarangMasuk({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
     });
   }
 
@@ -175,6 +177,7 @@ export class BarangMasukServices {
         ...item,
         countDetailBarangMasuk: item.detailBarangMasuks.length,
         status: item.status as STATUS_INVENTORI_TYPE,
+        totalNilai: item.totalNilai.toString(),
       })),
       meta: {
         totalData,
@@ -242,6 +245,7 @@ export class BarangMasukServices {
     return toResponseBarangMasukWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
         produk: {
@@ -349,6 +353,7 @@ export class BarangMasukServices {
     return toResponseBarangMasukWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
         produk: {
@@ -384,6 +389,7 @@ export class BarangMasukServices {
     return toResponseBarangMasuk({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
     });
   }
 
@@ -393,16 +399,38 @@ export class BarangMasukServices {
     totalNilai: number;
   }): Promise<ResponseBarangMasukType | null> {
     const { id, totalNilai } = params;
-    const result = await prisma.barangMasuk.update({
-      where: {
-        id,
-      },
-      data: {
-        totalNilai: {
-          decrement: totalNilai,
+    const result = await prisma.$transaction(async (tx) => {
+      // find
+      const findBarangMasuk = await tx.barangMasuk.findUnique({
+        where: {
+          id,
         },
-      },
-      select: this.select,
+        select: {
+          totalNilai: true,
+        },
+      });
+
+      if (!findBarangMasuk) throw new Error("Barang masuk tidak ditemukan");
+
+      // decrement if total nilai === 0
+      const result = await tx.barangMasuk.update({
+        where: {
+          id,
+        },
+        data: {
+          totalNilai: {
+            decrement: totalNilai,
+          },
+        },
+        select: this.select,
+      });
+
+      console.log({
+        totalNilaiDatabase: findBarangMasuk.totalNilai,
+        totalNilaiYangDikurangi: totalNilai,
+      });
+
+      return result;
     });
 
     if (!result) return null;
@@ -410,6 +438,7 @@ export class BarangMasukServices {
     return toResponseBarangMasuk({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
     });
   }
 

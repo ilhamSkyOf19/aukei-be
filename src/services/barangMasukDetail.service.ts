@@ -77,6 +77,8 @@ export class BarangMasukDetailServices {
         barangMasukId: true,
         createdAt: true,
         updatedAt: true,
+        hargaBeli: true,
+        isiPerBox: true,
         produk: {
           select: {
             id: true,
@@ -90,9 +92,7 @@ export class BarangMasukDetailServices {
             },
             img: true,
             kode: true,
-            hargaBeli: true,
             stok: true,
-            isiPerBox: true,
             isActive: true,
           },
         },
@@ -102,7 +102,14 @@ export class BarangMasukDetailServices {
     // check result
     if (!result) return null;
 
-    return toResponseBarangMasukDetail(result);
+    return toResponseBarangMasukDetail({
+      ...result,
+      produk: {
+        ...result.produk,
+        hargaBeli: result.hargaBeli,
+        isiPerBox: result.isiPerBox,
+      },
+    });
   }
 
   // find by id
@@ -122,6 +129,8 @@ export class BarangMasukDetailServices {
         barangMasukId: true,
         createdAt: true,
         updatedAt: true,
+        hargaBeli: true,
+        isiPerBox: true,
         produk: {
           select: {
             id: true,
@@ -135,10 +144,8 @@ export class BarangMasukDetailServices {
             },
             img: true,
             kode: true,
-            hargaBeli: true,
-            stok: true,
-            isiPerBox: true,
             isActive: true,
+            stok: true,
           },
         },
       },
@@ -147,7 +154,16 @@ export class BarangMasukDetailServices {
     // check result
     if (!result) return null;
 
-    return result.map((item) => toResponseBarangMasukDetail(item));
+    return result.map((item) =>
+      toResponseBarangMasukDetail({
+        ...item,
+        produk: {
+          ...item.produk,
+          hargaBeli: item.hargaBeli,
+          isiPerBox: item.isiPerBox,
+        },
+      }),
+    );
   }
 
   // find by id
@@ -165,6 +181,9 @@ export class BarangMasukDetailServices {
         barangMasukId: true,
         createdAt: true,
         updatedAt: true,
+        hargaBeli: true,
+
+        isiPerBox: true,
         produk: {
           select: {
             id: true,
@@ -178,9 +197,7 @@ export class BarangMasukDetailServices {
             },
             img: true,
             kode: true,
-            hargaBeli: true,
             stok: true,
-            isiPerBox: true,
             isActive: true,
           },
         },
@@ -190,7 +207,14 @@ export class BarangMasukDetailServices {
     // check result
     if (!result) return null;
 
-    return toResponseBarangMasukDetail(result);
+    return toResponseBarangMasukDetail({
+      ...result,
+      produk: {
+        ...result.produk,
+        hargaBeli: result.hargaBeli,
+        isiPerBox: result.isiPerBox,
+      },
+    });
   }
 
   // delete by id

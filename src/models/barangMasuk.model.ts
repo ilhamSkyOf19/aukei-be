@@ -40,8 +40,10 @@ export interface UpdateBarangMasukType extends Partial<
 // response
 export interface ResponseBarangMasukType extends Omit<
   IBarangMasukType,
-  "detailBarangMasuks"
-> {}
+  "detailBarangMasuks" | "totalNilai"
+> {
+  totalNilai: string;
+}
 
 // to response
 export const toResponseBarangMasuk = (

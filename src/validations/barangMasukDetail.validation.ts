@@ -26,7 +26,7 @@ export class BarangMasukDetailValidation {
   static readonly UPDATE = z
     .object({
       produkId: z.number().int().positive().max(2147483647).optional(),
-      jumlahBox: z.number().int().positive().max(2147483647).optional(),
+      jumlahBox: z.number().int().max(2147483647).optional(),
     })
     .strict() satisfies z.ZodType<UpdateBarangMasukDetailType>;
 }
