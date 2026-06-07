@@ -206,7 +206,6 @@ export class BarangMasukServices {
             createdAt: true,
             updatedAt: true,
             hargaBeli: true,
-            jumlahStok: true,
             isiPerBox: true,
             produk: {
               select: {
@@ -222,6 +221,7 @@ export class BarangMasukServices {
                 img: true,
                 kode: true,
                 isActive: true,
+                stok: true,
               },
             },
           },
@@ -250,7 +250,6 @@ export class BarangMasukServices {
         ...item,
         produk: {
           ...item.produk,
-          stok: item.jumlahStok,
           hargaBeli: item.hargaBeli,
           isiPerBox: item.isiPerBox,
           kategori: {

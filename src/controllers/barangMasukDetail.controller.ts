@@ -50,7 +50,6 @@ export class BarangMasukDetailControllers {
           barangMasukId,
           hargaBeli: produk.hargaBeli,
           isiPerBox: produk.isiPerBox,
-          jumlahStok: jumlahBox * produk.isiPerBox,
         })),
       });
 
@@ -85,6 +84,7 @@ export class BarangMasukDetailControllers {
   }
 
   // update produk masuk
+
   static async updateBarangMasuk(
     req: Request<{}, {}, UpdateBarangMasukDetailType>,
     res: Response<
@@ -118,6 +118,8 @@ export class BarangMasukDetailControllers {
         return ResponseResult.error(res, 400, "Barang Masuk tidak ditemukan");
       }
 
+      let dataProdukNew: { hargaBeli: number; isiPerBox: number } | null = null;
+
       // check produk id
       if (produkId) {
         // find produk id rquest
@@ -134,6 +136,12 @@ export class BarangMasukDetailControllers {
             "same_produk",
           ]);
         }
+
+        // set data produk new
+        dataProdukNew = {
+          hargaBeli: findProduks.hargaBeli,
+          isiPerBox: findProduks.isiPerBox,
+        };
 
         // // check status
         // if (status === STATUS_INVENTORI_TYPE.POSTED) {
@@ -237,6 +245,7 @@ export class BarangMasukDetailControllers {
         req: {
           jumlahBox,
           produkId,
+          ...(dataProdukNew && dataProdukNew),
         },
       });
 

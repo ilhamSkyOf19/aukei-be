@@ -13,7 +13,6 @@ export class BarangMasukDetailServices {
       produkId: number;
       hargaBeli: number;
       isiPerBox: number;
-      jumlahStok: number;
     })[];
   }): Promise<number> {
     const { req } = params;
@@ -27,7 +26,6 @@ export class BarangMasukDetailServices {
           jumlahBox: item.jumlahBox,
           hargaBeli: item.hargaBeli,
           isiPerBox: item.isiPerBox,
-          jumlahStok: item.jumlahStok,
         })),
       });
 
@@ -56,10 +54,13 @@ export class BarangMasukDetailServices {
   // update barang masuk
   static async updateBarangMasuk(params: {
     id: number;
-    req: UpdateBarangMasukDetailType;
+    req: UpdateBarangMasukDetailType & {
+      hargaBeli?: number;
+      isiPerBox?: number;
+    };
   }): Promise<ResponseBarangMasukDetailType | null> {
     const {
-      req: { jumlahBox, produkId },
+      req: { jumlahBox, produkId, hargaBeli, isiPerBox },
       id,
     } = params;
 
@@ -70,6 +71,8 @@ export class BarangMasukDetailServices {
       data: {
         jumlahBox: jumlahBox,
         produkId: produkId,
+        hargaBeli,
+        isiPerBox,
       },
       select: {
         id: true,

@@ -182,6 +182,7 @@ export class BarangMasukControllers {
           res,
           400,
           "Mohon lengkapi daftar barang masuk sebelum memposting",
+          ["empty_barang_masuk"],
         );
       // find barang masuk detail
       const findBarangMasukDetails =
@@ -358,31 +359,10 @@ export class BarangMasukControllers {
 
       // check status
       if (findBarangMasuk.status === STATUS_INVENTORI_TYPE.POSTED) {
-        // get stok
-        const getFinalStok: {
-          id: number;
-          stok: number;
-        }[] = findBarangMasuk.detailBarangMasuks.map((item) => {
-          // get kepingan
-          const getKepingan = item.produk.isiPerBox * item.jumlahBox;
-
-          // return
-          return {
-            id: item.produk.id,
-            stok: getKepingan,
-          };
-        });
-
-        // update stock
-        await Promise.all(
-          getFinalStok.map(async (item) => {
-            const result = await ProdukServices.decrementStok({
-              id: item.id,
-              stok: item.stok,
-            });
-
-            if (!result) return;
-          }),
+        return ResponseResult.error(
+          res,
+          400,
+          "Tidak dapat menghapus barang masuk yang sudah diposting",
         );
       }
 
