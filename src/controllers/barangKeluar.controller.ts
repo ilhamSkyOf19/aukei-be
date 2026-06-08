@@ -10,8 +10,14 @@ import {
 } from "../models/barangKeluar.model";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
 import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
-import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import {
+  JENIS_NOTIFIKASI_PRODUK_TYPE,
+  STATUS_INVENTORI_TYPE,
+} from "../types/constant.types";
 import { ProdukServices } from "../services/produk.service";
+import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
+import { generateJenisNotifikasiProduk } from "../helpers/helpers";
+import { CreateNotifikasiProdukType } from "../models/notifikasiProduk.model";
 
 export class BarangKeluarControllers {
   // create
@@ -213,6 +219,30 @@ export class BarangKeluarControllers {
       // check service
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal posted barang Keluar");
+      }
+
+      // push notifikasi
+      const dataNotifikasi: CreateNotifikasiProdukType[] =
+        service.detailBarangKeluars
+          .filter(
+            (item) =>
+              generateJenisNotifikasiProduk({
+                stokCurrent: item.produk.stok,
+                stokMinimum: item.stokMinimum!,
+              }) !== null,
+          )
+          .map((item) => ({
+            produkId: item.produk.id,
+            jenisNotifikasiProduk: generateJenisNotifikasiProduk({
+              stokCurrent: item.produk.stok,
+              stokMinimum: item.stokMinimum!,
+            })!,
+            stok: item.produk.stok,
+          }));
+
+      // push notifikasi
+      if (dataNotifikasi.length > 0) {
+        await NotifikasiProdukServices.createMany(dataNotifikasi);
       }
 
       return ResponseResult.success(

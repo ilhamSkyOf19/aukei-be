@@ -9,6 +9,13 @@ export enum ROLE_EKSTERNAL_TYPE {
   PELANGGAN = "pelanggan",
 }
 
+// jenis notifikasi produk
+export enum JENIS_NOTIFIKASI_PRODUK_TYPE {
+  STOK_MINIMUM = "STOK_MINIMUM",
+  STOK_EMPTY = "STOK_EMPTY",
+  STOK_MINUS = "STOK_MINUS",
+}
+
 // cookie max age
 export const COOKIE_MAX_AGE = 24 * 60 * 60 * 1000;
 

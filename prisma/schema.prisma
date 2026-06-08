@@ -21,6 +21,13 @@ enum StatusInventori {
   POSTED
 }
 
+// jenis notifikasi 
+enum JenisNotifikasiProduk {
+  STOK_MINIMUM
+  STOK_EMPTY
+  STOK_MINUS
+}
+
 // model user internal 
 model PenggunaInternal {
   id        Int          @id @default(autoincrement())
@@ -82,6 +89,7 @@ model Produk {
 
   detailBarangMasuks  DetailBarangMasuk[]
   detailBarangKeluars DetailBarangKeluar[]
+  notifikasiProduks   NotifikasiProduk[]
 
   @@index([kategoriId])
   @@map("produk")
@@ -173,4 +181,22 @@ model DetailBarangKeluar {
   @@index([barangKeluarId])
   @@index([produkId])
   @@map("detail_barang_keluar")
+}
+
+// notifikasi 
+model NotifikasiProduk {
+  id Int @id @default(autoincrement())
+
+  produkId Int
+  produk   Produk @relation(fields: [produkId], references: [id], onDelete: Cascade)
+
+  stok Int
+
+  jenisNotifikasiProduk JenisNotifikasiProduk
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([produkId])
+  @@map("notifikasi_produk")
 }

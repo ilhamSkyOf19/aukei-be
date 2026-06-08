@@ -300,7 +300,9 @@ export class BarangKeluarServices {
             },
             data: {
               stok: {
-                increment: item.stok,
+                ...(status === STATUS_INVENTORI_TYPE.DRAFT
+                  ? { increment: item.stok }
+                  : { decrement: item.stok }),
               },
             },
           }),
@@ -335,6 +337,7 @@ export class BarangKeluarServices {
                   img: true,
                   kode: true,
                   stok: true,
+                  stokMinimum: true,
                   isiPerBox: true,
                   isActive: true,
                 },
