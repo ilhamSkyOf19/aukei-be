@@ -8,6 +8,7 @@ import {
 } from "../models/barangKeluarDetail.model";
 import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import { BarangKeluarServices } from "../services/barangKeluar.service";
 
 export class BarangKeluarDetailControllers {
   // add produk Keluar
@@ -18,7 +19,8 @@ export class BarangKeluarDetailControllers {
   ) {
     try {
       // get body
-      const { barangKeluarId, jumlahStok, produkId } = req.body;
+      const { barangKeluarId, jumlahStok, produkId, hargaModalSatuan } =
+        req.body;
 
       // find produks
       const getStatusBarangKeluar =
@@ -47,6 +49,7 @@ export class BarangKeluarDetailControllers {
           barangKeluarId,
           jumlahStok,
           produkId,
+          hargaModalSatuan,
         },
       });
 
@@ -54,6 +57,15 @@ export class BarangKeluarDetailControllers {
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal membuat barang keluar");
       }
+
+      // total nilai
+      const totalNilai = service.hargaModalSatuan * service.jumlahStok;
+
+      // increment total nilai barang keluar
+      await BarangKeluarServices.incrementTotalNilai({
+        id: service.barangKeluarId,
+        totalNilai,
+      });
 
       return ResponseResult.success<ResponseBarangKeluarDetailType | null>(
         service,
@@ -82,7 +94,7 @@ export class BarangKeluarDetailControllers {
       const { id, status } = res.locals.validatedParams;
 
       // get body
-      const { jumlahStok, produkId } = req.body;
+      const { jumlahStok, produkId, hargaModalSatuan } = req.body;
 
       // find barang keluar detail
       const findBarangKeluarDetail =
@@ -106,35 +118,35 @@ export class BarangKeluarDetailControllers {
           return ResponseResult.error(res, 400, "Produk tidak boleh sama");
 
         // check status
-        if (status === STATUS_INVENTORI_TYPE.POSTED) {
-          // update stock
-          const updateStokProdukOld = await ProdukServices.incrementStok({
-            id: findBarangKeluarDetail.produk.id,
-            stok: findBarangKeluarDetail.jumlahStok,
-          });
+        // if (status === STATUS_INVENTORI_TYPE.POSTED) {
+        //   // update stock
+        //   const updateStokProdukOld = await ProdukServices.incrementStok({
+        //     id: findBarangKeluarDetail.produk.id,
+        //     stok: findBarangKeluarDetail.jumlahStok,
+        //   });
 
-          if (!updateStokProdukOld) {
-            return ResponseResult.error(
-              res,
-              400,
-              "Gagal mengupdate stok produk",
-            );
-          }
+        //   if (!updateStokProdukOld) {
+        //     return ResponseResult.error(
+        //       res,
+        //       400,
+        //       "Gagal mengupdate stok produk",
+        //     );
+        //   }
 
-          // decrement stok produk new
-          const decrementStokProdukNew = await ProdukServices.decrementStok({
-            id: findProduk.id,
-            stok: jumlahStok ? jumlahStok : findBarangKeluarDetail.jumlahStok,
-          });
+        //   // decrement stok produk new
+        //   const decrementStokProdukNew = await ProdukServices.decrementStok({
+        //     id: findProduk.id,
+        //     stok: jumlahStok ? jumlahStok : findBarangKeluarDetail.jumlahStok,
+        //   });
 
-          if (!decrementStokProdukNew) {
-            return ResponseResult.error(
-              res,
-              400,
-              "Gagal mengupdate stok produk",
-            );
-          }
-        }
+        //   if (!decrementStokProdukNew) {
+        //     return ResponseResult.error(
+        //       res,
+        //       400,
+        //       "Gagal mengupdate stok produk",
+        //     );
+        //   }
+        // }
       }
 
       // check jumlah stok
@@ -144,31 +156,31 @@ export class BarangKeluarDetailControllers {
           return ResponseResult.error(res, 400, "Jumlah stok tidak boleh sama");
         }
         // check status
-        if (status === STATUS_INVENTORI_TYPE.POSTED) {
-          // update stock old
-          const updateStok = await ProdukServices.incrementStok({
-            id: findBarangKeluarDetail.produk.id,
-            stok: findBarangKeluarDetail.jumlahStok,
-          });
+        // if (status === STATUS_INVENTORI_TYPE.POSTED) {
+        //   // update stock old
+        //   const updateStok = await ProdukServices.incrementStok({
+        //     id: findBarangKeluarDetail.produk.id,
+        //     stok: findBarangKeluarDetail.jumlahStok,
+        //   });
 
-          if (!updateStok) {
-            return ResponseResult.error(res, 400, "Gagal mengupdate stok");
-          }
+        //   if (!updateStok) {
+        //     return ResponseResult.error(res, 400, "Gagal mengupdate stok");
+        //   }
 
-          // decrement stok produk new
-          const decrementStokProdukNew = await ProdukServices.decrementStok({
-            id: findBarangKeluarDetail.produk.id,
-            stok: jumlahStok,
-          });
+        //   // decrement stok produk new
+        //   const decrementStokProdukNew = await ProdukServices.decrementStok({
+        //     id: findBarangKeluarDetail.produk.id,
+        //     stok: jumlahStok,
+        //   });
 
-          if (!decrementStokProdukNew) {
-            return ResponseResult.error(
-              res,
-              400,
-              "Gagal mengupdate stok produk",
-            );
-          }
-        }
+        //   if (!decrementStokProdukNew) {
+        //     return ResponseResult.error(
+        //       res,
+        //       400,
+        //       "Gagal mengupdate stok produk",
+        //     );
+        //   }
+        // }
       }
 
       // create barang Keluar detail
@@ -177,12 +189,39 @@ export class BarangKeluarDetailControllers {
         req: {
           jumlahStok,
           produkId,
+          hargaModalSatuan,
         },
       });
 
       // check
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal membuat barang Keluar");
+      }
+
+      // total nilai old
+      const totalNilaiOld =
+        findBarangKeluarDetail.hargaModalSatuan *
+        findBarangKeluarDetail.jumlahStok;
+
+      // total nilai new
+      const totalNilaiNew = service.hargaModalSatuan * service.jumlahStok;
+
+      // seilish
+      const selisih = Math.abs(totalNilaiOld - totalNilaiNew);
+
+      // compare
+      if (totalNilaiNew < totalNilaiOld) {
+        // decrement total nilai barang keluar
+        await BarangKeluarServices.decrementTotalNilai({
+          id: service.barangKeluarId,
+          totalNilai: totalNilaiNew === 0 ? totalNilaiOld : selisih,
+        });
+      } else if (totalNilaiNew > totalNilaiOld) {
+        // increment stok
+        await BarangKeluarServices.incrementTotalNilai({
+          id: service.barangKeluarId,
+          totalNilai: selisih,
+        });
       }
 
       return ResponseResult.success<ResponseBarangKeluarDetailType | null>(

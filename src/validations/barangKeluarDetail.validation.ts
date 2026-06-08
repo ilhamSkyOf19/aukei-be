@@ -16,17 +16,19 @@ export class BarangKeluarDetailValidation {
   // create barang Keluar detail
   static readonly CREATE = z
     .object({
-      barangKeluarId: z.coerce.number().int().positive().max(2147483647),
-      produkId: z.coerce.number().int().positive().max(2147483647),
-      jumlahStok: z.coerce.number().int().positive().max(2147483647),
+      barangKeluarId: z.number().int().positive().max(2147483647),
+      produkId: z.number().int().positive().max(2147483647),
+      jumlahStok: z.number().int().positive().max(2147483647),
+      hargaModalSatuan: z.number().int().max(2147483647),
     })
     .strict() satisfies z.ZodType<CreateBarangKeluarDetailType>;
 
   // update barang Keluar detail
   static readonly UPDATE = z
     .object({
-      produkId: z.coerce.number().int().positive().max(2147483647).optional(),
-      jumlahStok: z.coerce.number().int().positive().max(2147483647).optional(),
+      produkId: z.number().int().positive().max(2147483647).optional(),
+      jumlahStok: z.number().int().positive().max(2147483647).optional(),
+      hargaModalSatuan: z.number().int().max(2147483647).optional(),
     })
     .strict() satisfies z.ZodType<UpdateBarangKeluarDetailType>;
 }

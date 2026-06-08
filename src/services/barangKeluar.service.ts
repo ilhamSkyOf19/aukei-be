@@ -8,14 +8,14 @@ import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
 import {
-  CreateBarangKeluarType,
+  CreateBarangKeluarForServiceType,
   PostedBarangKeluarForServiceType,
   ResponseBarangKeluarType,
   ResponseBarangKeluarWithDetailType,
   ResponseBarangKeluarWithMetaType,
   toResponseBarangKeluar,
   toResponseBarangKeluarWithDetail,
-  UpdateBarangKeluarType,
+  UpdateBarangKeluarForServiceType,
 } from "../models/barangKeluar.model";
 
 export class BarangKeluarServices {
@@ -27,6 +27,7 @@ export class BarangKeluarServices {
     createdAt: true,
     updatedAt: true,
     status: true,
+    totalNilai: true,
     jenisKeluar: {
       select: {
         id: true,
@@ -71,7 +72,7 @@ export class BarangKeluarServices {
 
   //   create barang keluar
   static async create(
-    req: CreateBarangKeluarType,
+    req: CreateBarangKeluarForServiceType,
   ): Promise<ResponseBarangKeluarType | null> {
     // call db
 
@@ -81,7 +82,6 @@ export class BarangKeluarServices {
     const result = await prisma.barangKeluar.create({
       data: {
         ...req,
-
         kodeReferensi: `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.BARANG_KELUAR}-${today}-${req.kodeReferensi}`,
       },
       select: this.select,
@@ -90,13 +90,14 @@ export class BarangKeluarServices {
     return toResponseBarangKeluar({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
     });
   }
 
-  //   update data barang masuk
+  //   update data barang keluar
   static async update(params: {
     id: number;
-    req: UpdateBarangKeluarType;
+    req: UpdateBarangKeluarForServiceType;
   }): Promise<ResponseBarangKeluarType | null> {
     const { id, req } = params;
 
@@ -114,6 +115,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluar({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
     });
   }
 
@@ -146,19 +148,17 @@ export class BarangKeluarServices {
 
       take: limit,
 
-      select: this.select,
+      select: {
+        ...this.select,
+        detailBarangKeluars: {
+          select: {
+            id: true,
+          },
+        },
+      },
 
       orderBy: {
         createdAt: (sort ?? "desc") as SORT_ORDER,
-      },
-    });
-
-    // get count detailBarangMasuk by barangMasukId
-    const getCountDetailBarangKeluar = await prisma.detailBarangKeluar.count({
-      where: {
-        barangKeluarId: {
-          in: result.map((item) => item.id),
-        },
       },
     });
 
@@ -166,7 +166,8 @@ export class BarangKeluarServices {
       data: result.map((item) => ({
         ...item,
         status: item.status as STATUS_INVENTORI_TYPE,
-        countDetailBarangKeluar: getCountDetailBarangKeluar,
+        countDetailBarangKeluar: item.detailBarangKeluars.length,
+        totalNilai: item.totalNilai.toString(),
       })),
       meta: {
         totalData,
@@ -194,6 +195,7 @@ export class BarangKeluarServices {
             jumlahStok: true,
             createdAt: true,
             updatedAt: true,
+            hargaModalSatuan: true,
             produk: {
               select: {
                 id: true,
@@ -207,7 +209,6 @@ export class BarangKeluarServices {
                 },
                 img: true,
                 kode: true,
-                hargaBeli: true,
                 stok: true,
                 isiPerBox: true,
                 isActive: true,
@@ -234,6 +235,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluarWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
       detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
         ...item,
         produk: {
@@ -251,17 +253,17 @@ export class BarangKeluarServices {
     req: PostedBarangKeluarForServiceType,
   ): Promise<ResponseBarangKeluarWithDetailType | null> {
     // get request
-    const { barangKeluarId, produks } = req;
+    const { barangKeluarId, produks, status } = req;
 
     // call transaction
     const result = await prisma.$transaction(async (tx) => {
-      // update status barang masuk
+      // update status barang keluar
       await tx.barangKeluar.update({
         where: {
           id: barangKeluarId,
         },
         data: {
-          status: STATUS_INVENTORI_TYPE.POSTED,
+          status,
         },
       });
 
@@ -274,7 +276,7 @@ export class BarangKeluarServices {
             },
             data: {
               stok: {
-                decrement: item.stok,
+                increment: item.stok,
               },
             },
           }),
@@ -294,6 +296,7 @@ export class BarangKeluarServices {
               jumlahStok: true,
               createdAt: true,
               updatedAt: true,
+              hargaModalSatuan: true,
               produk: {
                 select: {
                   id: true,
@@ -307,7 +310,6 @@ export class BarangKeluarServices {
                   },
                   img: true,
                   kode: true,
-                  hargaBeli: true,
                   stok: true,
                   isiPerBox: true,
                   isActive: true,
@@ -340,6 +342,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluarWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
       detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
         ...item,
         produk: {
@@ -349,6 +352,76 @@ export class BarangKeluarServices {
           },
         },
       })),
+    });
+  }
+
+  // increment total nilai
+  static async incrementTotalNilai(params: {
+    id: number;
+    totalNilai: number;
+  }): Promise<ResponseBarangKeluarType | null> {
+    const { id, totalNilai } = params;
+    const result = await prisma.barangKeluar.update({
+      where: {
+        id,
+      },
+      data: {
+        totalNilai: {
+          increment: totalNilai,
+        },
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    return toResponseBarangKeluar({
+      ...result,
+      status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
+    });
+  }
+
+  // decrement total nilai
+  static async decrementTotalNilai(params: {
+    id: number;
+    totalNilai: number;
+  }): Promise<ResponseBarangKeluarType | null> {
+    const { id, totalNilai } = params;
+    const result = await prisma.$transaction(async (tx) => {
+      // find
+      const findBarangKeluar = await tx.barangKeluar.findUnique({
+        where: {
+          id,
+        },
+        select: {
+          totalNilai: true,
+        },
+      });
+
+      if (!findBarangKeluar) throw new Error("Barang keluar tidak ditemukan");
+
+      // decrement if total nilai === 0
+      const result = await tx.barangKeluar.update({
+        where: {
+          id,
+        },
+        data: {
+          totalNilai: {
+            decrement: totalNilai,
+          },
+        },
+        select: this.select,
+      });
+      return result;
+    });
+
+    if (!result) return null;
+
+    return toResponseBarangKeluar({
+      ...result,
+      status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
     });
   }
 

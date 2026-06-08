@@ -10,6 +10,7 @@ export interface IBarangKeluarType {
   detailBarangKeluars: Omit<IBarangKeluarDetailType, "barangKeluarId">[];
   jenisKeluar: Pick<IJenisKeluarType, "id" | "nama">;
   status: STATUS_INVENTORI_TYPE;
+  totalNilai: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,7 +28,7 @@ export interface CreateBarangKeluarForRequestType extends Pick<
 export interface UpdateBarangKeluarForRequestType extends Partial<CreateBarangKeluarForRequestType> {}
 
 // create
-export interface CreateBarangKeluarType extends Pick<
+export interface CreateBarangKeluarForServiceType extends Pick<
   IBarangKeluarType,
   "kodeReferensi" | "tanggalKeluar"
 > {
@@ -36,15 +37,17 @@ export interface CreateBarangKeluarType extends Pick<
 }
 
 // update
-export interface UpdateBarangKeluarType extends Partial<
-  Omit<CreateBarangKeluarType, "kodeReferensi">
+export interface UpdateBarangKeluarForServiceType extends Partial<
+  Omit<CreateBarangKeluarForServiceType, "kodeReferensi">
 > {}
 
 // response
 export interface ResponseBarangKeluarType extends Omit<
   IBarangKeluarType,
-  "detailBarangKeluars"
-> {}
+  "detailBarangKeluars" | "totalNilai"
+> {
+  totalNilai: string;
+}
 
 // to response
 export const toResponseBarangKeluar = (
@@ -76,4 +79,5 @@ export interface PostedBarangKeluarForServiceType {
     id: number;
     stok: number;
   }[];
+  status: STATUS_INVENTORI_TYPE;
 }

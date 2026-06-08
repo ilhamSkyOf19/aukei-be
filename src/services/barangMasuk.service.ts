@@ -424,11 +424,6 @@ export class BarangMasukServices {
         select: this.select,
       });
 
-      console.log({
-        totalNilaiDatabase: findBarangMasuk.totalNilai,
-        totalNilaiYangDikurangi: totalNilai,
-      });
-
       return result;
     });
 

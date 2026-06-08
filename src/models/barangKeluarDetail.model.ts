@@ -5,9 +5,15 @@ export interface IBarangKeluarDetailType {
   barangKeluarId: number;
   produk: Omit<
     IProduk,
-    "createdAt" | "updatedAt" | "stokMinimum" | "hargaJual"
+    | "createdAt"
+    | "updatedAt"
+    | "stokMinimum"
+    | "hargaJual"
+    | "hargaBeli"
+    | "isiPerBox"
   >;
   jumlahStok: number;
+  hargaModalSatuan: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -15,7 +21,7 @@ export interface IBarangKeluarDetailType {
 // create
 export interface CreateBarangKeluarDetailType extends Pick<
   IBarangKeluarDetailType,
-  "barangKeluarId" | "jumlahStok"
+  "barangKeluarId" | "jumlahStok" | "hargaModalSatuan"
 > {
   produkId: number;
 }

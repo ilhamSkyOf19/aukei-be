@@ -183,6 +183,7 @@ export class BarangKeluarControllers {
           res,
           400,
           "Mohon lengkapi daftar barang Keluar sebelum memposting",
+          ["empty_barang_keluar"],
         );
       // find barang Keluar detail
       const findBarangKeluarDetails =
@@ -206,6 +207,7 @@ export class BarangKeluarControllers {
           id: item.produk.id,
           stok: item.jumlahStok,
         })),
+        status: STATUS_INVENTORI_TYPE.POSTED,
       });
 
       // check service
@@ -218,6 +220,87 @@ export class BarangKeluarControllers {
         res,
         200,
         "Success posted barang Keluar",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async cancelPosted(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseBarangKeluarWithDetailType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // find barang keluar detail
+      const findBarangKeluar = await BarangKeluarServices.findDetail(id);
+
+      // check
+      if (!findBarangKeluar) {
+        return ResponseResult.error(res, 400, "Barang keluar tidak ditemukan");
+      }
+
+      // check date posted
+      const isExpired =
+        Date.now() - new Date(findBarangKeluar.createdAt).getTime() >
+        24 * 60 * 60 * 1000;
+
+      if (isExpired) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Barang keluar sudah tidak dapat dibatalkan",
+        );
+      }
+
+      // check barang keluar detail
+      if (!findBarangKeluar.detailBarangKeluars.length)
+        return ResponseResult.error(
+          res,
+          400,
+          "Mohon lengkapi daftar barang keluar sebelum memposting",
+        );
+      // find barang keluar detail
+      const findBarangKeluarDetails =
+        await BarangKeluarDetailServices.findManyByIds(
+          findBarangKeluar.detailBarangKeluars.map((item) => item.id),
+        );
+
+      // check
+      if (!findBarangKeluarDetails) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Barang keluar detail tidak ditemukan",
+        );
+      }
+
+      // service
+      const service = await BarangKeluarServices.posted({
+        barangKeluarId: id,
+        produks: findBarangKeluarDetails.map((item) => ({
+          id: item.produk.id,
+          stok: item.jumlahStok,
+        })),
+        status: STATUS_INVENTORI_TYPE.DRAFT,
+      });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal posted barang keluar");
+      }
+
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Success posted barang keluar",
       );
     } catch (error) {
       next(error);

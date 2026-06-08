@@ -29,7 +29,7 @@ barangKeluarRoute.patch(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validation<UpdateBarangKeluarForRequestType>(BarangKeluarValidation.UPDATE),
-  validationParams<{ id: number }>(BarangKeluarValidation.PARAMS_ID),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangKeluarControllers.update,
 );
 
@@ -55,6 +55,14 @@ barangKeluarRoute.put(
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangKeluarControllers.posted,
+);
+
+// cancel posted
+barangKeluarRoute.put(
+  "/:id/cancel-posted",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  BarangKeluarControllers.cancelPosted,
 );
 
 // delete

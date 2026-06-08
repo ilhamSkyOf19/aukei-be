@@ -10,7 +10,6 @@ import {
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { PaginationType } from "../models/pagination.model";
-import { ProdukServices } from "../services/produk.service";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 

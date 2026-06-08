@@ -13,7 +13,6 @@ import {
 import { BarangKeluarDetailValidation } from "../validations/barangKeluarDetail.validation";
 import { BarangKeluarDetailControllers } from "../controllers/barangKeluarDetail.controller";
 import { validationParams } from "../middlewares/validationParams.middleware";
-import { GlobalValidation } from "../validations/global.validation";
 
 const barangKeluarDetailRoute: Router = Router();
 

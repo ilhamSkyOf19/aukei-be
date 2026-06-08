@@ -146,6 +146,7 @@ model BarangKeluar {
   keterangan String?         @db.VarChar(300)
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
+  totalNilai BigInt          @default(0)
   status     StatusInventori @default(DRAFT)
 
   detailBarangKeluars DetailBarangKeluar[]
@@ -163,9 +164,10 @@ model DetailBarangKeluar {
   produkId Int
   produk   Produk @relation(fields: [produkId], references: [id])
 
-  jumlahStok Int
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  jumlahStok       Int
+  hargaModalSatuan Int
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@unique([barangKeluarId, produkId])
   @@index([barangKeluarId])

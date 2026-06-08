@@ -6,14 +6,6 @@ import {
 import { CreateBarangKeluarDetailType } from "../models/barangKeluarDetail.model";
 
 export class BarangKeluarValidation {
-  // schema produk
-  private static readonly produkSchema = z
-    .object({
-      id: z.coerce.number().int().positive().max(2147483647),
-      jumlahStok: z.coerce.number().int().positive().max(2147483647),
-    })
-    .strict() satisfies z.ZodType<{ id: number; jumlahStok: number }>;
-
   static readonly CREATE = z
     .object({
       tanggalKeluar: z
@@ -24,7 +16,7 @@ export class BarangKeluarValidation {
         }),
 
       keterangan: z.string().trim().max(300).optional(),
-      jenisKeluarId: z.coerce.number().int().positive().max(2147483647),
+      jenisKeluarId: z.number().int().positive().max(2147483647),
     })
     .strict() satisfies z.ZodType<CreateBarangKeluarForRequestType>;
 
@@ -40,18 +32,7 @@ export class BarangKeluarValidation {
         .optional(),
 
       keterangan: z.string().trim().max(300).optional(),
-      jenisKeluarId: z.coerce
-        .number()
-        .int()
-        .positive()
-        .max(2147483647)
-        .optional(),
+      jenisKeluarId: z.number().int().positive().max(2147483647).optional(),
     })
     .strict() satisfies z.ZodType<UpdateBarangKeluarForRequestType>;
-
-  static readonly PARAMS_ID = z
-    .object({
-      id: z.coerce.number().int().positive(),
-    })
-    .strict() as z.ZodType<{ id: number }>;
 }

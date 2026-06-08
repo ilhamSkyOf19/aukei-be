@@ -14,7 +14,7 @@ export class BarangKeluarDetailServices {
     req: CreateBarangKeluarDetailType;
   }): Promise<ResponseBarangKeluarDetailType | null> {
     const {
-      req: { barangKeluarId, jumlahStok, produkId },
+      req: { barangKeluarId, jumlahStok, produkId, hargaModalSatuan },
     } = params;
 
     const result = await prisma.detailBarangKeluar.create({
@@ -22,6 +22,7 @@ export class BarangKeluarDetailServices {
         barangKeluarId,
         jumlahStok,
         produkId,
+        hargaModalSatuan,
       },
       select: {
         id: true,
@@ -29,6 +30,7 @@ export class BarangKeluarDetailServices {
         barangKeluarId: true,
         createdAt: true,
         updatedAt: true,
+        hargaModalSatuan: true,
         produk: {
           select: {
             id: true,
@@ -42,7 +44,6 @@ export class BarangKeluarDetailServices {
             },
             img: true,
             kode: true,
-            hargaBeli: true,
             stok: true,
             isiPerBox: true,
             isActive: true,
@@ -80,18 +81,14 @@ export class BarangKeluarDetailServices {
     id: number;
     req: UpdateBarangKeluarDetailType;
   }): Promise<ResponseBarangKeluarDetailType | null> {
-    const {
-      req: { jumlahStok, produkId },
-      id,
-    } = params;
+    const { req, id } = params;
 
     const result = await prisma.detailBarangKeluar.update({
       where: {
         id,
       },
       data: {
-        jumlahStok,
-        produkId,
+        ...req,
       },
       select: {
         id: true,
@@ -99,6 +96,7 @@ export class BarangKeluarDetailServices {
         barangKeluarId: true,
         createdAt: true,
         updatedAt: true,
+        hargaModalSatuan: true,
         produk: {
           select: {
             id: true,
@@ -112,9 +110,7 @@ export class BarangKeluarDetailServices {
             },
             img: true,
             kode: true,
-            hargaBeli: true,
             stok: true,
-            isiPerBox: true,
             isActive: true,
           },
         },
@@ -142,6 +138,7 @@ export class BarangKeluarDetailServices {
         barangKeluarId: true,
         createdAt: true,
         updatedAt: true,
+        hargaModalSatuan: true,
         produk: {
           select: {
             id: true,
@@ -155,9 +152,7 @@ export class BarangKeluarDetailServices {
             },
             img: true,
             kode: true,
-            hargaBeli: true,
             stok: true,
-            isiPerBox: true,
             isActive: true,
           },
         },
@@ -187,6 +182,7 @@ export class BarangKeluarDetailServices {
         barangKeluarId: true,
         createdAt: true,
         updatedAt: true,
+        hargaModalSatuan: true,
         produk: {
           select: {
             id: true,
@@ -200,9 +196,7 @@ export class BarangKeluarDetailServices {
             },
             img: true,
             kode: true,
-            hargaBeli: true,
             stok: true,
-            isiPerBox: true,
             isActive: true,
           },
         },
