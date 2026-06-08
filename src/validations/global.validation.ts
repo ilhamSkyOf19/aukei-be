@@ -20,4 +20,11 @@ export class GlobalValidation {
       id: z.coerce.number().int().positive().max(2147483647),
     })
     .strict() satisfies z.ZodType<{ id: number }>;
+
+  // params ids
+  static readonly PARAMS_IDS = z
+    .object({
+      ids: z.array(z.coerce.number().int().positive().max(2147483647)).min(1),
+    })
+    .strict() satisfies z.ZodType<{ ids: number[] }>;
 }

@@ -260,6 +260,30 @@ export class BarangMasukServices {
     });
   }
 
+  // find by many id
+  static async findManyByIds(
+    ids: number[],
+  ): Promise<ResponseBarangMasukType[] | null> {
+    const result = await prisma.barangMasuk.findMany({
+      where: {
+        id: {
+          in: ids,
+        },
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    return result.map((item) =>
+      toResponseBarangMasuk({
+        ...item,
+        totalNilai: item.totalNilai.toString(),
+        status: item.status as STATUS_INVENTORI_TYPE,
+      }),
+    );
+  }
+
   // posted
   static async posted(
     req: PostedBarangMasukForServiceType,
@@ -442,6 +466,23 @@ export class BarangMasukServices {
     const result = await prisma.barangMasuk.delete({
       where: {
         id,
+      },
+    });
+
+    // check result
+    if (!result) return false;
+
+    return true;
+  }
+
+  // delete many
+  static async deleteMany(ids: number[]): Promise<boolean> {
+    // call db
+    const result = await prisma.barangMasuk.deleteMany({
+      where: {
+        id: {
+          in: ids,
+        },
       },
     });
 

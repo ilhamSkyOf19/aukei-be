@@ -65,6 +65,14 @@ barangMasukRoute.put(
   BarangMasukControllers.cancelPosted,
 );
 
+// delete many
+barangMasukRoute.delete(
+  "/delete-many",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validation<{ ids: number[] }>(GlobalValidation.PARAMS_IDS),
+  BarangMasukControllers.deleteMany,
+);
+
 // delete
 barangMasukRoute.delete(
   "/:id",

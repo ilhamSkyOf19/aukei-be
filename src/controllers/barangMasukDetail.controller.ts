@@ -319,20 +319,22 @@ export class BarangMasukDetailControllers {
       // check status
       if (status === STATUS_INVENTORI_TYPE.POSTED) {
         // get stok
-        const stok: number =
-          findBarangMasukDetail.produk.isiPerBox *
-          findBarangMasukDetail.jumlahBox;
+        // const stok: number =
+        //   findBarangMasukDetail.produk.isiPerBox *
+        //   findBarangMasukDetail.jumlahBox;
 
-        // decrement stok produk
-        const decrementStok = await ProdukServices.decrementStok({
-          id: findBarangMasukDetail.produk.id,
-          stok,
-        });
+        // // decrement stok produk
+        // const decrementStok = await ProdukServices.decrementStok({
+        //   id: findBarangMasukDetail.produk.id,
+        //   stok,
+        // });
 
-        // check decrement stok
-        if (!decrementStok) {
-          return ResponseResult.error(res, 400, "Gagal mengupdate stok produk");
-        }
+        // // check decrement stok
+        // if (!decrementStok) {
+        //   return ResponseResult.error(res, 400, "Gagal mengupdate stok produk");
+        // }
+
+        return ResponseResult.error(res, 400, "Barang masuk sudah di posting");
       }
 
       const service = await BarangMasukDetailServices.deleteById({ id });

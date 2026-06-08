@@ -248,6 +248,30 @@ export class BarangKeluarServices {
     });
   }
 
+  // find by many id
+  static async findManyByIds(
+    ids: number[],
+  ): Promise<ResponseBarangKeluarType[] | null> {
+    const result = await prisma.barangKeluar.findMany({
+      where: {
+        id: {
+          in: ids,
+        },
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    return result.map((item) =>
+      toResponseBarangKeluar({
+        ...item,
+        totalNilai: item.totalNilai.toString(),
+        status: item.status as STATUS_INVENTORI_TYPE,
+      }),
+    );
+  }
+
   // posted
   static async posted(
     req: PostedBarangKeluarForServiceType,
@@ -430,6 +454,22 @@ export class BarangKeluarServices {
     const result = await prisma.barangKeluar.delete({
       where: {
         id,
+      },
+    });
+
+    // check result
+    if (!result) return false;
+
+    return true;
+  }
+
+  static async deleteMany(ids: number[]): Promise<boolean> {
+    // call db
+    const result = await prisma.barangKeluar.deleteMany({
+      where: {
+        id: {
+          in: ids,
+        },
       },
     });
 

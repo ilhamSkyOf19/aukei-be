@@ -356,4 +356,52 @@ export class BarangKeluarControllers {
       next(error);
     }
   }
+
+  // delete many
+  static async deleteMany(
+    req: Request<{}, {}, { ids: number[] }>,
+    res: Response<ResponseStructure<null>>,
+    next: NextFunction,
+  ) {
+    try {
+      // get id from params
+      const { ids } = req.body;
+
+      // find barang Keluar with detail
+      const findBarangKeluar = await BarangKeluarServices.findManyByIds(ids);
+
+      // check
+      if (!findBarangKeluar) {
+        return ResponseResult.error(res, 404, "Barang Keluar tidak ditemukan");
+      }
+
+      // check status
+      if (
+        findBarangKeluar.some(
+          (item) => item.status === STATUS_INVENTORI_TYPE.POSTED,
+        )
+      ) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Tidak dapat menghapus barang Keluar yang sudah diposting",
+        );
+      }
+
+      // delete barang Keluar
+      const service = await BarangKeluarServices.deleteMany(ids);
+
+      // check
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal menghapus barang Keluar");
+      }
+
+      return ResponseResult.successNoContent(
+        res,
+        "Success delete barang Keluar",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
 }
