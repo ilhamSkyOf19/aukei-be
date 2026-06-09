@@ -6,18 +6,18 @@
 - [✅] Membuat service api barang masuk
 - [✅] Membuat Service api barang keluar
 
-- [ ] Membuat fitur notifikasi untuk peringatan stok minimum barang
-- [ ] Membuat fitur notifikasi untuk peringatan stok habis
-- [ ] Membuat filter range date barang masuk
-- [ ] Membuat filter range date barang keluar
-
-- [ ] Membuat transaksi
+- [✅] Membuat fitur notifikasi untuk peringatan stok minimum barang
+- [✅] Membuat fitur notifikasi untuk peringatan stok habis
+- [✅] Membuat filter range date barang masuk
+- [✅] Membuat filter range date barang keluar
 
 # Sprint 2
 
-- [ ] Membuat notifikasi produk
+- [✅] Membuat notifikasi produk
 
 - [ ] Membuat service find produk non active
 
 - [ ] Membuat REST API Full data pelanggan
 - [ ] Keranjang Transaksi
+
+- [ ] Membuat transaksi
