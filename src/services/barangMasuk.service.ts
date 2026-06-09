@@ -345,6 +345,7 @@ export class BarangMasukServices {
                   kode: true,
                   hargaBeli: true,
                   stok: true,
+                  stokMinimum: true,
                   isiPerBox: true,
                   isActive: true,
                 },
@@ -379,6 +380,7 @@ export class BarangMasukServices {
       totalNilai: result.totalNilai.toString(),
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
+        stokMinimum: item.produk.stokMinimum,
         produk: {
           ...item.produk,
           kategori: {

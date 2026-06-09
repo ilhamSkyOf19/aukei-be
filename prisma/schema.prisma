@@ -187,10 +187,8 @@ model DetailBarangKeluar {
 model NotifikasiProduk {
   id Int @id @default(autoincrement())
 
-  produkId Int
+  produkId Int    @unique
   produk   Produk @relation(fields: [produkId], references: [id], onDelete: Cascade)
-
-  stok Int
 
   jenisNotifikasiProduk JenisNotifikasiProduk
 

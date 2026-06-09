@@ -60,7 +60,9 @@ export interface ResponseBarangMasukWithMetaType {
 
 // find by id
 export interface ResponseBarangMasukWithDetailType extends ResponseBarangMasukType {
-  detailBarangMasuks: Omit<IBarangMasukDetailType, "barangMasukId">[];
+  detailBarangMasuks: (Omit<IBarangMasukDetailType, "barangMasukId"> & {
+    stokMinimum?: number;
+  })[];
 }
 
 // to response detail

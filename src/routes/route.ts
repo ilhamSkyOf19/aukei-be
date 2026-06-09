@@ -9,6 +9,7 @@ import barangMasukDetailRoute from "./barangMasukDetail.route";
 import barangKeluarRoute from "./barangKeluar.route";
 import barangKeluarDetailRoute from "./barangKeluarDetail.route";
 import jenisKeluarRoute from "./jenisKeluar.route";
+import notifikasiGlobalRoute from "./notifikasiGlobal.route";
 
 const appRoute: Router = Router();
 
@@ -48,5 +49,8 @@ appRoute.use("/api/barang-keluar-detail", barangKeluarDetailRoute);
 
 // jenis keluar router
 appRoute.use("/api/jenis-keluar", jenisKeluarRoute);
+
+// notifikasi global router
+appRoute.use("/api/notifikasi-global", notifikasiGlobalRoute);
 
 export default appRoute;

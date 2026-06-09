@@ -11,6 +11,13 @@ export enum ROLE_EKSTERNAL_TYPE {
 
 // jenis notifikasi produk
 export enum JENIS_NOTIFIKASI_PRODUK_TYPE {
+  STOK_MINUS = "STOK_MINUS",
+  STOK_EMPTY = "STOK_EMPTY",
+  STOK_MINIMUM = "STOK_MINIMUM",
+}
+
+// notifikasi global
+export enum JENIS_NOTIFIKASI_GLOBAL_TYPE {
   STOK_MINIMUM = "STOK_MINIMUM",
   STOK_EMPTY = "STOK_EMPTY",
   STOK_MINUS = "STOK_MINUS",

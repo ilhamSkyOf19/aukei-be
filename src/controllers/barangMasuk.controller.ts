@@ -11,7 +11,13 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { PaginationType } from "../models/pagination.model";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
-import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import {
+  JENIS_NOTIFIKASI_PRODUK_TYPE,
+  STATUS_INVENTORI_TYPE,
+} from "../types/constant.types";
+import { generateJenisNotifikasiProduk } from "../helpers/helpers";
+import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
+import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
 
 export class BarangMasukControllers {
   // create
@@ -229,6 +235,15 @@ export class BarangMasukControllers {
         return ResponseResult.error(res, 400, "Gagal posted barang masuk");
       }
 
+      // push notifikasi
+      await NotifikasiProdukServices.pushNotifikasi(
+        service.detailBarangMasuks.map((item) => ({
+          produkId: item.produk.id,
+          stokCurrent: item.produk.stok,
+          stokMinimum: item.stokMinimum!,
+        })),
+      );
+
       return ResponseResult.success(
         service,
         res,
@@ -326,6 +341,15 @@ export class BarangMasukControllers {
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal posted barang masuk");
       }
+
+      // push notifikasi
+      await NotifikasiProdukServices.pushNotifikasi(
+        service.detailBarangMasuks.map((item) => ({
+          produkId: item.produk.id,
+          stokCurrent: item.produk.stok,
+          stokMinimum: item.stokMinimum!,
+        })),
+      );
 
       return ResponseResult.success(
         service,

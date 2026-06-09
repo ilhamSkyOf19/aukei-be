@@ -17,7 +17,7 @@ import {
 import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { generateJenisNotifikasiProduk } from "../helpers/helpers";
-import { CreateNotifikasiProdukType } from "../models/notifikasiProduk.model";
+import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
 
 export class BarangKeluarControllers {
   // create
@@ -222,28 +222,13 @@ export class BarangKeluarControllers {
       }
 
       // push notifikasi
-      const dataNotifikasi: CreateNotifikasiProdukType[] =
-        service.detailBarangKeluars
-          .filter(
-            (item) =>
-              generateJenisNotifikasiProduk({
-                stokCurrent: item.produk.stok,
-                stokMinimum: item.stokMinimum!,
-              }) !== null,
-          )
-          .map((item) => ({
-            produkId: item.produk.id,
-            jenisNotifikasiProduk: generateJenisNotifikasiProduk({
-              stokCurrent: item.produk.stok,
-              stokMinimum: item.stokMinimum!,
-            })!,
-            stok: item.produk.stok,
-          }));
-
-      // push notifikasi
-      if (dataNotifikasi.length > 0) {
-        await NotifikasiProdukServices.createMany(dataNotifikasi);
-      }
+      await NotifikasiProdukServices.pushNotifikasi(
+        service.detailBarangKeluars.map((item) => ({
+          produkId: item.produk.id,
+          stokCurrent: item.produk.stok,
+          stokMinimum: item.stokMinimum!,
+        })),
+      );
 
       return ResponseResult.success(
         service,
@@ -325,6 +310,15 @@ export class BarangKeluarControllers {
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal posted barang keluar");
       }
+
+      // push notifikasi
+      await NotifikasiProdukServices.pushNotifikasi(
+        service.detailBarangKeluars.map((item) => ({
+          produkId: item.produk.id,
+          stokCurrent: item.produk.stok,
+          stokMinimum: item.stokMinimum!,
+        })),
+      );
 
       return ResponseResult.success(
         service,

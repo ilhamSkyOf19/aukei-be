@@ -3,19 +3,17 @@ import { IProduk } from "./produk.model";
 
 export interface INotifikasiProdukType {
   id: number;
-  produk: Pick<IProduk, "id" | "nama" | "kode">;
+  produk: Pick<IProduk, "id" | "nama" | "kode" | "img">;
   jenisNotifikasiProduk: JENIS_NOTIFIKASI_PRODUK_TYPE;
-  stok: number;
   createdAt: Date;
   updatedAt: Date;
 }
 
 // create notifikasi
-export interface CreateNotifikasiProdukType extends Omit<
-  INotifikasiProdukType,
-  "id" | "createdAt" | "updatedAt" | "produk"
-> {
+export interface PushNotifikasiProdukType {
   produkId: number;
+  stokCurrent: number;
+  stokMinimum: number;
 }
 
 // response

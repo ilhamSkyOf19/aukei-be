@@ -372,6 +372,7 @@ export class BarangKeluarServices {
       totalNilai: result.totalNilai.toString(),
       detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
         ...item,
+        stokMinimum: item.produk.stokMinimum,
         produk: {
           ...item.produk,
           kategori: {
