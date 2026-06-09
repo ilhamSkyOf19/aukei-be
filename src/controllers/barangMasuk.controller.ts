@@ -102,13 +102,19 @@ export class BarangMasukControllers {
     _req: Request,
     res: Response<
       ResponseStructure<ResponseBarangMasukWithMetaType | null>,
-      { validatedQuery: PaginationType }
+      {
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
       // get query from validated query
-      const { limit, page, search, sort } = res.locals.validatedQuery;
+      const { limit, page, search, sort, endDate, startDate } =
+        res.locals.validatedQuery;
 
       // call service
       const service = await BarangMasukServices.findAll({
@@ -116,6 +122,8 @@ export class BarangMasukControllers {
         page,
         search,
         sort,
+        endDate,
+        startDate,
       });
 
       return ResponseResult.success(

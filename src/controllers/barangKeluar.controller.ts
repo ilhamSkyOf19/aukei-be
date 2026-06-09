@@ -10,14 +10,9 @@ import {
 } from "../models/barangKeluar.model";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
 import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
-import {
-  JENIS_NOTIFIKASI_PRODUK_TYPE,
-  STATUS_INVENTORI_TYPE,
-} from "../types/constant.types";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
-import { generateJenisNotifikasiProduk } from "../helpers/helpers";
-import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
 
 export class BarangKeluarControllers {
   // create
@@ -104,13 +99,19 @@ export class BarangKeluarControllers {
     _req: Request,
     res: Response<
       ResponseStructure<ResponseBarangKeluarWithMetaType | null>,
-      { validatedQuery: PaginationType }
+      {
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
       // get query from validated query
-      const { limit, page, search, sort } = res.locals.validatedQuery;
+      const { limit, page, search, sort, endDate, startDate } =
+        res.locals.validatedQuery;
 
       // call service
       const service = await BarangKeluarServices.findAll({
@@ -118,6 +119,8 @@ export class BarangKeluarControllers {
         page,
         search,
         sort,
+        endDate,
+        startDate,
       });
 
       return ResponseResult.success(

@@ -14,6 +14,27 @@ export class GlobalValidation {
     })
     .strict() satisfies z.ZodType<PaginationType>;
 
+  static readonly QUERY_WITH_RANGE_DATE = z
+    .object({
+      page: z.coerce.number().optional(),
+
+      limit: z.coerce.number().optional(),
+
+      search: z.string().trim().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+    })
+    .strict() satisfies z.ZodType<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+    }
+  >;
+
   // params id
   static readonly PARAMS_ID = z
     .object({

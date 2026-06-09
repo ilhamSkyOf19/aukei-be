@@ -37,7 +37,7 @@ barangKeluarRoute.patch(
 barangKeluarRoute.get(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
   BarangKeluarControllers.findAll,
 );
 

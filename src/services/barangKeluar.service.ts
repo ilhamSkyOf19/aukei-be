@@ -121,16 +121,38 @@ export class BarangKeluarServices {
 
   // find all
   static async findAll(
-    query: PaginationType,
+    query: PaginationType & {
+      startDate?: string;
+      endDate?: string;
+    },
   ): Promise<ResponseBarangKeluarWithMetaType | null> {
-    const { page = 1, limit = 10, search, sort } = query;
+    const { page = 1, limit = 10, search, sort, endDate, startDate } = query;
 
     const currentPage = page < 1 ? 1 : page;
+
+    const startDateTime = startDate
+      ? new Date(`${startDate}T00:00:00.000`)
+      : undefined;
+
+    const endDateTime = endDate
+      ? new Date(`${endDate}T23:59:59.999`)
+      : undefined;
 
     const conditional: Prisma.BarangKeluarWhereInput = {
       ...(search && {
         kodeReferensi: {
           startsWith: search,
+        },
+      }),
+
+      ...((startDateTime || endDateTime) && {
+        tanggalKeluar: {
+          ...(startDateTime && {
+            gte: startDateTime,
+          }),
+          ...(endDateTime && {
+            lte: endDateTime,
+          }),
         },
       }),
     };
