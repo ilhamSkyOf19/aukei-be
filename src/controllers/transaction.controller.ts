@@ -3,6 +3,7 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   CreateTransactionForRequestType,
   ResponseTransactionType,
+  ResponseTransactionWithMetaType,
   UpdateTransactionForRequestType,
 } from "../models/transaction.model";
 import { PelangganServices } from "../services/pelanggan.service";
@@ -14,6 +15,7 @@ import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
 import { generateJenisNotifikasiProduk } from "../helpers/helpers";
 import { TransactionDetailServices } from "../services/transactionDetail.service";
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
+import { PaginationType } from "../models/pagination.model";
 
 export class TransactionControllers {
   // create
@@ -39,7 +41,7 @@ export class TransactionControllers {
 
       for (const item of details) {
         // find produk
-        const findProduk = await ProdukServices.findById(item.produkId);
+        const findProduk = await ProdukServices.findById({ id: item.produkId });
 
         // check
         if (!findProduk) {
@@ -179,7 +181,9 @@ export class TransactionControllers {
           }
 
           // find produk
-          const findProduk = await ProdukServices.findById(item.produkId);
+          const findProduk = await ProdukServices.findById({
+            id: item.produkId,
+          });
 
           // check
           if (!findProduk) {
@@ -297,7 +301,9 @@ export class TransactionControllers {
 
       for (const item of findTransaction.details) {
         // find produk
-        const findProduk = await ProdukServices.findById(item.produk.id);
+        const findProduk = await ProdukServices.findById({
+          id: item.produk.id,
+        });
 
         // check
         if (!findProduk) {
@@ -326,8 +332,6 @@ export class TransactionControllers {
         });
       }
 
-      console.log(dataNotifikasiProduk);
-
       //   push notifikasi
       await NotifikasiProdukServices.pushNotifikasi(dataNotifikasiProduk);
 
@@ -341,6 +345,127 @@ export class TransactionControllers {
 
       //   response
       return ResponseResult.success(service, res, 200, "success completed");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all
+  static async findAll(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTransactionWithMetaType | null>,
+      {
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+          status?: TRANSACTION_STATUS_TYPE;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { limit, page, search, sort, startDate, endDate, status } =
+        res.locals.validatedQuery;
+
+      // call service
+      const service = await TransactionServices.findAll({
+        limit,
+        page,
+        search,
+        sort,
+        startDate,
+        endDate,
+        status,
+      });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+      }
+
+      // response
+      return ResponseResult.success(service, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all
+  static async findAllByPelanggan(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTransactionWithMetaType | null>,
+      {
+        validatedParams: { pelangganId: number };
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+          status?: TRANSACTION_STATUS_TYPE;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { limit, page, search, sort, startDate, endDate, status } =
+        res.locals.validatedQuery;
+
+      // get id
+      const { pelangganId } = res.locals.validatedParams;
+
+      // call service
+      const service = await TransactionServices.findAllByPelanggan({
+        pelangganId,
+        query: {
+          limit,
+          page,
+          search,
+          sort,
+          startDate,
+          endDate,
+          status,
+        },
+      });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+      }
+
+      // response
+      return ResponseResult.success(service, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find by id
+  static async findById(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTransactionType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // call service
+      const service = await TransactionServices.findById(id);
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
+      }
+
+      // response
+      return ResponseResult.success(service, res);
     } catch (error) {
       next(error);
     }

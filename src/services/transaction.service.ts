@@ -3,6 +3,7 @@ import prisma from "../libs/prisma";
 import {
   CreateTransactionForServiceType,
   ResponseTransactionType,
+  ResponseTransactionWithMetaType,
   toResponseTransaction,
   UpdateTransactionForServiceType,
 } from "../models/transaction.model";
@@ -13,8 +14,55 @@ import {
 } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
 import { CreateTransactionDetailForServiceType } from "../models/transactionDetail.model";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+import { Prisma } from "../../generated/prisma/client";
 
 export class TransactionServices {
+  private static select = {
+    id: true,
+    nomorTransaksi: true,
+    completedAt: true,
+    pelanggan: {
+      select: {
+        id: true,
+        nama: true,
+        noWa: true,
+      },
+    },
+    details: {
+      select: {
+        id: true,
+        produk: {
+          select: {
+            id: true,
+            img: true,
+          },
+        },
+        namaProduk: true,
+        kodeProduk: true,
+        hargaJual: true,
+        quantity: true,
+        totalHarga: true,
+        diskon: true,
+        subtotal: true,
+      },
+    },
+    totalItem: true,
+    totalBayar: true,
+    totalDiskon: true,
+    metodePembayaran: true,
+    createdAt: true,
+    updatedAt: true,
+    status: true,
+    tempo: {
+      select: {
+        id: true,
+        jumlahCicilan: true,
+        totalTagihan: true,
+      },
+    },
+  };
+
   // create
   static async create(params: {
     req: CreateTransactionForServiceType;
@@ -60,49 +108,7 @@ export class TransactionServices {
         },
         metodePembayaran,
       },
-      select: {
-        id: true,
-        nomorTransaksi: true,
-        pelanggan: {
-          select: {
-            id: true,
-            nama: true,
-            noWa: true,
-          },
-        },
-        details: {
-          select: {
-            id: true,
-            produk: {
-              select: {
-                id: true,
-                img: true,
-              },
-            },
-            namaProduk: true,
-            kodeProduk: true,
-            hargaJual: true,
-            quantity: true,
-            totalHarga: true,
-            diskon: true,
-            subtotal: true,
-          },
-        },
-        totalItem: true,
-        totalBayar: true,
-        totalDiskon: true,
-        metodePembayaran: true,
-        createdAt: true,
-        updatedAt: true,
-        status: true,
-        tempo: {
-          select: {
-            id: true,
-            jumlahCicilan: true,
-            totalTagihan: true,
-          },
-        },
-      },
+      select: this.select,
     });
 
     if (!result) return null;
@@ -256,49 +262,7 @@ export class TransactionServices {
         },
         ...(metodePembayaran !== undefined && { metodePembayaran }),
       },
-      select: {
-        id: true,
-        nomorTransaksi: true,
-        pelanggan: {
-          select: {
-            id: true,
-            nama: true,
-            noWa: true,
-          },
-        },
-        details: {
-          select: {
-            id: true,
-            produk: {
-              select: {
-                id: true,
-                img: true,
-              },
-            },
-            namaProduk: true,
-            kodeProduk: true,
-            hargaJual: true,
-            quantity: true,
-            totalHarga: true,
-            diskon: true,
-            subtotal: true,
-          },
-        },
-        totalItem: true,
-        totalBayar: true,
-        totalDiskon: true,
-        metodePembayaran: true,
-        createdAt: true,
-        updatedAt: true,
-        status: true,
-        tempo: {
-          select: {
-            id: true,
-            jumlahCicilan: true,
-            totalTagihan: true,
-          },
-        },
-      },
+      select: this.select,
     });
 
     if (!result) return null;
@@ -396,49 +360,7 @@ export class TransactionServices {
       where: {
         id,
       },
-      select: {
-        id: true,
-        nomorTransaksi: true,
-        pelanggan: {
-          select: {
-            id: true,
-            nama: true,
-            noWa: true,
-          },
-        },
-        details: {
-          select: {
-            id: true,
-            produk: {
-              select: {
-                id: true,
-                img: true,
-              },
-            },
-            namaProduk: true,
-            kodeProduk: true,
-            hargaJual: true,
-            quantity: true,
-            totalHarga: true,
-            diskon: true,
-            subtotal: true,
-          },
-        },
-        totalItem: true,
-        totalBayar: true,
-        totalDiskon: true,
-        metodePembayaran: true,
-        createdAt: true,
-        updatedAt: true,
-        status: true,
-        tempo: {
-          select: {
-            id: true,
-            jumlahCicilan: true,
-            totalTagihan: true,
-          },
-        },
-      },
+      select: this.select,
     });
 
     if (!result) return null;
@@ -505,50 +427,9 @@ export class TransactionServices {
       },
       data: {
         status: TRANSACTION_STATUS_TYPE.COMPLETED,
+        completedAt: new Date(),
       },
-      select: {
-        id: true,
-        nomorTransaksi: true,
-        pelanggan: {
-          select: {
-            id: true,
-            nama: true,
-            noWa: true,
-          },
-        },
-        details: {
-          select: {
-            id: true,
-            produk: {
-              select: {
-                id: true,
-                img: true,
-              },
-            },
-            namaProduk: true,
-            kodeProduk: true,
-            hargaJual: true,
-            quantity: true,
-            totalHarga: true,
-            diskon: true,
-            subtotal: true,
-          },
-        },
-        totalItem: true,
-        totalBayar: true,
-        totalDiskon: true,
-        metodePembayaran: true,
-        createdAt: true,
-        updatedAt: true,
-        status: true,
-        tempo: {
-          select: {
-            id: true,
-            jumlahCicilan: true,
-            totalTagihan: true,
-          },
-        },
-      },
+      select: this.select,
     });
 
     if (!result) return null;
@@ -573,7 +454,7 @@ export class TransactionServices {
         nama: item.namaProduk,
         kode: item.kodeProduk,
       },
-      quantity: Number(item.quantity),
+      quantity: item.quantity,
       harga: Number(item.hargaJual),
       hargaJual: Number(item.hargaJual),
       totalHarga: Number(item.totalHarga),
@@ -604,5 +485,244 @@ export class TransactionServices {
       tempo: responseTempo,
       status: result.status as TRANSACTION_STATUS_TYPE,
     });
+  }
+
+  // find all with pagination
+  static async findAll(
+    query: PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      status?: TRANSACTION_STATUS_TYPE;
+    },
+  ): Promise<ResponseTransactionWithMetaType | null> {
+    // get query
+    const {
+      limit = 10,
+      page = 1,
+      search,
+      sort,
+      endDate,
+      startDate,
+      status,
+    } = query;
+
+    // get current page
+    const currentPage = page < 1 ? 1 : page;
+
+    const startDateTime = startDate
+      ? new Date(`${startDate}T00:00:00.000`)
+      : undefined;
+
+    const endDateTime = endDate
+      ? new Date(`${endDate}T23:59:59.999`)
+      : undefined;
+
+    // conditional
+    const conditional: Prisma.TransactionWhereInput = {
+      ...(search && {
+        nomorTransaksi: {
+          startsWith: search,
+        },
+      }),
+      ...(status && {
+        status,
+      }),
+      ...((startDateTime || endDateTime) && {
+        createdAt: {
+          ...(startDateTime && {
+            gte: startDateTime,
+          }),
+          ...(endDateTime && {
+            lte: endDateTime,
+          }),
+        },
+      }),
+    };
+
+    // get total data
+    const totalData = await prisma.transaction.count({
+      where: conditional,
+    });
+
+    // total page
+    const totalPage = Math.ceil(totalData / limit);
+
+    // result
+    const result = await prisma.transaction.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      select: this.select,
+
+      orderBy: {
+        createdAt: (sort ?? "desc") as SORT_ORDER,
+      },
+    });
+
+    return {
+      data: result.map((item) => ({
+        ...item,
+        totalDiskon: Number(item.totalDiskon),
+        totalBayar: Number(item.totalBayar),
+        metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+        details: item.details.map((detail) => ({
+          ...detail,
+          produk: {
+            ...detail.produk,
+            img: generateImgUrl({
+              filename: detail.produk.img,
+              folderPath: "produk",
+            }),
+            nama: detail.namaProduk,
+            kode: detail.kodeProduk,
+          },
+          quantity: detail.quantity,
+          harga: Number(detail.hargaJual),
+          hargaJual: Number(detail.hargaJual),
+          totalHarga: Number(detail.totalHarga),
+          diskon: Number(detail.diskon),
+          subtotal: Number(detail.subtotal),
+        })),
+        pelanggan: {
+          ...item.pelanggan,
+          noWa: item.pelanggan.noWa,
+        },
+        tempo: item.tempo
+          ? {
+              id: item.tempo.id,
+              jumlahCicilan: item.tempo.jumlahCicilan,
+              totalTagihan: Number(item.tempo.totalTagihan),
+            }
+          : null,
+        status: item.status as TRANSACTION_STATUS_TYPE,
+      })),
+      meta: {
+        totalData,
+        totalPage,
+        currentPage,
+        limit,
+      },
+    };
+  }
+
+  // find transaksi by pelanggan id
+  static async findAllByPelanggan(params: {
+    pelangganId: number;
+    query: PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      status?: TRANSACTION_STATUS_TYPE;
+    };
+  }): Promise<ResponseTransactionWithMetaType | null> {
+    // get query
+    const {
+      pelangganId,
+      query: { limit = 10, page = 1, search, sort, endDate, startDate, status },
+    } = params;
+
+    // get current page
+    const currentPage = page < 1 ? 1 : page;
+
+    const startDateTime = startDate
+      ? new Date(`${startDate}T00:00:00.000`)
+      : undefined;
+
+    const endDateTime = endDate
+      ? new Date(`${endDate}T23:59:59.999`)
+      : undefined;
+
+    // conditional
+    const conditional: Prisma.TransactionWhereInput = {
+      pelangganId,
+      ...(search && {
+        nomorTransaksi: {
+          startsWith: search,
+        },
+      }),
+      ...(status && {
+        status,
+      }),
+      ...((startDateTime || endDateTime) && {
+        createdAt: {
+          ...(startDateTime && {
+            gte: startDateTime,
+          }),
+          ...(endDateTime && {
+            lte: endDateTime,
+          }),
+        },
+      }),
+    };
+
+    // get total data
+    const totalData = await prisma.transaction.count({
+      where: conditional,
+    });
+
+    // total page
+    const totalPage = Math.ceil(totalData / limit);
+
+    // result
+    const result = await prisma.transaction.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      select: this.select,
+
+      orderBy: {
+        createdAt: (sort ?? "desc") as SORT_ORDER,
+      },
+    });
+
+    return {
+      data: result.map((item) => ({
+        ...item,
+        totalDiskon: Number(item.totalDiskon),
+        totalBayar: Number(item.totalBayar),
+        metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+        details: item.details.map((detail) => ({
+          ...detail,
+          produk: {
+            ...detail.produk,
+            img: generateImgUrl({
+              filename: detail.produk.img,
+              folderPath: "produk",
+            }),
+            nama: detail.namaProduk,
+            kode: detail.kodeProduk,
+          },
+          quantity: detail.quantity,
+          harga: Number(detail.hargaJual),
+          hargaJual: Number(detail.hargaJual),
+          totalHarga: Number(detail.totalHarga),
+          diskon: Number(detail.diskon),
+          subtotal: Number(detail.subtotal),
+        })),
+        pelanggan: {
+          ...item.pelanggan,
+          noWa: item.pelanggan.noWa,
+        },
+        tempo: item.tempo
+          ? {
+              id: item.tempo.id,
+              jumlahCicilan: item.tempo.jumlahCicilan,
+              totalTagihan: Number(item.tempo.totalTagihan),
+            }
+          : null,
+        status: item.status as TRANSACTION_STATUS_TYPE,
+      })),
+      meta: {
+        totalData,
+        totalPage,
+        currentPage,
+        limit,
+      },
+    };
   }
 }

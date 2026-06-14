@@ -3,8 +3,12 @@ import {
   CreateTransactionForRequestType,
   UpdateTransactionForRequestType,
 } from "../models/transaction.model";
-import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
+import {
+  PAYMENT_METHOD_TYPE,
+  TRANSACTION_STATUS_TYPE,
+} from "../types/constant.types";
 import { ITransactionDetailType } from "../models/transactionDetail.model";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 
 export class TransactionValidation {
   private static readonly detailsSchema = z
@@ -76,4 +80,28 @@ export class TransactionValidation {
       }
     })
     .strict() satisfies z.ZodType<UpdateTransactionForRequestType>;
+
+  static readonly QUERY = z
+    .object({
+      page: z.coerce.number().optional(),
+
+      limit: z.coerce.number().optional(),
+
+      search: z.string().trim().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+
+      status: z.enum(TRANSACTION_STATUS_TYPE).optional(),
+    })
+    .strict() satisfies z.ZodType<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      status?: TRANSACTION_STATUS_TYPE;
+    }
+  >;
 }

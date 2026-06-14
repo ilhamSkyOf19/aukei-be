@@ -17,6 +17,12 @@
 - [✅] Membuat REST API Full data pelanggan
 
 - [ ] Membuat Rest api full transaksi
+  - [✅] Service Create
+  - [✅] Service Update
+  - [✅] Service Completed
+  - [✅] Service Find All
+  - [ ] Service Delete
+  - [ ] Pembayaran Tempo
 
 - [ ] Membuat service find produk non active
 - [ ] Keranjang Transaksi

@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `transactions` MODIFY `status` ENUM('CART', 'PENDING', 'COMPLETED') NOT NULL DEFAULT 'PENDING';

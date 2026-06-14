@@ -117,7 +117,7 @@ export class ProdukControllers {
       const { id } = res.locals.validatedParams;
 
       // find produk by id
-      const findProduk = await ProdukServices.findById(id);
+      const findProduk = await ProdukServices.findById({ id });
 
       // check
       if (!findProduk) {
@@ -211,15 +211,15 @@ export class ProdukControllers {
     _req: Request,
     res: Response<
       ResponseStructure<ProdukResponseType | null>,
-      { validatedParams: { id: number } }
+      { validatedParams: { id: number; pelangganId: number } }
     >,
     next: NextFunction,
   ) {
     try {
       // get id from validated params
-      const { id } = res.locals.validatedParams;
+      const { id, pelangganId } = res.locals.validatedParams;
 
-      const service = await ProdukServices.findById(id);
+      const service = await ProdukServices.findById({ id, pelangganId });
 
       if (!service)
         return ResponseResult.error(res, 404, "produk tidak ditemukan");

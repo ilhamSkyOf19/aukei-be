@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { aclMiddleware } from "../middlewares/acl.middleware";
-import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
+import {
+  ROLE_INTERNAL_TYPE,
+  TRANSACTION_STATUS_TYPE,
+} from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import {
   CreateTransactionForRequestType,
@@ -11,6 +14,8 @@ import { TransactionValidation } from "../validations/transaction.validation";
 import { TransactionControllers } from "../controllers/transaction.controller";
 import { validationParams } from "../middlewares/validationParams.middleware";
 import { GlobalValidation } from "../validations/global.validation";
+import { validationQuery } from "../middlewares/validationQuery.model";
+import { PaginationType } from "../models/pagination.model";
 
 const transactionRoute: Router = Router();
 
@@ -20,6 +25,45 @@ transactionRoute.post(
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validation<CreateTransactionForRequestType>(TransactionValidation.CREATE),
   TransactionControllers.create,
+);
+
+// find all
+transactionRoute.get(
+  "/",
+  [authMiddleware],
+  validationQuery<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      status?: TRANSACTION_STATUS_TYPE;
+    }
+  >(TransactionValidation.QUERY),
+  TransactionControllers.findAll,
+);
+
+// find by id
+transactionRoute.get(
+  "/:id",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  TransactionControllers.findById,
+);
+
+// find by pelanggan id
+transactionRoute.get(
+  "/pelanggan/:pelangganId",
+  [authMiddleware],
+  validationParams<{ pelangganId: number }>(
+    GlobalValidation.PARAMS_PELANGGAN_ID,
+  ),
+  validationQuery<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      status?: TRANSACTION_STATUS_TYPE;
+    }
+  >(TransactionValidation.QUERY),
+  TransactionControllers.findAllByPelanggan,
 );
 
 // update completed

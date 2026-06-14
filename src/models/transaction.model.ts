@@ -1,4 +1,5 @@
 import {
+  MetaType,
   PAYMENT_METHOD_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
@@ -20,6 +21,7 @@ export interface ITransactionType {
   details: Omit<ITransactionDetailType, "createdAt" | "updatedAt">[];
   tempo?: number;
   status: TRANSACTION_STATUS_TYPE;
+  completedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -53,7 +55,7 @@ export interface UpdateTransactionForRequestType extends Partial<
 // created transaction for service
 export interface CreateTransactionForServiceType extends Omit<
   ITransactionType,
-  "id" | "createdAt" | "updatedAt" | "details" | "status"
+  "id" | "createdAt" | "updatedAt" | "details" | "status" | "completedAt"
 > {
   details: CreateTransactionDetailForServiceType[];
 }
@@ -78,3 +80,14 @@ export interface ResponseTransactionType extends Omit<
 export const toResponseTransaction = (
   transaction: ResponseTransactionType,
 ): ResponseTransactionType => transaction;
+
+// response with meta
+export interface ResponseTransactionWithMetaType {
+  meta: MetaType;
+  data: ResponseTransactionType[];
+}
+
+// to response
+export const toResponseTransactionWithMeta = (
+  transaction: ResponseTransactionWithMetaType,
+): ResponseTransactionWithMetaType => transaction;

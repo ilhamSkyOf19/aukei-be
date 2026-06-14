@@ -51,6 +51,16 @@ produkRoute.get(
   ProdukControllers.findById,
 );
 
+// find by pelanggan
+produkRoute.get(
+  "/:id/pelanggan/:pelangganId",
+  authMiddleware,
+  validationParams<{ id: number; pelangganId: number }>(
+    GlobalValidation.PARAMS_ID_WITH_PELANGGAN_ID,
+  ),
+  ProdukControllers.findById,
+);
+
 produkRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],

@@ -37,7 +37,9 @@ export interface UpdateProdukType extends Partial<
 > {}
 
 // response
-export interface ProdukResponseType extends IProduk {}
+export interface ProdukResponseType extends IProduk {
+  hargaJualTerakhirTransaksi?: number;
+}
 
 // to response
 export const toProdukResponse = (

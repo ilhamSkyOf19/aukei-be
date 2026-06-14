@@ -50,6 +50,7 @@ enum InstallmentStatus {
 
 // status transaction 
 enum TransactionStatus {
+  CART
   PENDING
   COMPLETED
 }
@@ -246,6 +247,8 @@ model Transaction {
   tempo   Tempo?
 
   status TransactionStatus @default(PENDING)
+
+  completedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -10,6 +10,7 @@ import {
   UpdateProdukType,
   UpdateStatusType,
 } from "../models/produk.model";
+import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
 
 export class ProdukServices {
@@ -218,13 +219,39 @@ export class ProdukServices {
     return result;
   }
 
-  static async findById(id: number): Promise<ProdukResponseType | null> {
+  static async findById(params: {
+    id: number;
+    pelangganId?: number;
+  }): Promise<ProdukResponseType | null> {
+    const { id, pelangganId } = params;
+
     const result = await prisma.produk.findUnique({
       where: {
         id,
         isActive: true,
       },
-      select: this.select,
+      select: {
+        ...this.select,
+        ...(pelangganId && {
+          transactionDetails: {
+            where: {
+              transaction: {
+                pelangganId,
+                status: TRANSACTION_STATUS_TYPE.COMPLETED,
+              },
+            },
+            orderBy: {
+              transaction: {
+                completedAt: "desc",
+              },
+            },
+            take: 1,
+            select: {
+              hargaJual: true,
+            },
+          },
+        }),
+      },
     });
 
     if (!result) return null;
@@ -235,7 +262,17 @@ export class ProdukServices {
       folderPath: "produk",
     });
 
-    return toProdukResponse(result as ProdukResponseType);
+    const { transactionDetails, ...res } = result;
+
+    console.log(transactionDetails);
+
+    return toProdukResponse({
+      ...res,
+      hargaJualTerakhirTransaksi:
+        transactionDetails && transactionDetails.length > 0
+          ? Number(transactionDetails[0].hargaJual)
+          : undefined,
+    });
   }
 
   // check many produk by id

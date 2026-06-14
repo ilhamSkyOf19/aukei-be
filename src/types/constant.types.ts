@@ -48,6 +48,7 @@ export enum INSTALLMENT_STATUS_TYPE {
 
 // status transaction
 export enum TRANSACTION_STATUS_TYPE {
+  CART = "CART",
   PENDING = "PENDING",
   COMPLETED = "COMPLETED",
 }
