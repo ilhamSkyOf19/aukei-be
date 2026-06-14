@@ -11,7 +11,7 @@ export const generateJenisNotifikasiProduk = (params: {
     return JENIS_NOTIFIKASI_PRODUK_TYPE.STOK_EMPTY;
   } else if (stokCurrent < 0) {
     return JENIS_NOTIFIKASI_PRODUK_TYPE.STOK_MINUS;
-  } else if (stokCurrent < stokMinimum) {
+  } else if (stokCurrent <= stokMinimum) {
     return JENIS_NOTIFIKASI_PRODUK_TYPE.STOK_MINIMUM;
   } else {
     return null;

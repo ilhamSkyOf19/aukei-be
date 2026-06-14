@@ -23,6 +23,35 @@ export enum JENIS_NOTIFIKASI_GLOBAL_TYPE {
   STOK_MINUS = "STOK_MINUS",
 }
 
+// payment method
+export enum PAYMENT_METHOD_TYPE {
+  CASH = "CASH",
+  QRIS = "QRIS",
+  TRANSFER = "TRANSFER",
+  TEMPO = "TEMPO",
+}
+
+// tempo status
+export enum TEMPO_STATUS_TYPE {
+  UNPAID = "UNPAID",
+  PARTIAL = "PARTIAL",
+  PAID = "PAID",
+  OVERDUE = "OVERDUE",
+}
+
+// installment status
+export enum INSTALLMENT_STATUS_TYPE {
+  UNPAID = "UNPAID",
+  PAID = "PAID",
+  OVERDUE = "OVERDUE",
+}
+
+// status transaction
+export enum TRANSACTION_STATUS_TYPE {
+  PENDING = "PENDING",
+  COMPLETED = "COMPLETED",
+}
+
 // cookie max age
 export const COOKIE_MAX_AGE = 24 * 60 * 60 * 1000;
 
@@ -39,7 +68,7 @@ export const KODE_REFERENSI_PREFIX = {
   BRAND: "AU",
   BARANG_MASUK: "BM",
   BARANG_KELUAR: "BK",
-  PENJUALAN: "PJ",
+  TRANSAKSI: "TS",
 };
 
 // status barang masuk

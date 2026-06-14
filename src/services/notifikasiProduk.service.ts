@@ -54,10 +54,6 @@ export class NotifikasiProdukServices {
       jenisNotifikasiProduk: JENIS_NOTIFIKASI_PRODUK_TYPE;
     }[] = [];
 
-    console.log(produkIdForDelete);
-    console.log(JSON.stringify(dataUpsert, null, 2));
-    console.log("req", JSON.stringify(req, null, 2));
-
     for (const item of req) {
       const jenisNotifikasiProduk = generateJenisNotifikasiProduk({
         stokCurrent: item.stokCurrent,

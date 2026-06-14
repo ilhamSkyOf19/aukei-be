@@ -14,10 +14,9 @@
 # Sprint 2
 
 - [✅] Membuat notifikasi produk
+- [✅] Membuat REST API Full data pelanggan
+
+- [ ] Membuat Rest api full transaksi
 
 - [ ] Membuat service find produk non active
-
-- [ ] Membuat REST API Full data pelanggan
 - [ ] Keranjang Transaksi
-
-- [ ] Membuat transaksi

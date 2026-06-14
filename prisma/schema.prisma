@@ -28,6 +28,32 @@ enum JenisNotifikasiProduk {
   STOK_MINUS
 }
 
+enum PaymentMethod {
+  CASH
+  QRIS
+  TRANSFER
+  TEMPO
+}
+
+enum TempoStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  OVERDUE
+}
+
+enum InstallmentStatus {
+  UNPAID
+  PAID
+  OVERDUE
+}
+
+// status transaction 
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+}
+
 // model user internal 
 model PenggunaInternal {
   id        Int          @id @default(autoincrement())
@@ -43,11 +69,12 @@ model PenggunaInternal {
 
 // pelanggan 
 model Pelanggan {
-  id        Int      @id @default(autoincrement())
-  nama      String
-  noWa      String   @unique @db.VarChar(15)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           Int           @id @default(autoincrement())
+  nama         String
+  noWa         String        @unique @db.VarChar(15)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
 
   @@map("pelanggan")
 }
@@ -90,6 +117,7 @@ model Produk {
   detailBarangMasuks  DetailBarangMasuk[]
   detailBarangKeluars DetailBarangKeluar[]
   notifikasiProduks   NotifikasiProduk[]
+  transactionDetails  TransactionDetail[]
 
   @@index([kategoriId])
   @@map("produk")
@@ -197,4 +225,125 @@ model NotifikasiProduk {
 
   @@index([produkId])
   @@map("notifikasi_produk")
+}
+
+model Transaction {
+  id Int @id @default(autoincrement())
+
+  nomorTransaksi String @unique
+
+  pelangganId Int
+  pelanggan   Pelanggan @relation(fields: [pelangganId], references: [id])
+
+  totalItem Int
+
+  totalDiskon Decimal @default(0) @db.Decimal(15, 2)
+  totalBayar  Decimal @db.Decimal(15, 2)
+
+  metodePembayaran PaymentMethod
+
+  details TransactionDetail[]
+  tempo   Tempo?
+
+  status TransactionStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("transactions")
+}
+
+model TransactionDetail {
+  id Int @id @default(autoincrement())
+
+  transactionId Int
+  produkId      Int
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  produk Produk @relation(fields: [produkId], references: [id])
+
+  namaProduk String
+  kodeProduk String
+
+  quantity Int
+
+  hargaJual Decimal @db.Decimal(15, 2)
+
+  totalHarga Decimal @db.Decimal(15, 2)
+
+  diskon Decimal @default(0) @db.Decimal(15, 2)
+
+  subtotal Decimal @db.Decimal(15, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("transaction_details")
+}
+
+model Tempo {
+  id Int @id @default(autoincrement())
+
+  transactionId Int @unique
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  totalTagihan Decimal @db.Decimal(15, 2)
+
+  jumlahCicilan Int
+
+  status TempoStatus @default(UNPAID)
+
+  installments TempoInstallment[]
+
+  payments TempoPayment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("tempos")
+}
+
+model TempoInstallment {
+  id Int @id @default(autoincrement())
+
+  tempoId Int
+
+  tempo Tempo @relation(fields: [tempoId], references: [id], onDelete: Cascade)
+
+  cicilanKe Int
+
+  jatuhTempo DateTime
+
+  nominal Decimal @db.Decimal(15, 2)
+
+  status InstallmentStatus @default(UNPAID)
+
+  tanggalLunas DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tempoId, cicilanKe])
+  @@map("tempo_installments")
+}
+
+model TempoPayment {
+  id Int @id @default(autoincrement())
+
+  tempoId Int
+
+  tempo Tempo @relation(fields: [tempoId], references: [id], onDelete: Cascade)
+
+  nominal Decimal @db.Decimal(15, 2)
+
+  tanggalBayar DateTime @default(now())
+
+  keterangan String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("tempo_payments")
 }
