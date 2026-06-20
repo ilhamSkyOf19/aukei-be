@@ -1,4 +1,4 @@
-import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
+import { MetaType, ROLE_INTERNAL_TYPE } from "../types/constant.types";
 
 // Pengguna
 export interface IPenggunaInternalType {

@@ -23,12 +23,12 @@ authRoute.post(
 );
 
 // register
-authRoute.post(
-  "/register",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validation<RegisterPenggunaInternalType>(AuthValidations.CREATE),
-  AuthControllers.register,
-);
+// authRoute.post(
+//   "/register",
+//   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+//   validation<RegisterPenggunaInternalType>(AuthValidations.CREATE),
+//   AuthControllers.register,
+// );
 
 // me
 authRoute.get("/me", authMiddleware, AuthControllers.me);

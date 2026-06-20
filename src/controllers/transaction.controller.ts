@@ -315,8 +315,6 @@ export class TransactionControllers {
           stokMinimum: findProduk.stokMinimum,
         });
 
-        console.log(generateJenisNotifikasi);
-
         // chekc
         if (generateJenisNotifikasi) {
           dataNotifikasiProduk.push({

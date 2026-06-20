@@ -11,6 +11,7 @@ import barangKeluarDetailRoute from "./barangKeluarDetail.route";
 import jenisKeluarRoute from "./jenisKeluar.route";
 import notifikasiGlobalRoute from "./notifikasiGlobal.route";
 import transactionRoute from "./transaction.route";
+import pegawaiRoute from "./pegawai.route";
 
 const appRoute: Router = Router();
 
@@ -56,5 +57,8 @@ appRoute.use("/api/notifikasi-global", notifikasiGlobalRoute);
 
 // transaction router
 appRoute.use("/api/transaction", transactionRoute);
+
+// pegawai router
+appRoute.use("/api/pegawai", pegawaiRoute);
 
 export default appRoute;
