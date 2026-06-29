@@ -5,6 +5,7 @@ import {
   CreateProdukType,
   ProdukResponseType,
   ResponseProdukForChooseType,
+  ResponseProdukForKasirWithMetaType,
   ResponseProdukWithMetaType,
   toProdukResponse,
   UpdateProdukType,
@@ -94,7 +95,7 @@ export class ProdukServices {
       kategori?: number;
     },
   ): Promise<ResponseProdukWithMetaType | null> {
-    const { page = 1, limit = 10, search, sort, kategori } = query;
+    const { page = 1, limit = 8, search, sort, kategori } = query;
 
     const currentPage = page < 1 ? 1 : page;
 
@@ -221,9 +222,8 @@ export class ProdukServices {
 
   static async findById(params: {
     id: number;
-    pelangganId?: number;
   }): Promise<ProdukResponseType | null> {
-    const { id, pelangganId } = params;
+    const { id } = params;
 
     const result = await prisma.produk.findUnique({
       where: {
@@ -232,25 +232,6 @@ export class ProdukServices {
       },
       select: {
         ...this.select,
-        ...(pelangganId && {
-          transactionDetails: {
-            where: {
-              transaction: {
-                pelangganId,
-                status: TRANSACTION_STATUS_TYPE.COMPLETED,
-              },
-            },
-            orderBy: {
-              transaction: {
-                completedAt: "desc",
-              },
-            },
-            take: 1,
-            select: {
-              hargaJual: true,
-            },
-          },
-        }),
       },
     });
 
@@ -262,16 +243,8 @@ export class ProdukServices {
       folderPath: "produk",
     });
 
-    const { transactionDetails, ...res } = result;
-
-    console.log(transactionDetails);
-
     return toProdukResponse({
-      ...res,
-      hargaJualTerakhirTransaksi:
-        transactionDetails && transactionDetails.length > 0
-          ? Number(transactionDetails[0].hargaJual)
-          : undefined,
+      ...result,
     });
   }
 
@@ -374,5 +347,108 @@ export class ProdukServices {
     });
 
     return toProdukResponse(result);
+  }
+
+  // find all with pelanggan
+  static async findAllForKasirWithPelanggan(params: {
+    pelangganId?: number;
+    kategori?: number;
+    search?: string;
+    page?: number;
+  }): Promise<ResponseProdukForKasirWithMetaType | null> {
+    // get params
+    const { pelangganId, kategori, search, page = 1 } = params;
+
+    // get current page
+    const currentPage = page < 1 ? 1 : page;
+
+    // conditional
+    const conditional: Prisma.ProdukWhereInput = {
+      isActive: true,
+      ...(kategori && { kategoriId: kategori }),
+      ...(search && {
+        OR: [
+          {
+            nama: {
+              contains: search,
+            },
+          },
+        ],
+      }),
+    };
+
+    // get total data
+    const totalData = await prisma.produk.count({
+      where: conditional,
+    });
+
+    // get total page
+    const totalPage = Math.ceil(totalData / 8);
+
+    // get data
+    const result = await prisma.produk.findMany({
+      where: conditional,
+      skip: (currentPage - 1) * 8,
+      take: 8,
+      orderBy: {
+        createdAt: "desc",
+      },
+      select: {
+        id: true,
+        nama: true,
+        kode: true,
+        hargaJual: true,
+        stok: true,
+        img: true,
+        ...(pelangganId && {
+          transactionDetails: {
+            where: {
+              transaction: {
+                pelangganId,
+                status: TRANSACTION_STATUS_TYPE.COMPLETED,
+              },
+            },
+            orderBy: {
+              transaction: {
+                completedAt: "desc",
+              },
+            },
+            take: 1,
+            select: {
+              hargaJual: true,
+            },
+          },
+        }),
+      },
+    });
+
+    // generate img
+    result.forEach((item) => {
+      item.img = generateImgUrl({
+        filename: item.img,
+        folderPath: "produk",
+      });
+    });
+
+    return {
+      data: result.map((item) => ({
+        id: item.id,
+        nama: item.nama,
+        kode: item.kode,
+        hargaJual: item.hargaJual,
+        stok: item.stok,
+        img: item.img,
+        hargaJualTerakhirTransaksi:
+          item.transactionDetails && item.transactionDetails.length > 0
+            ? Number(item.transactionDetails[0].hargaJual)
+            : undefined,
+      })),
+      meta: {
+        totalData,
+        totalPage,
+        currentPage,
+        limit: 8,
+      },
+    };
   }
 }

@@ -37,9 +37,7 @@ export interface UpdateProdukType extends Partial<
 > {}
 
 // response
-export interface ProdukResponseType extends IProduk {
-  hargaJualTerakhirTransaksi?: number;
-}
+export interface ProdukResponseType extends IProduk {}
 
 // to response
 export const toProdukResponse = (
@@ -64,4 +62,18 @@ export interface ResponseProdukForChooseType {
   kode: string;
   img: string;
   hargaBeli: number;
+}
+
+// response produk for kasir
+export interface ResponseProdukForKasirType extends Pick<
+  IProduk,
+  "id" | "nama" | "kode" | "hargaJual" | "stok" | "img"
+> {
+  hargaJualTerakhirTransaksi?: number;
+}
+
+// response for kasir with meta
+export interface ResponseProdukForKasirWithMetaType {
+  meta: MetaType;
+  data: ResponseProdukForKasirType[];
 }

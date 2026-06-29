@@ -4,6 +4,7 @@ import {
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { IPelangganType } from "./pelanggan.model";
+import { IPenggunaInternalType } from "./penggunaInternal.model";
 import { ITempo } from "./tempo.model";
 import {
   CreateTransactionDetailForServiceType,
@@ -12,12 +13,14 @@ import {
 
 export interface ITransactionType {
   id: number;
-  nomorTransaksi: string;
+  nomorTransaksi: string | null;
   pelangganId: number;
+  kasirId: number | null;
   totalItem: number;
   totalDiskon: number;
   totalBayar: number;
-  metodePembayaran: PAYMENT_METHOD_TYPE;
+  diBayar: number | null;
+  metodePembayaran: PAYMENT_METHOD_TYPE | null;
   details: Omit<ITransactionDetailType, "createdAt" | "updatedAt">[];
   tempo?: number;
   status: TRANSACTION_STATUS_TYPE;
@@ -26,22 +29,34 @@ export interface ITransactionType {
   updatedAt: Date;
 }
 
+export interface DetailsForCreate extends Pick<
+  ITransactionDetailType,
+  "diskon" | "hargaJual" | "quantity"
+> {
+  produkId: number;
+}
+
 // created transaction
 export interface CreateTransactionForRequestType extends Pick<
   ITransactionType,
   "metodePembayaran" | "pelangganId" | "tempo"
 > {
-  details: (Pick<
-    ITransactionDetailType,
-    "diskon" | "hargaJual" | "quantity"
-  > & {
-    produkId: number;
-  })[];
+  diBayar: number;
+  kasirId: number;
+  details: DetailsForCreate[];
+}
+
+// create transaction to keranjang
+export interface CreateTransactionForKeranjangType extends Pick<
+  ITransactionType,
+  "pelangganId"
+> {
+  details: DetailsForCreate[];
 }
 
 // update transaction for request
 export interface UpdateTransactionForRequestType extends Partial<
-  Omit<CreateTransactionForRequestType, "details" | "nomorTransaksi">
+  Omit<CreateTransactionForRequestType, "details">
 > {
   details?: (Pick<
     ITransactionDetailType,
@@ -55,7 +70,22 @@ export interface UpdateTransactionForRequestType extends Partial<
 // created transaction for service
 export interface CreateTransactionForServiceType extends Omit<
   ITransactionType,
-  "id" | "createdAt" | "updatedAt" | "details" | "status" | "completedAt"
+  | "id"
+  | "createdAt"
+  | "updatedAt"
+  | "details"
+  | "status"
+  | "completedAt"
+  | "diBayar"
+> {
+  diBayar: number;
+  details: CreateTransactionDetailForServiceType[];
+}
+
+// create transaction to keranjang
+export interface CreateTransactionForKeranjangForServiceType extends Pick<
+  ITransactionType,
+  "pelangganId" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
 > {
   details: CreateTransactionDetailForServiceType[];
 }
@@ -70,9 +100,10 @@ export interface UpdateTransactionForServiceType extends Partial<
 // response
 export interface ResponseTransactionType extends Omit<
   ITransactionType,
-  "tempo" | "pelangganId"
+  "tempo" | "pelangganId" | "kasirId"
 > {
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+  kasir: Pick<IPenggunaInternalType, "id" | "nama"> | null;
   tempo: Pick<ITempo, "id" | "jumlahCicilan" | "totalTagihan"> | null;
 }
 
@@ -91,3 +122,16 @@ export interface ResponseTransactionWithMetaType {
 export const toResponseTransactionWithMeta = (
   transaction: ResponseTransactionWithMetaType,
 ): ResponseTransactionWithMetaType => transaction;
+
+// response transaction for keranjang
+export interface ResponseTransactionForKeranjangType extends Pick<
+  ITransactionType,
+  "details" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
+> {
+  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+}
+
+// to response
+export const toResponseTransactionForKeranjang = (
+  transaction: ResponseTransactionForKeranjangType,
+): ResponseTransactionForKeranjangType => transaction;

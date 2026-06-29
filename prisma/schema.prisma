@@ -51,19 +51,19 @@ enum InstallmentStatus {
 // status transaction 
 enum TransactionStatus {
   CART
-  PENDING
   COMPLETED
 }
 
 // model user internal 
 model PenggunaInternal {
-  id        Int          @id @default(autoincrement())
-  nama      String
-  username  String       @unique
-  password  String
-  role      RoleInternal
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  id           Int           @id @default(autoincrement())
+  nama         String
+  username     String        @unique
+  password     String
+  role         RoleInternal
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
 
   @@map("pengguna_internal")
 }
@@ -231,22 +231,26 @@ model NotifikasiProduk {
 model Transaction {
   id Int @id @default(autoincrement())
 
-  nomorTransaksi String @unique
+  nomorTransaksi String? @unique
 
   pelangganId Int
   pelanggan   Pelanggan @relation(fields: [pelangganId], references: [id])
+
+  kasirId Int?
+  kasir   PenggunaInternal? @relation(fields: [kasirId], references: [id])
 
   totalItem Int
 
   totalDiskon Decimal @default(0) @db.Decimal(15, 2)
   totalBayar  Decimal @db.Decimal(15, 2)
+  diBayar     Decimal @default(0) @db.Decimal(15, 2)
 
-  metodePembayaran PaymentMethod
+  metodePembayaran PaymentMethod?
 
   details TransactionDetail[]
   tempo   Tempo?
 
-  status TransactionStatus @default(PENDING)
+  status TransactionStatus @default(CART)
 
   completedAt DateTime?
 

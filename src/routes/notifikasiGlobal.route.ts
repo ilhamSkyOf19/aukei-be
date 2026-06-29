@@ -9,7 +9,7 @@ const notifikasiGlobalRoute: Router = Router();
 // find all
 notifikasiGlobalRoute.get(
   "/",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  [authMiddleware],
   NotifikasiGlobalControllers.findAll,
 );
 

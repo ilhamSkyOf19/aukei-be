@@ -1,6 +1,8 @@
 import { NextFunction, Request, Response } from "express";
 import {
   CreatePelangganType,
+  ResponsePelangganForKeranjangType,
+  ResponsePelangganForKeranjangWithMetaType,
   ResponsePelangganType,
   ResponsePelangganWithMetaType,
   UpdatePelangganType,
@@ -92,7 +94,7 @@ export class PelangganControllers {
   static async findAll(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponsePelangganWithMetaType>,
+      ResponseStructure<ResponsePelangganWithMetaType | null>,
       {
         validatedQuery: PaginationType;
       }
@@ -110,7 +112,40 @@ export class PelangganControllers {
         sort,
       });
 
-      return ResponseResult.success(service, res);
+      return ResponseResult.success<ResponsePelangganWithMetaType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async findAllForKeranjang(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponsePelangganForKeranjangWithMetaType | null>,
+      {
+        validatedQuery: PaginationType;
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query from validated query
+      const { limit, page, search, sort } = res.locals.validatedQuery;
+
+      const service = await PelangganServices.findAllForKerangan({
+        limit,
+        page,
+        search,
+        sort,
+      });
+
+      return ResponseResult.success<ResponsePelangganForKeranjangWithMetaType | null>(
+        service,
+        res,
+      );
     } catch (error) {
       next(error);
     }

@@ -1,10 +1,14 @@
 import dayjs from "dayjs";
 import prisma from "../libs/prisma";
 import {
+  CreateTransactionForKeranjangForServiceType,
+  CreateTransactionForKeranjangType,
   CreateTransactionForServiceType,
+  ResponseTransactionForKeranjangType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
   toResponseTransaction,
+  toResponseTransactionForKeranjang,
   UpdateTransactionForServiceType,
 } from "../models/transaction.model";
 import {
@@ -29,6 +33,12 @@ export class TransactionServices {
         noWa: true,
       },
     },
+    kasir: {
+      select: {
+        id: true,
+        nama: true,
+      },
+    },
     details: {
       select: {
         id: true,
@@ -49,6 +59,7 @@ export class TransactionServices {
     },
     totalItem: true,
     totalBayar: true,
+    diBayar: true,
     totalDiskon: true,
     metodePembayaran: true,
     createdAt: true,
@@ -78,6 +89,8 @@ export class TransactionServices {
         totalDiskon,
         totalItem,
         tempo,
+        diBayar,
+        kasirId,
       },
     } = params;
 
@@ -88,10 +101,12 @@ export class TransactionServices {
     const result = await prisma.transaction.create({
       data: {
         pelangganId,
+        kasirId,
         nomorTransaksi: `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.TRANSAKSI}-${today}-${nomorTransaksi}`,
         totalItem,
         totalBayar,
         totalDiskon,
+        diBayar,
         details: {
           createMany: {
             data: details.map((item) => ({
@@ -107,6 +122,7 @@ export class TransactionServices {
           },
         },
         metodePembayaran,
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
       },
       select: this.select,
     });
@@ -163,6 +179,85 @@ export class TransactionServices {
       pelanggan,
       tempo: responseTempo,
       status: result.status as TRANSACTION_STATUS_TYPE,
+      diBayar: Number(result.diBayar),
+    });
+  }
+
+  static async createForKeranjang(params: {
+    req: CreateTransactionForKeranjangForServiceType;
+  }): Promise<ResponseTransactionForKeranjangType | null> {
+    // get params
+    const {
+      req: { details, pelangganId, status, totalBayar, totalDiskon, totalItem },
+    } = params;
+
+    // call db
+    const result = await prisma.transaction.create({
+      data: {
+        pelangganId,
+        totalItem,
+        totalBayar,
+        totalDiskon,
+        status,
+        details: {
+          createMany: {
+            data: details.map((item) => ({
+              produkId: item.produkId,
+              hargaJual: item.hargaJual,
+              namaProduk: item.namaProduk,
+              kodeProduk: item.kodeProduk,
+              quantity: item.quantity,
+              totalHarga: item.totalHarga,
+              diskon: item.diskon,
+              subtotal: item.subtotal,
+            })),
+          },
+        },
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    const {
+      details: _details,
+      pelanggan: _pelanggan,
+      tempo: _tempo,
+      totalDiskon: _totalDiskon,
+      totalBayar: _totalBayar,
+    } = result;
+
+    const responseDetails = _details.map((item) => ({
+      ...item,
+      produk: {
+        ...item.produk,
+        img: generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        }),
+        nama: item.namaProduk,
+        kode: item.kodeProduk,
+      },
+      quantity: Number(item.quantity),
+      harga: Number(item.hargaJual),
+      hargaJual: Number(item.hargaJual),
+      totalHarga: Number(item.totalHarga),
+      diskon: Number(item.diskon),
+      subtotal: Number(item.subtotal),
+    }));
+
+    const pelanggan = {
+      ..._pelanggan,
+      noWa: _pelanggan.noWa,
+    };
+
+    return toResponseTransactionForKeranjang({
+      totalDiskon: Number(_totalDiskon),
+      totalBayar: Number(_totalBayar),
+      details: responseDetails,
+      pelanggan,
+      status: result.status as TRANSACTION_STATUS_TYPE,
+      totalItem: Number(result.totalItem),
     });
   }
 
@@ -309,14 +404,26 @@ export class TransactionServices {
       : null;
 
     return toResponseTransaction({
-      ...rest,
+      id: result.id,
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+      nomorTransaksi: result.nomorTransaksi ? result.nomorTransaksi : null,
+      kasir: result.kasir
+        ? {
+            id: result.kasir.id,
+            nama: result.kasir.nama,
+          }
+        : null,
+      totalItem: Number(result.totalItem),
+      completedAt: result.completedAt,
       totalDiskon: Number(_totalDiskon),
       totalBayar: Number(_totalBayar),
-      metodePembayaran: result.metodePembayaran as PAYMENT_METHOD_TYPE,
+      metodePembayaran: result.metodePembayaran as PAYMENT_METHOD_TYPE | null,
       details: responseDetails,
       pelanggan,
       tempo: responseTempo,
       status: result.status as TRANSACTION_STATUS_TYPE,
+      diBayar: result.diBayar ? Number(result.diBayar) : null,
     });
   }
 
@@ -346,11 +453,26 @@ export class TransactionServices {
       };
 
     const lastKodeReferensi = result.nomorTransaksi;
-    const getLasNumber = lastKodeReferensi.split("-").pop();
+    const getLasNumber = lastKodeReferensi?.split("-").pop();
 
     return {
       lastNumber: Number(getLasNumber),
     };
+  }
+
+  // check transaction keranjang by pelanggan id
+  static async checkTransactionKeranjangByPelangganId(
+    pelangganId: number,
+  ): Promise<boolean> {
+    // call db
+    const result = await prisma.transaction.count({
+      where: {
+        pelangganId,
+        status: TRANSACTION_STATUS_TYPE.CART,
+      },
+    });
+
+    return result > 0;
   }
 
   //   find transaction by id
@@ -415,6 +537,7 @@ export class TransactionServices {
       pelanggan,
       tempo: responseTempo,
       status: result.status as TRANSACTION_STATUS_TYPE,
+      diBayar: Number(result.diBayar),
     });
   }
 
@@ -484,6 +607,7 @@ export class TransactionServices {
       pelanggan,
       tempo: responseTempo,
       status: result.status as TRANSACTION_STATUS_TYPE,
+      diBayar: Number(result.diBayar),
     });
   }
 
@@ -497,7 +621,7 @@ export class TransactionServices {
   ): Promise<ResponseTransactionWithMetaType | null> {
     // get query
     const {
-      limit = 10,
+      limit = 8,
       page = 1,
       search,
       sort,
@@ -598,6 +722,7 @@ export class TransactionServices {
             }
           : null,
         status: item.status as TRANSACTION_STATUS_TYPE,
+        diBayar: Number(item.diBayar),
       })),
       meta: {
         totalData,
@@ -620,7 +745,7 @@ export class TransactionServices {
     // get query
     const {
       pelangganId,
-      query: { limit = 10, page = 1, search, sort, endDate, startDate, status },
+      query: { limit = 8, page = 1, search, sort, endDate, startDate, status },
     } = params;
 
     // get current page
@@ -716,6 +841,7 @@ export class TransactionServices {
             }
           : null,
         status: item.status as TRANSACTION_STATUS_TYPE,
+        diBayar: Number(item.diBayar),
       })),
       meta: {
         totalData,

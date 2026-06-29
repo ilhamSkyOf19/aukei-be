@@ -7,6 +7,7 @@ import {
 } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import {
+  CreateTransactionForKeranjangType,
   CreateTransactionForRequestType,
   UpdateTransactionForRequestType,
 } from "../models/transaction.model";
@@ -25,6 +26,15 @@ transactionRoute.post(
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validation<CreateTransactionForRequestType>(TransactionValidation.CREATE),
   TransactionControllers.create,
+);
+
+transactionRoute.post(
+  "/for-keranjang",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  validation<CreateTransactionForKeranjangType>(
+    TransactionValidation.CREATE_FOR_KERANJANG,
+  ),
+  TransactionControllers.createForKeranjang,
 );
 
 // find all

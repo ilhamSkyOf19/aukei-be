@@ -50,7 +50,7 @@ export class KategoriProdukServices {
   static async findAll(
     query: PaginationType,
   ): Promise<ResponseKategoriProdukWithMetaType | null> {
-    const { page = 1, limit = 10, search, sort } = query;
+    const { page = 1, limit = 8, search, sort } = query;
 
     const currentPage = page < 1 ? 1 : page;
 

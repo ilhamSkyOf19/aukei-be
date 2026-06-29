@@ -80,4 +80,22 @@ export class ProdukValidation {
       search: z.string(),
     })
     .strict() satisfies z.ZodType<{ search: string }>;
+
+  // query for kasir
+  static readonly QUERY_FOR_KASIR = z
+    .object({
+      pelangganId: z.coerce.number().int().optional(),
+
+      page: z.coerce.number().optional(),
+
+      search: z.string().trim().optional(),
+
+      kategori: z.coerce.number().max(2147483647).optional(),
+    })
+    .strict() satisfies z.ZodType<{
+    pelangganId?: number;
+    page?: number;
+    search?: string;
+    kategori?: number;
+  }>;
 }

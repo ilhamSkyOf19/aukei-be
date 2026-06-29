@@ -1,6 +1,8 @@
 import z from "zod";
 import {
+  CreateTransactionForKeranjangType,
   CreateTransactionForRequestType,
+  DetailsForCreate,
   UpdateTransactionForRequestType,
 } from "../models/transaction.model";
 import {
@@ -18,11 +20,7 @@ export class TransactionValidation {
       hargaJual: z.number().int().max(2147483647),
       quantity: z.number().int().max(2147483647),
     })
-    .strict() satisfies z.ZodType<
-    Pick<ITransactionDetailType, "diskon" | "hargaJual" | "quantity"> & {
-      produkId: number;
-    }
-  >;
+    .strict() satisfies z.ZodType<DetailsForCreate>;
 
   private static readonly detailsSchemaWithId = z
     .object({
@@ -43,7 +41,9 @@ export class TransactionValidation {
   static readonly CREATE = z
     .object({
       pelangganId: z.number().int().positive().max(2147483647),
+      kasirId: z.number().int().positive().max(2147483647),
       metodePembayaran: z.enum(PAYMENT_METHOD_TYPE),
+      diBayar: z.number().int().max(2147483647),
       details: z.array(this.detailsSchema).min(1),
     })
     .superRefine((data, ctx) => {
@@ -58,6 +58,25 @@ export class TransactionValidation {
       }
     })
     .strict() satisfies z.ZodType<CreateTransactionForRequestType>;
+
+  // create transaction
+  static readonly CREATE_FOR_KERANJANG = z
+    .object({
+      pelangganId: z.number().int().positive().max(2147483647),
+      details: z.array(this.detailsSchema).min(1),
+    })
+    .superRefine((data, ctx) => {
+      // check details produk id
+      const produkIds = data.details.map((detail) => detail.produkId);
+      if (produkIds.length !== new Set(produkIds).size) {
+        ctx.addIssue({
+          code: "custom",
+          message: "produk id tidak boleh sama",
+          path: ["details"],
+        });
+      }
+    })
+    .strict() satisfies z.ZodType<CreateTransactionForKeranjangType>;
 
   // update
   static readonly UPDATE = z

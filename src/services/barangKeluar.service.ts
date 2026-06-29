@@ -126,7 +126,7 @@ export class BarangKeluarServices {
       endDate?: string;
     },
   ): Promise<ResponseBarangKeluarWithMetaType | null> {
-    const { page = 1, limit = 10, search, sort, endDate, startDate } = query;
+    const { page = 1, limit = 8, search, sort, endDate, startDate } = query;
 
     const currentPage = page < 1 ? 1 : page;
 

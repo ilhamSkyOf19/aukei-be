@@ -44,20 +44,23 @@ produkRoute.get(
   ProdukControllers.findAllForChoose,
 );
 
+// find by pelanggan
+produkRoute.get(
+  "/for-kasir",
+  authMiddleware,
+  validationQuery<{
+    search?: string;
+    page?: number;
+    kategori?: number;
+    pelangganId?: number;
+  }>(ProdukValidation.QUERY_FOR_KASIR),
+  ProdukControllers.findAllForKasirWithPelanggan,
+);
+
 produkRoute.get(
   "/:id",
   authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  ProdukControllers.findById,
-);
-
-// find by pelanggan
-produkRoute.get(
-  "/:id/pelanggan/:pelangganId",
-  authMiddleware,
-  validationParams<{ id: number; pelangganId: number }>(
-    GlobalValidation.PARAMS_ID_WITH_PELANGGAN_ID,
-  ),
   ProdukControllers.findById,
 );
 

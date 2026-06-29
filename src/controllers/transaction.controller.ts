@@ -1,14 +1,19 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
+  CreateTransactionForKeranjangType,
   CreateTransactionForRequestType,
+  ResponseTransactionForKeranjangType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
   UpdateTransactionForRequestType,
 } from "../models/transaction.model";
 import { PelangganServices } from "../services/pelanggan.service";
 import { TransactionServices } from "../services/transaction.service";
-import { CreateTransactionDetailForServiceType } from "../models/transactionDetail.model";
+import {
+  CreateTransactionDetailForServiceType,
+  ITransactionDetailType,
+} from "../models/transactionDetail.model";
 import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
@@ -16,8 +21,74 @@ import { generateJenisNotifikasiProduk } from "../helpers/helpers";
 import { TransactionDetailServices } from "../services/transactionDetail.service";
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 import { PaginationType } from "../models/pagination.model";
+import { PenggunaInternalServices } from "../services/penggunaInternal.service";
 
 export class TransactionControllers {
+  // details
+  private static async details(
+    details: (Pick<
+      ITransactionDetailType,
+      "quantity" | "hargaJual" | "diskon"
+    > & {
+      produkId: number;
+    })[],
+  ) {
+    //   get data details
+    const dataDetails: CreateTransactionDetailForServiceType[] = [];
+
+    for (const item of details) {
+      // find produk
+      const findProduk = await ProdukServices.findById({ id: item.produkId });
+
+      // check
+      if (!findProduk) {
+        throw new Error("Produk tidak ditemukan");
+      }
+
+      // get total harga
+      const totalHarga = item.hargaJual * item.quantity;
+
+      // get sub total
+      const subtotal = totalHarga - item.diskon;
+
+      // push data
+      dataDetails.push({
+        produkId: item.produkId,
+        quantity: item.quantity,
+        totalHarga,
+        hargaJual: item.hargaJual,
+        diskon: item.diskon,
+        kodeProduk: findProduk.kode,
+        namaProduk: findProduk.nama,
+        subtotal,
+      });
+    }
+
+    //   get total diskon all
+    const totalDiskonAll = dataDetails.reduce(
+      (total, item) => total + item.diskon,
+      0,
+    );
+
+    // get total bayar
+    const totalBayarAll = dataDetails.reduce(
+      (total, item) => total + item.totalHarga,
+      0,
+    );
+
+    //   get total item
+    const totalItem = dataDetails.reduce(
+      (total, item) => total + item.quantity,
+      0,
+    );
+
+    return {
+      dataDetails,
+      totalDiskonAll,
+      totalBayarAll,
+      totalItem,
+    };
+  }
   // create
   static async create(
     req: Request<{}, {}, CreateTransactionForRequestType>,
@@ -26,7 +97,14 @@ export class TransactionControllers {
   ) {
     try {
       // get body
-      const { details, metodePembayaran, pelangganId, tempo } = req.body;
+      const {
+        details,
+        metodePembayaran,
+        pelangganId,
+        tempo,
+        diBayar,
+        kasirId,
+      } = req.body;
 
       //   find pelanggan
       const findPelanggan = await PelangganServices.findById(pelangganId);
@@ -36,54 +114,23 @@ export class TransactionControllers {
         return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
       }
 
-      //   get data details
-      const dataDetails: CreateTransactionDetailForServiceType[] = [];
+      // find kasir
+      const findKasir = await PenggunaInternalServices.findById(kasirId);
 
-      for (const item of details) {
-        // find produk
-        const findProduk = await ProdukServices.findById({ id: item.produkId });
-
-        // check
-        if (!findProduk) {
-          return ResponseResult.error(res, 400, "Produk tidak ditemukan");
-        }
-
-        // get total harga
-        const totalHarga = item.hargaJual * item.quantity;
-
-        // get sub total
-        const subtotal = totalHarga - item.diskon;
-
-        // push data
-        dataDetails.push({
-          produkId: item.produkId,
-          quantity: item.quantity,
-          totalHarga,
-          hargaJual: item.hargaJual,
-          diskon: item.diskon,
-          kodeProduk: findProduk.kode,
-          namaProduk: findProduk.nama,
-          subtotal,
-        });
+      // check
+      if (!findKasir) {
+        return ResponseResult.error(res, 400, "Kasir tidak ditemukan");
       }
 
-      //   get total diskon all
-      const totalDiskonAll = dataDetails.reduce(
-        (total, item) => total + item.diskon,
-        0,
-      );
+      const thisDetails = await TransactionControllers.details(details);
 
-      // get total bayar
-      const totalBayarAll = dataDetails.reduce(
-        (total, item) => total + item.totalHarga,
-        0,
-      );
+      //   check
+      if (!thisDetails) {
+        return ResponseResult.error(res, 400, "Produk tidak ditemukan");
+      }
 
-      //   get total item
-      const totalItem = dataDetails.reduce(
-        (total, item) => total + item.quantity,
-        0,
-      );
+      const { dataDetails, totalDiskonAll, totalBayarAll, totalItem } =
+        thisDetails;
 
       //   generate nomor transaksi
       const getLastNumber =
@@ -97,13 +144,83 @@ export class TransactionControllers {
       //   service
       const service = await TransactionServices.create({
         req: {
-          pelangganId,
+          kasirId: findKasir.id,
+          diBayar,
+          pelangganId: findPelanggan.id,
           nomorTransaksi,
           totalItem,
           totalDiskon: totalDiskonAll,
           totalBayar: totalBayarAll,
           details: dataDetails,
           metodePembayaran,
+        },
+      });
+
+      //   check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal membuat transaksi");
+      }
+
+      //   response
+      return ResponseResult.success(service, res, 201, "success create");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // create for keranjang
+  static async createForKeranjang(
+    req: Request<{}, {}, CreateTransactionForKeranjangType>,
+    res: Response<
+      ResponseStructure<ResponseTransactionForKeranjangType | null>
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get body
+      const { details, pelangganId } = req.body;
+
+      //   find pelanggan
+      const findPelanggan = await PelangganServices.findById(pelangganId);
+
+      // check
+      if (!findPelanggan) {
+        return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+      }
+
+      // check cart
+      const findCart =
+        await TransactionServices.checkTransactionKeranjangByPelangganId(
+          pelangganId,
+        );
+
+      // check
+      if (findCart) {
+        return ResponseResult.error(res, 400, "Sudah ada transaksi keranjang", [
+          "existing_keranjang",
+        ]);
+      }
+
+      // get data details
+      const thisDetails = await TransactionControllers.details(details);
+
+      //   check
+      if (!thisDetails) {
+        return ResponseResult.error(res, 400, "Produk tidak ditemukan");
+      }
+
+      const { dataDetails, totalDiskonAll, totalBayarAll, totalItem } =
+        thisDetails;
+
+      //   service
+      const service = await TransactionServices.createForKeranjang({
+        req: {
+          status: TRANSACTION_STATUS_TYPE.CART,
+          pelangganId: findPelanggan.id,
+          totalItem,
+          totalDiskon: totalDiskonAll,
+          totalBayar: totalBayarAll,
+          details: dataDetails,
         },
       });
 

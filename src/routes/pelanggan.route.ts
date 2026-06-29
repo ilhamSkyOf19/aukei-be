@@ -22,6 +22,13 @@ pelangganRoute.get(
 );
 
 pelangganRoute.get(
+  "/for-keranjang",
+  authMiddleware,
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  PelangganControllers.findAllForKeranjang,
+);
+
+pelangganRoute.get(
   "/:id",
   authMiddleware,
   validationParams<{ id: number }>(PelangganValidation.PARAMS_ID),

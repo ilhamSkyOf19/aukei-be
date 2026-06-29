@@ -3,6 +3,7 @@ import {
   CreateProdukType,
   ProdukResponseType,
   ResponseProdukForChooseType,
+  ResponseProdukForKasirWithMetaType,
   ResponseProdukWithMetaType,
   UpdateProdukType,
   UpdateStatusType,
@@ -211,15 +212,15 @@ export class ProdukControllers {
     _req: Request,
     res: Response<
       ResponseStructure<ProdukResponseType | null>,
-      { validatedParams: { id: number; pelangganId: number } }
+      { validatedParams: { id: number } }
     >,
     next: NextFunction,
   ) {
     try {
       // get id from validated params
-      const { id, pelangganId } = res.locals.validatedParams;
+      const { id } = res.locals.validatedParams;
 
-      const service = await ProdukServices.findById({ id, pelangganId });
+      const service = await ProdukServices.findById({ id });
 
       if (!service)
         return ResponseResult.error(res, 404, "produk tidak ditemukan");
@@ -278,6 +279,41 @@ export class ProdukControllers {
         return ResponseResult.error(res, 404, "produk tidak ditemukan");
 
       return ResponseResult.success(null, res, 200, "success delete produk");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all for kasir with pelanggan id
+  static async findAllForKasirWithPelanggan(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseProdukForKasirWithMetaType | null>,
+      {
+        validatedQuery: {
+          page?: number;
+          search?: string;
+          kategori?: number;
+          pelangganId?: number;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { page, search, kategori, pelangganId } = res.locals.validatedQuery;
+
+      const service = await ProdukServices.findAllForKasirWithPelanggan({
+        pelangganId,
+        page,
+        search,
+        kategori,
+      });
+
+      return ResponseResult.success<ResponseProdukForKasirWithMetaType | null>(
+        service,
+        res,
+      );
     } catch (error) {
       next(error);
     }
