@@ -108,49 +108,59 @@ export class PelangganServices {
 
   // find all for keranjang
   static async findAllForKerangan(
-    query: PaginationType,
+    query: Pick<PaginationType, "page" | "search">,
   ): Promise<ResponsePelangganForKeranjangWithMetaType | null> {
-    const { page = 1, limit = 8, search, sort } = query;
+    const { page = 1, search } = query;
 
     const currentPage = page < 1 ? 1 : page;
 
+    console.log(search);
+
     const conditional: Prisma.PelangganWhereInput = {
-      transactions: {
-        some: {
-          status: TRANSACTION_STATUS_TYPE.CART,
+      AND: [
+        {
+          transactions: {
+            some: {
+              status: TRANSACTION_STATUS_TYPE.CART,
+            },
+          },
         },
-      },
-      ...(search && {
-        OR: [
-          {
-            nama: {
-              contains: search,
-            },
-          },
-          {
-            noWa: {
-              contains: search,
-            },
-          },
-        ],
-      }),
+        ...(search
+          ? [
+              {
+                OR: [
+                  {
+                    nama: {
+                      contains: search,
+                    },
+                  },
+                  {
+                    noWa: {
+                      contains: search,
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
+      ],
     };
 
     const totalData = await prisma.pelanggan.count({
       where: conditional,
     });
 
-    const totalPage = Math.ceil(totalData / limit);
+    const totalPage = Math.ceil(totalData / 8);
 
     const result = await prisma.pelanggan.findMany({
       where: conditional,
 
-      skip: (currentPage - 1) * limit,
+      skip: (currentPage - 1) * 8,
 
-      take: limit,
+      take: 8,
 
       orderBy: {
-        createdAt: (sort ?? "desc") as SORT_ORDER,
+        createdAt: "desc",
       },
       select: {
         id: true,
@@ -184,7 +194,7 @@ export class PelangganServices {
       ),
       meta: {
         currentPage,
-        limit,
+        limit: 8,
         totalPage,
         totalData,
       },

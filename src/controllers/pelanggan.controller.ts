@@ -126,20 +126,18 @@ export class PelangganControllers {
     res: Response<
       ResponseStructure<ResponsePelangganForKeranjangWithMetaType | null>,
       {
-        validatedQuery: PaginationType;
+        validatedQuery: Pick<PaginationType, "page" | "search">;
       }
     >,
     next: NextFunction,
   ) {
     try {
       // get query from validated query
-      const { limit, page, search, sort } = res.locals.validatedQuery;
+      const { page, search } = res.locals.validatedQuery;
 
       const service = await PelangganServices.findAllForKerangan({
-        limit,
         page,
         search,
-        sort,
       });
 
       return ResponseResult.success<ResponsePelangganForKeranjangWithMetaType | null>(

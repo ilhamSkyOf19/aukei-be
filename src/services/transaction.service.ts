@@ -74,6 +74,44 @@ export class TransactionServices {
     },
   };
 
+  // select for keranjang
+  private static selectForKeranjang = {
+    id: true,
+    nomorTransaksi: true,
+    completedAt: true,
+    pelanggan: {
+      select: {
+        id: true,
+        nama: true,
+        noWa: true,
+      },
+    },
+    details: {
+      select: {
+        id: true,
+        produk: {
+          select: {
+            id: true,
+            img: true,
+          },
+        },
+        namaProduk: true,
+        kodeProduk: true,
+        hargaJual: true,
+        quantity: true,
+        totalHarga: true,
+        diskon: true,
+        subtotal: true,
+      },
+    },
+    totalItem: true,
+    totalBayar: true,
+    totalDiskon: true,
+    createdAt: true,
+    updatedAt: true,
+    status: true,
+  };
+
   // create
   static async create(params: {
     req: CreateTransactionForServiceType;
@@ -214,7 +252,7 @@ export class TransactionServices {
           },
         },
       },
-      select: this.select,
+      select: this.selectForKeranjang,
     });
 
     if (!result) return null;
@@ -222,9 +260,9 @@ export class TransactionServices {
     const {
       details: _details,
       pelanggan: _pelanggan,
-      tempo: _tempo,
       totalDiskon: _totalDiskon,
       totalBayar: _totalBayar,
+      totalItem: _totalItem,
     } = result;
 
     const responseDetails = _details.map((item) => ({
@@ -257,7 +295,66 @@ export class TransactionServices {
       details: responseDetails,
       pelanggan,
       status: result.status as TRANSACTION_STATUS_TYPE,
-      totalItem: Number(result.totalItem),
+      totalItem: _totalItem,
+    });
+  }
+
+  // find for keranjang by pelanggan id
+  static async findForKeranjangByPelangganId(params: {
+    pelangganId: number;
+  }): Promise<ResponseTransactionForKeranjangType | null> {
+    // get params
+    const { pelangganId } = params;
+
+    // call db
+    const result = await prisma.transaction.findFirst({
+      where: {
+        pelangganId,
+      },
+      select: this.selectForKeranjang,
+    });
+
+    if (!result) return null;
+
+    const {
+      details: _details,
+      pelanggan: _pelanggan,
+      totalDiskon: _totalDiskon,
+      totalBayar: _totalBayar,
+      totalItem: _totalItem,
+    } = result;
+
+    const responseDetails = _details.map((item) => ({
+      ...item,
+      produk: {
+        ...item.produk,
+        img: generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        }),
+        nama: item.namaProduk,
+        kode: item.kodeProduk,
+      },
+      quantity: Number(item.quantity),
+      harga: Number(item.hargaJual),
+      hargaJual: Number(item.hargaJual),
+      totalHarga: Number(item.totalHarga),
+      diskon: Number(item.diskon),
+      subtotal: Number(item.subtotal),
+    }));
+
+    const pelanggan = {
+      ..._pelanggan,
+      noWa: _pelanggan.noWa,
+    };
+
+    return toResponseTransactionForKeranjang({
+      totalDiskon: Number(_totalDiskon),
+      totalBayar: Number(_totalBayar),
+      details: responseDetails,
+      pelanggan,
+      status: result.status as TRANSACTION_STATUS_TYPE,
+      totalItem: _totalItem,
     });
   }
 

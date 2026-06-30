@@ -14,6 +14,14 @@ export class GlobalValidation {
     })
     .strict() satisfies z.ZodType<PaginationType>;
 
+  static readonly QUERY_SEARCH_AND_PAGE = z
+    .object({
+      page: z.coerce.number().optional(),
+
+      search: z.string().trim().optional(),
+    })
+    .strict() satisfies z.ZodType<Pick<PaginationType, "limit" | "search">>;
+
   static readonly QUERY_WITH_RANGE_DATE = z
     .object({
       page: z.coerce.number().optional(),

@@ -1,5 +1,4 @@
 import z from "zod";
-import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
   CreatePelangganType,
   UpdatePelangganType,

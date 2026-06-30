@@ -162,7 +162,12 @@ export class TransactionControllers {
       }
 
       //   response
-      return ResponseResult.success(service, res, 201, "success create");
+      return ResponseResult.success<ResponseTransactionType | null>(
+        service,
+        res,
+        201,
+        "success create",
+      );
     } catch (error) {
       next(error);
     }
@@ -230,7 +235,12 @@ export class TransactionControllers {
       }
 
       //   response
-      return ResponseResult.success(service, res, 201, "success create");
+      return ResponseResult.success<ResponseTransactionForKeranjangType | null>(
+        service,
+        res,
+        201,
+        "success create",
+      );
     } catch (error) {
       next(error);
     }
@@ -502,7 +512,10 @@ export class TransactionControllers {
       }
 
       // response
-      return ResponseResult.success(service, res);
+      return ResponseResult.success<ResponseTransactionWithMetaType | null>(
+        service,
+        res,
+      );
     } catch (error) {
       next(error);
     }
@@ -552,7 +565,45 @@ export class TransactionControllers {
       }
 
       // response
-      return ResponseResult.success(service, res);
+      return ResponseResult.success<ResponseTransactionWithMetaType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all
+  static async findForKeranjangByPelangganId(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTransactionForKeranjangType | null>,
+      {
+        validatedParams: { pelangganId: number };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { pelangganId } = res.locals.validatedParams;
+
+      // call service
+      const service = await TransactionServices.findForKeranjangByPelangganId({
+        pelangganId,
+      });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+      }
+
+      // response
+      return ResponseResult.success<ResponseTransactionForKeranjangType | null>(
+        service,
+        res,
+      );
     } catch (error) {
       next(error);
     }

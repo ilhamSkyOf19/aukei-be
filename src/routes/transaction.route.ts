@@ -28,6 +28,7 @@ transactionRoute.post(
   TransactionControllers.create,
 );
 
+// create for keranjang
 transactionRoute.post(
   "/for-keranjang",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -49,6 +50,16 @@ transactionRoute.get(
     }
   >(TransactionValidation.QUERY),
   TransactionControllers.findAll,
+);
+
+// find for keranjang by id pelanggan
+transactionRoute.get(
+  "/for-keranjang/:pelangganId",
+  [authMiddleware],
+  validationParams<{ pelangganId: number }>(
+    GlobalValidation.PARAMS_PELANGGAN_ID,
+  ),
+  TransactionControllers.findForKeranjangByPelangganId,
 );
 
 // find by id

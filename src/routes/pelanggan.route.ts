@@ -24,7 +24,9 @@ pelangganRoute.get(
 pelangganRoute.get(
   "/for-keranjang",
   authMiddleware,
-  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  validationQuery<Pick<PaginationType, "search" | "page">>(
+    GlobalValidation.QUERY_SEARCH_AND_PAGE,
+  ),
   PelangganControllers.findAllForKeranjang,
 );
 
