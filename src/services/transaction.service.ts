@@ -1,14 +1,10 @@
 import dayjs from "dayjs";
 import prisma from "../libs/prisma";
 import {
-  CreateTransactionForKeranjangForServiceType,
-  CreateTransactionForKeranjangType,
   CreateTransactionForServiceType,
-  ResponseTransactionForKeranjangType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
   toResponseTransaction,
-  toResponseTransactionForKeranjang,
   UpdateTransactionForServiceType,
 } from "../models/transaction.model";
 import {
@@ -72,44 +68,6 @@ export class TransactionServices {
         totalTagihan: true,
       },
     },
-  };
-
-  // select for keranjang
-  private static selectForKeranjang = {
-    id: true,
-    nomorTransaksi: true,
-    completedAt: true,
-    pelanggan: {
-      select: {
-        id: true,
-        nama: true,
-        noWa: true,
-      },
-    },
-    details: {
-      select: {
-        id: true,
-        produk: {
-          select: {
-            id: true,
-            img: true,
-          },
-        },
-        namaProduk: true,
-        kodeProduk: true,
-        hargaJual: true,
-        quantity: true,
-        totalHarga: true,
-        diskon: true,
-        subtotal: true,
-      },
-    },
-    totalItem: true,
-    totalBayar: true,
-    totalDiskon: true,
-    createdAt: true,
-    updatedAt: true,
-    status: true,
   };
 
   // create
@@ -218,143 +176,6 @@ export class TransactionServices {
       tempo: responseTempo,
       status: result.status as TRANSACTION_STATUS_TYPE,
       diBayar: Number(result.diBayar),
-    });
-  }
-
-  static async createForKeranjang(params: {
-    req: CreateTransactionForKeranjangForServiceType;
-  }): Promise<ResponseTransactionForKeranjangType | null> {
-    // get params
-    const {
-      req: { details, pelangganId, status, totalBayar, totalDiskon, totalItem },
-    } = params;
-
-    // call db
-    const result = await prisma.transaction.create({
-      data: {
-        pelangganId,
-        totalItem,
-        totalBayar,
-        totalDiskon,
-        status,
-        details: {
-          createMany: {
-            data: details.map((item) => ({
-              produkId: item.produkId,
-              hargaJual: item.hargaJual,
-              namaProduk: item.namaProduk,
-              kodeProduk: item.kodeProduk,
-              quantity: item.quantity,
-              totalHarga: item.totalHarga,
-              diskon: item.diskon,
-              subtotal: item.subtotal,
-            })),
-          },
-        },
-      },
-      select: this.selectForKeranjang,
-    });
-
-    if (!result) return null;
-
-    const {
-      details: _details,
-      pelanggan: _pelanggan,
-      totalDiskon: _totalDiskon,
-      totalBayar: _totalBayar,
-      totalItem: _totalItem,
-    } = result;
-
-    const responseDetails = _details.map((item) => ({
-      ...item,
-      produk: {
-        ...item.produk,
-        img: generateImgUrl({
-          filename: item.produk.img,
-          folderPath: "produk",
-        }),
-        nama: item.namaProduk,
-        kode: item.kodeProduk,
-      },
-      quantity: Number(item.quantity),
-      harga: Number(item.hargaJual),
-      hargaJual: Number(item.hargaJual),
-      totalHarga: Number(item.totalHarga),
-      diskon: Number(item.diskon),
-      subtotal: Number(item.subtotal),
-    }));
-
-    const pelanggan = {
-      ..._pelanggan,
-      noWa: _pelanggan.noWa,
-    };
-
-    return toResponseTransactionForKeranjang({
-      totalDiskon: Number(_totalDiskon),
-      totalBayar: Number(_totalBayar),
-      details: responseDetails,
-      pelanggan,
-      status: result.status as TRANSACTION_STATUS_TYPE,
-      totalItem: _totalItem,
-    });
-  }
-
-  // find for keranjang by pelanggan id
-  static async findForKeranjangByPelangganId(params: {
-    pelangganId: number;
-  }): Promise<ResponseTransactionForKeranjangType | null> {
-    // get params
-    const { pelangganId } = params;
-
-    // call db
-    const result = await prisma.transaction.findFirst({
-      where: {
-        pelangganId,
-      },
-      select: this.selectForKeranjang,
-    });
-
-    if (!result) return null;
-
-    const {
-      details: _details,
-      pelanggan: _pelanggan,
-      totalDiskon: _totalDiskon,
-      totalBayar: _totalBayar,
-      totalItem: _totalItem,
-    } = result;
-
-    const responseDetails = _details.map((item) => ({
-      ...item,
-      produk: {
-        ...item.produk,
-        img: generateImgUrl({
-          filename: item.produk.img,
-          folderPath: "produk",
-        }),
-        nama: item.namaProduk,
-        kode: item.kodeProduk,
-      },
-      quantity: Number(item.quantity),
-      harga: Number(item.hargaJual),
-      hargaJual: Number(item.hargaJual),
-      totalHarga: Number(item.totalHarga),
-      diskon: Number(item.diskon),
-      subtotal: Number(item.subtotal),
-    }));
-
-    const pelanggan = {
-      ..._pelanggan,
-      noWa: _pelanggan.noWa,
-    };
-
-    return toResponseTransactionForKeranjang({
-      totalDiskon: Number(_totalDiskon),
-      totalBayar: Number(_totalBayar),
-      details: responseDetails,
-      pelanggan,
-      status: result.status as TRANSACTION_STATUS_TYPE,
-      totalItem: _totalItem,
     });
   }
 
@@ -555,21 +376,6 @@ export class TransactionServices {
     return {
       lastNumber: Number(getLasNumber),
     };
-  }
-
-  // check transaction keranjang by pelanggan id
-  static async checkTransactionKeranjangByPelangganId(
-    pelangganId: number,
-  ): Promise<boolean> {
-    // call db
-    const result = await prisma.transaction.count({
-      where: {
-        pelangganId,
-        status: TRANSACTION_STATUS_TYPE.CART,
-      },
-    });
-
-    return result > 0;
   }
 
   //   find transaction by id

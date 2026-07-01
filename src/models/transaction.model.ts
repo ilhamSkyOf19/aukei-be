@@ -46,14 +46,6 @@ export interface CreateTransactionForRequestType extends Pick<
   details: DetailsForCreate[];
 }
 
-// create transaction to keranjang
-export interface CreateTransactionForKeranjangType extends Pick<
-  ITransactionType,
-  "pelangganId"
-> {
-  details: DetailsForCreate[];
-}
-
 // update transaction for request
 export interface UpdateTransactionForRequestType extends Partial<
   Omit<CreateTransactionForRequestType, "details">
@@ -83,12 +75,6 @@ export interface CreateTransactionForServiceType extends Omit<
 }
 
 // create transaction to keranjang
-export interface CreateTransactionForKeranjangForServiceType extends Pick<
-  ITransactionType,
-  "pelangganId" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
-> {
-  details: CreateTransactionDetailForServiceType[];
-}
 
 // update transaction for service
 export interface UpdateTransactionForServiceType extends Partial<
@@ -122,16 +108,3 @@ export interface ResponseTransactionWithMetaType {
 export const toResponseTransactionWithMeta = (
   transaction: ResponseTransactionWithMetaType,
 ): ResponseTransactionWithMetaType => transaction;
-
-// response transaction for keranjang
-export interface ResponseTransactionForKeranjangType extends Pick<
-  ITransactionType,
-  "details" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
-> {
-  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
-}
-
-// to response
-export const toResponseTransactionForKeranjang = (
-  transaction: ResponseTransactionForKeranjangType,
-): ResponseTransactionForKeranjangType => transaction;

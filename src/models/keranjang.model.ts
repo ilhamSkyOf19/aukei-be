@@ -1,0 +1,44 @@
+import { IPelangganType } from "./pelanggan.model";
+import { DetailsForCreate, ITransactionType } from "./transaction.model";
+import { CreateTransactionDetailForServiceType } from "./transactionDetail.model";
+
+// create keranjang
+export interface CreateKeranjangType extends Pick<
+  ITransactionType,
+  "pelangganId"
+> {
+  details: DetailsForCreate[];
+}
+
+// update keranjang
+export interface UpdateKeranjangType extends Omit<
+  CreateKeranjangType,
+  "pelangganId"
+> {}
+
+// response keranjang
+export interface ResponseKeranjangType extends Pick<
+  ITransactionType,
+  "id" | "details" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
+> {
+  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+}
+
+// create
+export interface CreateKeranjangForServiceType extends Pick<
+  ITransactionType,
+  "pelangganId" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
+> {
+  details: CreateTransactionDetailForServiceType[];
+}
+
+// update
+export interface UpdateKeranjangForServiceType extends Omit<
+  CreateKeranjangForServiceType,
+  "pelangganId"
+> {}
+
+// to response
+export const toResponseKeranjang = (
+  transaction: ResponseKeranjangType,
+): ResponseKeranjangType => transaction;

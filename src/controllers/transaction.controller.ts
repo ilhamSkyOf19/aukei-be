@@ -1,9 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
-  CreateTransactionForKeranjangType,
   CreateTransactionForRequestType,
-  ResponseTransactionForKeranjangType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
   UpdateTransactionForRequestType,
@@ -25,7 +23,7 @@ import { PenggunaInternalServices } from "../services/penggunaInternal.service";
 
 export class TransactionControllers {
   // details
-  private static async details(
+  static async details(
     details: (Pick<
       ITransactionDetailType,
       "quantity" | "hargaJual" | "diskon"
@@ -89,6 +87,7 @@ export class TransactionControllers {
       totalItem,
     };
   }
+
   // create
   static async create(
     req: Request<{}, {}, CreateTransactionForRequestType>,
@@ -161,81 +160,45 @@ export class TransactionControllers {
         return ResponseResult.error(res, 400, "Gagal membuat transaksi");
       }
 
+      //   data for push notifikasi produk
+      const dataNotifikasiProduk: PushNotifikasiProdukType[] = [];
+
+      for (const item of service.details) {
+        // find produk
+        const findProduk = await ProdukServices.findById({
+          id: item.produk.id,
+        });
+
+        // check
+        if (!findProduk) {
+          return ResponseResult.error(res, 400, "Produk tidak ditemukan");
+        }
+        // genrate
+        const generateJenisNotifikasi = generateJenisNotifikasiProduk({
+          stokCurrent: findProduk.stok - item.quantity,
+          stokMinimum: findProduk.stokMinimum,
+        });
+
+        // chekc
+        if (generateJenisNotifikasi) {
+          dataNotifikasiProduk.push({
+            produkId: item.produk.id,
+            stokCurrent: findProduk.stok - item.quantity,
+            stokMinimum: findProduk.stokMinimum,
+          });
+        }
+
+        await ProdukServices.decrementStok({
+          id: item.produk.id,
+          stok: item.quantity,
+        });
+      }
+
+      //   push notifikasi
+      await NotifikasiProdukServices.pushNotifikasi(dataNotifikasiProduk);
+
       //   response
       return ResponseResult.success<ResponseTransactionType | null>(
-        service,
-        res,
-        201,
-        "success create",
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  // create for keranjang
-  static async createForKeranjang(
-    req: Request<{}, {}, CreateTransactionForKeranjangType>,
-    res: Response<
-      ResponseStructure<ResponseTransactionForKeranjangType | null>
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get body
-      const { details, pelangganId } = req.body;
-
-      //   find pelanggan
-      const findPelanggan = await PelangganServices.findById(pelangganId);
-
-      // check
-      if (!findPelanggan) {
-        return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
-      }
-
-      // check cart
-      const findCart =
-        await TransactionServices.checkTransactionKeranjangByPelangganId(
-          pelangganId,
-        );
-
-      // check
-      if (findCart) {
-        return ResponseResult.error(res, 400, "Sudah ada transaksi keranjang", [
-          "existing_keranjang",
-        ]);
-      }
-
-      // get data details
-      const thisDetails = await TransactionControllers.details(details);
-
-      //   check
-      if (!thisDetails) {
-        return ResponseResult.error(res, 400, "Produk tidak ditemukan");
-      }
-
-      const { dataDetails, totalDiskonAll, totalBayarAll, totalItem } =
-        thisDetails;
-
-      //   service
-      const service = await TransactionServices.createForKeranjang({
-        req: {
-          status: TRANSACTION_STATUS_TYPE.CART,
-          pelangganId: findPelanggan.id,
-          totalItem,
-          totalDiskon: totalDiskonAll,
-          totalBayar: totalBayarAll,
-          details: dataDetails,
-        },
-      });
-
-      //   check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal membuat transaksi");
-      }
-
-      //   response
-      return ResponseResult.success<ResponseTransactionForKeranjangType | null>(
         service,
         res,
         201,
@@ -566,41 +529,6 @@ export class TransactionControllers {
 
       // response
       return ResponseResult.success<ResponseTransactionWithMetaType | null>(
-        service,
-        res,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  // find all
-  static async findForKeranjangByPelangganId(
-    _req: Request,
-    res: Response<
-      ResponseStructure<ResponseTransactionForKeranjangType | null>,
-      {
-        validatedParams: { pelangganId: number };
-      }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get id
-      const { pelangganId } = res.locals.validatedParams;
-
-      // call service
-      const service = await TransactionServices.findForKeranjangByPelangganId({
-        pelangganId,
-      });
-
-      // check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
-      }
-
-      // response
-      return ResponseResult.success<ResponseTransactionForKeranjangType | null>(
         service,
         res,
       );
