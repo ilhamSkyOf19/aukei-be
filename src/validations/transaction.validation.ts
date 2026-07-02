@@ -39,6 +39,7 @@ export class TransactionValidation {
   // create
   static readonly CREATE = z
     .object({
+      id: z.number().int().max(2147483647).optional(),
       pelangganId: z.number().int().positive().max(2147483647),
       kasirId: z.number().int().positive().max(2147483647),
       metodePembayaran: z.enum(PAYMENT_METHOD_TYPE),

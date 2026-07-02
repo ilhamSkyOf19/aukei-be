@@ -51,4 +51,12 @@ export class KeranjangValidations {
       }
     })
     .strict() satisfies z.ZodType<UpdateKeranjangType>;
+
+  // id and pelanggan id params
+  static readonly PARAMS_ID_AND_PELANGGAN_ID = z
+    .object({
+      id: z.coerce.number().int().positive().max(2147483647),
+      pelangganId: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{ id: number; pelangganId: number }>;
 }

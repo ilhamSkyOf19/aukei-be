@@ -383,13 +383,13 @@ export class ProdukServices {
     });
 
     // get total page
-    const totalPage = Math.ceil(totalData / 6);
+    const totalPage = Math.ceil(totalData / 20);
 
     // get data
     const result = await prisma.produk.findMany({
       where: conditional,
-      skip: (currentPage - 1) * 6,
-      take: 6,
+      skip: (currentPage - 1) * 20,
+      take: 20,
       orderBy: {
         createdAt: "desc",
       },

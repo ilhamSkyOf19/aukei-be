@@ -177,4 +177,26 @@ export class KeranjangControllers {
       next(error);
     }
   }
+
+  // delete by pelanggan
+  static async deleteByIdAndByPelanggan(
+    req: Request,
+    res: Response<
+      ResponseStructure<null>,
+      { validatedParams: { id: number; pelangganId: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get ids
+      const { id, pelangganId } = res.locals.validatedParams;
+
+      // call service
+      await KeranjangServices.deleteByIdAndPelangganId({ id, pelangganId });
+
+      return ResponseResult.successNoContent(res);
+    } catch (error) {
+      next(error);
+    }
+  }
 }

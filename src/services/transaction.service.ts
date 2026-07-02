@@ -15,7 +15,12 @@ import {
 import { generateImgUrl } from "../utils/utils";
 import { CreateTransactionDetailForServiceType } from "../models/transactionDetail.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
-import { Prisma } from "../../generated/prisma/client";
+import {
+  PaymentMethod,
+  Prisma,
+  TransactionStatus,
+} from "../../generated/prisma/client";
+import { Decimal } from "../../generated/prisma/internal/prismaNamespace";
 
 export class TransactionServices {
   private static select = {
@@ -87,43 +92,124 @@ export class TransactionServices {
         tempo,
         diBayar,
         kasirId,
+        id,
       },
     } = params;
 
     // today
     const today = dayjs().format("YYYYMMDD");
 
-    // call db
-    const result = await prisma.transaction.create({
-      data: {
-        pelangganId,
-        kasirId,
-        nomorTransaksi: `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.TRANSAKSI}-${today}-${nomorTransaksi}`,
-        totalItem,
-        totalBayar,
-        totalDiskon,
-        diBayar,
-        details: {
-          createMany: {
-            data: details.map((item) => ({
-              produkId: item.produkId,
-              hargaJual: item.hargaJual,
-              namaProduk: item.namaProduk,
-              kodeProduk: item.kodeProduk,
-              quantity: item.quantity,
-              totalHarga: item.totalHarga,
-              diskon: item.diskon,
-              subtotal: item.subtotal,
-            })),
-          },
-        },
-        metodePembayaran,
-        status: TRANSACTION_STATUS_TYPE.COMPLETED,
-      },
-      select: this.select,
-    });
+    let finalResult: {
+      details: {
+        id: number;
+        produk: {
+          id: number;
+          img: string;
+        };
+        quantity: number;
+        totalHarga: Decimal;
+        hargaJual: Decimal;
+        diskon: Decimal;
+        subtotal: Decimal;
+        namaProduk: string;
+        kodeProduk: string;
+      }[];
+      id: number;
+      status: TransactionStatus;
+      totalBayar: Decimal;
+      totalDiskon: Decimal;
+      totalItem: number;
+      createdAt: Date;
+      updatedAt: Date;
+      metodePembayaran: PaymentMethod | null;
+      tempo: {
+        id: number;
+        totalTagihan: Decimal;
+        jumlahCicilan: number;
+      } | null;
+      diBayar: Decimal;
+      nomorTransaksi: string | null;
+      completedAt: Date | null;
+      pelanggan: {
+        id: number;
+        nama: string;
+        noWa: string;
+      };
+      kasir: {
+        id: number;
+        nama: string;
+      } | null;
+    } | null = null;
 
-    if (!result) return null;
+    if (id) {
+      const result = await prisma.transaction.update({
+        where: {
+          id,
+        },
+        data: {
+          pelangganId,
+          kasirId,
+          nomorTransaksi: `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.TRANSAKSI}-${today}-${nomorTransaksi}`,
+          totalItem,
+          totalBayar,
+          totalDiskon,
+          diBayar,
+          details: {
+            deleteMany: {},
+            createMany: {
+              data: details.map((item) => ({
+                produkId: item.produkId,
+                hargaJual: item.hargaJual,
+                namaProduk: item.namaProduk,
+                kodeProduk: item.kodeProduk,
+                quantity: item.quantity,
+                totalHarga: item.totalHarga,
+                diskon: item.diskon,
+                subtotal: item.subtotal,
+              })),
+            },
+          },
+          metodePembayaran,
+          status: TRANSACTION_STATUS_TYPE.COMPLETED,
+        },
+        select: this.select,
+      });
+
+      finalResult = result ?? null;
+    } else {
+      const result = await prisma.transaction.create({
+        data: {
+          pelangganId,
+          kasirId,
+          nomorTransaksi: `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.TRANSAKSI}-${today}-${nomorTransaksi}`,
+          totalItem,
+          totalBayar,
+          totalDiskon,
+          diBayar,
+          details: {
+            createMany: {
+              data: details.map((item) => ({
+                produkId: item.produkId,
+                hargaJual: item.hargaJual,
+                namaProduk: item.namaProduk,
+                kodeProduk: item.kodeProduk,
+                quantity: item.quantity,
+                totalHarga: item.totalHarga,
+                diskon: item.diskon,
+                subtotal: item.subtotal,
+              })),
+            },
+          },
+          metodePembayaran,
+          status: TRANSACTION_STATUS_TYPE.COMPLETED,
+        },
+        select: this.select,
+      });
+
+      finalResult = result ?? null;
+    }
+
+    if (!finalResult) return null;
 
     const {
       details: _details,
@@ -132,7 +218,7 @@ export class TransactionServices {
       totalDiskon: _totalDiskon,
       totalBayar: _totalBayar,
       ...rest
-    } = result;
+    } = finalResult;
 
     const responseDetails = _details.map((item) => ({
       ...item,
@@ -170,12 +256,12 @@ export class TransactionServices {
       ...rest,
       totalDiskon: Number(_totalDiskon),
       totalBayar: Number(_totalBayar),
-      metodePembayaran: result.metodePembayaran as PAYMENT_METHOD_TYPE,
+      metodePembayaran: finalResult.metodePembayaran as PAYMENT_METHOD_TYPE,
       details: responseDetails,
       pelanggan,
       tempo: responseTempo,
-      status: result.status as TRANSACTION_STATUS_TYPE,
-      diBayar: Number(result.diBayar),
+      status: finalResult.status as TRANSACTION_STATUS_TYPE,
+      diBayar: Number(finalResult.diBayar),
     });
   }
 
@@ -358,7 +444,7 @@ export class TransactionServices {
         },
       },
       orderBy: {
-        id: "desc",
+        updatedAt: "desc",
       },
       select: {
         nomorTransaksi: true,
@@ -753,5 +839,17 @@ export class TransactionServices {
         limit,
       },
     };
+  }
+
+  // check existing by id
+  static async checkExistingById(id: number): Promise<boolean> {
+    // call api
+    const result = await prisma.transaction.count({
+      where: {
+        id,
+      },
+    });
+
+    return result > 0 ? true : false;
   }
 }

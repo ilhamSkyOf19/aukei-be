@@ -70,7 +70,7 @@ export class TransactionControllers {
 
     // get total bayar
     const totalBayarAll = dataDetails.reduce(
-      (total, item) => total + item.totalHarga,
+      (total, item) => total + (item.totalHarga - item.diskon),
       0,
     );
 
@@ -103,7 +103,21 @@ export class TransactionControllers {
         tempo,
         diBayar,
         kasirId,
+        id,
       } = req.body;
+
+      // check is transaction if existing id in request
+      if (id) {
+        const checkExisting = await TransactionServices.checkExistingById(id);
+
+        if (!checkExisting)
+          return ResponseResult.error(
+            res,
+            404,
+            "Data Transaksi tidak tersedia",
+            ["not_existing_transaction"],
+          );
+      }
 
       //   find pelanggan
       const findPelanggan = await PelangganServices.findById(pelangganId);
@@ -143,6 +157,7 @@ export class TransactionControllers {
       //   service
       const service = await TransactionServices.create({
         req: {
+          id,
           kasirId: findKasir.id,
           diBayar,
           pelangganId: findPelanggan.id,

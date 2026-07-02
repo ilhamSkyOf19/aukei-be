@@ -41,5 +41,15 @@ keranjangRoute.get(
   KeranjangControllers.findByPelangganId,
 );
 
+// delete by id and pelanggan id
+keranjangRoute.delete(
+  "/:id/pelanggan/:pelangganId",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  validationParams<{ id: number; pelangganId: number }>(
+    KeranjangValidations.PARAMS_ID_AND_PELANGGAN_ID,
+  ),
+  KeranjangControllers.deleteByIdAndByPelanggan,
+);
+
 // exp
 export default keranjangRoute;

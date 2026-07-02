@@ -224,6 +224,7 @@ export class KeranjangServices {
     const result = await prisma.transaction.findFirst({
       where: {
         pelangganId,
+        status: TRANSACTION_STATUS_TYPE.CART,
       },
       select: this.selectForKeranjang,
     });
@@ -299,5 +300,25 @@ export class KeranjangServices {
     });
 
     return result > 0;
+  }
+
+  // delete by id and pelanggan id
+  static async deleteByIdAndPelangganId(params: {
+    id: number;
+    pelangganId: number;
+  }): Promise<boolean> {
+    // get params
+    const { id, pelangganId } = params;
+
+    // call api
+    const result = await prisma.transaction.delete({
+      where: {
+        id,
+        pelangganId,
+        status: TRANSACTION_STATUS_TYPE.CART,
+      },
+    });
+
+    return result ? true : false;
   }
 }
