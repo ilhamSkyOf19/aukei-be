@@ -286,6 +286,7 @@ model TransactionDetail {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([transactionId, produkId])
   @@map("transaction_details")
 }
 
@@ -298,7 +299,11 @@ model Tempo {
 
   totalTagihan Decimal @db.Decimal(15, 2)
 
+  uangMuka Decimal @db.Decimal(15, 2)
+
   jumlahCicilan Int
+
+  tenor Int
 
   status TempoStatus @default(UNPAID)
 

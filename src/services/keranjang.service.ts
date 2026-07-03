@@ -321,4 +321,21 @@ export class KeranjangServices {
 
     return result ? true : false;
   }
+
+  // delete produk in keranjang by produk id and keranjang id and pelanggan id
+  static async deleteProdukInKeranjang(params: {
+    id: number;
+  }): Promise<boolean> {
+    // get params
+    const { id } = params;
+
+    // call api
+    const result = await prisma.transactionDetail.delete({
+      where: {
+        id,
+      },
+    });
+
+    return result ? true : false;
+  }
 }

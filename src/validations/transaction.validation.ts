@@ -10,6 +10,8 @@ import {
 } from "../types/constant.types";
 import { ITransactionDetailType } from "../models/transactionDetail.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+import { DataTempoType } from "../models/tempo.model";
+import { CreateInstallmentType } from "../models/tempoInstallment.model";
 
 export class TransactionValidation {
   private static readonly detailsSchema = z
@@ -36,6 +38,30 @@ export class TransactionValidation {
     }
   >;
 
+  // schema installments
+  private static readonly installmentsSchema = z
+    .object({
+      cicilanKe: z.number().int().max(2147483647),
+      jatuhTempo: z
+        .string()
+        .transform((val) => new Date(val))
+        .refine((date) => !isNaN(date.getTime()), {
+          message: "jatuh tempo harus berupa tanggal valid",
+        }),
+      nominal: z.number().int().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<CreateInstallmentType>;
+
+  // tempo schema
+  private static readonly tempoSchema = z
+    .object({
+      uangMuka: z.number().int().max(2147483647).optional(),
+      jumlahCicilan: z.number().int().max(2147483647),
+      tenor: z.number().int().max(2147483647),
+      installments: z.array(this.installmentsSchema).min(1),
+    })
+    .strict() satisfies z.ZodType<DataTempoType>;
+
   // create
   static readonly CREATE = z
     .object({
@@ -45,6 +71,7 @@ export class TransactionValidation {
       metodePembayaran: z.enum(PAYMENT_METHOD_TYPE),
       diBayar: z.number().int().max(2147483647),
       details: z.array(this.detailsSchema).min(1),
+      tempo: this.tempoSchema.optional(),
     })
     .superRefine((data, ctx) => {
       // check details produk id
@@ -55,6 +82,18 @@ export class TransactionValidation {
           message: "produk id tidak boleh sama",
           path: ["details"],
         });
+      }
+
+      // check metode pembayaran tempo and tempo
+      const metodePembayaran = data.metodePembayaran;
+      if (metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO) {
+        if (!data.tempo) {
+          ctx.addIssue({
+            code: "custom",
+            message: "tempo harus diisi",
+            path: ["tempo"],
+          });
+        }
       }
     })
     .strict() satisfies z.ZodType<CreateTransactionForRequestType>;

@@ -21,8 +21,11 @@
   - [✅] Service Update
   - [✅] Service Completed
   - [✅] Service Find All
+
+  - [ ] Pembayaran Tempo - Urgent
   - [ ] Service Delete
-  - [ ] Pembayaran Tempo
 
 - [ ] Membuat service find produk non active
-- [ ] Keranjang Transaksi
+
+- [✅] Keranjang Transaksi
+- [ ] Membuat api service delete produk di dalam details pada keranjang

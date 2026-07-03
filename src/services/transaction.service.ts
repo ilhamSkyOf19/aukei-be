@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import prisma from "../libs/prisma";
 import {
   CreateTransactionForServiceType,
+  ResponseFieldTempo,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
   toResponseTransaction,
@@ -69,8 +70,67 @@ export class TransactionServices {
     tempo: {
       select: {
         id: true,
+      },
+    },
+  };
+
+  private static selectFull = {
+    id: true,
+    nomorTransaksi: true,
+    completedAt: true,
+    pelanggan: {
+      select: {
+        id: true,
+        nama: true,
+        noWa: true,
+      },
+    },
+    kasir: {
+      select: {
+        id: true,
+        nama: true,
+      },
+    },
+    details: {
+      select: {
+        id: true,
+        produk: {
+          select: {
+            id: true,
+            img: true,
+          },
+        },
+        namaProduk: true,
+        kodeProduk: true,
+        hargaJual: true,
+        quantity: true,
+        totalHarga: true,
+        diskon: true,
+        subtotal: true,
+      },
+    },
+    totalItem: true,
+    totalBayar: true,
+    diBayar: true,
+    totalDiskon: true,
+    metodePembayaran: true,
+    createdAt: true,
+    updatedAt: true,
+    status: true,
+    tempo: {
+      select: {
+        id: true,
         jumlahCicilan: true,
         totalTagihan: true,
+        uangMuka: true,
+        installments: {
+          select: {
+            id: true,
+            cicilanKe: true,
+            jatuhTempo: true,
+            nominal: true,
+          },
+        },
       },
     },
   };
@@ -89,7 +149,6 @@ export class TransactionServices {
         totalBayar,
         totalDiskon,
         totalItem,
-        tempo,
         diBayar,
         kasirId,
         id,
@@ -99,47 +158,7 @@ export class TransactionServices {
     // today
     const today = dayjs().format("YYYYMMDD");
 
-    let finalResult: {
-      details: {
-        id: number;
-        produk: {
-          id: number;
-          img: string;
-        };
-        quantity: number;
-        totalHarga: Decimal;
-        hargaJual: Decimal;
-        diskon: Decimal;
-        subtotal: Decimal;
-        namaProduk: string;
-        kodeProduk: string;
-      }[];
-      id: number;
-      status: TransactionStatus;
-      totalBayar: Decimal;
-      totalDiskon: Decimal;
-      totalItem: number;
-      createdAt: Date;
-      updatedAt: Date;
-      metodePembayaran: PaymentMethod | null;
-      tempo: {
-        id: number;
-        totalTagihan: Decimal;
-        jumlahCicilan: number;
-      } | null;
-      diBayar: Decimal;
-      nomorTransaksi: string | null;
-      completedAt: Date | null;
-      pelanggan: {
-        id: number;
-        nama: string;
-        noWa: string;
-      };
-      kasir: {
-        id: number;
-        nama: string;
-      } | null;
-    } | null = null;
+    let finalResult = null;
 
     if (id) {
       const result = await prisma.transaction.update({
@@ -172,7 +191,7 @@ export class TransactionServices {
           metodePembayaran,
           status: TRANSACTION_STATUS_TYPE.COMPLETED,
         },
-        select: this.select,
+        select: this.selectFull,
       });
 
       finalResult = result ?? null;
@@ -203,7 +222,7 @@ export class TransactionServices {
           metodePembayaran,
           status: TRANSACTION_STATUS_TYPE.COMPLETED,
         },
-        select: this.select,
+        select: this.selectFull,
       });
 
       finalResult = result ?? null;
@@ -244,11 +263,18 @@ export class TransactionServices {
       noWa: _pelanggan.noWa,
     };
 
-    const responseTempo = _tempo
+    const responseTempo: ResponseFieldTempo | null = _tempo
       ? {
           id: _tempo.id,
           jumlahCicilan: _tempo.jumlahCicilan,
+          uangMuka: Number(_tempo.uangMuka),
           totalTagihan: Number(_tempo.totalTagihan),
+          installments: _tempo.installments.map((item) => ({
+            id: item.id,
+            cicilanKe: item.cicilanKe,
+            jatuhTempo: item.jatuhTempo,
+            nominal: Number(item.nominal),
+          })),
         }
       : null;
 
@@ -282,7 +308,6 @@ export class TransactionServices {
         totalBayar,
         totalDiskon,
         totalItem,
-        tempo,
       },
     } = params;
 
@@ -361,7 +386,7 @@ export class TransactionServices {
         },
         ...(metodePembayaran !== undefined && { metodePembayaran }),
       },
-      select: this.select,
+      select: this.selectFull,
     });
 
     if (!result) return null;
@@ -399,11 +424,17 @@ export class TransactionServices {
       noWa: _pelanggan.noWa,
     };
 
-    const responseTempo = _tempo
+    const responseTempo: ResponseFieldTempo | null = _tempo
       ? {
           id: _tempo.id,
           jumlahCicilan: _tempo.jumlahCicilan,
           totalTagihan: Number(_tempo.totalTagihan),
+          installments: _tempo.installments.map((item) => ({
+            id: item.id,
+            cicilanKe: item.cicilanKe,
+            jatuhTempo: item.jatuhTempo,
+            nominal: Number(item.nominal),
+          })),
         }
       : null;
 
@@ -471,7 +502,7 @@ export class TransactionServices {
       where: {
         id,
       },
-      select: this.select,
+      select: this.selectFull,
     });
 
     if (!result) return null;
@@ -509,11 +540,17 @@ export class TransactionServices {
       noWa: _pelanggan.noWa,
     };
 
-    const responseTempo = _tempo
+    const responseTempo: ResponseFieldTempo | null = _tempo
       ? {
           id: _tempo.id,
           jumlahCicilan: _tempo.jumlahCicilan,
           totalTagihan: Number(_tempo.totalTagihan),
+          installments: _tempo.installments.map((item) => ({
+            id: item.id,
+            cicilanKe: item.cicilanKe,
+            jatuhTempo: item.jatuhTempo,
+            nominal: Number(item.nominal),
+          })),
         }
       : null;
 
@@ -541,7 +578,7 @@ export class TransactionServices {
         status: TRANSACTION_STATUS_TYPE.COMPLETED,
         completedAt: new Date(),
       },
-      select: this.select,
+      select: this.selectFull,
     });
 
     if (!result) return null;
@@ -584,6 +621,12 @@ export class TransactionServices {
           id: _tempo.id,
           jumlahCicilan: _tempo.jumlahCicilan,
           totalTagihan: Number(_tempo.totalTagihan),
+          installments: _tempo.installments.map((item) => ({
+            id: item.id,
+            cicilanKe: item.cicilanKe,
+            jatuhTempo: item.jatuhTempo,
+            nominal: Number(item.nominal),
+          })),
         }
       : null;
 
@@ -703,13 +746,7 @@ export class TransactionServices {
           ...item.pelanggan,
           noWa: item.pelanggan.noWa,
         },
-        tempo: item.tempo
-          ? {
-              id: item.tempo.id,
-              jumlahCicilan: item.tempo.jumlahCicilan,
-              totalTagihan: Number(item.tempo.totalTagihan),
-            }
-          : null,
+        tempo: item.tempo?.id ?? null,
         status: item.status as TRANSACTION_STATUS_TYPE,
         diBayar: Number(item.diBayar),
       })),
@@ -822,13 +859,7 @@ export class TransactionServices {
           ...item.pelanggan,
           noWa: item.pelanggan.noWa,
         },
-        tempo: item.tempo
-          ? {
-              id: item.tempo.id,
-              jumlahCicilan: item.tempo.jumlahCicilan,
-              totalTagihan: Number(item.tempo.totalTagihan),
-            }
-          : null,
+        tempo: item.tempo?.id ?? null,
         status: item.status as TRANSACTION_STATUS_TYPE,
         diBayar: Number(item.diBayar),
       })),

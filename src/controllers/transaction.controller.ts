@@ -17,9 +17,14 @@ import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
 import { generateJenisNotifikasiProduk } from "../helpers/helpers";
 import { TransactionDetailServices } from "../services/transactionDetail.service";
-import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
+import {
+  PAYMENT_METHOD_TYPE,
+  TRANSACTION_STATUS_TYPE,
+} from "../types/constant.types";
 import { PaginationType } from "../models/pagination.model";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
+import { TempoServices } from "../services/tempo.service";
+import { CreateTempoForServiceType } from "../models/tempo.model";
 
 export class TransactionControllers {
   // details
@@ -173,6 +178,27 @@ export class TransactionControllers {
       //   check service
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal membuat transaksi");
+      }
+
+      if (metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO) {
+        // check tempo
+        if (!tempo)
+          return ResponseResult.error(res, 400, "Tempo tidak boleh kosong");
+
+        // service
+        const serviceTempo = await TempoServices.create({
+          jumlahCicilan: tempo.jumlahCicilan,
+          tenor: tempo.tenor,
+          totalTagihan: totalBayarAll,
+          uangMuka: tempo.uangMuka,
+          installments: tempo.installments,
+          transactionId: service.id,
+        });
+
+        // check
+        if (!serviceTempo) {
+          return ResponseResult.error(res, 400, "Gagal membuat tempo");
+        }
       }
 
       //   data for push notifikasi produk

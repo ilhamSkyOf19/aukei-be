@@ -199,4 +199,35 @@ export class KeranjangControllers {
       next(error);
     }
   }
+
+  // delete produk details by keranjang id , produk id
+  static async deleteProdukInKeranjang(
+    _req: Request,
+    res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
+    next: NextFunction,
+  ) {
+    try {
+      // get ids
+      const { id } = res.locals.validatedParams;
+
+      // call service
+      const service = await KeranjangServices.deleteProdukInKeranjang({
+        id,
+      });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal menghapus produk keranjang",
+        );
+      }
+
+      // response
+      return ResponseResult.successNoContent(res);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
