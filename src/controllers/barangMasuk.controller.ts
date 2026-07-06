@@ -319,31 +319,8 @@ export class BarangMasukControllers {
         );
       }
 
-      //  get stok
-      const getFinalStok: {
-        id: number;
-        stok: number;
-      }[] = findBarangMasukDetails.map((item) => {
-        // get kepingan
-        const getKepingan = item.produk.isiPerBox * item.jumlahBox;
-
-        // return
-        return {
-          id: item.produk.id,
-          stok: item.produk.stok - getKepingan,
-        };
-      });
-
-      if (getFinalStok.some((item) => item === null)) {
-        return ResponseResult.error(res, 400, "Produk tidak ditemukan");
-      }
-
       // service
-      const service = await BarangMasukServices.posted({
-        barangMasukId: id,
-        produks: getFinalStok,
-        status: STATUS_INVENTORI_TYPE.DRAFT,
-      });
+      const service = await BarangMasukServices.cancelPosted(id);
 
       // check service
       if (!service) {

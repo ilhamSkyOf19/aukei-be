@@ -201,6 +201,19 @@ export class PelangganServices {
     };
   }
 
+  // find by no wa
+  static async findByNoWa(noWa: string): Promise<ResponsePelangganType | null> {
+    const result = await prisma.pelanggan.findUnique({
+      where: {
+        noWa,
+      },
+    });
+
+    if (!result) return null;
+
+    return toResponsePelanggan(result);
+  }
+
   static async delete(id: number): Promise<boolean> {
     const result = await prisma.pelanggan.deleteMany({
       where: {

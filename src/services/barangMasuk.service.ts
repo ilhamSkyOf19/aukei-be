@@ -364,7 +364,7 @@ export class BarangMasukServices {
                   },
                   img: true,
                   kode: true,
-                  hargaBeli: true,
+                  hargaBeliTerakhir: true,
                   stok: true,
                   stokMinimum: true,
                   isiPerBox: true,
@@ -404,6 +404,133 @@ export class BarangMasukServices {
         stokMinimum: item.produk.stokMinimum,
         produk: {
           ...item.produk,
+          hargaBeli: item.produk.hargaBeliTerakhir,
+          kategori: {
+            ...item.produk.kategori,
+          },
+        },
+      })),
+    });
+  }
+
+  // cancel posted
+  static async cancelPosted(
+    barangMasukId: number,
+  ): Promise<ResponseBarangMasukWithDetailType | null> {
+    const result = await prisma.$transaction(async (tx) => {
+      const details = await tx.detailBarangMasuk.findMany({
+        where: {
+          barangMasukId,
+        },
+
+        select: {
+          id: true,
+          jumlahStok: true,
+          produk: {
+            select: {
+              id: true,
+              stok: true,
+            },
+          },
+        },
+      });
+
+      //
+      // restore batch
+      //
+      for (const detail of details) {
+        await tx.detailBarangMasuk.update({
+          where: {
+            id: detail.id,
+          },
+
+          data: {
+            sisaStok: 0,
+          },
+        });
+
+        //
+        // restore stok
+        //
+        await tx.produk.update({
+          where: {
+            id: detail.produk.id,
+          },
+
+          data: {
+            stok: {
+              increment: detail.jumlahStok,
+            },
+          },
+        });
+      }
+
+      return await tx.barangMasuk.update({
+        where: {
+          id: barangMasukId,
+        },
+
+        data: {
+          status: STATUS_INVENTORI_TYPE.DRAFT,
+        },
+
+        select: {
+          ...this.select,
+          detailBarangMasuks: {
+            select: {
+              id: true,
+              jumlahBox: true,
+              createdAt: true,
+              updatedAt: true,
+              produk: {
+                select: {
+                  id: true,
+                  nama: true,
+                  kategori: {
+                    select: {
+                      id: true,
+                      nama: true,
+                      keterangan: true,
+                    },
+                  },
+                  img: true,
+                  kode: true,
+                  hargaBeliTerakhir: true,
+                  stok: true,
+                  stokMinimum: true,
+                  isiPerBox: true,
+                  isActive: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    // check result
+    if (!result) return null;
+
+    // generate img urls
+    result.detailBarangMasuks.forEach((item) => {
+      if (item.produk.img) {
+        item.produk.img = generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    return toResponseBarangMasukWithDetail({
+      ...result,
+      status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: result.totalNilai.toString(),
+      detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
+        ...item,
+        stokMinimum: item.produk.stokMinimum,
+        produk: {
+          ...item.produk,
+          hargaBeli: item.produk.hargaBeliTerakhir,
           kategori: {
             ...item.produk.kategori,
           },

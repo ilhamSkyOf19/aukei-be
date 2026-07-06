@@ -1,7 +1,6 @@
 import prisma from "../libs/prisma";
 import {
   CreateTempoForServiceType,
-  DataTempoType,
   ResponseTempoType,
   toResponseTempo,
 } from "../models/tempo.model";

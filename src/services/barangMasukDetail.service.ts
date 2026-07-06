@@ -26,29 +26,42 @@ export class BarangMasukDetailServices {
           jumlahBox: item.jumlahBox,
           hargaBeli: item.hargaBeli,
           isiPerBox: item.isiPerBox,
+          jumlahStok: item.jumlahBox * item.isiPerBox,
+          sisaStok: item.jumlahBox * item.isiPerBox,
         })),
       });
-
-      // // update stok produk
-      // await Promise.all(
-      //   req.map((item) =>
-      //     tx.produk.update({
-      //       where: {
-      //         id: item.produkId,
-      //       },
-      //       data: {
-      //         stok: {
-      //           increment: item.jumlahStok,
-      //         },
-      //       },
-      //     }),
-      //   ),
-      // );
 
       return create.count;
     });
 
     return result;
+  }
+
+  // get batch
+  static async getBacth(
+    produkId: number,
+  ): Promise<{ id: number; hargaBeli: number; sisaStok: number }[]> {
+    const batches = await prisma.detailBarangMasuk.findMany({
+      where: {
+        produkId,
+        sisaStok: {
+          gt: 0,
+        },
+        barangMasuk: {
+          status: "POSTED",
+        },
+      },
+      orderBy: {
+        createdAt: "asc",
+      },
+      select: {
+        id: true,
+        hargaBeli: true,
+        sisaStok: true,
+      },
+    });
+
+    return batches;
   }
 
   // update barang masuk

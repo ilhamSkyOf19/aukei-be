@@ -49,7 +49,9 @@ export enum INSTALLMENT_STATUS_TYPE {
 // status transaction
 export enum TRANSACTION_STATUS_TYPE {
   CART = "CART",
+  BOOKING = "BOOKING",
   COMPLETED = "COMPLETED",
+  CANCELLED = "CANCELLED",
 }
 
 // cookie max age
@@ -75,4 +77,31 @@ export const KODE_REFERENSI_PREFIX = {
 export enum STATUS_INVENTORI_TYPE {
   DRAFT = "DRAFT",
   POSTED = "POSTED",
+}
+
+export enum ALLOWED_COMMANDS {
+  INVOICE = "INVOICE",
+  STRUK = "STRUK",
+}
+
+// constants/whatsapp-message.ts
+
+export const HELP_MESSAGE = `
+👋 Selamat datang di layanan WhatsApp AUKEI.
+
+Silakan kirim salah satu kata kunci berikut:
+
+📄 invoice
+   Untuk melihat invoice transaksi.
+
+🧾 struk
+   Untuk mendapatkan struk transaksi.
+
+Contoh:
+invoice
+`;
+
+export enum HPP_STATUS {
+  ESTIMATED = "ESTIMATED",
+  FINAL = "FINAL",
 }

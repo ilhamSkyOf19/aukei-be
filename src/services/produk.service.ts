@@ -19,7 +19,7 @@ export class ProdukServices {
     id: true,
     nama: true,
     kode: true,
-    hargaBeli: true,
+    hargaBeliTerakhir: true,
     hargaJual: true,
     stok: true,
     isiPerBox: true,
@@ -46,7 +46,7 @@ export class ProdukServices {
         kategoriId: req.kategoriId,
         nama: req.nama,
         kode: req.kode,
-        hargaBeli: req.hargaBeli,
+        hargaBeliTerakhir: req.hargaBeli,
         hargaJual: req.hargaJual,
         stok: req.stok,
         isiPerBox: req.isiPerBox,
@@ -64,18 +64,32 @@ export class ProdukServices {
       });
     }
 
-    return toProdukResponse(result);
+    return toProdukResponse({
+      ...result,
+      hargaBeli: result.hargaBeliTerakhir,
+    });
   }
 
   static async update(
     id: number,
     req: UpdateProdukType & { img?: string },
   ): Promise<ProdukResponseType | null> {
+    const { kategoriId, hargaBeli, ...produk } = req;
     const result = await prisma.produk.update({
       where: {
         id,
       },
-      data: req,
+      data: {
+        ...produk,
+        hargaBeliTerakhir: hargaBeli,
+        ...(kategoriId && {
+          kategori: {
+            connect: {
+              id: req.kategoriId,
+            },
+          },
+        }),
+      },
       select: this.select,
     });
 
@@ -87,7 +101,10 @@ export class ProdukServices {
       });
     }
 
-    return toProdukResponse(result);
+    return toProdukResponse({
+      ...result,
+      hargaBeli: result.hargaBeliTerakhir,
+    });
   }
 
   static async findAll(
@@ -158,7 +175,12 @@ export class ProdukServices {
     });
 
     return {
-      data: result,
+      data: result.map((item) =>
+        toProdukResponse({
+          ...item,
+          hargaBeli: item.hargaBeliTerakhir,
+        }),
+      ),
       meta: {
         totalData,
         totalPage,
@@ -203,7 +225,7 @@ export class ProdukServices {
         nama: true,
         kode: true,
         img: true,
-        hargaBeli: true,
+        hargaBeliTerakhir: true,
       },
     });
 
@@ -217,7 +239,10 @@ export class ProdukServices {
       }
     });
 
-    return result;
+    return result.map((item) => ({
+      ...item,
+      hargaBeli: item.hargaBeliTerakhir,
+    }));
   }
 
   static async findById(params: {
@@ -245,6 +270,7 @@ export class ProdukServices {
 
     return toProdukResponse({
       ...result,
+      hargaBeli: result.hargaBeliTerakhir,
     });
   }
 
@@ -261,7 +287,12 @@ export class ProdukServices {
       select: this.select,
     });
 
-    return result.map((item) => toProdukResponse(item));
+    return result.map((item) =>
+      toProdukResponse({
+        ...item,
+        hargaBeli: item.hargaBeliTerakhir,
+      }),
+    );
   }
 
   // update is active
@@ -288,7 +319,10 @@ export class ProdukServices {
       folderPath: "produk",
     });
 
-    return toProdukResponse(result);
+    return toProdukResponse({
+      ...result,
+      hargaBeli: result.hargaBeliTerakhir,
+    });
   }
 
   // decrement stok
@@ -317,7 +351,10 @@ export class ProdukServices {
       folderPath: "produk",
     });
 
-    return toProdukResponse(result);
+    return toProdukResponse({
+      ...result,
+      hargaBeli: result.hargaBeliTerakhir,
+    });
   }
 
   // increment stok
@@ -346,7 +383,10 @@ export class ProdukServices {
       folderPath: "produk",
     });
 
-    return toProdukResponse(result);
+    return toProdukResponse({
+      ...result,
+      hargaBeli: result.hargaBeliTerakhir,
+    });
   }
 
   // find all with pelanggan

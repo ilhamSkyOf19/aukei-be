@@ -1,3 +1,4 @@
+import { HPP_STATUS } from "../types/constant.types";
 import { IProduk } from "./produk.model";
 
 export interface ITransactionDetailType {
@@ -8,6 +9,10 @@ export interface ITransactionDetailType {
   hargaJual: number;
   diskon: number;
   subtotal: number;
+  hpp: number | null;
+  laba: number | null;
+  hppStatus: HPP_STATUS;
+  hargaBeliEstimasi: number | null;
   createdAt: Date;
   updatedAt: Date;
 }

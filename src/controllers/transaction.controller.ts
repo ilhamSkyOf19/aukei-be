@@ -2,9 +2,12 @@ import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   CreateTransactionForRequestType,
+  ResponseChartType,
+  ResponseRingkasanStatistikType,
+  ResponseRiwayatTransactionType,
+  ResponseStatistikWithPersentaseType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
-  UpdateTransactionForRequestType,
 } from "../models/transaction.model";
 import { PelangganServices } from "../services/pelanggan.service";
 import { TransactionServices } from "../services/transaction.service";
@@ -16,70 +19,247 @@ import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
 import { generateJenisNotifikasiProduk } from "../helpers/helpers";
-import { TransactionDetailServices } from "../services/transactionDetail.service";
 import {
+  HPP_STATUS,
   PAYMENT_METHOD_TYPE,
+  TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { PaginationType } from "../models/pagination.model";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
 import { TempoServices } from "../services/tempo.service";
-import { CreateTempoForServiceType } from "../models/tempo.model";
+import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
+import prisma from "../libs/prisma";
+import { endOfDay, format, startOfDay } from "date-fns";
+
+interface FifoResult {
+  batchId: number;
+  quantity: number;
+  hargaBeli: number;
+  subtotalHpp: number;
+}
 
 export class TransactionControllers {
+  private static calculateFifo(
+    batches: {
+      id: number;
+      hargaBeli: number;
+      sisaStok: number;
+    }[],
+    quantity: number,
+  ) {
+    let remaining = quantity;
+
+    let totalHpp = 0;
+
+    const details: {
+      batchId: number;
+      quantity: number;
+      hargaBeli: number;
+      subtotalHpp: number;
+    }[] = [];
+
+    for (const batch of batches) {
+      if (remaining <= 0) break;
+
+      const qtyTake = Math.min(batch.sisaStok, remaining);
+
+      const subtotal = qtyTake * batch.hargaBeli;
+
+      totalHpp += subtotal;
+
+      details.push({
+        batchId: batch.id,
+
+        quantity: qtyTake,
+
+        hargaBeli: batch.hargaBeli,
+
+        subtotalHpp: subtotal,
+      });
+
+      remaining -= qtyTake;
+    }
+
+    return {
+      totalHpp,
+      remaining,
+      details,
+    };
+  }
+
+  private static calculatePercentage(
+    current: number,
+    previous: number,
+  ): number {
+    if (previous === 0) {
+      if (current === 0) return 0;
+      return 100;
+    }
+
+    return Number((((current - previous) / previous) * 100).toFixed(2));
+  }
+
+  private static getPreviousPeriod(startDate: Date, endDate: Date) {
+    const MS_PER_DAY = 1000 * 60 * 60 * 24;
+
+    const totalDays =
+      Math.floor((endDate.getTime() - startDate.getTime()) / MS_PER_DAY) + 1;
+
+    const previousEndDate = new Date(startDate);
+    previousEndDate.setDate(previousEndDate.getDate() - 1);
+
+    const previousStartDate = new Date(previousEndDate);
+
+    previousStartDate.setDate(previousStartDate.getDate() - totalDays + 1);
+
+    return {
+      previousStartDate: startOfDay(previousStartDate),
+      previousEndDate: endOfDay(previousEndDate),
+    };
+  }
+
   // details
-  static async details(
+  static async details(params: {
+    statusTransaction?: TRANSACTION_STATUS_TYPE;
     details: (Pick<
       ITransactionDetailType,
       "quantity" | "hargaJual" | "diskon"
     > & {
       produkId: number;
-    })[],
-  ) {
-    //   get data details
+    })[];
+  }) {
+    const { details, statusTransaction } = params;
+
     const dataDetails: CreateTransactionDetailForServiceType[] = [];
 
-    for (const item of details) {
-      // find produk
-      const findProduk = await ProdukServices.findById({ id: item.produkId });
+    const fifoUpdates: {
+      batchId: number;
+      quantity: number;
+    }[] = [];
 
-      // check
-      if (!findProduk) {
+    const fifoDetails: {
+      produkId: number;
+      quantity: number;
+      hargaBeli: number;
+      subtotalHpp: number;
+      detailBarangMasukId: number;
+    }[] = [];
+
+    for (const item of details) {
+      // cari produk
+      const produk = await ProdukServices.findById({
+        id: item.produkId,
+      });
+
+      if (!produk) {
         throw new Error("Produk tidak ditemukan");
       }
 
-      // get total harga
-      const totalHarga = item.hargaJual * item.quantity;
+      // transaksi biasa harus stok cukup
+      if (
+        statusTransaction !== TRANSACTION_STATUS_TYPE.BOOKING &&
+        produk.stok < item.quantity
+      ) {
+        throw new Error(
+          `${produk.nama} stok tidak mencukupi. Silakan gunakan transaksi BOOKING.`,
+        );
+      }
 
-      // get sub total
+      // ambil batch FIFO
+      const batches = await BarangMasukDetailServices.getBacth(produk.id);
+
+      // hitung fifo
+      const fifo = TransactionControllers.calculateFifo(batches, item.quantity);
+
+      let hpp = fifo.totalHpp;
+
+      let hppStatus = HPP_STATUS.FINAL;
+
+      let hargaBeliEstimasi: number | null = null;
+
+      // booking
+      if (
+        statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING &&
+        fifo.remaining > 0
+      ) {
+        const estimasi = fifo.remaining * produk.hargaBeli;
+
+        hpp += estimasi;
+
+        hargaBeliEstimasi = produk.hargaBeli;
+
+        hppStatus = HPP_STATUS.ESTIMATED;
+      }
+
+      const totalHarga = item.quantity * item.hargaJual;
+
       const subtotal = totalHarga - item.diskon;
 
-      // push data
+      const laba = subtotal - hpp;
+
+      // prepare detail transaksi
       dataDetails.push({
-        produkId: item.produkId,
+        produkId: produk.id,
+
+        namaProduk: produk.nama,
+
+        kodeProduk: produk.kode,
+
         quantity: item.quantity,
-        totalHarga,
+
         hargaJual: item.hargaJual,
+
+        totalHarga,
+
         diskon: item.diskon,
-        kodeProduk: findProduk.kode,
-        namaProduk: findProduk.nama,
+
         subtotal,
+
+        hpp,
+
+        laba,
+
+        hppStatus,
+
+        hargaBeliEstimasi,
       });
+
+      // prepare update batch
+      fifoUpdates.push(
+        ...fifo.details.map((detail) => ({
+          batchId: detail.batchId,
+
+          quantity: detail.quantity,
+        })),
+      );
+
+      // prepare histori fifo
+      fifoDetails.push(
+        ...fifo.details.map((detail) => ({
+          produkId: produk.id,
+
+          quantity: detail.quantity,
+
+          hargaBeli: detail.hargaBeli,
+
+          subtotalHpp: detail.subtotalHpp,
+
+          detailBarangMasukId: detail.batchId,
+        })),
+      );
     }
 
-    //   get total diskon all
     const totalDiskonAll = dataDetails.reduce(
       (total, item) => total + item.diskon,
       0,
     );
 
-    // get total bayar
     const totalBayarAll = dataDetails.reduce(
-      (total, item) => total + (item.totalHarga - item.diskon),
+      (total, item) => total + item.subtotal,
       0,
     );
 
-    //   get total item
     const totalItem = dataDetails.reduce(
       (total, item) => total + item.quantity,
       0,
@@ -87,8 +267,15 @@ export class TransactionControllers {
 
     return {
       dataDetails,
+
+      fifoUpdates,
+
+      fifoDetails,
+
       totalDiskonAll,
+
       totalBayarAll,
+
       totalItem,
     };
   }
@@ -100,84 +287,127 @@ export class TransactionControllers {
     next: NextFunction,
   ) {
     try {
-      // get body
       const {
+        id,
         details,
         metodePembayaran,
         pelangganId,
         tempo,
         diBayar,
         kasirId,
-        id,
+        status,
       } = req.body;
 
-      // check is transaction if existing id in request
+      // check existing transaction
       if (id) {
-        const checkExisting = await TransactionServices.checkExistingById(id);
+        const existing = await TransactionServices.checkExistingById(id);
 
-        if (!checkExisting)
+        if (!existing) {
           return ResponseResult.error(
             res,
             404,
-            "Data Transaksi tidak tersedia",
+            "Data transaksi tidak tersedia",
             ["not_existing_transaction"],
           );
+        }
       }
 
-      //   find pelanggan
-      const findPelanggan = await PelangganServices.findById(pelangganId);
+      // check pelanggan
+      const pelanggan = await PelangganServices.findById(pelangganId);
 
-      // check
-      if (!findPelanggan) {
+      if (!pelanggan) {
         return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
       }
 
-      // find kasir
-      const findKasir = await PenggunaInternalServices.findById(kasirId);
+      // check kasir
+      const kasir = await PenggunaInternalServices.findById(kasirId);
 
-      // check
-      if (!findKasir) {
+      if (!kasir) {
         return ResponseResult.error(res, 400, "Kasir tidak ditemukan");
       }
 
-      const thisDetails = await TransactionControllers.details(details);
+      // calculate fifo
+      const transactionDetails = await TransactionControllers.details({
+        statusTransaction: status,
+        details,
+      });
 
-      //   check
-      if (!thisDetails) {
-        return ResponseResult.error(res, 400, "Produk tidak ditemukan");
-      }
+      const {
+        dataDetails,
+        fifoUpdates,
+        fifoDetails,
+        totalDiskonAll,
+        totalBayarAll,
+        totalItem,
+      } = transactionDetails;
 
-      const { dataDetails, totalDiskonAll, totalBayarAll, totalItem } =
-        thisDetails;
-
-      //   generate nomor transaksi
+      // nomor transaksi
       const getLastNumber =
         await TransactionServices.findLastTodayTransaction();
 
-      // generate kode referensi
       const nomorTransaksi = getLastNumber
         ? String(getLastNumber.lastNumber + 1).padStart(4, "0")
         : "0001";
 
-      //   service
+      // create transaction
       const service = await TransactionServices.create({
         req: {
           id,
-          kasirId: findKasir.id,
-          diBayar,
-          pelangganId: findPelanggan.id,
+
           nomorTransaksi,
-          totalItem,
-          totalDiskon: totalDiskonAll,
-          totalBayar: totalBayarAll,
-          details: dataDetails,
+
+          pelangganId: pelanggan.id,
+
+          kasirId: kasir.id,
+
+          diBayar,
+
           metodePembayaran,
+
+          status,
+
+          totalItem,
+
+          totalDiskon: totalDiskonAll,
+
+          totalBayar: totalBayarAll,
+
+          details: dataDetails,
+
+          fifoUpdates,
+
+          fifoDetails,
         },
       });
 
-      //   check service
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal membuat transaksi");
+      }
+
+      // generate notifikasi produk
+      const dataNotifikasiProduk: PushNotifikasiProdukType[] = [];
+
+      for (const item of service.details) {
+        const produk = await ProdukServices.findById({
+          id: item.id,
+        });
+
+        if (!produk) continue;
+
+        const generate = generateJenisNotifikasiProduk({
+          stokCurrent: produk.stok,
+          stokMinimum: produk.stokMinimum,
+        });
+
+        if (generate) {
+          dataNotifikasiProduk.push({
+            produkId: produk.id,
+
+            stokCurrent: produk.stok,
+
+            stokMinimum: produk.stokMinimum,
+          });
+        }
       }
 
       if (metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO) {
@@ -201,44 +431,10 @@ export class TransactionControllers {
         }
       }
 
-      //   data for push notifikasi produk
-      const dataNotifikasiProduk: PushNotifikasiProdukType[] = [];
-
-      for (const item of service.details) {
-        // find produk
-        const findProduk = await ProdukServices.findById({
-          id: item.produk.id,
-        });
-
-        // check
-        if (!findProduk) {
-          return ResponseResult.error(res, 400, "Produk tidak ditemukan");
-        }
-        // genrate
-        const generateJenisNotifikasi = generateJenisNotifikasiProduk({
-          stokCurrent: findProduk.stok - item.quantity,
-          stokMinimum: findProduk.stokMinimum,
-        });
-
-        // chekc
-        if (generateJenisNotifikasi) {
-          dataNotifikasiProduk.push({
-            produkId: item.produk.id,
-            stokCurrent: findProduk.stok - item.quantity,
-            stokMinimum: findProduk.stokMinimum,
-          });
-        }
-
-        await ProdukServices.decrementStok({
-          id: item.produk.id,
-          stok: item.quantity,
-        });
+      if (dataNotifikasiProduk.length > 0) {
+        await NotifikasiProdukServices.pushNotifikasi(dataNotifikasiProduk);
       }
 
-      //   push notifikasi
-      await NotifikasiProdukServices.pushNotifikasi(dataNotifikasiProduk);
-
-      //   response
       return ResponseResult.success<ResponseTransactionType | null>(
         service,
         res,
@@ -250,333 +446,104 @@ export class TransactionControllers {
     }
   }
 
-  // update
-  static async update(
-    req: Request<{}, {}, UpdateTransactionForRequestType>,
-    res: Response<
-      ResponseStructure<ResponseTransactionType | null>,
-      { validatedParams: { id: number } }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get id
-      const { id } = res.locals.validatedParams;
+  // find all
+  // static async findAll(
+  //   _req: Request,
+  //   res: Response<
+  //     ResponseStructure<ResponseTransactionWithMetaType | null>,
+  //     {
+  //       validatedQuery: PaginationType & {
+  //         startDate?: string;
+  //         endDate?: string;
+  //         status?: TRANSACTION_STATUS_TYPE;
+  //       };
+  //     }
+  //   >,
+  //   next: NextFunction,
+  // ) {
+  //   try {
+  //     // get query
+  //     const { limit, page, search, sort, startDate, endDate, status } =
+  //       res.locals.validatedQuery;
 
-      // get body
-      const { details, metodePembayaran, pelangganId, tempo } = req.body;
+  //     // call service
+  //     const service = await TransactionServices.findAll({
+  //       limit,
+  //       page,
+  //       search,
+  //       sort,
+  //       startDate,
+  //       endDate,
+  //       status,
+  //     });
 
-      // find transaction
-      const findTransaction = await TransactionServices.findById(id);
+  //     // check service
+  //     if (!service) {
+  //       return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+  //     }
 
-      // check
-      if (!findTransaction) {
-        return ResponseResult.error(res, 400, "Transaksi tidak ditemukan");
-      }
-
-      // check status
-      if (findTransaction.status === TRANSACTION_STATUS_TYPE.COMPLETED) {
-        return ResponseResult.error(res, 400, "Transaksi sudah selesai");
-      }
-
-      // check pelanggan id
-      if (pelangganId) {
-        //   find pelanggan
-        const findPelanggan = await PelangganServices.findById(pelangganId);
-
-        // check
-        if (!findPelanggan) {
-          return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
-        }
-      }
-
-      //   get data details
-      const dataDetails: (CreateTransactionDetailForServiceType & {
-        id?: number;
-      })[] = [];
-
-      if (details && details?.length > 0) {
-        for (const item of details) {
-          if (item.id) {
-            // check existing data
-            const existingData =
-              await TransactionDetailServices.checkExistingData(item.id);
-
-            if (!existingData) {
-              return ResponseResult.error(
-                res,
-                400,
-                "Detail transaksi tidak ditemukan",
-              );
-            }
-          }
-
-          // find produk
-          const findProduk = await ProdukServices.findById({
-            id: item.produkId,
-          });
-
-          // check
-          if (!findProduk) {
-            return ResponseResult.error(res, 400, "Produk tidak ditemukan");
-          }
-
-          // get total harga
-          const totalHarga = item.hargaJual * item.quantity;
-
-          // get sub total
-          const subtotal = totalHarga - item.diskon;
-
-          // push data
-          dataDetails.push({
-            id: item.id,
-            produkId: item.produkId,
-            quantity: item.quantity,
-            totalHarga,
-            hargaJual: item.hargaJual,
-            diskon: item.diskon,
-            kodeProduk: findProduk.kode,
-            namaProduk: findProduk.nama,
-            subtotal,
-          });
-        }
-      }
-
-      //   get total diskon all
-      const totalDiskonAll = dataDetails.reduce(
-        (total, item) => total + item.diskon,
-        0,
-      );
-
-      // get total bayar
-      const totalBayarAll = dataDetails.reduce(
-        (total, item) => total + item.totalHarga,
-        0,
-      );
-
-      //   get total item
-      const totalItem = dataDetails.reduce(
-        (total, item) => total + item.quantity,
-        0,
-      );
-
-      const idForDelete: number[] = [];
-
-      // delete transaction detail if not exist
-      if (details && details?.length > 0) {
-        // get id details for request
-        const requestDetailIds =
-          details
-            ?.filter((item) => item.id !== undefined)
-            .map((item) => item.id as number) ?? [];
-
-        const findData: number[] =
-          findTransaction.details
-            .filter((item) => !requestDetailIds.includes(item.id))
-            .map((item) => item.id) ?? [];
-
-        // push
-        idForDelete.push(...findData);
-      }
-
-      //   service
-      const service = await TransactionServices.update({
-        idForDelete,
-        id,
-        req: {
-          pelangganId,
-          totalItem,
-          totalDiskon: totalDiskonAll,
-          totalBayar: totalBayarAll,
-          ...(dataDetails &&
-            dataDetails?.length > 0 && { details: dataDetails }),
-          metodePembayaran,
-        },
-      });
-
-      //   check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal mengupdate transaksi");
-      }
-
-      //   response
-      return ResponseResult.success(service, res, 200, "success update");
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  //   completed
-  static async completed(
-    _req: Request,
-    res: Response<
-      ResponseStructure<ResponseTransactionType | null>,
-      { validatedParams: { id: number } }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get id
-      const { id } = res.locals.validatedParams;
-
-      // call service
-      const findTransaction = await TransactionServices.findById(id);
-
-      // check
-      if (!findTransaction) {
-        return ResponseResult.error(res, 404, "Transaksi tidak ditemukan");
-      }
-
-      //   data for push notifikasi produk
-      const dataNotifikasiProduk: PushNotifikasiProdukType[] = [];
-
-      for (const item of findTransaction.details) {
-        // find produk
-        const findProduk = await ProdukServices.findById({
-          id: item.produk.id,
-        });
-
-        // check
-        if (!findProduk) {
-          return ResponseResult.error(res, 400, "Produk tidak ditemukan");
-        }
-        // genrate
-        const generateJenisNotifikasi = generateJenisNotifikasiProduk({
-          stokCurrent: findProduk.stok - item.quantity,
-          stokMinimum: findProduk.stokMinimum,
-        });
-
-        // chekc
-        if (generateJenisNotifikasi) {
-          dataNotifikasiProduk.push({
-            produkId: item.produk.id,
-            stokCurrent: findProduk.stok - item.quantity,
-            stokMinimum: findProduk.stokMinimum,
-          });
-        }
-
-        await ProdukServices.decrementStok({
-          id: item.produk.id,
-          stok: item.quantity,
-        });
-      }
-
-      //   push notifikasi
-      await NotifikasiProdukServices.pushNotifikasi(dataNotifikasiProduk);
-
-      //   completed
-      const service = await TransactionServices.completed(id);
-
-      //   check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menyelesaikan transaksi");
-      }
-
-      //   response
-      return ResponseResult.success(service, res, 200, "success completed");
-    } catch (error) {
-      next(error);
-    }
-  }
+  //     // response
+  //     return ResponseResult.success<ResponseTransactionWithMetaType | null>(
+  //       service,
+  //       res,
+  //     );
+  //   } catch (error) {
+  //     next(error);
+  //   }
+  // }
 
   // find all
-  static async findAll(
-    _req: Request,
-    res: Response<
-      ResponseStructure<ResponseTransactionWithMetaType | null>,
-      {
-        validatedQuery: PaginationType & {
-          startDate?: string;
-          endDate?: string;
-          status?: TRANSACTION_STATUS_TYPE;
-        };
-      }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get query
-      const { limit, page, search, sort, startDate, endDate, status } =
-        res.locals.validatedQuery;
+  // static async findAllByPelanggan(
+  //   _req: Request,
+  //   res: Response<
+  //     ResponseStructure<ResponseTransactionWithMetaType | null>,
+  //     {
+  //       validatedParams: { pelangganId: number };
+  //       validatedQuery: PaginationType & {
+  //         startDate?: string;
+  //         endDate?: string;
+  //         status?: TRANSACTION_STATUS_TYPE;
+  //       };
+  //     }
+  //   >,
+  //   next: NextFunction,
+  // ) {
+  //   try {
+  //     // get query
+  //     const { limit, page, search, sort, startDate, endDate, status } =
+  //       res.locals.validatedQuery;
 
-      // call service
-      const service = await TransactionServices.findAll({
-        limit,
-        page,
-        search,
-        sort,
-        startDate,
-        endDate,
-        status,
-      });
+  //     // get id
+  //     const { pelangganId } = res.locals.validatedParams;
 
-      // check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
-      }
+  //     // call service
+  //     const service = await TransactionServices.findAllByPelanggan({
+  //       pelangganId,
+  //       query: {
+  //         limit,
+  //         page,
+  //         search,
+  //         sort,
+  //         startDate,
+  //         endDate,
+  //         status,
+  //       },
+  //     });
 
-      // response
-      return ResponseResult.success<ResponseTransactionWithMetaType | null>(
-        service,
-        res,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
+  //     // check service
+  //     if (!service) {
+  //       return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+  //     }
 
-  // find all
-  static async findAllByPelanggan(
-    _req: Request,
-    res: Response<
-      ResponseStructure<ResponseTransactionWithMetaType | null>,
-      {
-        validatedParams: { pelangganId: number };
-        validatedQuery: PaginationType & {
-          startDate?: string;
-          endDate?: string;
-          status?: TRANSACTION_STATUS_TYPE;
-        };
-      }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get query
-      const { limit, page, search, sort, startDate, endDate, status } =
-        res.locals.validatedQuery;
-
-      // get id
-      const { pelangganId } = res.locals.validatedParams;
-
-      // call service
-      const service = await TransactionServices.findAllByPelanggan({
-        pelangganId,
-        query: {
-          limit,
-          page,
-          search,
-          sort,
-          startDate,
-          endDate,
-          status,
-        },
-      });
-
-      // check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
-      }
-
-      // response
-      return ResponseResult.success<ResponseTransactionWithMetaType | null>(
-        service,
-        res,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
+  //     // response
+  //     return ResponseResult.success<ResponseTransactionWithMetaType | null>(
+  //       service,
+  //       res,
+  //     );
+  //   } catch (error) {
+  //     next(error);
+  //   }
+  // }
 
   // find by id
   static async findById(
@@ -601,6 +568,280 @@ export class TransactionControllers {
 
       // response
       return ResponseResult.success(service, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ringkasan transaksis
+  static async ringkasanTransaction(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseRingkasanStatistikType | null>,
+      {
+        validatedQuery: {
+          startDate?: string;
+          endDate?: string;
+          metodePembayaran?: PAYMENT_METHOD_TYPE;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { startDate, endDate, metodePembayaran } =
+        res.locals.validatedQuery;
+
+      // call service
+      const service = await TransactionServices.ringkasanStatistik({
+        startDate,
+        endDate,
+        metodePembayaran,
+      });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
+      }
+
+      // response
+      return ResponseResult.success<ResponseRingkasanStatistikType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // riwayat transaksi
+  static async findRiwayatTransaksi(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseRiwayatTransactionType | null>,
+      {
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+          metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
+          statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const {
+        startDate,
+        endDate,
+        metodePembayaran,
+        limit,
+        page,
+        search,
+        sort,
+        statusTempo,
+      } = res.locals.validatedQuery;
+
+      // call service
+      const service = await TransactionServices.findRiwayatTransaction({
+        startDate,
+        endDate,
+        limit,
+        page,
+        search,
+        sort,
+        metodePembayaran:
+          metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
+        statusTempo: statusTempo?.toUpperCase() as TEMPO_STATUS_TYPE,
+      });
+
+      // response
+      return ResponseResult.success<ResponseRiwayatTransactionType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  //
+  static async findStatistikWithPersentaseType(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseStatistikWithPersentaseType | null>,
+      {
+        validatedQuery: {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { startDate, endDate } = res.locals.validatedQuery;
+
+      const startDateTime = startOfDay(
+        startDate ||
+          format(
+            new Date(
+              new Date().getFullYear(),
+              new Date().getMonth() - 1,
+              new Date().getDate(),
+            ),
+            "yyyy-MM-dd",
+          ),
+      );
+
+      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+
+      console.log("start", startDateTime);
+
+      console.log("end", endDateTime);
+
+      const { previousStartDate, previousEndDate } =
+        TransactionControllers.getPreviousPeriod(startDateTime, endDateTime);
+
+      console.log("previous start", previousStartDate);
+
+      console.log("previous end", previousEndDate);
+
+      const [current, previous] = await Promise.all([
+        TransactionServices.ringkasanStatistik({
+          startDate: startDateTime,
+          endDate: endDateTime,
+        }),
+        TransactionServices.ringkasanStatistik({
+          startDate: previousStartDate,
+          endDate: previousEndDate,
+        }),
+      ]);
+
+      if (!current || !previous) {
+        return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
+      }
+
+      const result: ResponseStatistikWithPersentaseType = {
+        totalTransaksi: {
+          total: current.totalTransaksi,
+          persentase: TransactionControllers.calculatePercentage(
+            current.totalTransaksi,
+            previous.totalTransaksi,
+          ),
+        },
+
+        totalOmzet: {
+          total: current.totalOmzet,
+          persentase: TransactionControllers.calculatePercentage(
+            current.totalOmzet,
+            previous.totalOmzet,
+          ),
+        },
+
+        totalRataRataTransaksi: {
+          total: current.totalRataRataTransaksi,
+          persentase: TransactionControllers.calculatePercentage(
+            current.totalRataRataTransaksi,
+            previous.totalRataRataTransaksi,
+          ),
+        },
+
+        totalModal: {
+          total: current.totalModal,
+          persentase: TransactionControllers.calculatePercentage(
+            current.totalModal,
+            previous.totalModal,
+          ),
+        },
+
+        totalLaba: {
+          total: current.totalLaba,
+          persentase: TransactionControllers.calculatePercentage(
+            current.totalLaba,
+            previous.totalLaba,
+          ),
+        },
+
+        totalPiutang: {
+          total: current.totalPiutang,
+          persentase: TransactionControllers.calculatePercentage(
+            current.totalPiutang,
+            previous.totalPiutang,
+          ),
+        },
+
+        totalProdukTerjual: {
+          total: current.totalProdukTerjual,
+          persentase: TransactionControllers.calculatePercentage(
+            current.totalProdukTerjual,
+            previous.totalProdukTerjual,
+          ),
+        },
+
+        totalItemTerjual: {
+          total: current.totalItemTerjual,
+          persentase: TransactionControllers.calculatePercentage(
+            current.totalItemTerjual,
+            previous.totalItemTerjual,
+          ),
+        },
+
+        totalKerugian: {
+          total: current.totalKerugian,
+          persentase: TransactionControllers.calculatePercentage(
+            current.totalKerugian,
+            previous.totalKerugian,
+          ),
+        },
+      };
+
+      return ResponseResult.success(result, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // chart omzet
+  static async chartOmzet(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseChartType[] | null>,
+      {
+        validatedQuery: {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { startDate, endDate } = res.locals.validatedQuery;
+
+      const startDateTime = startOfDay(
+        startDate ||
+          format(
+            new Date(
+              new Date().getFullYear(),
+              new Date().getMonth() - 1,
+              new Date().getDate(),
+            ),
+            "yyyy-MM-dd",
+          ),
+      );
+
+      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+
+      const result = await TransactionServices.chartOmzet(
+        startDateTime,
+        endDateTime,
+      );
+
+      return ResponseResult.success<ResponseChartType[] | null>(result, res);
     } catch (error) {
       next(error);
     }

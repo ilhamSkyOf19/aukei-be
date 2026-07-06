@@ -61,7 +61,7 @@ export interface ResponseProdukForChooseType {
   nama: string;
   kode: string;
   img: string;
-  hargaBeli: number;
+  hargaBeliTerakhir: number;
 }
 
 // response produk for kasir

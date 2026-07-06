@@ -13,6 +13,8 @@ import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.servi
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
+import { BarangMasukServices } from "../services/barangMasuk.service";
+import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
 
 export class BarangKeluarControllers {
   // create
@@ -194,6 +196,7 @@ export class BarangKeluarControllers {
           "Mohon lengkapi daftar barang Keluar sebelum memposting",
           ["empty_barang_keluar"],
         );
+
       // find barang Keluar detail
       const findBarangKeluarDetails =
         await BarangKeluarDetailServices.findManyByIds(
@@ -215,6 +218,7 @@ export class BarangKeluarControllers {
         produks: findBarangKeluarDetails.map((item) => ({
           id: item.produk.id,
           stok: item.jumlahStok,
+          barangKeluarDetailId: item.id,
         })),
         status: STATUS_INVENTORI_TYPE.POSTED,
       });
@@ -277,37 +281,8 @@ export class BarangKeluarControllers {
         );
       }
 
-      // check barang keluar detail
-      if (!findBarangKeluar.detailBarangKeluars.length)
-        return ResponseResult.error(
-          res,
-          400,
-          "Mohon lengkapi daftar barang keluar sebelum memposting",
-        );
-      // find barang keluar detail
-      const findBarangKeluarDetails =
-        await BarangKeluarDetailServices.findManyByIds(
-          findBarangKeluar.detailBarangKeluars.map((item) => item.id),
-        );
-
-      // check
-      if (!findBarangKeluarDetails) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Barang keluar detail tidak ditemukan",
-        );
-      }
-
       // service
-      const service = await BarangKeluarServices.posted({
-        barangKeluarId: id,
-        produks: findBarangKeluarDetails.map((item) => ({
-          id: item.produk.id,
-          stok: item.jumlahStok,
-        })),
-        status: STATUS_INVENTORI_TYPE.DRAFT,
-      });
+      const service = await BarangKeluarServices.cancelPosted(id);
 
       // check service
       if (!service) {

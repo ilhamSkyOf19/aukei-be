@@ -123,7 +123,7 @@ export class BarangMasukDetailControllers {
       // check produk id
       if (produkId) {
         // find produk id rquest
-        const findProduks = await ProdukServices.findById(produkId);
+        const findProduks = await ProdukServices.findById({ id: produkId });
 
         // check
         if (!findProduks) {

@@ -37,7 +37,7 @@ export class BarangKeluarDetailControllers {
       }
 
       // find produks
-      const findProduks = await ProdukServices.findById(produkId);
+      const findProduks = await ProdukServices.findById({ id: produkId });
 
       // check
       if (!findProduks) {
@@ -108,7 +108,7 @@ export class BarangKeluarDetailControllers {
 
       // find product is active
       if (produkId) {
-        const findProduk = await ProdukServices.findById(produkId);
+        const findProduk = await ProdukServices.findById({ id: produkId });
 
         // check
         if (!findProduk)

@@ -51,7 +51,14 @@ enum InstallmentStatus {
 // status transaction 
 enum TransactionStatus {
   CART
+  BOOKING
   COMPLETED
+  CANCELLED
+}
+
+enum HppStatus {
+  ESTIMATED
+  FINAL
 }
 
 // model user internal 
@@ -101,8 +108,8 @@ model Produk {
   kode String @unique
   nama String
 
-  hargaBeli Int
-  hargaJual Int
+  hargaBeliTerakhir Int @default(0)
+  hargaJual         Int
 
   stok      Int @default(0)
   isiPerBox Int
@@ -154,12 +161,19 @@ model DetailBarangMasuk {
   isiPerBox Int
   jumlahBox Int
 
+  // batch FIFO
+  jumlahStok Int
+  sisaStok   Int
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  transaksiFifos            TransactionDetailFifo[]
+  detailBarangKeluarBatches DetailBarangKeluarBatch[]
+
   @@unique([barangMasukId, produkId])
+  @@index([produkId, sisaStok])
   @@index([barangMasukId])
-  @@index([produkId])
   @@map("detail_barang_masuk")
 }
 
@@ -201,15 +215,35 @@ model DetailBarangKeluar {
   produkId Int
   produk   Produk @relation(fields: [produkId], references: [id])
 
-  jumlahStok       Int
-  hargaModalSatuan Int
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  jumlahStok                Int
+  hargaModalSatuan          Int
+  createdAt                 DateTime                  @default(now())
+  updatedAt                 DateTime                  @updatedAt
+  detailBarangKeluarBatches DetailBarangKeluarBatch[]
 
   @@unique([barangKeluarId, produkId])
   @@index([barangKeluarId])
   @@index([produkId])
   @@map("detail_barang_keluar")
+}
+
+model DetailBarangKeluarBatch {
+  id Int @id @default(autoincrement())
+
+  detailBarangKeluarId Int
+  detailBarangMasukId  Int
+
+  quantity Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  detailBarangKeluar DetailBarangKeluar @relation(fields: [detailBarangKeluarId], references: [id], onDelete: Cascade)
+
+  detailBarangMasuk DetailBarangMasuk @relation(fields: [detailBarangMasukId], references: [id], onDelete: Restrict)
+
+  @@index([detailBarangKeluarId])
+  @@index([detailBarangMasukId])
 }
 
 // notifikasi 
@@ -283,11 +317,47 @@ model TransactionDetail {
 
   subtotal Decimal @db.Decimal(15, 2)
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  // HPP yang dipakai
+  hpp Decimal? @db.Decimal(15, 2)
+
+  laba Decimal? @db.Decimal(15, 2)
+
+  // apakah sudah final
+  hppStatus HppStatus @default(ESTIMATED)
+
+  // dipakai saat stok minus
+  hargaBeliEstimasi Int?
+
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  transactionDetailFifos TransactionDetailFifo[]
 
   @@unique([transactionId, produkId])
   @@map("transaction_details")
+}
+
+model TransactionDetailFifo {
+  id Int @id @default(autoincrement())
+
+  transactionDetailId Int
+
+  transactionDetail TransactionDetail @relation(fields: [transactionDetailId], references: [id], onDelete: Cascade)
+
+  detailBarangMasukId Int
+
+  detailBarangMasuk DetailBarangMasuk @relation(fields: [detailBarangMasukId], references: [id])
+
+  quantity Int
+
+  hargaBeli Int
+
+  subtotalHpp Int
+
+  createdAt DateTime @default(now())
+
+  @@index([transactionDetailId])
+  @@index([detailBarangMasukId])
+  @@map("transaction_detail_fifo")
 }
 
 model Tempo {

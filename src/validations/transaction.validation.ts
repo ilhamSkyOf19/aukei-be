@@ -2,10 +2,10 @@ import z from "zod";
 import {
   CreateTransactionForRequestType,
   DetailsForCreate,
-  UpdateTransactionForRequestType,
 } from "../models/transaction.model";
 import {
   PAYMENT_METHOD_TYPE,
+  TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { ITransactionDetailType } from "../models/transactionDetail.model";
@@ -23,20 +23,20 @@ export class TransactionValidation {
     })
     .strict() satisfies z.ZodType<DetailsForCreate>;
 
-  private static readonly detailsSchemaWithId = z
-    .object({
-      id: z.number().int().max(2147483647).optional(),
-      produkId: z.number().int().positive().max(2147483647),
-      diskon: z.number().int().max(2147483647),
-      hargaJual: z.number().int().max(2147483647),
-      quantity: z.number().int().max(2147483647),
-    })
-    .strict() satisfies z.ZodType<
-    Pick<ITransactionDetailType, "diskon" | "hargaJual" | "quantity"> & {
-      id?: number;
-      produkId: number;
-    }
-  >;
+  // private static readonly detailsSchemaWithId = z
+  //   .object({
+  //     id: z.number().int().max(2147483647).optional(),
+  //     produkId: z.number().int().positive().max(2147483647),
+  //     diskon: z.number().int().max(2147483647),
+  //     hargaJual: z.number().int().max(2147483647),
+  //     quantity: z.number().int().max(2147483647),
+  //   })
+  //   .strict() satisfies z.ZodType<
+  //   Pick<ITransactionDetailType, "diskon" | "hargaJual" | "quantity"> & {
+  //     id?: number;
+  //     produkId: number;
+  //   }
+  // >;
 
   // schema installments
   private static readonly installmentsSchema = z
@@ -69,6 +69,7 @@ export class TransactionValidation {
       pelangganId: z.number().int().positive().max(2147483647),
       kasirId: z.number().int().positive().max(2147483647),
       metodePembayaran: z.enum(PAYMENT_METHOD_TYPE),
+      status: z.enum([TRANSACTION_STATUS_TYPE.BOOKING]).optional(),
       diBayar: z.number().int().max(2147483647),
       details: z.array(this.detailsSchema).min(1),
       tempo: this.tempoSchema.optional(),
@@ -98,28 +99,6 @@ export class TransactionValidation {
     })
     .strict() satisfies z.ZodType<CreateTransactionForRequestType>;
 
-  // update
-  static readonly UPDATE = z
-    .object({
-      pelangganId: z.number().int().positive().max(2147483647).optional(),
-      metodePembayaran: z.enum(PAYMENT_METHOD_TYPE).optional(),
-      details: z.array(this.detailsSchemaWithId).optional(),
-    })
-    .superRefine((data, ctx) => {
-      // check details produk id
-      if (data.details && data.details.length > 0) {
-        const produkIds = data.details.map((detail) => detail.produkId);
-        if (produkIds.length !== new Set(produkIds).size) {
-          ctx.addIssue({
-            code: "custom",
-            message: "produk id tidak boleh sama",
-            path: ["details"],
-          });
-        }
-      }
-    })
-    .strict() satisfies z.ZodType<UpdateTransactionForRequestType>;
-
   static readonly QUERY = z
     .object({
       page: z.coerce.number().optional(),
@@ -134,13 +113,52 @@ export class TransactionValidation {
 
       endDate: z.iso.date().optional(),
 
-      status: z.enum(TRANSACTION_STATUS_TYPE).optional(),
+      metodePembayaran: z
+        .enum(["cash", "transfer", "tempo", "qris"])
+        .refine((val) => val === val.toLowerCase(), {
+          message: "metodePembayaran harus lowercase",
+        })
+        .optional(),
+
+      statusTempo: z
+        .enum(["unpaid", "paid", "overdue", "partial"])
+        .refine((val) => val === val.toLowerCase(), {
+          message: "statusTempo harus lowercase",
+        })
+        .optional(),
     })
     .strict() satisfies z.ZodType<
     PaginationType & {
       startDate?: string;
       endDate?: string;
-      status?: TRANSACTION_STATUS_TYPE;
+      metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
+      statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
     }
   >;
+
+  // query ringkasan
+  static readonly QUERY_RINGKASAN = z
+    .object({
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+
+      metodePembayaran: z.enum(PAYMENT_METHOD_TYPE).optional(),
+    })
+    .strict() satisfies z.ZodType<{
+    startDate?: string;
+    endDate?: string;
+    metodePembayaran?: PAYMENT_METHOD_TYPE;
+  }>;
+
+  static readonly QUERY_STATISTIK = z
+    .object({
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+    })
+    .strict() satisfies z.ZodType<{
+    startDate?: string;
+    endDate?: string;
+  }>;
 }

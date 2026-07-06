@@ -80,6 +80,7 @@ export interface PostedBarangKeluarForServiceType {
   produks: {
     id: number;
     stok: number;
+    barangKeluarDetailId: number;
   }[];
   status: STATUS_INVENTORI_TYPE;
 }

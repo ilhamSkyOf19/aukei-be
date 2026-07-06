@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE `transaction_details` ADD COLUMN `hargaBeliEstimasi` INTEGER NULL,
+    ADD COLUMN `hppStatus` ENUM('ESTIMATED', 'FINAL') NOT NULL DEFAULT 'ESTIMATED',
+    MODIFY `hpp` DECIMAL(15, 2) NULL,
+    MODIFY `laba` DECIMAL(15, 2) NULL;
+
+-- AlterTable
+ALTER TABLE `transactions` MODIFY `status` ENUM('CART', 'BOOKING', 'COMPLETED', 'CANCELLED') NOT NULL DEFAULT 'CART';

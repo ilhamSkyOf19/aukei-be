@@ -29,7 +29,7 @@ export interface DataTempoType extends CreateTempoType {
   installments: CreateInstallmentType[];
 }
 
-// create for service
+// // create for service
 export interface CreateTempoForServiceType extends Pick<
   ITempo,
   "jumlahCicilan" | "totalTagihan" | "transactionId" | "uangMuka" | "tenor"

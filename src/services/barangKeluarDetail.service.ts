@@ -13,49 +13,80 @@ export class BarangKeluarDetailServices {
   static async addBarangKeluar(params: {
     req: CreateBarangKeluarDetailType;
   }): Promise<ResponseBarangKeluarDetailType | null> {
-    const {
-      req: { barangKeluarId, jumlahStok, produkId, hargaModalSatuan },
-    } = params;
+    const { barangKeluarId, produkId, jumlahStok, hargaModalSatuan } =
+      params.req;
 
-    const result = await prisma.detailBarangKeluar.create({
-      data: {
-        barangKeluarId,
-        jumlahStok,
-        produkId,
-        hargaModalSatuan,
-      },
-      select: {
-        id: true,
-        jumlahStok: true,
-        barangKeluarId: true,
-        createdAt: true,
-        updatedAt: true,
-        hargaModalSatuan: true,
-        produk: {
-          select: {
-            id: true,
-            nama: true,
-            kategori: {
-              select: {
-                id: true,
-                nama: true,
-                keterangan: true,
+    const result = await prisma.$transaction(async (tx) => {
+      //
+      // create barang keluar
+      //
+      const result = await tx.detailBarangKeluar.create({
+        data: {
+          barangKeluarId,
+
+          produkId,
+
+          jumlahStok,
+
+          hargaModalSatuan,
+        },
+
+        select: {
+          produk: {
+            select: {
+              id: true,
+              nama: true,
+              kode: true,
+              stok: true,
+              isActive: true,
+              kategori: {
+                select: {
+                  id: true,
+                  nama: true,
+                  keterangan: true,
+                },
               },
+              img: true,
             },
-            img: true,
-            kode: true,
-            stok: true,
-            isiPerBox: true,
-            isActive: true,
+          },
+
+          id: true,
+          jumlahStok: true,
+          barangKeluarId: true,
+          createdAt: true,
+          updatedAt: true,
+          hargaModalSatuan: true,
+        },
+      });
+
+      //
+      // update total nilai
+      //
+      await tx.barangKeluar.update({
+        where: {
+          id: barangKeluarId,
+        },
+
+        data: {
+          totalNilai: {
+            increment: jumlahStok * hargaModalSatuan,
           },
         },
-      },
+      });
+
+      return {
+        ...result,
+
+        hargaModalSatuan: Number(result.hargaModalSatuan),
+      };
     });
 
-    // check result
-    if (!result) return null;
-
-    return toResponseBarangKeluarDetail(result);
+    return toResponseBarangKeluarDetail({
+      ...result,
+      produk: {
+        ...result.produk,
+      },
+    });
   }
 
   // get status by id
