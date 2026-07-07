@@ -16,20 +16,17 @@ import {
   ResponseRingkasanStatistikType,
   ResponseStatistikTopPelangganType,
   ResponseStatistikTopProdukType,
+  ResponseStatistikType,
 } from "../models/statistik.model";
 export class StatistikServices {
-  static async ringkasanStatistik(query: {
+  // statistik
+  static async statistik(query: {
     startDate?: string | Date;
     endDate?: string | Date;
-    metodePembayaran?: PAYMENT_METHOD_TYPE;
-  }): Promise<ResponseRingkasanStatistikType | null> {
-    const { startDate, endDate, metodePembayaran } = query;
+  }): Promise<ResponseStatistikType | null> {
+    const { startDate, endDate } = query;
 
     const conditional: Prisma.TransactionWhereInput = {
-      ...(metodePembayaran && {
-        metodePembayaran,
-      }),
-
       ...(startDate || endDate
         ? {
             completedAt: {
@@ -253,6 +250,204 @@ export class StatistikServices {
       totalBarangRusak,
 
       totalBarangHilang,
+    };
+  }
+
+  static async ringkasanStatistikTransaction(query: {
+    startDate?: string | Date;
+    endDate?: string | Date;
+    metodePembayaran?: PAYMENT_METHOD_TYPE;
+    statusTempo?: TEMPO_STATUS_TYPE;
+  }): Promise<ResponseRingkasanStatistikType | null> {
+    const { startDate, endDate, metodePembayaran, statusTempo } = query;
+
+    const conditional: Prisma.TransactionWhereInput = {
+      ...(metodePembayaran && {
+        metodePembayaran,
+      }),
+
+      ...(metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO && {
+        ...(statusTempo && { tempo: { status: statusTempo } }),
+      }),
+
+      ...(startDate || endDate
+        ? {
+            completedAt: {
+              ...(startDate && { gte: startDate }),
+              ...(endDate && { lte: endDate }),
+            },
+          }
+        : {}),
+
+      status: TRANSACTION_STATUS_TYPE.COMPLETED,
+    };
+
+    const result = await prisma.transaction.findMany({
+      where: conditional,
+
+      select: {
+        id: true,
+
+        nomorTransaksi: true,
+
+        pelanggan: {
+          select: {
+            id: true,
+            nama: true,
+            noWa: true,
+          },
+        },
+
+        completedAt: true,
+
+        totalItem: true,
+
+        totalBayar: true,
+
+        metodePembayaran: true,
+
+        status: true,
+
+        details: {
+          select: {
+            produkId: true,
+
+            quantity: true,
+
+            hpp: true,
+
+            laba: true,
+
+            hppStatus: true,
+          },
+        },
+
+        tempo: {
+          select: {
+            status: true,
+          },
+        },
+      },
+    });
+
+    console.log(JSON.stringify(result, null, 2));
+
+    //
+    // total transaksi
+    //
+    const totalTransaksi = result.length;
+
+    //
+    // total omzet
+    //
+    const totalOmzet = result.reduce(
+      (acc, trx) => acc + Number(trx.totalBayar),
+      0,
+    );
+
+    //
+    // total modal (HPP)
+    //
+    const totalModalPenjualan = result.reduce(
+      (transactionAcc, transaction) =>
+        transactionAcc +
+        transaction.details.reduce(
+          (detailAcc, detail) => detailAcc + Number(detail.hpp ?? 0),
+          0,
+        ),
+      0,
+    );
+
+    //
+    // total laba
+    //
+    const totalLaba = result.reduce(
+      (transactionAcc, transaction) =>
+        transactionAcc +
+        transaction.details.reduce(
+          (detailAcc, detail) => detailAcc + Number(detail.laba ?? 0),
+          0,
+        ),
+      0,
+    );
+
+    //
+    // rata-rata transaksi
+    //
+    const totalRataRataTransaksi =
+      totalTransaksi > 0 ? totalOmzet / totalTransaksi : 0;
+
+    //
+    // transaksi tempo
+    //
+    const transaksiTempo = result.filter(
+      (item) =>
+        item.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO &&
+        (item.tempo?.status === TEMPO_STATUS_TYPE.UNPAID ||
+          item.tempo?.status === TEMPO_STATUS_TYPE.OVERDUE),
+    );
+
+    //
+    // total piutang
+    //
+    const totalPiutang = transaksiTempo.reduce(
+      (acc, item) => acc + Number(item.totalBayar),
+      0,
+    );
+
+    //
+    // produk unik terjual
+    //
+    const produkIds = [
+      ...new Set(
+        result.flatMap((trx) => trx.details.map((detail) => detail.produkId)),
+      ),
+    ];
+
+    const totalProdukTerjual = produkIds.length;
+
+    //
+    // total item terjual
+    //
+    const totalItemTerjual = result.reduce(
+      (acc, trx) => acc + trx.totalItem,
+      0,
+    );
+
+    // //
+    // // transaksi estimasi
+    // //
+    // const totalTransaksiEstimasi = result.filter((trx) =>
+    //   trx.details.some((detail) => detail.hppStatus === HPP_STATUS.ESTIMATED),
+    // ).length;
+
+    // //
+    // // transaksi final
+    // //
+    // const totalTransaksiFinal = result.filter((trx) =>
+    //   trx.details.every((detail) => detail.hppStatus === HPP_STATUS.FINAL),
+    // ).length;
+
+    return {
+      totalTransaksi,
+
+      totalOmzet,
+
+      totalModal: totalModalPenjualan,
+
+      totalLaba,
+
+      totalPiutang: metodePembayaran
+        ? metodePembayaran === "TEMPO"
+          ? totalPiutang
+          : undefined
+        : totalPiutang,
+
+      totalProdukTerjual,
+
+      totalItemTerjual,
+
+      totalRataRataTransaksi,
     };
   }
 

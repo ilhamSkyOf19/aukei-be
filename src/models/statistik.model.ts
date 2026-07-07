@@ -1,7 +1,7 @@
 import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
 
 // response riwayat transaksi
-export interface ResponseRingkasanStatistikType {
+export interface ResponseStatistikType {
   totalTransaksi: number;
   totalOmzet: number;
   totalRataRataTransaksi: number;
@@ -13,6 +13,17 @@ export interface ResponseRingkasanStatistikType {
   totalKerugian: number;
   totalBarangRusak: number;
   totalBarangHilang: number;
+}
+
+export interface ResponseRingkasanStatistikType {
+  totalTransaksi: number;
+  totalOmzet: number;
+  totalRataRataTransaksi: number;
+  totalModal: number;
+  totalLaba: number;
+  totalPiutang?: number;
+  totalProdukTerjual: number;
+  totalItemTerjual: number;
 }
 
 // response statistik with persentase
@@ -91,7 +102,6 @@ export interface ResponseChartMetodePembayaranType {
   label: PAYMENT_METHOD_TYPE;
   value: number;
   persentase: number;
-  trend: "up" | "down" | "same";
 }
 
 export interface ResponseStatistikTopPelangganType {

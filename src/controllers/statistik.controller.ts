@@ -1,6 +1,9 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
-import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
+import {
+  PAYMENT_METHOD_TYPE,
+  TEMPO_STATUS_TYPE,
+} from "../types/constant.types";
 import { endOfDay, format, startOfDay } from "date-fns";
 import {
   ResponseChartMetodePembayaranType,
@@ -65,7 +68,8 @@ export class StatistikControllers {
         validatedQuery: {
           startDate?: string;
           endDate?: string;
-          metodePembayaran?: PAYMENT_METHOD_TYPE;
+          metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
+          statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
         };
       }
     >,
@@ -73,7 +77,7 @@ export class StatistikControllers {
   ) {
     try {
       // get query
-      const { startDate, endDate, metodePembayaran } =
+      const { startDate, endDate, metodePembayaran, statusTempo } =
         res.locals.validatedQuery;
 
       const startDateTime = startOfDay(
@@ -90,17 +94,13 @@ export class StatistikControllers {
 
       const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
 
-      console.log(startDate);
-      console.log(typeof startDate);
-
-      console.log(startDateTime);
-      console.log(startDateTime.toISOString());
-
       // call service
-      const service = await StatistikServices.ringkasanStatistik({
+      const service = await StatistikServices.ringkasanStatistikTransaction({
         startDate: startDateTime,
         endDate: endDateTime,
-        metodePembayaran,
+        metodePembayaran:
+          metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
+        statusTempo: statusTempo?.toUpperCase() as TEMPO_STATUS_TYPE,
       });
 
       // check service
@@ -154,11 +154,11 @@ export class StatistikControllers {
         StatistikControllers.getPreviousPeriod(startDateTime, endDateTime);
 
       const [current, previous] = await Promise.all([
-        StatistikServices.ringkasanStatistik({
+        StatistikServices.statistik({
           startDate: startDateTime,
           endDate: endDateTime,
         }),
-        StatistikServices.ringkasanStatistik({
+        StatistikServices.statistik({
           startDate: previousStartDate,
           endDate: previousEndDate,
         }),

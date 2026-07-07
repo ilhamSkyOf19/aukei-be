@@ -143,12 +143,17 @@ export class TransactionValidation {
 
       endDate: z.iso.date().optional(),
 
-      metodePembayaran: z.enum(PAYMENT_METHOD_TYPE).optional(),
+      metodePembayaran: z
+        .enum(["cash", "transfer", "tempo", "qris"])
+        .optional(),
+
+      statusTempo: z.enum(["unpaid", "paid", "overdue", "partial"]).optional(),
     })
     .strict() satisfies z.ZodType<{
     startDate?: string;
     endDate?: string;
-    metodePembayaran?: PAYMENT_METHOD_TYPE;
+    metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
+    statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
   }>;
 
   static readonly QUERY_STATISTIK = z

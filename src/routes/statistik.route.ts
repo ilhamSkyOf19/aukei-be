@@ -5,6 +5,10 @@ import { validationQuery } from "../middlewares/validationQuery.model";
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { validationParams } from "../middlewares/validationParams.middleware";
 import { GlobalValidation } from "../validations/global.validation";
+import {
+  PAYMENT_METHOD_TYPE,
+  TEMPO_STATUS_TYPE,
+} from "../types/constant.types";
 
 const statistikRoute: Router = Router();
 
@@ -15,7 +19,8 @@ statistikRoute.get(
   validationQuery<{
     startDate?: string;
     endDate?: string;
-    metodePembayaran?: string;
+    metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
+    statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
   }>(TransactionValidation.QUERY_RINGKASAN),
   StatistikControllers.ringkasanTransaction,
 );
