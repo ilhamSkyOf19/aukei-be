@@ -228,6 +228,8 @@ export class BarangMasukServices {
             updatedAt: true,
             hargaBeli: true,
             isiPerBox: true,
+            jumlahStok: true,
+            sisaStok: true,
             produk: {
               select: {
                 id: true,
@@ -310,7 +312,7 @@ export class BarangMasukServices {
     req: PostedBarangMasukForServiceType,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     // get request
-    const { barangMasukId, produks, status } = req;
+    const { barangMasukId, produks, status, barangMasukDetails } = req;
 
     // call transaction
     const result = await prisma.$transaction(async (tx) => {
@@ -323,6 +325,20 @@ export class BarangMasukServices {
           status,
         },
       });
+
+      // update sisa stok di batch
+      for (const batch of barangMasukDetails) {
+        await tx.detailBarangMasuk.update({
+          where: {
+            id: batch.id,
+          },
+          data: {
+            sisaStok: {
+              increment: batch.jumlahStok,
+            },
+          },
+        });
+      }
 
       // update stok produk
       await Promise.all(
@@ -351,6 +367,8 @@ export class BarangMasukServices {
               jumlahBox: true,
               createdAt: true,
               updatedAt: true,
+              jumlahStok: true,
+              sisaStok: true,
               produk: {
                 select: {
                   id: true,
@@ -459,7 +477,7 @@ export class BarangMasukServices {
 
           data: {
             stok: {
-              increment: detail.jumlahStok,
+              decrement: detail.jumlahStok,
             },
           },
         });
@@ -482,6 +500,8 @@ export class BarangMasukServices {
               jumlahBox: true,
               createdAt: true,
               updatedAt: true,
+              jumlahStok: true,
+              sisaStok: true,
               produk: {
                 select: {
                   id: true,

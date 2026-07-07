@@ -28,7 +28,7 @@ barangMasukDetailRoute.post(
 barangMasukDetailRoute.patch(
   "/:id/status/:status",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number; status: STATUS_INVENTORI_TYPE }>(
+  validationParams<{ id: number; status: Lowercase<STATUS_INVENTORI_TYPE> }>(
     BarangMasukDetailValidation.PARAMS_ID_AND_STATUS,
   ),
   validation<UpdateBarangMasukDetailType>(BarangMasukDetailValidation.UPDATE),
@@ -39,7 +39,7 @@ barangMasukDetailRoute.patch(
 barangMasukDetailRoute.delete(
   "/:id/status/:status",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number; status: STATUS_INVENTORI_TYPE }>(
+  validationParams<{ id: number; status: Lowercase<STATUS_INVENTORI_TYPE> }>(
     BarangMasukDetailValidation.PARAMS_ID_AND_STATUS,
   ),
   BarangMasukDetailControllers.deleteBarangMasuk,

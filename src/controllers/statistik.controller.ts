@@ -13,18 +13,28 @@ import {
 import { StatistikServices } from "../services/statistik.service";
 
 export class StatistikControllers {
-  private static calculatePercentage(
+  private static calculateChange(
     current: number,
     previous: number,
-  ): number {
+  ): {
+    persentase: number;
+    trend: "up" | "down" | "same";
+  } {
     if (previous === 0) {
-      if (current === 0) return 0;
-
-      // Aturan bisnis
-      return current > 0 ? 100 : -100;
+      return {
+        persentase: current === 0 ? 0 : 100,
+        trend: current > 0 ? "up" : current < 0 ? "down" : "same",
+      };
     }
 
-    return Number((((current - previous) / previous) * 100).toFixed(2));
+    const difference = current - previous;
+
+    return {
+      persentase: Number(
+        ((Math.abs(difference) / Math.abs(previous)) * 100).toFixed(2),
+      ),
+      trend: difference > 0 ? "up" : difference < 0 ? "down" : "same",
+    };
   }
 
   private static getPreviousPeriod(startDate: Date, endDate: Date) {
@@ -158,10 +168,13 @@ export class StatistikControllers {
         return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
       }
 
+      console.log("current", current);
+      console.log("previous", previous);
+
       const result: ResponseStatistikWithPersentaseType = {
         totalTransaksi: {
           total: current.totalTransaksi,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalTransaksi,
             previous.totalTransaksi,
           ),
@@ -169,7 +182,7 @@ export class StatistikControllers {
 
         totalOmzet: {
           total: current.totalOmzet,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalOmzet,
             previous.totalOmzet,
           ),
@@ -177,7 +190,7 @@ export class StatistikControllers {
 
         totalRataRataTransaksi: {
           total: current.totalRataRataTransaksi,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalRataRataTransaksi,
             previous.totalRataRataTransaksi,
           ),
@@ -185,7 +198,7 @@ export class StatistikControllers {
 
         totalModal: {
           total: current.totalModal,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalModal,
             previous.totalModal,
           ),
@@ -193,7 +206,7 @@ export class StatistikControllers {
 
         totalLaba: {
           total: current.totalLaba,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalLaba,
             previous.totalLaba,
           ),
@@ -201,7 +214,7 @@ export class StatistikControllers {
 
         totalPiutang: {
           total: current.totalPiutang,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalPiutang,
             previous.totalPiutang,
           ),
@@ -209,7 +222,7 @@ export class StatistikControllers {
 
         totalProdukTerjual: {
           total: current.totalProdukTerjual,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalProdukTerjual,
             previous.totalProdukTerjual,
           ),
@@ -217,7 +230,7 @@ export class StatistikControllers {
 
         totalItemTerjual: {
           total: current.totalItemTerjual,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalItemTerjual,
             previous.totalItemTerjual,
           ),
@@ -225,7 +238,7 @@ export class StatistikControllers {
 
         totalKerugian: {
           total: current.totalKerugian,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalKerugian,
             previous.totalKerugian,
           ),
@@ -233,7 +246,7 @@ export class StatistikControllers {
 
         totalBarangRusak: {
           total: current.totalBarangRusak,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalBarangRusak,
             previous.totalBarangRusak,
           ),
@@ -241,7 +254,7 @@ export class StatistikControllers {
 
         totalBarangHilang: {
           total: current.totalBarangHilang,
-          persentase: StatistikControllers.calculatePercentage(
+          ...StatistikControllers.calculateChange(
             current.totalBarangHilang,
             previous.totalBarangHilang,
           ),

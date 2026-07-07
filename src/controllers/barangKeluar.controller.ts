@@ -270,8 +270,8 @@ export class BarangKeluarControllers {
 
       // check date posted
       const isExpired =
-        Date.now() - new Date(findBarangKeluar.createdAt).getTime() >
-        24 * 60 * 60 * 1000;
+        Date.now() - new Date(findBarangKeluar.updatedAt).getTime() >
+        2 * 60 * 1000;
 
       if (isExpired) {
         return ResponseResult.error(

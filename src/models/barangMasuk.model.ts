@@ -73,6 +73,7 @@ export const toResponseBarangMasukWithDetail = (
 // posted for service
 export interface PostedBarangMasukForServiceType {
   barangMasukId: number;
+  barangMasukDetails: Pick<IBarangMasukDetailType, "id" | "jumlahStok">[];
   produks: {
     id: number;
     stok: number;

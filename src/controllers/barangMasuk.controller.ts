@@ -217,13 +217,10 @@ export class BarangMasukControllers {
         id: number;
         stok: number;
       }[] = findBarangMasukDetails.map((item) => {
-        // get kepingan
-        const getKepingan = item.produk.isiPerBox * item.jumlahBox;
-
         // return
         return {
           id: item.produk.id,
-          stok: item.produk.stok + getKepingan,
+          stok: item.produk.stok + item.jumlahStok,
         };
       });
 
@@ -234,6 +231,10 @@ export class BarangMasukControllers {
       // service
       const service = await BarangMasukServices.posted({
         barangMasukId: id,
+        barangMasukDetails: findBarangMasukDetails.map((item) => ({
+          id: item.id,
+          jumlahStok: item.jumlahStok,
+        })),
         produks: getFinalStok,
         status: STATUS_INVENTORI_TYPE.POSTED,
       });
@@ -286,8 +287,8 @@ export class BarangMasukControllers {
 
       // check date posted
       const isExpired =
-        Date.now() - new Date(findBarangMasuk.createdAt).getTime() >
-        24 * 60 * 60 * 1000;
+        Date.now() - new Date(findBarangMasuk.updatedAt).getTime() >
+        2 * 60 * 1000;
 
       if (isExpired) {
         return ResponseResult.error(

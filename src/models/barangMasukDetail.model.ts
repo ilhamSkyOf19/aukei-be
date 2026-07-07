@@ -15,6 +15,8 @@ export interface IBarangMasukDetailType {
     | "stok"
   >;
   jumlahBox: number;
+  jumlahStok: number;
+  sisaStok: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -24,6 +26,7 @@ export interface CreateBarangMasukDetailType extends Pick<
   IBarangMasukDetailType,
   "barangMasukId" | "jumlahBox"
 > {
+  hargaBeli?: number;
   produkId: number[];
 }
 

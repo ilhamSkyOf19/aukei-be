@@ -27,7 +27,7 @@ export class BarangMasukDetailServices {
           hargaBeli: item.hargaBeli,
           isiPerBox: item.isiPerBox,
           jumlahStok: item.jumlahBox * item.isiPerBox,
-          sisaStok: item.jumlahBox * item.isiPerBox,
+          sisaStok: 0,
         })),
       });
 
@@ -82,8 +82,8 @@ export class BarangMasukDetailServices {
         id,
       },
       data: {
-        jumlahBox: jumlahBox,
         produkId: produkId,
+        jumlahBox,
         hargaBeli,
         isiPerBox,
       },
@@ -95,6 +95,8 @@ export class BarangMasukDetailServices {
         updatedAt: true,
         hargaBeli: true,
         isiPerBox: true,
+        jumlahStok: true,
+        sisaStok: true,
         produk: {
           select: {
             id: true,
@@ -147,6 +149,8 @@ export class BarangMasukDetailServices {
         updatedAt: true,
         hargaBeli: true,
         isiPerBox: true,
+        jumlahStok: true,
+        sisaStok: true,
         produk: {
           select: {
             id: true,
@@ -198,7 +202,8 @@ export class BarangMasukDetailServices {
         createdAt: true,
         updatedAt: true,
         hargaBeli: true,
-
+        jumlahStok: true,
+        sisaStok: true,
         isiPerBox: true,
         produk: {
           select: {

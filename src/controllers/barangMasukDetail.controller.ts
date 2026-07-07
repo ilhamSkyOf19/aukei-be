@@ -19,7 +19,7 @@ export class BarangMasukDetailControllers {
   ) {
     try {
       // get body
-      const { barangMasukId, jumlahBox, produkId } = req.body;
+      const { barangMasukId, jumlahBox, produkId, hargaBeli } = req.body;
 
       // get status barang masuk
       const getStatusBarangMasuk =
@@ -48,7 +48,7 @@ export class BarangMasukDetailControllers {
           produkId: produk.id,
           jumlahBox,
           barangMasukId,
-          hargaBeli: produk.hargaBeli,
+          hargaBeli: hargaBeli ?? produk.hargaBeli,
           isiPerBox: produk.isiPerBox,
         })),
       });
@@ -89,13 +89,20 @@ export class BarangMasukDetailControllers {
     req: Request<{}, {}, UpdateBarangMasukDetailType>,
     res: Response<
       ResponseStructure<ResponseBarangMasukDetailType | null>,
-      { validatedParams: { id: number; status: STATUS_INVENTORI_TYPE } }
+      {
+        validatedParams: {
+          id: number;
+          status: Lowercase<STATUS_INVENTORI_TYPE>;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
       // get id from params
-      const { id, status } = res.locals.validatedParams;
+      const { id, status: statusRaw } = res.locals.validatedParams;
+
+      const status = statusRaw.toUpperCase();
 
       // check status
       if (status === STATUS_INVENTORI_TYPE.POSTED) {
@@ -107,7 +114,7 @@ export class BarangMasukDetailControllers {
       }
 
       // get body
-      const { jumlahBox, produkId } = req.body;
+      const { jumlahBox, produkId, hargaBeli } = req.body;
 
       // find barang masuk detail
       const findBarangMasukDetail =
@@ -139,7 +146,7 @@ export class BarangMasukDetailControllers {
 
         // set data produk new
         dataProdukNew = {
-          hargaBeli: findProduks.hargaBeli,
+          hargaBeli: hargaBeli ?? findProduks.hargaBeli,
           isiPerBox: findProduks.isiPerBox,
         };
 
@@ -188,62 +195,71 @@ export class BarangMasukDetailControllers {
       }
 
       // check jumlah box
-      if (jumlahBox) {
-        // check same jumlah box
-        if (findBarangMasukDetail.jumlahBox === jumlahBox) {
-          return ResponseResult.error(res, 400, "Jumlah box tidak boleh sama", [
-            "same_jumlah_box",
-          ]);
-        }
+      // if (jumlahBox) {
+      //   // check same jumlah box
+      //   if (findBarangMasukDetail.jumlahBox === jumlahBox) {
+      //     return ResponseResult.error(res, 400, "Jumlah box tidak boleh sama", [
+      //       "same_jumlah_box",
+      //     ]);
+      //   }
 
-        // check status
-        // if (status === STATUS_INVENTORI_TYPE.POSTED) {
-        //   // get final stok old
-        //   const getFinalStokOld: number =
-        //     findBarangMasukDetail.produk.isiPerBox *
-        //     findBarangMasukDetail.jumlahBox;
+      //   // check status
+      //   // if (status === STATUS_INVENTORI_TYPE.POSTED) {
+      //   //   // get final stok old
+      //   //   const getFinalStokOld: number =
+      //   //     findBarangMasukDetail.produk.isiPerBox *
+      //   //     findBarangMasukDetail.jumlahBox;
 
-        //   // decrement stok produk old
-        //   const decrementStokProdukOld = await ProdukServices.decrementStok({
-        //     id: findBarangMasukDetail.produk.id,
-        //     stok: getFinalStokOld,
-        //   });
+      //   //   // decrement stok produk old
+      //   //   const decrementStokProdukOld = await ProdukServices.decrementStok({
+      //   //     id: findBarangMasukDetail.produk.id,
+      //   //     stok: getFinalStokOld,
+      //   //   });
 
-        //   // check
-        //   if (!decrementStokProdukOld) {
-        //     return ResponseResult.error(
-        //       res,
-        //       400,
-        //       "Gagal mengupdate stok produk",
-        //     );
-        //   }
+      //   //   // check
+      //   //   if (!decrementStokProdukOld) {
+      //   //     return ResponseResult.error(
+      //   //       res,
+      //   //       400,
+      //   //       "Gagal mengupdate stok produk",
+      //   //     );
+      //   //   }
 
-        //   // get final stok new
-        //   const getFinalStokNew: number =
-        //     findBarangMasukDetail.produk.isiPerBox * jumlahBox;
+      //   //   // get final stok new
+      //   //   const getFinalStokNew: number =
+      //   //     findBarangMasukDetail.produk.isiPerBox * jumlahBox;
 
-        //   // increment stok produk new
-        //   const incrementStokProdukNew = await ProdukServices.incrementStok({
-        //     id: findBarangMasukDetail.produk.id,
-        //     stok: getFinalStokNew,
-        //   });
+      //   //   // increment stok produk new
+      //   //   const incrementStokProdukNew = await ProdukServices.incrementStok({
+      //   //     id: findBarangMasukDetail.produk.id,
+      //   //     stok: getFinalStokNew,
+      //   //   });
 
-        //   // check
-        //   if (!incrementStokProdukNew) {
-        //     return ResponseResult.error(
-        //       res,
-        //       400,
-        //       "Gagal mengupdate stok produk",
-        //     );
-        //   }
-        // }
-      }
+      //   //   // check
+      //   //   if (!incrementStokProdukNew) {
+      //   //     return ResponseResult.error(
+      //   //       res,
+      //   //       400,
+      //   //       "Gagal mengupdate stok produk",
+      //   //     );
+      //   //   }
+      //   // }
+      // }
+
+      // if (hargaBeli) {
+      //   if (findBarangMasukDetail.produk.hargaBeli === hargaBeli) {
+      //     return ResponseResult.error(res, 400, "Harga tidak boleh sama", [
+      //       "same_harga_beli",
+      //     ]);
+      //   }
+      // }
 
       // update barang masuk detail
       const service = await BarangMasukDetailServices.updateBarangMasuk({
         id,
         req: {
           jumlahBox,
+          hargaBeli,
           produkId,
           ...(dataProdukNew && dataProdukNew),
         },
@@ -299,13 +315,20 @@ export class BarangMasukDetailControllers {
     _req: Request,
     res: Response<
       ResponseStructure<null>,
-      { validatedParams: { id: number; status: STATUS_INVENTORI_TYPE } }
+      {
+        validatedParams: {
+          id: number;
+          status: Lowercase<STATUS_INVENTORI_TYPE>;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
       // get id from params
-      const { id, status } = res.locals.validatedParams;
+      const { id, status: statusRaw } = res.locals.validatedParams;
+
+      const status = statusRaw.toUpperCase();
 
       // find barang masuk by id
       const findBarangMasukDetail =

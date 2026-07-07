@@ -25,7 +25,7 @@
 
   - [✅] Membuat service Chart
 
-  - [ ] Memperbaiki schema dari barang masuk, stok sisa jangan di isi sebelum di posted !
+  - [✅] Memperbaiki schema dari barang masuk, stok sisa jangan di isi sebelum di posted !
 
   - [ ] Membuat API Riwayat Transaksi
   - [ ] Membuat API Statistik Transaksi
