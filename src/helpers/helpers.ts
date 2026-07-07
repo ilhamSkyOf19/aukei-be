@@ -1,9 +1,18 @@
 import {
   addDays,
+  addMonths,
+  addWeeks,
+  addYears,
   differenceInCalendarDays,
   endOfDay,
+  endOfMonth,
+  endOfWeek,
+  endOfYear,
   format,
+  isAfter,
   startOfDay,
+  startOfMonth,
+  startOfYear,
 } from "date-fns";
 import { JENIS_NOTIFIKASI_PRODUK_TYPE } from "../types/constant.types";
 import { id } from "date-fns/locale";
@@ -33,6 +42,33 @@ export const PRIORITY_NOTIFIKASI_PRODUK: Record<
   STOK_MINUS: 1,
   STOK_EMPTY: 2,
   STOK_MINIMUM: 3,
+};
+
+export type ChartGroupByType = "day" | "week" | "month" | "year";
+
+export const getChartGroupBy = (
+  startDate: Date,
+  endDate: Date,
+): ChartGroupByType => {
+  const totalDays = differenceInCalendarDays(endDate, startDate) + 1;
+
+  // <= 31 hari => per hari
+  if (totalDays <= 31) {
+    return "day";
+  }
+
+  // <= 1 tahun => per minggu
+  if (totalDays <= 365) {
+    return "week";
+  }
+
+  // <= 3 tahun => per bulan
+  if (totalDays <= 365 * 3) {
+    return "month";
+  }
+
+  // > 3 tahun => per tahun
+  return "year";
 };
 
 // export const getComparisonPeriod = (startDate: Date, endDate: Date) => {
@@ -73,42 +109,85 @@ export interface ChartPeriodType {
   endDate: Date;
 }
 
-export const getChartPoints = (
+export const getChartPeriods = (
   startDate: Date,
   endDate: Date,
 ): ChartPeriodType[] => {
-  const totalDays = differenceInCalendarDays(endDate, startDate) + 1;
+  const groupBy = getChartGroupBy(startDate, endDate);
 
-  // <=7 hari tampilkan semua
-  if (totalDays <= 7) {
-    return Array.from({ length: totalDays }, (_, i) => {
-      const date = addDays(startDate, i);
+  const periods: ChartPeriodType[] = [];
 
-      return {
-        date: format(date, "d MMM", {
-          locale: id,
-        }),
-        startDate: startOfDay(date),
-        endDate: endOfDay(date),
-      };
-    });
+  // ================= DAY =================
+  if (groupBy === "day") {
+    let current = startOfDay(startDate);
+
+    while (!isAfter(current, endDate)) {
+      periods.push({
+        date: format(current, "dd MMM"),
+        startDate: startOfDay(current),
+        endDate: endOfDay(current),
+      });
+
+      current = addDays(current, 1);
+    }
+
+    return periods;
   }
 
-  // >7 hari ambil 7 titik
-  const result: ChartPeriodType[] = [];
-  const step = (totalDays - 1) / 6;
+  // ================= WEEK =================
+  if (groupBy === "week") {
+    let current = startOfDay(startDate);
 
-  for (let i = 0; i < 7; i++) {
-    const current = addDays(startDate, Math.round(i * step));
+    while (!isAfter(current, endDate)) {
+      const weekEnd = endOfDay(endOfWeek(current, { weekStartsOn: 1 }));
 
-    result.push({
-      date: format(current, "d MMM yyyy", {
-        locale: id,
-      }),
-      startDate: startOfDay(current),
-      endDate: endOfDay(current),
-    });
+      periods.push({
+        date: format(current, "dd MMM"),
+        startDate: startOfDay(current),
+        endDate: weekEnd > endDate ? endOfDay(endDate) : weekEnd,
+      });
+
+      current = addWeeks(current, 1);
+    }
+
+    return periods;
   }
 
-  return result;
+  // ================= MONTH =================
+  if (groupBy === "month") {
+    let current = startOfMonth(startDate);
+
+    while (!isAfter(current, endDate)) {
+      const monthEnd = endOfMonth(current);
+
+      periods.push({
+        date: format(current, "MMM yyyy"),
+        startDate:
+          current < startDate ? startOfDay(startDate) : startOfMonth(current),
+        endDate: monthEnd > endDate ? endOfDay(endDate) : endOfDay(monthEnd),
+      });
+
+      current = addMonths(current, 1);
+    }
+
+    return periods;
+  }
+
+  // ================= YEAR =================
+  let current = startOfYear(startDate);
+
+  while (!isAfter(current, endDate)) {
+    const yearEnd = endOfYear(current);
+
+    periods.push({
+      date: format(current, "yyyy"),
+      startDate:
+        current < startDate ? startOfDay(startDate) : startOfYear(current),
+      endDate: yearEnd > endDate ? endOfDay(endDate) : endOfDay(yearEnd),
+    });
+
+    current = addYears(current, 1);
+  }
+
+  return periods;
 };

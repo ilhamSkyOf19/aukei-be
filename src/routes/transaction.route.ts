@@ -5,7 +5,6 @@ import {
   PAYMENT_METHOD_TYPE,
   ROLE_INTERNAL_TYPE,
   TEMPO_STATUS_TYPE,
-  TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import { CreateTransactionForRequestType } from "../models/transaction.model";
@@ -57,40 +56,6 @@ transactionRoute.get(
 //   >(TransactionValidation.QUERY),
 //   TransactionControllers.findAllByPelanggan,
 // );
-
-// ringkasan transaction
-transactionRoute.get(
-  "/ringkasan",
-  [authMiddleware],
-  validationQuery<{
-    startDate?: string;
-    endDate?: string;
-    metodePembayaran?: string;
-  }>(TransactionValidation.QUERY_RINGKASAN),
-  TransactionControllers.ringkasanTransaction,
-);
-
-// statistik with persentase
-transactionRoute.get(
-  "/statistik",
-  [authMiddleware],
-  validationQuery<{
-    startDate?: string;
-    endDate?: string;
-  }>(TransactionValidation.QUERY_STATISTIK),
-  TransactionControllers.findStatistikWithPersentaseType,
-);
-
-// chart omzet
-transactionRoute.get(
-  "/chart-omzet",
-  [authMiddleware],
-  validationQuery<{
-    startDate?: string;
-    endDate?: string;
-  }>(TransactionValidation.QUERY_STATISTIK),
-  TransactionControllers.chartOmzet,
-);
 
 // find by id
 transactionRoute.get(

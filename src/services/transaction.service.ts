@@ -2,30 +2,22 @@ import dayjs from "dayjs";
 import prisma from "../libs/prisma";
 import {
   CreateTransactionForServiceType,
-  QueryRiwayatTransactionType,
-  ResponseChartType,
   ResponseFieldTempo,
-  ResponseRingkasanStatistikType,
   ResponseRiwayatTransactionType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
   toResponseTransaction,
-  UpdateTransactionForServiceType,
 } from "../models/transaction.model";
 import {
   HPP_STATUS,
   KODE_REFERENSI_PREFIX,
   PAYMENT_METHOD_TYPE,
-  STATUS_INVENTORI_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
-import { endOfDay, startOfDay, subMonths } from "date-fns";
-import { BarangKeluarDetailServices } from "./barangKeluarDetail.service";
-import { getChartPoints } from "../helpers/helpers";
 
 export class TransactionServices {
   private static select = {
@@ -822,254 +814,6 @@ export class TransactionServices {
     return result > 0 ? true : false;
   }
 
-  static async ringkasanStatistik(query: {
-    startDate?: string | Date;
-    endDate?: string | Date;
-    metodePembayaran?: PAYMENT_METHOD_TYPE;
-  }): Promise<ResponseRingkasanStatistikType | null> {
-    const { startDate, endDate, metodePembayaran } = query;
-
-    const startDateTime = startDate
-      ? startOfDay(startDate instanceof Date ? startDate : new Date(startDate))
-      : undefined;
-
-    const endDateTime = endDate
-      ? endOfDay(endDate instanceof Date ? endDate : new Date(endDate))
-      : undefined;
-
-    const conditional: Prisma.TransactionWhereInput = {
-      ...(metodePembayaran && {
-        metodePembayaran,
-      }),
-
-      ...(startDateTime && {
-        completedAt: {
-          gte: startDateTime,
-        },
-      }),
-
-      ...(endDateTime && {
-        completedAt: {
-          lte: endDateTime,
-        },
-      }),
-
-      status: {
-        in: [
-          TRANSACTION_STATUS_TYPE.COMPLETED,
-          TRANSACTION_STATUS_TYPE.BOOKING,
-        ],
-      },
-    };
-
-    const result = await prisma.transaction.findMany({
-      where: conditional,
-
-      select: {
-        id: true,
-
-        nomorTransaksi: true,
-
-        pelanggan: {
-          select: {
-            id: true,
-            nama: true,
-            noWa: true,
-          },
-        },
-
-        completedAt: true,
-
-        totalItem: true,
-
-        totalBayar: true,
-
-        metodePembayaran: true,
-
-        status: true,
-
-        details: {
-          select: {
-            produkId: true,
-
-            quantity: true,
-
-            hpp: true,
-
-            laba: true,
-
-            hppStatus: true,
-          },
-        },
-
-        tempo: {
-          select: {
-            status: true,
-          },
-        },
-      },
-    });
-
-    console.log(JSON.stringify(result, null, 2));
-
-    //
-    // total transaksi
-    //
-    const totalTransaksi = result.length;
-
-    // total kerugian barang
-    const resultBarangKeluar = await prisma.barangKeluar.findMany({
-      where: {
-        ...(startDateTime && {
-          tanggalKeluar: {
-            gte: startDateTime,
-          },
-        }),
-
-        ...(endDateTime && {
-          tanggalKeluar: {
-            lte: endDateTime,
-          },
-        }),
-
-        status: STATUS_INVENTORI_TYPE.POSTED,
-      },
-
-      select: {
-        detailBarangKeluars: {
-          select: {
-            jumlahStok: true,
-            hargaModalSatuan: true,
-          },
-        },
-      },
-    });
-
-    const totalKerugian = resultBarangKeluar.reduce(
-      (barangAcc, barang) =>
-        barangAcc +
-        barang.detailBarangKeluars.reduce(
-          (detailAcc, detail) =>
-            detailAcc + detail.jumlahStok * detail.hargaModalSatuan,
-          0,
-        ),
-      0,
-    );
-
-    //
-    // total omzet
-    //
-    const totalOmzet = result.reduce(
-      (acc, trx) => acc + Number(trx.totalBayar),
-      0,
-    );
-
-    //
-    // total modal (HPP)
-    //
-    const totalModalPenjualan = result.reduce(
-      (transactionAcc, transaction) =>
-        transactionAcc +
-        transaction.details.reduce(
-          (detailAcc, detail) => detailAcc + Number(detail.hpp ?? 0),
-          0,
-        ),
-      0,
-    );
-
-    //
-    // total laba
-    //
-    const totalLabaKotor = result.reduce(
-      (transactionAcc, transaction) =>
-        transactionAcc +
-        transaction.details.reduce(
-          (detailAcc, detail) => detailAcc + Number(detail.laba ?? 0),
-          0,
-        ),
-      0,
-    );
-
-    const totalLabaBersih = totalLabaKotor - totalKerugian;
-
-    //
-    // rata-rata transaksi
-    //
-    const totalRataRataTransaksi =
-      totalTransaksi > 0 ? totalOmzet / totalTransaksi : 0;
-
-    //
-    // transaksi tempo
-    //
-    const transaksiTempo = result.filter(
-      (item) =>
-        item.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO &&
-        (item.tempo?.status === TEMPO_STATUS_TYPE.UNPAID ||
-          item.tempo?.status === TEMPO_STATUS_TYPE.OVERDUE),
-    );
-
-    //
-    // total piutang
-    //
-    const totalPiutang = transaksiTempo.reduce(
-      (acc, item) => acc + Number(item.totalBayar),
-      0,
-    );
-
-    //
-    // produk unik terjual
-    //
-    const produkIds = [
-      ...new Set(
-        result.flatMap((trx) => trx.details.map((detail) => detail.produkId)),
-      ),
-    ];
-
-    const totalProdukTerjual = produkIds.length;
-
-    //
-    // total item terjual
-    //
-    const totalItemTerjual = result.reduce(
-      (acc, trx) => acc + trx.totalItem,
-      0,
-    );
-
-    //
-    // transaksi estimasi
-    //
-    const totalTransaksiEstimasi = result.filter((trx) =>
-      trx.details.some((detail) => detail.hppStatus === HPP_STATUS.ESTIMATED),
-    ).length;
-
-    //
-    // transaksi final
-    //
-    const totalTransaksiFinal = result.filter((trx) =>
-      trx.details.every((detail) => detail.hppStatus === HPP_STATUS.FINAL),
-    ).length;
-
-    return {
-      totalTransaksi,
-
-      totalOmzet,
-
-      totalModal: totalModalPenjualan,
-
-      totalKerugian,
-
-      totalLaba: totalLabaBersih,
-
-      totalPiutang,
-
-      totalProdukTerjual,
-
-      totalItemTerjual,
-
-      totalRataRataTransaksi,
-    };
-  }
-
   // riwayat transaksi
   static async findRiwayatTransaction(
     query: PaginationType & {
@@ -1200,35 +944,5 @@ export class TransactionServices {
         limit,
       },
     };
-  }
-
-  static async chartOmzet(
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ResponseChartType[] | null> {
-    const periods = getChartPoints(startDate, endDate);
-
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        const result = await prisma.transaction.aggregate({
-          _sum: {
-            totalBayar: true,
-          },
-          where: {
-            createdAt: {
-              gte: period.startDate,
-              lte: period.endDate,
-            },
-          },
-        });
-
-        return {
-          date: period.date,
-          value: Number(result._sum.totalBayar ?? 0),
-        };
-      }),
-    );
-
-    return result;
   }
 }

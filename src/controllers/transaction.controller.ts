@@ -2,10 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   CreateTransactionForRequestType,
-  ResponseChartType,
-  ResponseRingkasanStatistikType,
   ResponseRiwayatTransactionType,
-  ResponseStatistikWithPersentaseType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
 } from "../models/transaction.model";
@@ -85,37 +82,6 @@ export class TransactionControllers {
       totalHpp,
       remaining,
       details,
-    };
-  }
-
-  private static calculatePercentage(
-    current: number,
-    previous: number,
-  ): number {
-    if (previous === 0) {
-      if (current === 0) return 0;
-      return 100;
-    }
-
-    return Number((((current - previous) / previous) * 100).toFixed(2));
-  }
-
-  private static getPreviousPeriod(startDate: Date, endDate: Date) {
-    const MS_PER_DAY = 1000 * 60 * 60 * 24;
-
-    const totalDays =
-      Math.floor((endDate.getTime() - startDate.getTime()) / MS_PER_DAY) + 1;
-
-    const previousEndDate = new Date(startDate);
-    previousEndDate.setDate(previousEndDate.getDate() - 1);
-
-    const previousStartDate = new Date(previousEndDate);
-
-    previousStartDate.setDate(previousStartDate.getDate() - totalDays + 1);
-
-    return {
-      previousStartDate: startOfDay(previousStartDate),
-      previousEndDate: endOfDay(previousEndDate),
     };
   }
 
@@ -573,48 +539,6 @@ export class TransactionControllers {
     }
   }
 
-  // ringkasan transaksis
-  static async ringkasanTransaction(
-    _req: Request,
-    res: Response<
-      ResponseStructure<ResponseRingkasanStatistikType | null>,
-      {
-        validatedQuery: {
-          startDate?: string;
-          endDate?: string;
-          metodePembayaran?: PAYMENT_METHOD_TYPE;
-        };
-      }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get query
-      const { startDate, endDate, metodePembayaran } =
-        res.locals.validatedQuery;
-
-      // call service
-      const service = await TransactionServices.ringkasanStatistik({
-        startDate,
-        endDate,
-        metodePembayaran,
-      });
-
-      // check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
-      }
-
-      // response
-      return ResponseResult.success<ResponseRingkasanStatistikType | null>(
-        service,
-        res,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
-
   // riwayat transaksi
   static async findRiwayatTransaksi(
     _req: Request,
@@ -662,186 +586,6 @@ export class TransactionControllers {
         service,
         res,
       );
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  //
-  static async findStatistikWithPersentaseType(
-    _req: Request,
-    res: Response<
-      ResponseStructure<ResponseStatistikWithPersentaseType | null>,
-      {
-        validatedQuery: {
-          startDate?: string;
-          endDate?: string;
-        };
-      }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get query
-      const { startDate, endDate } = res.locals.validatedQuery;
-
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
-
-      console.log("start", startDateTime);
-
-      console.log("end", endDateTime);
-
-      const { previousStartDate, previousEndDate } =
-        TransactionControllers.getPreviousPeriod(startDateTime, endDateTime);
-
-      console.log("previous start", previousStartDate);
-
-      console.log("previous end", previousEndDate);
-
-      const [current, previous] = await Promise.all([
-        TransactionServices.ringkasanStatistik({
-          startDate: startDateTime,
-          endDate: endDateTime,
-        }),
-        TransactionServices.ringkasanStatistik({
-          startDate: previousStartDate,
-          endDate: previousEndDate,
-        }),
-      ]);
-
-      if (!current || !previous) {
-        return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
-      }
-
-      const result: ResponseStatistikWithPersentaseType = {
-        totalTransaksi: {
-          total: current.totalTransaksi,
-          persentase: TransactionControllers.calculatePercentage(
-            current.totalTransaksi,
-            previous.totalTransaksi,
-          ),
-        },
-
-        totalOmzet: {
-          total: current.totalOmzet,
-          persentase: TransactionControllers.calculatePercentage(
-            current.totalOmzet,
-            previous.totalOmzet,
-          ),
-        },
-
-        totalRataRataTransaksi: {
-          total: current.totalRataRataTransaksi,
-          persentase: TransactionControllers.calculatePercentage(
-            current.totalRataRataTransaksi,
-            previous.totalRataRataTransaksi,
-          ),
-        },
-
-        totalModal: {
-          total: current.totalModal,
-          persentase: TransactionControllers.calculatePercentage(
-            current.totalModal,
-            previous.totalModal,
-          ),
-        },
-
-        totalLaba: {
-          total: current.totalLaba,
-          persentase: TransactionControllers.calculatePercentage(
-            current.totalLaba,
-            previous.totalLaba,
-          ),
-        },
-
-        totalPiutang: {
-          total: current.totalPiutang,
-          persentase: TransactionControllers.calculatePercentage(
-            current.totalPiutang,
-            previous.totalPiutang,
-          ),
-        },
-
-        totalProdukTerjual: {
-          total: current.totalProdukTerjual,
-          persentase: TransactionControllers.calculatePercentage(
-            current.totalProdukTerjual,
-            previous.totalProdukTerjual,
-          ),
-        },
-
-        totalItemTerjual: {
-          total: current.totalItemTerjual,
-          persentase: TransactionControllers.calculatePercentage(
-            current.totalItemTerjual,
-            previous.totalItemTerjual,
-          ),
-        },
-
-        totalKerugian: {
-          total: current.totalKerugian,
-          persentase: TransactionControllers.calculatePercentage(
-            current.totalKerugian,
-            previous.totalKerugian,
-          ),
-        },
-      };
-
-      return ResponseResult.success(result, res);
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  // chart omzet
-  static async chartOmzet(
-    _req: Request,
-    res: Response<
-      ResponseStructure<ResponseChartType[] | null>,
-      {
-        validatedQuery: {
-          startDate?: string;
-          endDate?: string;
-        };
-      }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      const { startDate, endDate } = res.locals.validatedQuery;
-
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
-
-      const result = await TransactionServices.chartOmzet(
-        startDateTime,
-        endDateTime,
-      );
-
-      return ResponseResult.success<ResponseChartType[] | null>(result, res);
     } catch (error) {
       next(error);
     }

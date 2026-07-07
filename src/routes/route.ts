@@ -13,6 +13,7 @@ import notifikasiGlobalRoute from "./notifikasiGlobal.route";
 import transactionRoute from "./transaction.route";
 import pegawaiRoute from "./pegawai.route";
 import keranjangRoute from "./keranjang.route";
+import statistikRoute from "./statistik.route";
 
 const appRoute: Router = Router();
 
@@ -64,5 +65,8 @@ appRoute.use("/api/keranjang", keranjangRoute);
 
 // pegawai router
 appRoute.use("/api/pegawai", pegawaiRoute);
+
+// statistik router
+appRoute.use("/api/statistik", statistikRoute);
 
 export default appRoute;

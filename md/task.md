@@ -23,7 +23,7 @@
   - [✅] Service Find All
   - [✅] Pembayaran Tempo - Urgent
 
-  - [ ] Membuat service Chart
+  - [✅] Membuat service Chart
 
   - [ ] Memperbaiki schema dari barang masuk, stok sisa jangan di isi sebelum di posted !
 
