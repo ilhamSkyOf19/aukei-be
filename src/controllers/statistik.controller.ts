@@ -168,9 +168,6 @@ export class StatistikControllers {
         return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
       }
 
-      console.log("current", current);
-      console.log("previous", previous);
-
       const result: ResponseStatistikWithPersentaseType = {
         totalTransaksi: {
           total: current.totalTransaksi,

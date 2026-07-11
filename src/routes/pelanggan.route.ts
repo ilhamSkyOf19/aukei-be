@@ -15,6 +15,13 @@ import {
 const pelangganRoute: Router = Router();
 
 pelangganRoute.get(
+  "/with-riwayat",
+  authMiddleware,
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  PelangganControllers.findAllWithRiwayat,
+);
+
+pelangganRoute.get(
   "/",
   authMiddleware,
   validationQuery<PaginationType>(GlobalValidation.QUERY),
@@ -45,11 +52,26 @@ pelangganRoute.post(
 );
 
 pelangganRoute.patch(
+  "/:id/active",
+  authMiddleware,
+  validationParams<{ id: number }>(PelangganValidation.PARAMS_ID),
+  validation<{ status: boolean }>(PelangganValidation.UPDATE_IS_ACTIVE),
+  PelangganControllers.updateIsActive,
+);
+
+pelangganRoute.patch(
   "/:id",
   authMiddleware,
   validationParams<{ id: number }>(PelangganValidation.PARAMS_ID),
   validation<UpdatePelangganType>(PelangganValidation.UPDATE),
   PelangganControllers.update,
+);
+
+pelangganRoute.delete(
+  "/many",
+  authMiddleware,
+  validation<{ ids: number[] }>(GlobalValidation.PARAMS_IDS),
+  PelangganControllers.deleteMany,
 );
 
 pelangganRoute.delete(

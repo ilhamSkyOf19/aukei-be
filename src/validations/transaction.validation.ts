@@ -136,6 +136,43 @@ export class TransactionValidation {
     }
   >;
 
+  static readonly QUERY_WITH_STATUS_TRANSACTION = z
+    .object({
+      page: z.coerce.number().optional(),
+
+      limit: z.coerce.number().optional(),
+
+      search: z.string().trim().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+
+      metodePembayaran: z
+        .enum(["cash", "transfer", "tempo", "qris"])
+        .refine((val) => val === val.toLowerCase(), {
+          message: "metodePembayaran harus lowercase",
+        })
+        .optional(),
+
+      status: z
+        .enum(["cart", "booking", "completed", "cancelled"])
+        .refine((val) => val === val.toLowerCase(), {
+          message: "status harus lowercase",
+        })
+        .optional(),
+    })
+    .strict() satisfies z.ZodType<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
+      status?: Lowercase<TRANSACTION_STATUS_TYPE>;
+    }
+  >;
+
   // query ringkasan
   static readonly QUERY_RINGKASAN = z
     .object({

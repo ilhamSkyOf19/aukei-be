@@ -27,10 +27,15 @@
 
   - [✅] Memperbaiki schema dari barang masuk, stok sisa jangan di isi sebelum di posted !
 
-  - [ ] Membuat API Riwayat Transaksi
-  - [ ] Membuat API Statistik Transaksi
+  - [ ] Membuat API Only Riwayat Transaksi no statistik
+    - [ ] Filter berdasarkan pelanggan
+    - [ ] Filter Range Date
+    - [ ] Filter Sort
+    - [ ] Filter Search
+    - [ ] Pagination
+    - [ ] Metode Pembayaran
 
-  - [ ] Service Delete
+- [ ] Service Delete Produk
 
 - [ ] Membuat service find produk non active
 

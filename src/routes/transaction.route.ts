@@ -5,6 +5,7 @@ import {
   PAYMENT_METHOD_TYPE,
   ROLE_INTERNAL_TYPE,
   TEMPO_STATUS_TYPE,
+  TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import { CreateTransactionForRequestType } from "../models/transaction.model";
@@ -41,21 +42,21 @@ transactionRoute.get(
 );
 
 // find by pelanggan id
-// transactionRoute.get(
-//   "/pelanggan/:pelangganId",
-//   [authMiddleware],
-//   validationParams<{ pelangganId: number }>(
-//     GlobalValidation.PARAMS_PELANGGAN_ID,
-//   ),
-//   validationQuery<
-//     PaginationType & {
-//       startDate?: string;
-//       endDate?: string;
-//       status?: TRANSACTION_STATUS_TYPE;
-//     }
-//   >(TransactionValidation.QUERY),
-//   TransactionControllers.findAllByPelanggan,
-// );
+transactionRoute.get(
+  "/pelanggan/:pelangganId",
+  [authMiddleware],
+  validationParams<{ pelangganId: number }>(
+    GlobalValidation.PARAMS_PELANGGAN_ID,
+  ),
+  validationQuery<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      status?: Lowercase<TRANSACTION_STATUS_TYPE>;
+    }
+  >(TransactionValidation.QUERY),
+  TransactionControllers.findAllByPelanggan,
+);
 
 // find by id
 transactionRoute.get(

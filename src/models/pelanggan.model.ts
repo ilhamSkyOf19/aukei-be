@@ -4,6 +4,7 @@ export interface IPelangganType {
   id: number;
   nama: string;
   noWa: string;
+  isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,7 +23,7 @@ export interface ResponsePelangganType extends IPelangganType {}
 
 // to response
 export const toResponsePelanggan = (
-  pelanggan: IPelangganType,
+  pelanggan: ResponsePelangganType,
 ): ResponsePelangganType => pelanggan;
 
 // response with meta
@@ -52,3 +53,16 @@ export const toResponsePelangganForKeranjang = (
 ): ResponsePelangganForKeranjangType => ({
   ...pelanggan,
 });
+
+// response pelanggan with riwayat
+export interface ResponsePelangganWithRiwayatAndMetaType {
+  data: (IPelangganType & {
+    totalTransaction?: number;
+    kredit?: {
+      berjalan: number;
+      selesai: number;
+      terlambat: number;
+    };
+  })[];
+  meta: MetaType;
+}

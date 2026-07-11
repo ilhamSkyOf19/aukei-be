@@ -43,7 +43,7 @@ export class KeranjangControllers {
       }
 
       // get data details
-      const thisDetails = await TransactionControllers.details(details);
+      const thisDetails = await TransactionControllers.details({ details });
 
       //   check
       if (!thisDetails) {
@@ -107,7 +107,7 @@ export class KeranjangControllers {
       }
 
       // get data details
-      const thisDetails = await TransactionControllers.details(details);
+      const thisDetails = await TransactionControllers.details({ details });
 
       //   check
       if (!thisDetails) {

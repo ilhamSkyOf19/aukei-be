@@ -37,6 +37,14 @@ export class PelangganValidation {
     })
     .strict() satisfies z.ZodType<UpdatePelangganType>;
 
+  static readonly UPDATE_IS_ACTIVE = z
+    .object({
+      status: z.boolean(),
+    })
+    .strict() satisfies z.ZodType<{
+    status: boolean;
+  }>;
+
   static readonly PARAMS_ID = z
     .object({
       id: z.coerce.number().int().positive(),

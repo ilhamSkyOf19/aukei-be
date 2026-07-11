@@ -695,7 +695,7 @@ export class TransactionServices {
         status,
       }),
       ...((startDateTime || endDateTime) && {
-        createdAt: {
+        completedAt: {
           ...(startDateTime && {
             gte: startDateTime,
           }),

@@ -459,57 +459,59 @@ export class TransactionControllers {
   // }
 
   // find all
-  // static async findAllByPelanggan(
-  //   _req: Request,
-  //   res: Response<
-  //     ResponseStructure<ResponseTransactionWithMetaType | null>,
-  //     {
-  //       validatedParams: { pelangganId: number };
-  //       validatedQuery: PaginationType & {
-  //         startDate?: string;
-  //         endDate?: string;
-  //         status?: TRANSACTION_STATUS_TYPE;
-  //       };
-  //     }
-  //   >,
-  //   next: NextFunction,
-  // ) {
-  //   try {
-  //     // get query
-  //     const { limit, page, search, sort, startDate, endDate, status } =
-  //       res.locals.validatedQuery;
+  static async findAllByPelanggan(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTransactionWithMetaType | null>,
+      {
+        validatedParams: { pelangganId: number };
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+          status?: Lowercase<TRANSACTION_STATUS_TYPE>;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { limit, page, search, sort, startDate, endDate, status } =
+        res.locals.validatedQuery;
 
-  //     // get id
-  //     const { pelangganId } = res.locals.validatedParams;
+      // get id
+      const { pelangganId } = res.locals.validatedParams;
 
-  //     // call service
-  //     const service = await TransactionServices.findAllByPelanggan({
-  //       pelangganId,
-  //       query: {
-  //         limit,
-  //         page,
-  //         search,
-  //         sort,
-  //         startDate,
-  //         endDate,
-  //         status,
-  //       },
-  //     });
+      // call service
+      const service = await TransactionServices.findAllByPelanggan({
+        pelangganId,
+        query: {
+          limit,
+          page,
+          search,
+          sort,
+          startDate,
+          endDate,
+          ...(status && {
+            status: status?.toUpperCase() as TRANSACTION_STATUS_TYPE,
+          }),
+        },
+      });
 
-  //     // check service
-  //     if (!service) {
-  //       return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
-  //     }
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+      }
 
-  //     // response
-  //     return ResponseResult.success<ResponseTransactionWithMetaType | null>(
-  //       service,
-  //       res,
-  //     );
-  //   } catch (error) {
-  //     next(error);
-  //   }
-  // }
+      // response
+      return ResponseResult.success<ResponseTransactionWithMetaType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
 
   // find by id
   static async findById(
