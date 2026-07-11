@@ -3,6 +3,7 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   CreateTransactionForRequestType,
   ResponseRiwayatTransactionType,
+  ResponseRiwayatTransaksiPelangganType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
 } from "../models/transaction.model";
@@ -462,7 +463,7 @@ export class TransactionControllers {
   static async findAllByPelanggan(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseTransactionWithMetaType | null>,
+      ResponseStructure<ResponseRiwayatTransaksiPelangganType | null>,
       {
         validatedParams: { pelangganId: number };
         validatedQuery: PaginationType & {
@@ -482,6 +483,40 @@ export class TransactionControllers {
       // get id
       const { pelangganId } = res.locals.validatedParams;
 
+      // check existing transaction by pelanggan id
+      const checkTransaction =
+        await TransactionServices.checkExistingByPelangganId({ pelangganId });
+
+      if (!checkTransaction) {
+        const pelanggan = await PelangganServices.findById(pelangganId);
+
+        // check pelanggan
+        if (!pelanggan)
+          return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+
+        return ResponseResult.success<ResponseRiwayatTransaksiPelangganType>(
+          { data: { pelanggan } },
+          res,
+          200,
+          "transaksi tidak ditemukan",
+        );
+      }
+
+      // start date time
+      const startDateTime = startOfDay(
+        startDate ||
+          format(
+            new Date(
+              new Date().getFullYear(),
+              new Date().getMonth() - 1,
+              new Date().getDate(),
+            ),
+            "yyyy-MM-dd",
+          ),
+      );
+
+      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+
       // call service
       const service = await TransactionServices.findAllByPelanggan({
         pelangganId,
@@ -490,8 +525,8 @@ export class TransactionControllers {
           page,
           search,
           sort,
-          startDate,
-          endDate,
+          startDate: startDateTime,
+          endDate: endDateTime,
           ...(status && {
             status: status?.toUpperCase() as TRANSACTION_STATUS_TYPE,
           }),
@@ -504,7 +539,7 @@ export class TransactionControllers {
       }
 
       // response
-      return ResponseResult.success<ResponseTransactionWithMetaType | null>(
+      return ResponseResult.success<ResponseRiwayatTransaksiPelangganType | null>(
         service,
         res,
       );

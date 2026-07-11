@@ -8,6 +8,7 @@ import {
 import { PaginationType } from "./pagination.model";
 import { IPelangganType } from "./pelanggan.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
+import { ResponseRingkasanStatistikType } from "./statistik.model";
 import { DataTempoType, ITempo } from "./tempo.model";
 import { ITempoInstallmentType } from "./tempoInstallment.model";
 import {
@@ -163,4 +164,39 @@ export interface ResponseRiwayatTransactionType {
     status?: TRANSACTION_STATUS_TYPE;
   })[];
   meta: MetaType;
+}
+
+// response riwayat transaksi pelanggan
+export interface ResponseRiwayatTransaksiPelangganType {
+  data: {
+    pelanggan: {
+      id: number;
+      nama: string;
+      noWa: string;
+      isActive: boolean;
+    };
+    statistik?: Pick<
+      ResponseRingkasanStatistikType,
+      | "totalTransaksi"
+      | "totalOmzet"
+      | "totalRataRataTransaksi"
+      | "totalPiutang"
+      | "totalProdukTerjual"
+      | "totalItemTerjual"
+    >;
+    transaksi?: (Pick<
+      ITransactionType,
+      | "id"
+      | "nomorTransaksi"
+      | "completedAt"
+      | "totalItem"
+      | "totalBayar"
+      | "metodePembayaran"
+    > & {
+      pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+      statusTempo?: TEMPO_STATUS_TYPE;
+      status?: TRANSACTION_STATUS_TYPE;
+    })[];
+  };
+  meta?: MetaType;
 }

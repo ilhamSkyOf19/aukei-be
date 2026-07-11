@@ -4,6 +4,7 @@ import {
   CreateTransactionForServiceType,
   ResponseFieldTempo,
   ResponseRiwayatTransactionType,
+  ResponseRiwayatTransaksiPelangganType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
   toResponseTransaction,
@@ -661,49 +662,61 @@ export class TransactionServices {
   static async findAllByPelanggan(params: {
     pelangganId: number;
     query: PaginationType & {
-      startDate?: string;
-      endDate?: string;
+      startDate?: string | Date;
+      endDate?: string | Date;
+      metodePembayaran?: PAYMENT_METHOD_TYPE;
       status?: TRANSACTION_STATUS_TYPE;
+      statusTempo?: TEMPO_STATUS_TYPE;
     };
-  }): Promise<ResponseTransactionWithMetaType | null> {
+  }): Promise<ResponseRiwayatTransaksiPelangganType | null> {
     // get query
     const {
       pelangganId,
-      query: { limit = 8, page = 1, search, sort, endDate, startDate, status },
+      query: {
+        limit = 8,
+        page = 1,
+        search,
+        sort,
+        endDate,
+        startDate,
+        status,
+        metodePembayaran,
+        statusTempo,
+      },
     } = params;
 
     // get current page
     const currentPage = page < 1 ? 1 : page;
 
-    const startDateTime = startDate
-      ? new Date(`${startDate}T00:00:00.000`)
-      : undefined;
-
-    const endDateTime = endDate
-      ? new Date(`${endDate}T23:59:59.999`)
-      : undefined;
-
     // conditional
     const conditional: Prisma.TransactionWhereInput = {
       pelangganId,
+
       ...(search && {
         nomorTransaksi: {
           startsWith: search,
         },
       }),
+      ...(metodePembayaran && {
+        metodePembayaran,
+      }),
+
+      ...(metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO && {
+        ...(statusTempo && { tempo: { status: statusTempo } }),
+      }),
+
       ...(status && {
         status,
       }),
-      ...((startDateTime || endDateTime) && {
-        completedAt: {
-          ...(startDateTime && {
-            gte: startDateTime,
-          }),
-          ...(endDateTime && {
-            lte: endDateTime,
-          }),
-        },
-      }),
+
+      ...(startDate || endDate
+        ? {
+            completedAt: {
+              ...(startDate && { gte: startDate }),
+              ...(endDate && { lte: endDate }),
+            },
+          }
+        : {}),
     };
 
     // get total data
@@ -722,49 +735,137 @@ export class TransactionServices {
 
       take: limit,
 
-      select: this.select,
-
       orderBy: {
         createdAt: (sort ?? "desc") as SORT_ORDER,
       },
+
+      select: {
+        id: true,
+
+        nomorTransaksi: true,
+
+        pelanggan: {
+          select: {
+            id: true,
+            nama: true,
+            noWa: true,
+            isActive: true,
+          },
+        },
+
+        completedAt: true,
+
+        totalItem: true,
+
+        totalBayar: true,
+
+        metodePembayaran: true,
+
+        status: true,
+
+        details: {
+          select: {
+            produkId: true,
+
+            quantity: true,
+
+            hpp: true,
+
+            laba: true,
+
+            hppStatus: true,
+          },
+        },
+
+        tempo: {
+          select: {
+            status: true,
+          },
+        },
+      },
     });
 
+    //
+    // total transaksi
+    //
+    const totalTransaksi = result.length;
+
+    //
+    // total omzet
+    //
+    const totalOmzet = result.reduce(
+      (acc, trx) => acc + Number(trx.totalBayar),
+      0,
+    );
+
+    //
+    // rata-rata transaksi
+    //
+    const totalRataRataTransaksi =
+      totalTransaksi > 0 ? totalOmzet / totalTransaksi : 0;
+
+    //
+    // transaksi tempo
+    //
+    const transaksiTempo = result.filter(
+      (item) =>
+        item.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO &&
+        (item.tempo?.status === TEMPO_STATUS_TYPE.UNPAID ||
+          item.tempo?.status === TEMPO_STATUS_TYPE.OVERDUE),
+    );
+
+    //
+    // total piutang
+    //
+    const totalPiutang = transaksiTempo.reduce(
+      (acc, item) => acc + Number(item.totalBayar),
+      0,
+    );
+
+    //
+    // produk unik terjual
+    //
+    const produkIds = [
+      ...new Set(
+        result.flatMap((trx) => trx.details.map((detail) => detail.produkId)),
+      ),
+    ];
+
+    const totalProdukTerjual = produkIds.length;
+
+    //
+    // total item terjual
+    //
+    const totalItemTerjual = result.reduce(
+      (acc, trx) => acc + trx.totalItem,
+      0,
+    );
+
     return {
-      data: result.map((item) => ({
-        ...item,
-        totalDiskon: Number(item.totalDiskon),
-        totalBayar: Number(item.totalBayar),
-        metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
-        details: item.details.map((detail) => ({
-          ...detail,
-          hpp: Number(detail.hpp),
-          hargaBeliEstimasi: Number(detail.hargaBeliEstimasi),
-          laba: Number(detail.laba),
-          hppStatus: detail.hppStatus as HPP_STATUS,
-          produk: {
-            ...detail.produk,
-            img: generateImgUrl({
-              filename: detail.produk.img,
-              folderPath: "produk",
-            }),
-            nama: detail.namaProduk,
-            kode: detail.kodeProduk,
-          },
-          quantity: detail.quantity,
-          harga: Number(detail.hargaJual),
-          hargaJual: Number(detail.hargaJual),
-          totalHarga: Number(detail.totalHarga),
-          diskon: Number(detail.diskon),
-          subtotal: Number(detail.subtotal),
-        })),
-        pelanggan: {
-          ...item.pelanggan,
-          noWa: item.pelanggan.noWa,
+      data: {
+        pelanggan: result[0].pelanggan,
+        statistik: {
+          totalItemTerjual,
+          totalOmzet,
+          totalProdukTerjual,
+          totalRataRataTransaksi,
+          totalTransaksi,
+          totalPiutang,
         },
-        tempo: item.tempo?.id ?? null,
-        status: item.status as TRANSACTION_STATUS_TYPE,
-        diBayar: Number(item.diBayar),
-      })),
+        transaksi: result.map((item) => ({
+          id: item.id,
+          metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+          nomorTransaksi: item.nomorTransaksi,
+          pelanggan: item.pelanggan,
+          totalBayar: Number(item.totalBayar),
+          totalItem: item.totalItem,
+          completedAt: item.completedAt,
+          status: item.status as TRANSACTION_STATUS_TYPE,
+          statusTempo: item.tempo
+            ? (item.tempo.status as TEMPO_STATUS_TYPE)
+            : undefined,
+        })),
+      },
       meta: {
         totalData,
         totalPage,
@@ -808,6 +909,20 @@ export class TransactionServices {
     const result = await prisma.transaction.count({
       where: {
         id,
+      },
+    });
+
+    return result > 0 ? true : false;
+  }
+
+  // check existing by pelanggan id
+  static async checkExistingByPelangganId(params: {
+    pelangganId: number;
+  }): Promise<boolean> {
+    // call api
+    const result = await prisma.transaction.count({
+      where: {
+        pelangganId: params.pelangganId,
       },
     });
 

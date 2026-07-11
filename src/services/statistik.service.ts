@@ -7,7 +7,6 @@ import {
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { Prisma } from "../../generated/prisma/client";
-import { endOfDay, startOfDay, subMonths } from "date-fns";
 import { getChartPeriods } from "../helpers/helpers";
 import {
   PAYMENT_METHODS,
@@ -139,8 +138,6 @@ export class StatistikServices {
       (acc, trx) => acc + Number(trx.totalBayar),
       0,
     );
-
-    console.log("total omzet", totalOmzet);
 
     //
     // total modal (HPP)
@@ -329,8 +326,6 @@ export class StatistikServices {
         },
       },
     });
-
-    console.log(JSON.stringify(result, null, 2));
 
     //
     // total transaksi
