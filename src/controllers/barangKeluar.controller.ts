@@ -17,6 +17,74 @@ import { BarangMasukServices } from "../services/barangMasuk.service";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
 
 export class BarangKeluarControllers {
+  static async utilsPosted(id: number): Promise<{
+    data: ResponseBarangKeluarWithDetailType | null;
+    message: string;
+    customField?: string[];
+  }> {
+    // find barang Keluar detail
+    const findBarangKeluar = await BarangKeluarServices.findDetail(id);
+
+    // check
+    if (!findBarangKeluar) {
+      return { data: null, message: "Barang keluar tidak ditemukan" };
+    }
+
+    // check barang Keluar detail
+    if (!findBarangKeluar.detailBarangKeluars.length)
+      return {
+        data: null,
+        message: "Mohon lengkapi daftar keluar sebelum memposting",
+        customField: ["empty_barang_keluar"],
+      };
+
+    // find barang Keluar detail
+    const findBarangKeluarDetails =
+      await BarangKeluarDetailServices.findManyByIds(
+        findBarangKeluar.detailBarangKeluars.map((item) => item.id),
+      );
+
+    // check
+    if (!findBarangKeluarDetails) {
+      return {
+        data: null,
+        message: "Barang keluar detail tidak ditemukan",
+      };
+    }
+
+    // service
+    const service = await BarangKeluarServices.posted({
+      barangKeluarId: id,
+      produks: findBarangKeluarDetails.map((item) => ({
+        id: item.produk.id,
+        stok: item.jumlahStok,
+        barangKeluarDetailId: item.id,
+      })),
+      status: STATUS_INVENTORI_TYPE.POSTED,
+    });
+
+    // check service
+    if (!service) {
+      return {
+        data: null,
+        message: "Gagal posted barang masuk",
+      };
+    }
+
+    // push notifikasi
+    await NotifikasiProdukServices.pushNotifikasi(
+      service.detailBarangKeluars.map((item) => ({
+        produkId: item.produk.id,
+        stokCurrent: item.produk.stok,
+        stokMinimum: item.stokMinimum!,
+      })),
+    );
+
+    return {
+      data: service,
+      message: "success posted",
+    };
+  }
   // create
   static async create(
     req: Request<{}, {}, CreateBarangKeluarForRequestType>,
@@ -180,65 +248,21 @@ export class BarangKeluarControllers {
       // get id
       const { id } = res.locals.validatedParams;
 
-      // find barang Keluar detail
-      const findBarangKeluar = await BarangKeluarServices.findDetail(id);
+      // call posted
+      const posted = await this.utilsPosted(id);
 
       // check
-      if (!findBarangKeluar) {
-        return ResponseResult.error(res, 400, "Barang Keluar tidak ditemukan");
-      }
-
-      // check barang Keluar detail
-      if (!findBarangKeluar.detailBarangKeluars.length)
+      if (posted.data === null) {
         return ResponseResult.error(
           res,
           400,
-          "Mohon lengkapi daftar barang Keluar sebelum memposting",
-          ["empty_barang_keluar"],
-        );
-
-      // find barang Keluar detail
-      const findBarangKeluarDetails =
-        await BarangKeluarDetailServices.findManyByIds(
-          findBarangKeluar.detailBarangKeluars.map((item) => item.id),
-        );
-
-      // check
-      if (!findBarangKeluarDetails) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Barang Keluar detail tidak ditemukan",
+          posted.message,
+          posted.customField,
         );
       }
-
-      // service
-      const service = await BarangKeluarServices.posted({
-        barangKeluarId: id,
-        produks: findBarangKeluarDetails.map((item) => ({
-          id: item.produk.id,
-          stok: item.jumlahStok,
-          barangKeluarDetailId: item.id,
-        })),
-        status: STATUS_INVENTORI_TYPE.POSTED,
-      });
-
-      // check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal posted barang Keluar");
-      }
-
-      // push notifikasi
-      await NotifikasiProdukServices.pushNotifikasi(
-        service.detailBarangKeluars.map((item) => ({
-          produkId: item.produk.id,
-          stokCurrent: item.produk.stok,
-          stokMinimum: item.stokMinimum!,
-        })),
-      );
 
       return ResponseResult.success(
-        service,
+        posted.data,
         res,
         200,
         "Success posted barang Keluar",

@@ -76,6 +76,8 @@ export const KODE_REFERENSI_PREFIX = {
 // status barang masuk
 export enum STATUS_INVENTORI_TYPE {
   DRAFT = "DRAFT",
+  PENDING = "PENDING",
+  REJECTED = "REJECTED",
   POSTED = "POSTED",
 }
 

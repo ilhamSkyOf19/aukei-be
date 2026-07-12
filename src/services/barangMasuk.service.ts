@@ -15,7 +15,7 @@ import {
   PostedBarangMasukForServiceType,
 } from "../models/barangMasuk.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma, StatusInventori } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
 
 export class BarangMasukServices {
@@ -100,7 +100,7 @@ export class BarangMasukServices {
     return toResponseBarangMasuk({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
     });
   }
 
@@ -125,7 +125,7 @@ export class BarangMasukServices {
     return toResponseBarangMasuk({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
     });
   }
 
@@ -198,7 +198,7 @@ export class BarangMasukServices {
         ...item,
         countDetailBarangMasuk: item.detailBarangMasuks.length,
         status: item.status as STATUS_INVENTORI_TYPE,
-        totalNilai: item.totalNilai.toString(),
+        totalNilai: Number(item.totalNilai),
       })),
       meta: {
         totalData,
@@ -268,7 +268,7 @@ export class BarangMasukServices {
     return toResponseBarangMasukWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
         produk: {
@@ -301,10 +301,37 @@ export class BarangMasukServices {
     return result.map((item) =>
       toResponseBarangMasuk({
         ...item,
-        totalNilai: item.totalNilai.toString(),
+        totalNilai: Number(item.totalNilai),
         status: item.status as STATUS_INVENTORI_TYPE,
       }),
     );
+  }
+
+  // update status
+  static async updateStatus(params: {
+    id: number;
+    status: Exclude<StatusInventori, "DRAF" | "POSTED">;
+  }): Promise<ResponseBarangMasukType | null> {
+    // get params
+    const { id, status } = params;
+
+    const result = await prisma.barangMasuk.update({
+      where: {
+        id,
+      },
+      data: {
+        status,
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    return toResponseBarangMasuk({
+      ...result,
+      status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: Number(result.totalNilai),
+    });
   }
 
   // posted
@@ -416,7 +443,7 @@ export class BarangMasukServices {
     return toResponseBarangMasukWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
         stokMinimum: item.produk.stokMinimum,
@@ -544,7 +571,7 @@ export class BarangMasukServices {
     return toResponseBarangMasukWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
         stokMinimum: item.produk.stokMinimum,
@@ -582,7 +609,7 @@ export class BarangMasukServices {
     return toResponseBarangMasuk({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
     });
   }
 
@@ -626,7 +653,7 @@ export class BarangMasukServices {
     return toResponseBarangMasuk({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
     });
   }
 

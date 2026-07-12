@@ -19,7 +19,7 @@ const barangMasukRoute: Router = Router();
 // create
 barangMasukRoute.post(
   "/",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validation<CreateBarangMasukForRequestType>(BarangMasukValidation.CREATE),
   BarangMasukControllers.create,
 );
@@ -27,7 +27,7 @@ barangMasukRoute.post(
 // update
 barangMasukRoute.patch(
   "/:id",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validation<UpdateBarangMasukForRequestType>(BarangMasukValidation.UPDATE),
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangMasukControllers.update,

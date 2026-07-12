@@ -1,0 +1,37 @@
+import { Router } from "express";
+import { authMiddleware } from "../middlewares/auth.middleware";
+import { aclMiddleware } from "../middlewares/acl.middleware";
+import {
+  ROLE_INTERNAL_TYPE,
+  STATUS_INVENTORI_TYPE,
+} from "../types/constant.types";
+import { validation } from "../middlewares/validation.middleware";
+import { PengajuanBarangValidations } from "../validations/pengajuanBarang.validation";
+import { PengajuanBarangControllers } from "../controllers/pengajuanBarang.controller";
+
+const pengajuanBarangRoute: Router = Router();
+
+// verifikasi
+pengajuanBarangRoute.post(
+  "/verifikasi",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validation<{
+    barangMasukId?: number;
+    barangKeluarId?: number;
+    keterangan?: string;
+    status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "PENDING">;
+  }>(PengajuanBarangValidations.VERIFIKASI),
+  PengajuanBarangControllers.verifikasi,
+);
+
+// pengajuan
+pengajuanBarangRoute.post(
+  "/",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  validation<{ barangMasukId?: number; barangKeluarId?: number }>(
+    PengajuanBarangValidations.PENGAJUAN,
+  ),
+  PengajuanBarangControllers.pengajuan,
+);
+
+export default pengajuanBarangRoute;

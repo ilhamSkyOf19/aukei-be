@@ -18,6 +18,8 @@ enum RoleInternal {
 // status inventori 
 enum StatusInventori {
   DRAFT
+  PENDING
+  REJECTED
   POSTED
 }
 
@@ -63,15 +65,16 @@ enum HppStatus {
 
 // model user internal 
 model PenggunaInternal {
-  id           Int           @id @default(autoincrement())
-  nama         String
-  username     String        @unique
-  password     String
-  role         RoleInternal
-  isActive     Boolean       @default(true)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  transactions Transaction[]
+  id                      Int                      @id @default(autoincrement())
+  nama                    String
+  username                String                   @unique
+  password                String
+  role                    RoleInternal
+  isActive                Boolean                  @default(true)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  transactions            Transaction[]
+  riwayatPengajuanBarangs RiwayatPengajuanBarang[]
 
   @@map("pengguna_internal")
 }
@@ -134,16 +137,20 @@ model Produk {
 }
 
 // barang masuk 
+
+// Perbaiki agar bisa di ajukan oleh kasir 
+
 model BarangMasuk {
-  id                 Int                 @id @default(autoincrement())
-  kodeReferensi      String              @unique
-  tanggalMasuk       DateTime
-  keterangan         String?             @db.VarChar(300)
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  totalNilai         BigInt              @default(0)
-  status             StatusInventori     @default(DRAFT)
-  detailBarangMasuks DetailBarangMasuk[]
+  id                      Int                      @id @default(autoincrement())
+  kodeReferensi           String                   @unique
+  tanggalMasuk            DateTime
+  keterangan              String?                  @db.VarChar(300)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  totalNilai              BigInt                   @default(0)
+  status                  StatusInventori          @default(DRAFT)
+  detailBarangMasuks      DetailBarangMasuk[]
+  riwayatPengajuanBarangs RiwayatPengajuanBarang[]
 
   @@map("barang_masuk")
 }
@@ -202,7 +209,8 @@ model BarangKeluar {
   totalNilai BigInt          @default(0)
   status     StatusInventori @default(DRAFT)
 
-  detailBarangKeluars DetailBarangKeluar[]
+  detailBarangKeluars     DetailBarangKeluar[]
+  riwayatPengajuanBarangs RiwayatPengajuanBarang[]
 
   @@map("barang_keluar")
 }
@@ -246,6 +254,7 @@ model DetailBarangKeluarBatch {
 
   @@index([detailBarangKeluarId])
   @@index([detailBarangMasukId])
+  @@map("detail_barang_keluar_batch")
 }
 
 // notifikasi 
@@ -430,4 +439,26 @@ model TempoPayment {
   updatedAt DateTime @updatedAt
 
   @@map("tempo_payments")
+}
+
+// riwayat pengajuan barang 
+model RiwayatPengajuanBarang {
+  id         Int    @unique @default(autoincrement())
+  keterangan String @db.VarChar(100)
+
+  authorId Int
+  author   PenggunaInternal @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  // id barang masuk
+  barangMasukId Int?
+  barangMasuk   BarangMasuk? @relation(fields: [barangMasukId], references: [id], onDelete: Cascade)
+
+  // id barang keluar
+  barangKeluarId Int?
+  barangKeluar   BarangKeluar? @relation(fields: [barangKeluarId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("riwayat_pengajuan_barang")
 }

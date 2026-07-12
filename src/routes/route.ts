@@ -14,6 +14,7 @@ import transactionRoute from "./transaction.route";
 import pegawaiRoute from "./pegawai.route";
 import keranjangRoute from "./keranjang.route";
 import statistikRoute from "./statistik.route";
+import pengajuanBarangRoute from "./pengajuanBarang.route";
 
 const appRoute: Router = Router();
 
@@ -68,5 +69,8 @@ appRoute.use("/api/pegawai", pegawaiRoute);
 
 // statistik router
 appRoute.use("/api/statistik", statistikRoute);
+
+// pengajuan barang router
+appRoute.use("/api/pengajuan-barang", pengajuanBarangRoute);
 
 export default appRoute;

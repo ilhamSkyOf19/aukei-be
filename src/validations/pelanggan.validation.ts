@@ -47,7 +47,7 @@ export class PelangganValidation {
 
   static readonly PARAMS_ID = z
     .object({
-      id: z.coerce.number().int().positive(),
+      id: z.coerce.number().int().positive().max(2147483647),
     })
     .strict() as z.ZodType<{ id: number }>;
 }

@@ -5,7 +5,7 @@ import {
   STATUS_INVENTORI_TYPE,
 } from "../types/constant.types";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma, StatusInventori } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
 import {
   CreateBarangKeluarForServiceType,
@@ -123,7 +123,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluar({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
     });
   }
 
@@ -148,7 +148,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluar({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
     });
   }
 
@@ -222,7 +222,7 @@ export class BarangKeluarServices {
         ...item,
         status: item.status as STATUS_INVENTORI_TYPE,
         countDetailBarangKeluar: item.detailBarangKeluars.length,
-        totalNilai: item.totalNilai.toString(),
+        totalNilai: Number(item.totalNilai),
       })),
       meta: {
         totalData,
@@ -290,7 +290,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluarWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
       detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
         ...item,
         produk: {
@@ -321,12 +321,40 @@ export class BarangKeluarServices {
     return result.map((item) =>
       toResponseBarangKeluar({
         ...item,
-        totalNilai: item.totalNilai.toString(),
+        totalNilai: Number(item.totalNilai),
         status: item.status as STATUS_INVENTORI_TYPE,
       }),
     );
   }
 
+  // update status
+  static async updateStatus(params: {
+    id: number;
+    status: Exclude<StatusInventori, "DRAF" | "POSTED">;
+  }): Promise<ResponseBarangKeluarType | null> {
+    // get params
+    const { id, status } = params;
+
+    const result = await prisma.barangKeluar.update({
+      where: {
+        id,
+      },
+      data: {
+        status,
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    return toResponseBarangKeluar({
+      ...result,
+      status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: Number(result.totalNilai),
+    });
+  }
+
+  // posted
   static async posted(
     req: PostedBarangKeluarForServiceType,
   ): Promise<ResponseBarangKeluarWithDetailType | null> {
@@ -491,7 +519,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluarWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
       detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
         ...item,
         stokMinimum: item.produk.stokMinimum,
@@ -505,6 +533,7 @@ export class BarangKeluarServices {
     });
   }
 
+  // cancel posted
   static async cancelPosted(
     barangKeluarId: number,
   ): Promise<ResponseBarangKeluarWithDetailType | null> {
@@ -621,7 +650,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluarWithDetail({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
       detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
         ...item,
         stokMinimum: item.produk.stokMinimum,
@@ -796,7 +825,7 @@ export class BarangKeluarServices {
   //   return toResponseBarangKeluarWithDetail({
   //     ...result,
   //     status: result.status as STATUS_INVENTORI_TYPE,
-  //     totalNilai: result.totalNilai.toString(),
+  //     totalNilai: Number(result.totalNilai),
   //     detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
   //       ...item,
   //       stokMinimum: item.produk.stokMinimum,
@@ -833,7 +862,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluar({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
     });
   }
 
@@ -876,7 +905,7 @@ export class BarangKeluarServices {
     return toResponseBarangKeluar({
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: result.totalNilai.toString(),
+      totalNilai: Number(result.totalNilai),
     });
   }
 

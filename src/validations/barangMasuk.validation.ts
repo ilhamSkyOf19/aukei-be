@@ -4,7 +4,6 @@ import {
   // PostedType,
   UpdateBarangMasukForRequestType,
 } from "../models/barangMasuk.model";
-import { CreateBarangMasukDetailType } from "../models/barangMasukDetail.model";
 
 export class BarangMasukValidation {
   static readonly CREATE = z

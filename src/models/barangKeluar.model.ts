@@ -44,10 +44,8 @@ export interface UpdateBarangKeluarForServiceType extends Partial<
 // response
 export interface ResponseBarangKeluarType extends Omit<
   IBarangKeluarType,
-  "detailBarangKeluars" | "totalNilai"
-> {
-  totalNilai: string;
-}
+  "detailBarangKeluars"
+> {}
 
 // to response
 export const toResponseBarangKeluar = (

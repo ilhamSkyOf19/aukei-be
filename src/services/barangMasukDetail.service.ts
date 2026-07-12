@@ -5,6 +5,7 @@ import {
   toResponseBarangMasukDetail,
   UpdateBarangMasukDetailType,
 } from "../models/barangMasukDetail.model";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 export class BarangMasukDetailServices {
   // add barang masuk
@@ -80,6 +81,9 @@ export class BarangMasukDetailServices {
     const result = await prisma.detailBarangMasuk.update({
       where: {
         id,
+        barangMasuk: {
+          status: STATUS_INVENTORI_TYPE.DRAFT || STATUS_INVENTORI_TYPE.REJECTED,
+        },
       },
       data: {
         produkId: produkId,

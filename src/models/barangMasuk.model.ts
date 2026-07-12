@@ -42,7 +42,7 @@ export interface ResponseBarangMasukType extends Omit<
   IBarangMasukType,
   "detailBarangMasuks" | "totalNilai"
 > {
-  totalNilai: string;
+  totalNilai: number;
 }
 
 // to response

@@ -11,15 +11,98 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { PaginationType } from "../models/pagination.model";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
-import {
-  JENIS_NOTIFIKASI_PRODUK_TYPE,
-  STATUS_INVENTORI_TYPE,
-} from "../types/constant.types";
-import { generateJenisNotifikasiProduk } from "../helpers/helpers";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
-import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
 
 export class BarangMasukControllers {
+  static async utilsPosted(id: number): Promise<{
+    data: ResponseBarangMasukWithDetailType | null;
+    message: string;
+    customField?: string[];
+  }> {
+    // find barang masuk detail
+    const findBarangMasuk = await BarangMasukServices.findDetail(id);
+
+    // check
+    if (!findBarangMasuk) {
+      return { data: null, message: "Barang masuk tidak ditemukan" };
+    }
+
+    // check barang masuk detail
+    if (!findBarangMasuk.detailBarangMasuks.length)
+      return {
+        data: null,
+        message: "Mohon lengkapi daftar masuk sebelum memposting",
+        customField: ["empty_barang_masuk"],
+      };
+
+    // find barang masuk detail
+    const findBarangMasukDetails =
+      await BarangMasukDetailServices.findManyByIds(
+        findBarangMasuk.detailBarangMasuks.map((item) => item.id),
+      );
+
+    // check
+    if (!findBarangMasukDetails) {
+      return {
+        data: null,
+        message: "Barang masuk detail tidak ditemukan",
+      };
+    }
+
+    //  get stok
+    const getFinalStok: {
+      id: number;
+      stok: number;
+    }[] = findBarangMasukDetails.map((item) => {
+      // return
+      return {
+        id: item.produk.id,
+        stok: item.produk.stok + item.jumlahStok,
+      };
+    });
+
+    if (getFinalStok.some((item) => item === null)) {
+      return {
+        data: null,
+        message: "Produk tidak ditemukan",
+      };
+    }
+
+    // service
+    const service = await BarangMasukServices.posted({
+      barangMasukId: id,
+      barangMasukDetails: findBarangMasukDetails.map((item) => ({
+        id: item.id,
+        jumlahStok: item.jumlahStok,
+      })),
+      produks: getFinalStok,
+      status: STATUS_INVENTORI_TYPE.POSTED,
+    });
+
+    // check service
+    if (!service) {
+      return {
+        data: null,
+        message: "Gagal posted barang masuk",
+      };
+    }
+
+    // push notifikasi
+    await NotifikasiProdukServices.pushNotifikasi(
+      service.detailBarangMasuks.map((item) => ({
+        produkId: item.produk.id,
+        stokCurrent: item.produk.stok,
+        stokMinimum: item.stokMinimum!,
+      })),
+    );
+
+    return {
+      data: service,
+      message: "success posted",
+    };
+  }
+
   // create
   static async create(
     req: Request<{}, {}, CreateBarangMasukForRequestType>,
@@ -181,80 +264,22 @@ export class BarangMasukControllers {
       // get id
       const { id } = res.locals.validatedParams;
 
-      // find barang masuk detail
-      const findBarangMasuk = await BarangMasukServices.findDetail(id);
+      // call utils posted
+      const posted = await BarangMasukControllers.utilsPosted(id);
 
       // check
-      if (!findBarangMasuk) {
-        return ResponseResult.error(res, 400, "Barang masuk tidak ditemukan");
-      }
-
-      // check barang masuk detail
-      if (!findBarangMasuk.detailBarangMasuks.length)
+      if (posted.data === null) {
         return ResponseResult.error(
           res,
           400,
-          "Mohon lengkapi daftar barang masuk sebelum memposting",
-          ["empty_barang_masuk"],
-        );
-      // find barang masuk detail
-      const findBarangMasukDetails =
-        await BarangMasukDetailServices.findManyByIds(
-          findBarangMasuk.detailBarangMasuks.map((item) => item.id),
-        );
-
-      // check
-      if (!findBarangMasukDetails) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Barang masuk detail tidak ditemukan",
+          posted.message,
+          posted.customField,
         );
       }
 
-      //  get stok
-      const getFinalStok: {
-        id: number;
-        stok: number;
-      }[] = findBarangMasukDetails.map((item) => {
-        // return
-        return {
-          id: item.produk.id,
-          stok: item.produk.stok + item.jumlahStok,
-        };
-      });
-
-      if (getFinalStok.some((item) => item === null)) {
-        return ResponseResult.error(res, 400, "Produk tidak ditemukan");
-      }
-
-      // service
-      const service = await BarangMasukServices.posted({
-        barangMasukId: id,
-        barangMasukDetails: findBarangMasukDetails.map((item) => ({
-          id: item.id,
-          jumlahStok: item.jumlahStok,
-        })),
-        produks: getFinalStok,
-        status: STATUS_INVENTORI_TYPE.POSTED,
-      });
-
-      // check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal posted barang masuk");
-      }
-
-      // push notifikasi
-      await NotifikasiProdukServices.pushNotifikasi(
-        service.detailBarangMasuks.map((item) => ({
-          produkId: item.produk.id,
-          stokCurrent: item.produk.stok,
-          stokMinimum: item.stokMinimum!,
-        })),
-      );
-
-      return ResponseResult.success(
-        service,
+      // return
+      return ResponseResult.success<ResponseBarangMasukWithDetailType | null>(
+        posted.data,
         res,
         200,
         "Success posted barang masuk",
@@ -265,6 +290,7 @@ export class BarangMasukControllers {
   }
 
   // posted
+  // Sesuaikan lagi, untuk cancel posted ini terintegrasi dengan data riwayat pengajuan barang, jika di cancel dan data tersebut memiliki riwayat pengajuan, maka update riwayat terakhir nya sesuai dengan status yang di berikan dan berikan request data keterangan juga
   static async cancelPosted(
     _req: Request,
     res: Response<

@@ -38,7 +38,7 @@
 ## Minggu
 
 - [✅] membuat field is active untuk pegawai
-- [✅] membuat field is active untuk produk
+- [✅] membuat field is active untuk produkg
 - [ ] membuat service pengajuan barang masuk oleh kasir
 - [ ] membuat service pengajuan barang keluar oleh kasir
 - [ ] UI

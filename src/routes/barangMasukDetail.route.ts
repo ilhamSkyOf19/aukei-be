@@ -19,7 +19,7 @@ const barangMasukDetailRoute: Router = Router();
 // create
 barangMasukDetailRoute.post(
   "/",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validation<CreateBarangMasukDetailType>(BarangMasukDetailValidation.CREATE),
   BarangMasukDetailControllers.addBarangMasuk,
 );
