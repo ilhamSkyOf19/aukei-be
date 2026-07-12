@@ -6,11 +6,11 @@ import {
   ResponsePenggunaInternalType,
 } from "../models/penggunaInternal.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
-import argon2 from "argon2";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
 import { generateAccessToken } from "../utils/jwt";
 import { COOKIE_MAX_AGE, ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { AuthRequest } from "../types/request.type";
+import bcrypt from "bcryptjs";
 
 export class AuthControllers {
   // register
@@ -22,10 +22,7 @@ export class AuthControllers {
     try {
       const { nama, password, role, username } = req.body;
 
-      const hashedPassword = await argon2.hash(password.trim(), {
-        type: argon2.argon2id,
-        hashLength: 64,
-      });
+      const hashedPassword = await bcrypt.hash(password, 10);
 
       const service = await PenggunaInternalServices.create({
         nama: nama.trim(),
@@ -60,7 +57,10 @@ export class AuthControllers {
 
       if (!service) return ResponseResult.error(res, 400, "Data tidak valid");
 
-      const isMatch = await argon2.verify(service.password, rawPassword.trim());
+      const isMatch = await bcrypt.compare(
+        rawPassword.trim(),
+        service.password,
+      );
 
       if (!isMatch) return ResponseResult.error(res, 400, "Data tidak valid");
 

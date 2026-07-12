@@ -26,6 +26,7 @@ export class PenggunaInternalServices {
         role: true,
         createdAt: true,
         updatedAt: true,
+        isActive: true,
       },
     });
 
@@ -46,6 +47,7 @@ export class PenggunaInternalServices {
     const pengguna = await prisma.penggunaInternal.findUnique({
       where: {
         username: identifier,
+        isActive: true,
       },
       select: {
         id: true,
@@ -53,17 +55,15 @@ export class PenggunaInternalServices {
         username: true,
         role: true,
         password: true,
+        isActive: true,
       },
     });
 
     if (!pengguna) return null;
 
     return {
-      id: pengguna.id,
-      nama: pengguna.nama,
-      username: pengguna.username,
+      ...pengguna,
       role: pengguna.role as ROLE_INTERNAL_TYPE,
-      password: pengguna.password,
     };
   }
 
@@ -82,6 +82,7 @@ export class PenggunaInternalServices {
         nama: true,
         username: true,
         role: true,
+        isActive: true,
       },
     });
 
@@ -106,6 +107,7 @@ export class PenggunaInternalServices {
         nama: true,
         username: true,
         role: true,
+        isActive: true,
       },
     });
 

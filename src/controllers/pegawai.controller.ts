@@ -9,7 +9,7 @@ import {
 import { PaginationType } from "../models/pagination.model";
 import { validateHeaderName } from "node:http";
 import { PegawaiServices } from "../services/pegawai.service";
-import argon2 from "argon2";
+import bcrypt from "bcryptjs";
 
 export class PegawaiControllers {
   static async findAll(
@@ -48,10 +48,7 @@ export class PegawaiControllers {
     try {
       const { nama, password, role, username } = req.body;
 
-      const hashedPassword = await argon2.hash(password.trim(), {
-        type: argon2.argon2id,
-        hashLength: 64,
-      });
+      const hashedPassword = await bcrypt.hash(password, 10);
 
       const service = await PegawaiServices.create({
         nama: nama.trim(),
@@ -92,10 +89,7 @@ export class PegawaiControllers {
 
       // check if password is provided
       if (password) {
-        hashedPassword = await argon2.hash(password.trim(), {
-          type: argon2.argon2id,
-          hashLength: 64,
-        });
+        hashedPassword = await bcrypt.hash(password, 10);
       }
 
       // call service
@@ -115,7 +109,36 @@ export class PegawaiControllers {
       }
 
       // response
-      return ResponseResult.success(service, res);
+      return ResponseResult.success<ResponsePegawaiType | null>(service, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // update is active
+  static async updateIsActive(
+    req: Request<{}, {}, { status: boolean }>,
+    res: Response<
+      ResponseStructure<ResponsePegawaiType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const id = res.locals.validatedParams.id;
+
+      // get isActive
+      const status = req.body.status;
+
+      // get service
+      const service = await PegawaiServices.updateIsActive({ id, status });
+
+      // check
+      if (!service)
+        return ResponseResult.error(res, 400, "data gagal diupdate");
+
+      return ResponseResult.success<ResponsePegawaiType | null>(service, res);
     } catch (error) {
       next(error);
     }

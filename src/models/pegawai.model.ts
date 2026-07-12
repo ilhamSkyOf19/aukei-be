@@ -26,7 +26,7 @@ export interface UpdatePegawaiForServiceType extends Partial<CreatePegawaiForSer
 // response pegawai
 export interface ResponsePegawaiType extends Pick<
   IPenggunaInternalType,
-  "id" | "nama" | "username"
+  "id" | "nama" | "username" | "isActive"
 > {
   role: Exclude<ROLE_INTERNAL_TYPE, "OWNER">;
 }

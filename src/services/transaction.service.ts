@@ -1018,6 +1018,13 @@ export class TransactionServices {
             noWa: true,
           },
         },
+        kasir: {
+          select: {
+            id: true,
+            nama: true,
+            username: true,
+          },
+        },
         totalItem: true,
         totalBayar: true,
         metodePembayaran: true,
@@ -1040,11 +1047,8 @@ export class TransactionServices {
         id: item.id,
         nomorTransaksi: item.nomorTransaksi,
         metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
-        pelanggan: {
-          id: item.pelanggan.id,
-          nama: item.pelanggan.nama,
-          noWa: item.pelanggan.noWa,
-        },
+        pelanggan: item.pelanggan,
+        kasir: item.kasir,
         totalBayar: Number(item.totalBayar),
         totalItem: item.totalItem,
         status: item.status as TRANSACTION_STATUS_TYPE,

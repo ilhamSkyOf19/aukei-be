@@ -32,6 +32,15 @@ pegawaiRoute.post(
   PegawaiControllers.create,
 );
 
+// update is active
+pegawaiRoute.patch(
+  "/:id/active",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validation<{ status: boolean }>(PegawaiValidations.UPDATE_IS_ACTIVE),
+  PegawaiControllers.updateIsActive,
+);
+
 // update
 pegawaiRoute.patch(
   "/:id",

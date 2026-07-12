@@ -67,4 +67,13 @@ export class PegawaiValidations {
       }
     })
     .strict() satisfies z.ZodType<UpdatePegawaiForRequestType>;
+
+  // update is active
+  static readonly UPDATE_IS_ACTIVE = z
+    .object({
+      status: z.boolean(),
+    })
+    .strict() satisfies z.ZodType<{
+    status: boolean;
+  }>;
 }

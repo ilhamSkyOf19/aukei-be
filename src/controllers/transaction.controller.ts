@@ -117,6 +117,7 @@ export class TransactionControllers {
       // cari produk
       const produk = await ProdukServices.findById({
         id: item.produkId,
+        withActive: true,
       });
 
       if (!produk) {

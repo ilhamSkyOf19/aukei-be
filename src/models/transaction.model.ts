@@ -160,6 +160,7 @@ export interface ResponseRiwayatTransactionType {
     | "metodePembayaran"
   > & {
     pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+    kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username"> | null;
     statusTempo?: TEMPO_STATUS_TYPE;
     status?: TRANSACTION_STATUS_TYPE;
   })[];

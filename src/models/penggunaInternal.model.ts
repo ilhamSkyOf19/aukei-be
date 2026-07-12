@@ -6,6 +6,7 @@ export interface IPenggunaInternalType {
   nama: string;
   username: string;
   password: string;
+  isActive: boolean;
   role: ROLE_INTERNAL_TYPE;
   createdAt: Date;
   updatedAt: Date;
@@ -14,7 +15,7 @@ export interface IPenggunaInternalType {
 // register for request
 export interface RegisterPenggunaInternalType extends Omit<
   IPenggunaInternalType,
-  "id" | "createdAt" | "updatedAt" | "role"
+  "id" | "createdAt" | "updatedAt" | "role" | "isActive"
 > {
   role: Exclude<ROLE_INTERNAL_TYPE, "OWNER">;
   confirmPassword: string;
@@ -31,7 +32,7 @@ export interface LoginPenggunaInternalType extends Pick<
 // create pengguna
 export interface CreatePenggunaInternalType extends Omit<
   IPenggunaInternalType,
-  "id" | "createdAt" | "updatedAt" | "role"
+  "id" | "createdAt" | "updatedAt" | "role" | "isActive"
 > {
   role: ROLE_INTERNAL_TYPE;
 }
@@ -56,6 +57,7 @@ export const toResponsePenggunaInternal = (
     id: pengguna.id,
     nama: pengguna.nama,
     username: pengguna.username,
+    isActive: pengguna.isActive,
     role: pengguna.role,
   };
 };

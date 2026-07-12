@@ -16,6 +16,7 @@ export class PegawaiServices {
     nama: true,
     username: true,
     role: true,
+    isActive: true,
   };
   // find all
   static async findAll(params: {
@@ -59,9 +60,7 @@ export class PegawaiServices {
     return {
       data: result.map((item) =>
         toResponsePegawaiType({
-          id: item.id,
-          username: item.username,
-          nama: item.nama,
+          ...item,
           role: item.role as Exclude<ROLE_INTERNAL_TYPE, "OWNER">,
         }),
       ),
@@ -125,6 +124,34 @@ export class PegawaiServices {
     return toResponsePegawaiType({
       ...result,
       role: result.role as Exclude<ROLE_INTERNAL_TYPE, "OWNER">,
+    });
+  }
+
+  // update is active
+  static async updateIsActive(params: {
+    id: number;
+    status: boolean;
+  }): Promise<ResponsePegawaiType | null> {
+    // params
+    const { id, status } = params;
+
+    // call prisma
+    const result = await prisma.penggunaInternal.update({
+      where: {
+        id,
+        role: ROLE_INTERNAL_TYPE.KASIR,
+      },
+      data: {
+        isActive: status,
+      },
+      select: this.select,
+    });
+
+    if (!result) return null;
+
+    return toResponsePegawaiType({
+      ...result,
+      role: result.role as ROLE_INTERNAL_TYPE.KASIR,
     });
   }
 

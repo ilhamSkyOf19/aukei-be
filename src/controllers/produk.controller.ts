@@ -261,6 +261,7 @@ export class ProdukControllers {
     }
   }
 
+  // delete
   static async delete(
     _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
@@ -270,9 +271,21 @@ export class ProdukControllers {
       // get id from validated params
       const { id } = res.locals.validatedParams;
 
-      const service = await ProdukServices.updateIsActive({
+      // check
+      const checkRelation = await ProdukServices.checkRelation({ id });
+
+      console.log("check", checkRelation);
+
+      if (checkRelation)
+        return ResponseResult.error(
+          res,
+          400,
+          "Produk tidak dapat dihapus karena memiliki relation",
+          ["existing_relation"],
+        );
+
+      const service = await ProdukServices.delete({
         id,
-        isActive: false,
       });
 
       if (!service)

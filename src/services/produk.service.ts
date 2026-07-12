@@ -1,3 +1,4 @@
+import { fa } from "zod/locales";
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
@@ -117,7 +118,6 @@ export class ProdukServices {
     const currentPage = page < 1 ? 1 : page;
 
     const conditional: Prisma.ProdukWhereInput = {
-      isActive: true,
       ...(kategori && { kategoriId: kategori }),
       ...(search && {
         OR: [
@@ -247,13 +247,14 @@ export class ProdukServices {
 
   static async findById(params: {
     id: number;
+    withActive?: boolean;
   }): Promise<ProdukResponseType | null> {
-    const { id } = params;
+    const { id, withActive = false } = params;
 
     const result = await prisma.produk.findUnique({
       where: {
         id,
-        isActive: true,
+        ...(withActive && { isActive: true }),
       },
       select: {
         ...this.select,
@@ -323,6 +324,17 @@ export class ProdukServices {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
     });
+  }
+
+  // delete
+  static async delete(params: { id: number }): Promise<boolean> {
+    const result = await prisma.produk.delete({
+      where: {
+        id: params.id,
+      },
+    });
+
+    return result ? true : false;
   }
 
   // decrement stok
@@ -490,5 +502,38 @@ export class ProdukServices {
         limit: 8,
       },
     };
+  }
+
+  // check relation
+  static async checkRelation(params: { id: number }): Promise<boolean> {
+    const result = await prisma.produk.findFirst({
+      where: {
+        id: params.id,
+        OR: [
+          {
+            detailBarangMasuks: {
+              some: {},
+            },
+          },
+          {
+            detailBarangKeluars: {
+              some: {},
+            },
+          },
+          {
+            notifikasiProduks: {
+              some: {},
+            },
+          },
+          {
+            transactionDetails: {
+              some: {},
+            },
+          },
+        ],
+      },
+    });
+
+    return result !== null;
   }
 }
