@@ -84,7 +84,6 @@ export class BarangMasukDetailControllers {
   }
 
   // update produk masuk
-
   static async updateBarangMasuk(
     req: Request<{}, {}, UpdateBarangMasukDetailType>,
     res: Response<

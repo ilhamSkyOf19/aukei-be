@@ -418,7 +418,7 @@ export class BarangMasukControllers {
       const { id } = res.locals.validatedParams;
 
       // utils cancel posted
-      const service = await this.utilsCancelPosted(id);
+      const service = await BarangMasukControllers.utilsCancelPosted(id);
 
       if (service.data === null)
         return ResponseResult.error(res, 400, service.message);

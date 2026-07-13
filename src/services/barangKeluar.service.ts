@@ -711,7 +711,9 @@ export class BarangKeluarServices {
         },
 
         data: {
-          status: status ?? STATUS_INVENTORI_TYPE.DRAFT,
+          status: status
+            ? STATUS_INVENTORI_TYPE.PENDING
+            : STATUS_INVENTORI_TYPE.DRAFT,
         },
 
         select: {

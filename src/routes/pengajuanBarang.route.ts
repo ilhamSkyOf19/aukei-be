@@ -8,6 +8,8 @@ import {
 import { validation } from "../middlewares/validation.middleware";
 import { PengajuanBarangValidations } from "../validations/pengajuanBarang.validation";
 import { PengajuanBarangControllers } from "../controllers/pengajuanBarang.controller";
+import { validationQuery } from "../middlewares/validationQuery.model";
+import { PaginationType } from "../models/pagination.model";
 
 const pengajuanBarangRoute: Router = Router();
 
@@ -31,7 +33,6 @@ pengajuanBarangRoute.post(
   validation<{
     barangMasukId?: number;
     barangKeluarId?: number;
-    keterangan: string;
   }>(PengajuanBarangValidations.CANCEL),
   PengajuanBarangControllers.cancelVerifikasi,
 );
@@ -44,6 +45,16 @@ pengajuanBarangRoute.post(
     PengajuanBarangValidations.PENGAJUAN,
   ),
   PengajuanBarangControllers.pengajuan,
+);
+
+// get riwayat pengajuan
+pengajuanBarangRoute.get(
+  "/",
+  authMiddleware,
+  validationQuery<
+    PaginationType & { barangMasukId?: number; barangKeluarId?: number }
+  >(PengajuanBarangValidations.QUERY_RIWAYAT),
+  PengajuanBarangControllers.findAll,
 );
 
 export default pengajuanBarangRoute;

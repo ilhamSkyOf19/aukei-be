@@ -1,5 +1,6 @@
 import { MetaType, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { IBarangMasukDetailType } from "./barangMasukDetail.model";
+import { ResponsePengajuanBarangType } from "./pengajuanBarang.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 
 export interface IBarangMasukType {
@@ -69,6 +70,7 @@ export interface ResponseBarangMasukWithDetailType extends ResponseBarangMasukTy
   detailBarangMasuks: (Omit<IBarangMasukDetailType, "barangMasukId"> & {
     stokMinimum?: number;
   })[];
+  tanggalDiajukan?: Date | null;
 }
 
 // to response detail

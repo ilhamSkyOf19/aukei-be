@@ -1,4 +1,5 @@
 import { StatusInventori } from "../../generated/prisma/enums";
+import { MetaType, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 
 export interface ResponsePengajuanBarangType {
@@ -7,7 +8,7 @@ export interface ResponsePengajuanBarangType {
   author: Pick<IPenggunaInternalType, "id" | "nama" | "username" | "role">;
   barangMasukId?: number | null;
   barangKeluarId?: number | null;
-  status: StatusInventori;
+  status: STATUS_INVENTORI_TYPE;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -15,3 +16,11 @@ export interface ResponsePengajuanBarangType {
 export const toResponsePengajuanBarangType = (
   barang: ResponsePengajuanBarangType,
 ): ResponsePengajuanBarangType => barang;
+
+export interface ResponsePengajuanBarangWithMetaType {
+  data: Omit<
+    ResponsePengajuanBarangType,
+    "author" | "barangMasukId" | "barangKeluarId"
+  >[];
+  meta: MetaType;
+}

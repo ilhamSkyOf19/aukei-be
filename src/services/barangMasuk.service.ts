@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import prisma from "../libs/prisma";
 import {
   KODE_REFERENSI_PREFIX,
+  ROLE_INTERNAL_TYPE,
   STATUS_INVENTORI_TYPE,
 } from "../types/constant.types";
 import {
@@ -333,6 +334,29 @@ export class BarangMasukServices {
       },
       select: {
         ...this.select,
+        riwayatPengajuanBarangs: {
+          where: {
+            barangMasuk: {
+              status: STATUS_INVENTORI_TYPE.PENDING,
+            },
+          },
+          select: {
+            createdAt: true,
+            author: {
+              select: {
+                id: true,
+                nama: true,
+                username: true,
+                isActive: true,
+                role: true,
+              },
+            },
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+          take: 1,
+        },
         detailBarangMasuks: {
           select: {
             id: true,
@@ -368,6 +392,14 @@ export class BarangMasukServices {
     // check result
     if (!result) return null;
 
+    // get author
+    const author = result.riwayatPengajuanBarangs.find(
+      (item) => item.author.role === ROLE_INTERNAL_TYPE.KASIR,
+    )?.author;
+
+    // get tanggal di ajukan
+    const tanggalDiajukan = result.riwayatPengajuanBarangs[0]?.createdAt;
+
     // generate img urls
     result.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
@@ -380,6 +412,15 @@ export class BarangMasukServices {
 
     return toResponseBarangMasukWithDetail({
       ...result,
+      tanggalDiajukan,
+      author: author
+        ? {
+            id: author.id,
+            nama: author.nama,
+            username: author.username,
+            isActive: author.isActive,
+          }
+        : undefined,
       status: result.status as STATUS_INVENTORI_TYPE,
       totalNilai: Number(result.totalNilai),
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
@@ -631,7 +672,9 @@ export class BarangMasukServices {
         },
 
         data: {
-          status: status ?? STATUS_INVENTORI_TYPE.DRAFT,
+          status: status
+            ? STATUS_INVENTORI_TYPE.PENDING
+            : STATUS_INVENTORI_TYPE.DRAFT,
           postedAt: null,
         },
 

@@ -1,6 +1,9 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
-import { ResponsePengajuanBarangType } from "../models/pengajuanBarang.model";
+import {
+  ResponsePengajuanBarangType,
+  ResponsePengajuanBarangWithMetaType,
+} from "../models/pengajuanBarang.model";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
 import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
@@ -8,6 +11,7 @@ import { AuthRequest } from "../types/request.type";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { BarangMasukControllers } from "./barangMasuk.controller";
 import { BarangKeluarControllers } from "./barangKeluar.controller";
+import { PaginationType } from "../models/pagination.model";
 
 export class PengajuanBarangControllers {
   // pengajuan
@@ -238,18 +242,14 @@ export class PengajuanBarangControllers {
       {
         barangMasukId?: number;
         barangKeluarId?: number;
-        keterangan: string;
       }
     >,
-    res: Response<ResponseStructure<ResponsePengajuanBarangType | null>>,
+    res: Response<ResponseStructure<null>>,
     next: NextFunction,
   ) {
     try {
       // get body
-      const { barangKeluarId, barangMasukId, keterangan } = req.body;
-
-      //   get author
-      const { id: authorId } = req?.data as { id: number };
+      const { barangKeluarId, barangMasukId } = req.body;
 
       if (barangMasukId) {
         await BarangMasukControllers.utilsCancelPosted(
@@ -265,18 +265,51 @@ export class PengajuanBarangControllers {
         );
       }
 
-      //   create riwayat
-      const service = await PengajuanBarangServices.pengajuan({
+      //   delete last riwayat
+      const service = await PengajuanBarangServices.deleteLastDataPosted({
         barangKeluarId,
         barangMasukId,
-        authorId: authorId!,
-        keterangan,
       });
 
       //   return
-      return ResponseResult.success<ResponsePengajuanBarangType | null>(
+      return ResponseResult.successNoContent(res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all riwayat by id
+  static async findAll(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponsePengajuanBarangWithMetaType | null>,
+      {
+        validatedQuery: PaginationType & {
+          barangMasukId?: number;
+          barangKeluarId?: number;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { barangKeluarId, barangMasukId, limit, page, search, sort } =
+        res.locals.validatedQuery;
+
+      // call service
+      const service = await PengajuanBarangServices.findAll({
+        query: { limit, page, search, sort },
+        barangKeluarId,
+        barangMasukId,
+      });
+
+      // return
+      return ResponseResult.success<ResponsePengajuanBarangWithMetaType | null>(
         service,
         res,
+        200,
+        "success",
       );
     } catch (error) {
       next(error);
