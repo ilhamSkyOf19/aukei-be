@@ -19,7 +19,7 @@ const barangKeluarRoute: Router = Router();
 // create
 barangKeluarRoute.post(
   "/",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validation<CreateBarangKeluarForRequestType>(BarangKeluarValidation.CREATE),
   BarangKeluarControllers.create,
 );
@@ -27,10 +27,18 @@ barangKeluarRoute.post(
 // update
 barangKeluarRoute.patch(
   "/:id",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validation<UpdateBarangKeluarForRequestType>(BarangKeluarValidation.UPDATE),
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangKeluarControllers.update,
+);
+
+// find all
+barangKeluarRoute.get(
+  "/author",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
+  BarangKeluarControllers.findAllWithAuthor,
 );
 
 // find all

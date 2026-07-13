@@ -106,7 +106,10 @@ export class BarangKeluarControllers {
 
     // check date posted
     const isExpired =
-      Date.now() - new Date(findBarangKeluar.updatedAt).getTime() >
+      Date.now() -
+        new Date(
+          findBarangKeluar.postedAt ?? findBarangKeluar.updatedAt,
+        ).getTime() >
       2 * 60 * 1000;
 
     if (isExpired) {
@@ -233,6 +236,46 @@ export class BarangKeluarControllers {
 
       // call service
       const service = await BarangKeluarServices.findAll({
+        limit,
+        page,
+        search,
+        sort,
+        endDate,
+        startDate,
+      });
+
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Success get all barang keluar",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all
+  static async findAllWithAuthor(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseBarangKeluarWithMetaType | null>,
+      {
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query from validated query
+      const { limit, page, search, sort, endDate, startDate } =
+        res.locals.validatedQuery;
+
+      // call service
+      const service = await BarangKeluarServices.findAllWithAuthor({
         limit,
         page,
         search,

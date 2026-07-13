@@ -92,7 +92,18 @@ export class BarangKeluarDetailControllers {
   ) {
     try {
       // get id from params
-      const { id, status } = res.locals.validatedParams;
+      const { id, status: statusRaw } = res.locals.validatedParams;
+
+      const status = statusRaw.toUpperCase();
+
+      // check status
+      if (status === STATUS_INVENTORI_TYPE.POSTED) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Tidak dapat merubah produk pada barang keluar yang sudah diposting",
+        );
+      }
 
       // get body
       const { jumlahStok, produkId, hargaModalSatuan } = req.body;

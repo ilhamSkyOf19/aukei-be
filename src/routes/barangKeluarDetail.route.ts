@@ -19,7 +19,7 @@ const barangKeluarDetailRoute: Router = Router();
 // create
 barangKeluarDetailRoute.post(
   "/",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validation<CreateBarangKeluarDetailType>(BarangKeluarDetailValidation.CREATE),
   BarangKeluarDetailControllers.addBarangKeluar,
 );
@@ -27,7 +27,7 @@ barangKeluarDetailRoute.post(
 // update
 barangKeluarDetailRoute.patch(
   "/:id/status/:status",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validationParams<{ id: number; status: STATUS_INVENTORI_TYPE }>(
     BarangKeluarDetailValidation.PARAMS_ID_AND_STATUS,
   ),

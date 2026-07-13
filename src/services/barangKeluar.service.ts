@@ -24,6 +24,7 @@ export class BarangKeluarServices {
     kodeReferensi: true,
     tanggalKeluar: true,
     keterangan: true,
+    postedAt: true,
     createdAt: true,
     updatedAt: true,
     status: true,
@@ -188,6 +189,9 @@ export class BarangKeluarServices {
           }),
         },
       }),
+      riwayatPengajuanBarangs: {
+        none: {},
+      },
     };
 
     const totalData = await prisma.barangKeluar.count({
@@ -223,6 +227,115 @@ export class BarangKeluarServices {
         status: item.status as STATUS_INVENTORI_TYPE,
         countDetailBarangKeluar: item.detailBarangKeluars.length,
         totalNilai: Number(item.totalNilai),
+      })),
+      meta: {
+        totalData,
+        currentPage,
+        totalPage,
+        limit,
+      },
+    };
+  }
+  // find all
+  static async findAllWithAuthor(
+    query: PaginationType & {
+      startDate?: string;
+      endDate?: string;
+    },
+  ): Promise<ResponseBarangKeluarWithMetaType | null> {
+    const { page = 1, limit = 8, search, sort, endDate, startDate } = query;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    const startDateTime = startDate
+      ? new Date(`${startDate}T00:00:00.000`)
+      : undefined;
+
+    const endDateTime = endDate
+      ? new Date(`${endDate}T23:59:59.999`)
+      : undefined;
+
+    const conditional: Prisma.BarangKeluarWhereInput = {
+      ...(search && {
+        kodeReferensi: {
+          startsWith: search,
+        },
+      }),
+
+      ...((startDateTime || endDateTime) && {
+        tanggalKeluar: {
+          ...(startDateTime && {
+            gte: startDateTime,
+          }),
+          ...(endDateTime && {
+            lte: endDateTime,
+          }),
+        },
+      }),
+      riwayatPengajuanBarangs: {
+        some: {},
+      },
+    };
+
+    const totalData = await prisma.barangKeluar.count({
+      where: conditional,
+    });
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    const result = await prisma.barangKeluar.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      select: {
+        ...this.select,
+        detailBarangKeluars: {
+          select: {
+            id: true,
+          },
+        },
+        riwayatPengajuanBarangs: {
+          select: {
+            author: {
+              select: {
+                id: true,
+                nama: true,
+                role: true,
+                isActive: true,
+                username: true,
+              },
+            },
+          },
+        },
+      },
+
+      orderBy: {
+        createdAt: (sort ?? "desc") as SORT_ORDER,
+      },
+    });
+
+    // author
+    const author = result
+      .flatMap((item) => item.riwayatPengajuanBarangs)
+      .find((item) => item.author.role === "KASIR")?.author;
+
+    return {
+      data: result.map((item) => ({
+        ...item,
+        status: item.status as STATUS_INVENTORI_TYPE,
+        countDetailBarangKeluar: item.detailBarangKeluars.length,
+        totalNilai: Number(item.totalNilai),
+        author: author
+          ? {
+              id: author?.id,
+              nama: author.nama,
+              username: author.username,
+              isActive: author.isActive,
+            }
+          : null,
       })),
       meta: {
         totalData,

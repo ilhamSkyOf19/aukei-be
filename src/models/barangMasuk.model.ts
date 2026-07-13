@@ -1,5 +1,6 @@
 import { MetaType, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { IBarangMasukDetailType } from "./barangMasukDetail.model";
+import { IPenggunaInternalType } from "./penggunaInternal.model";
 
 export interface IBarangMasukType {
   id: number;
@@ -10,6 +11,10 @@ export interface IBarangMasukType {
   detailBarangMasuks: Omit<IBarangMasukDetailType, "barangMasukId">[];
   totalNilai: number;
   postedAt?: Date | null;
+  author?: Pick<
+    IPenggunaInternalType,
+    "id" | "nama" | "username" | "isActive"
+  > | null;
   createdAt: Date;
   updatedAt: Date;
 }

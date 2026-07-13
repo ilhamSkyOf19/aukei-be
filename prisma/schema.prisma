@@ -199,6 +199,8 @@ model JenisKeluar {
 }
 
 // barang keluar 
+
+// Tambahkan field posted at seperti barang masuk
 model BarangKeluar {
   id            Int      @id @default(autoincrement())
   kodeReferensi String   @unique
@@ -207,7 +209,9 @@ model BarangKeluar {
   jenisKeluarId Int
   jenisKeluar   JenisKeluar @relation(fields: [jenisKeluarId], references: [id])
 
-  keterangan String?         @db.VarChar(300)
+  keterangan String?   @db.VarChar(300)
+  postedAt   DateTime?
+
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
   totalNilai BigInt          @default(0)

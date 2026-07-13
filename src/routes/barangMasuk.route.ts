@@ -35,6 +35,14 @@ barangMasukRoute.patch(
 
 // find all
 barangMasukRoute.get(
+  "/author",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
+  BarangMasukControllers.findAllWithAuthor,
+);
+
+// find all
+barangMasukRoute.get(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),

@@ -1,6 +1,7 @@
 import { MetaType, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { IBarangKeluarDetailType } from "./barangKeluarDetail.model";
 import { IJenisKeluarType } from "./jenisKeluar.model";
+import { IPenggunaInternalType } from "./penggunaInternal.model";
 
 export interface IBarangKeluarType {
   id: number;
@@ -11,6 +12,11 @@ export interface IBarangKeluarType {
   jenisKeluar: Pick<IJenisKeluarType, "id" | "nama">;
   status: STATUS_INVENTORI_TYPE;
   totalNilai: number;
+  author?: Pick<
+    IPenggunaInternalType,
+    "id" | "nama" | "isActive" | "username"
+  > | null;
+  postedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

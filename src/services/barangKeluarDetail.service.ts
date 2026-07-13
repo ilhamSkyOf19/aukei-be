@@ -117,6 +117,9 @@ export class BarangKeluarDetailServices {
     const result = await prisma.detailBarangKeluar.update({
       where: {
         id,
+        barangKeluar: {
+          status: STATUS_INVENTORI_TYPE.DRAFT || STATUS_INVENTORI_TYPE.REJECTED,
+        },
       },
       data: {
         ...req,
