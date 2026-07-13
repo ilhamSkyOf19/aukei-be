@@ -229,4 +229,57 @@ export class PengajuanBarangControllers {
       next(error);
     }
   }
+
+  // cancel posted
+  static async cancelVerifikasi(
+    req: AuthRequest<
+      {},
+      {},
+      {
+        barangMasukId?: number;
+        barangKeluarId?: number;
+        keterangan: string;
+      }
+    >,
+    res: Response<ResponseStructure<ResponsePengajuanBarangType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      // get body
+      const { barangKeluarId, barangMasukId, keterangan } = req.body;
+
+      //   get author
+      const { id: authorId } = req?.data as { id: number };
+
+      if (barangMasukId) {
+        await BarangMasukControllers.utilsCancelPosted(
+          barangMasukId,
+          STATUS_INVENTORI_TYPE.CANCELLED,
+        );
+      }
+
+      if (barangMasukId) {
+        await BarangKeluarControllers.utilsCancelPosted(
+          barangMasukId,
+          STATUS_INVENTORI_TYPE.CANCELLED,
+        );
+      }
+
+      //   create riwayat
+      const service = await PengajuanBarangServices.pengajuan({
+        barangKeluarId,
+        barangMasukId,
+        authorId: authorId!,
+        keterangan,
+      });
+
+      //   return
+      return ResponseResult.success<ResponsePengajuanBarangType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
 }

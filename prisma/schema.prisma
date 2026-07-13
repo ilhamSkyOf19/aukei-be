@@ -20,6 +20,7 @@ enum StatusInventori {
   DRAFT
   PENDING
   REJECTED
+  CANCELLED
   POSTED
 }
 
@@ -141,10 +142,13 @@ model Produk {
 // Perbaiki agar bisa di ajukan oleh kasir 
 
 model BarangMasuk {
-  id                      Int                      @id @default(autoincrement())
-  kodeReferensi           String                   @unique
-  tanggalMasuk            DateTime
-  keterangan              String?                  @db.VarChar(300)
+  id            Int      @id @default(autoincrement())
+  kodeReferensi String   @unique
+  tanggalMasuk  DateTime
+  keterangan    String?  @db.VarChar(300)
+
+  postedAt DateTime?
+
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   totalNilai              BigInt                   @default(0)

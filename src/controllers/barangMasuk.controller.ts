@@ -15,6 +15,7 @@ import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 
 export class BarangMasukControllers {
+  // utils posted
   static async utilsPosted(id: number): Promise<{
     data: ResponseBarangMasukWithDetailType | null;
     message: string;
@@ -100,6 +101,79 @@ export class BarangMasukControllers {
     return {
       data: service,
       message: "success posted",
+    };
+  }
+
+  // utils cancel posted
+  static async utilsCancelPosted(
+    id: number,
+    status?: STATUS_INVENTORI_TYPE.CANCELLED,
+  ): Promise<{
+    data: ResponseBarangMasukWithDetailType | null;
+    message: string;
+    customField?: string[];
+  }> {
+    // find barang masuk detail
+    const findBarangMasuk = await BarangMasukServices.findDetail(id);
+
+    // check
+    if (!findBarangMasuk) {
+      return {
+        data: null,
+        message: "Barang masuk tidak ditemukan",
+      };
+    }
+
+    // check date posted
+    const isExpired =
+      Date.now() -
+        new Date(
+          findBarangMasuk.postedAt ?? findBarangMasuk.updatedAt,
+        ).getTime() >
+      2 * 60 * 1000;
+
+    if (isExpired) {
+      return {
+        data: null,
+        message: "Barang masuk sudah tidak dapat dibatalkan",
+      };
+    }
+
+    // check barang masuk detail
+    if (!findBarangMasuk.detailBarangMasuks.length)
+      return {
+        data: null,
+        message: "Mohon lengkapi daftar barang masuk sebelum memposting",
+      };
+
+    // find barang masuk detail
+    const findBarangMasukDetails =
+      await BarangMasukDetailServices.findManyByIds(
+        findBarangMasuk.detailBarangMasuks.map((item) => item.id),
+      );
+
+    // check
+    if (!findBarangMasukDetails) {
+      return {
+        data: null,
+        message: "Barang masuk detail tidak ditemukan",
+      };
+    }
+
+    // service
+    const service = await BarangMasukServices.cancelPosted(id, status);
+
+    // check service
+    if (!service) {
+      return {
+        data: null,
+        message: "Gagal posted barang masuk",
+      };
+    }
+
+    return {
+      data: service,
+      message: "success",
     };
   }
 
@@ -303,68 +377,23 @@ export class BarangMasukControllers {
       // get id
       const { id } = res.locals.validatedParams;
 
-      // find barang masuk detail
-      const findBarangMasuk = await BarangMasukServices.findDetail(id);
+      // utils cancel posted
+      const service = await this.utilsCancelPosted(id);
 
-      // check
-      if (!findBarangMasuk) {
-        return ResponseResult.error(res, 400, "Barang masuk tidak ditemukan");
-      }
-
-      // check date posted
-      const isExpired =
-        Date.now() - new Date(findBarangMasuk.updatedAt).getTime() >
-        2 * 60 * 1000;
-
-      if (isExpired) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Barang masuk sudah tidak dapat dibatalkan",
-        );
-      }
-
-      // check barang masuk detail
-      if (!findBarangMasuk.detailBarangMasuks.length)
-        return ResponseResult.error(
-          res,
-          400,
-          "Mohon lengkapi daftar barang masuk sebelum memposting",
-        );
-      // find barang masuk detail
-      const findBarangMasukDetails =
-        await BarangMasukDetailServices.findManyByIds(
-          findBarangMasuk.detailBarangMasuks.map((item) => item.id),
-        );
-
-      // check
-      if (!findBarangMasukDetails) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Barang masuk detail tidak ditemukan",
-        );
-      }
-
-      // service
-      const service = await BarangMasukServices.cancelPosted(id);
-
-      // check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal posted barang masuk");
-      }
+      if (service.data === null)
+        return ResponseResult.error(res, 400, service.message);
 
       // push notifikasi
       await NotifikasiProdukServices.pushNotifikasi(
-        service.detailBarangMasuks.map((item) => ({
+        service.data.detailBarangMasuks.map((item) => ({
           produkId: item.produk.id,
           stokCurrent: item.produk.stok,
           stokMinimum: item.stokMinimum!,
         })),
       );
 
-      return ResponseResult.success(
-        service,
+      return ResponseResult.success<ResponseBarangMasukWithDetailType | null>(
+        service.data,
         res,
         200,
         "Success posted barang masuk",

@@ -24,6 +24,18 @@ pengajuanBarangRoute.post(
   PengajuanBarangControllers.verifikasi,
 );
 
+// cancel
+pengajuanBarangRoute.post(
+  "/cancel-verifikasi",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validation<{
+    barangMasukId?: number;
+    barangKeluarId?: number;
+    keterangan: string;
+  }>(PengajuanBarangValidations.CANCEL),
+  PengajuanBarangControllers.cancelVerifikasi,
+);
+
 // pengajuan
 pengajuanBarangRoute.post(
   "/",

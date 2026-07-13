@@ -24,6 +24,7 @@ export class BarangMasukServices {
     kodeReferensi: true,
     tanggalMasuk: true,
     keterangan: true,
+    postedAt: true,
     createdAt: true,
     status: true,
     updatedAt: true,
@@ -350,6 +351,7 @@ export class BarangMasukServices {
         },
         data: {
           status,
+          postedAt: new Date(),
         },
       });
 
@@ -461,6 +463,7 @@ export class BarangMasukServices {
   // cancel posted
   static async cancelPosted(
     barangMasukId: number,
+    status?: STATUS_INVENTORI_TYPE.CANCELLED,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     const result = await prisma.$transaction(async (tx) => {
       const details = await tx.detailBarangMasuk.findMany({
@@ -516,7 +519,8 @@ export class BarangMasukServices {
         },
 
         data: {
-          status: STATUS_INVENTORI_TYPE.DRAFT,
+          status: status ?? STATUS_INVENTORI_TYPE.DRAFT,
+          postedAt: null,
         },
 
         select: {

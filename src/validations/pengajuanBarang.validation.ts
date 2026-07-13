@@ -83,4 +83,38 @@ export class PengajuanBarangValidations {
     barangMasukId?: number;
     barnagKeluarId?: number;
   }>;
+
+  // cancel
+  static readonly CANCEL = z
+    .object({
+      barangMasukId: z.number().int().max(2147483647).optional(),
+      barangKeluarId: z.number().int().max(2147483647).optional(),
+      keterangan: z.string().trim().max(300),
+    })
+    .superRefine((data, ctx) => {
+      const hasBarangMasukId =
+        data.barangMasukId !== null && data.barangMasukId !== undefined;
+      const hasBarangKeluarId =
+        data.barangKeluarId !== null && data.barangKeluarId !== undefined;
+
+      // check
+      if (!hasBarangMasukId && !hasBarangKeluarId) {
+        return ctx.addIssue({
+          code: "custom",
+          message: "Salah satu data harus diisi",
+        });
+      }
+
+      // check
+      if (hasBarangMasukId && hasBarangKeluarId) {
+        return ctx.addIssue({
+          code: "custom",
+          message: "Hanya boleh mengisi salah satu data barang",
+        });
+      }
+    })
+    .strict() satisfies z.ZodType<{
+    barangMasukId?: number;
+    barnagKeluarId?: number;
+  }>;
 }

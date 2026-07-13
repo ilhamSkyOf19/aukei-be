@@ -13,10 +13,9 @@ import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.servi
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
-import { BarangMasukServices } from "../services/barangMasuk.service";
-import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
 
 export class BarangKeluarControllers {
+  // utils posted
   static async utilsPosted(id: number): Promise<{
     data: ResponseBarangKeluarWithDetailType | null;
     message: string;
@@ -85,6 +84,55 @@ export class BarangKeluarControllers {
       message: "success posted",
     };
   }
+
+  // utils cancel posted
+  static async utilsCancelPosted(
+    id: number,
+    status?: STATUS_INVENTORI_TYPE.CANCELLED,
+  ): Promise<{
+    data: ResponseBarangKeluarWithDetailType | null;
+    message: string;
+  }> {
+    // find barang keluar detail
+    const findBarangKeluar = await BarangKeluarServices.findDetail(id);
+
+    // check
+    if (!findBarangKeluar) {
+      return {
+        data: null,
+        message: "Barang keluar tidak ditemukan",
+      };
+    }
+
+    // check date posted
+    const isExpired =
+      Date.now() - new Date(findBarangKeluar.updatedAt).getTime() >
+      2 * 60 * 1000;
+
+    if (isExpired) {
+      return {
+        data: null,
+        message: "Barang keluar sudah tidak dapat dibatalkan",
+      };
+    }
+
+    // service
+    const service = await BarangKeluarServices.cancelPosted(id, status);
+
+    // check service
+    if (!service) {
+      return {
+        data: null,
+        message: "Gagal posted barang keluar",
+      };
+    }
+
+    return {
+      data: service,
+      message: "success",
+    };
+  }
+
   // create
   static async create(
     req: Request<{}, {}, CreateBarangKeluarForRequestType>,
@@ -284,38 +332,16 @@ export class BarangKeluarControllers {
       // get id
       const { id } = res.locals.validatedParams;
 
-      // find barang keluar detail
-      const findBarangKeluar = await BarangKeluarServices.findDetail(id);
+      // call utils
+      const service = await this.utilsCancelPosted(id);
 
-      // check
-      if (!findBarangKeluar) {
-        return ResponseResult.error(res, 400, "Barang keluar tidak ditemukan");
-      }
-
-      // check date posted
-      const isExpired =
-        Date.now() - new Date(findBarangKeluar.updatedAt).getTime() >
-        2 * 60 * 1000;
-
-      if (isExpired) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Barang keluar sudah tidak dapat dibatalkan",
-        );
-      }
-
-      // service
-      const service = await BarangKeluarServices.cancelPosted(id);
-
-      // check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal posted barang keluar");
+      if (service.data === null) {
+        return ResponseResult.error(res, 400, service.message);
       }
 
       // push notifikasi
       await NotifikasiProdukServices.pushNotifikasi(
-        service.detailBarangKeluars.map((item) => ({
+        service.data.detailBarangKeluars.map((item) => ({
           produkId: item.produk.id,
           stokCurrent: item.produk.stok,
           stokMinimum: item.stokMinimum!,
@@ -323,7 +349,7 @@ export class BarangKeluarControllers {
       );
 
       return ResponseResult.success(
-        service,
+        service.data,
         res,
         200,
         "Success posted barang keluar",

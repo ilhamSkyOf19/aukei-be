@@ -536,6 +536,7 @@ export class BarangKeluarServices {
   // cancel posted
   static async cancelPosted(
     barangKeluarId: number,
+    status?: STATUS_INVENTORI_TYPE.CANCELLED,
   ): Promise<ResponseBarangKeluarWithDetailType | null> {
     const result = await prisma.$transaction(async (tx) => {
       const details = await tx.detailBarangKeluar.findMany({
@@ -597,7 +598,7 @@ export class BarangKeluarServices {
         },
 
         data: {
-          status: STATUS_INVENTORI_TYPE.DRAFT,
+          status: status ?? STATUS_INVENTORI_TYPE.DRAFT,
         },
 
         select: {
