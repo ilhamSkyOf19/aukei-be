@@ -71,6 +71,7 @@ export interface ResponseBarangKeluarWithDetailType extends ResponseBarangKeluar
   detailBarangKeluars: (Omit<IBarangKeluarDetailType, "barangKeluarId"> & {
     stokMinimum?: number;
   })[];
+  tanggalDiajukan?: Date | null;
 }
 
 // to response detail

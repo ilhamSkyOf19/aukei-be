@@ -465,6 +465,8 @@ model RiwayatPengajuanBarang {
   barangKeluarId Int?
   barangKeluar   BarangKeluar? @relation(fields: [barangKeluarId], references: [id], onDelete: Cascade)
 
+  status StatusInventori
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

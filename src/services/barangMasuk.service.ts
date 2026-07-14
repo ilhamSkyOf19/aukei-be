@@ -276,6 +276,7 @@ export class BarangMasukServices {
         },
         riwayatPengajuanBarangs: {
           select: {
+            createdAt: true,
             author: {
               select: {
                 id: true,
@@ -302,6 +303,10 @@ export class BarangMasukServices {
     return {
       data: result.map((item) => ({
         ...item,
+        tanggalDiajukan:
+          item.riwayatPengajuanBarangs.find(
+            (riwayat) => riwayat.author.role === ROLE_INTERNAL_TYPE.KASIR,
+          )?.createdAt ?? undefined,
         countDetailBarangMasuk: item.detailBarangMasuks.length,
         status: item.status as STATUS_INVENTORI_TYPE,
         totalNilai: Number(item.totalNilai),
@@ -336,9 +341,7 @@ export class BarangMasukServices {
         ...this.select,
         riwayatPengajuanBarangs: {
           where: {
-            barangMasuk: {
-              status: STATUS_INVENTORI_TYPE.PENDING,
-            },
+            status: STATUS_INVENTORI_TYPE.PENDING,
           },
           select: {
             createdAt: true,

@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import prisma from "../libs/prisma";
 import {
   KODE_REFERENSI_PREFIX,
+  ROLE_INTERNAL_TYPE,
   STATUS_INVENTORI_TYPE,
 } from "../types/constant.types";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
@@ -299,6 +300,7 @@ export class BarangKeluarServices {
         },
         riwayatPengajuanBarangs: {
           select: {
+            createdAt: true,
             author: {
               select: {
                 id: true,
@@ -327,6 +329,10 @@ export class BarangKeluarServices {
         ...item,
         status: item.status as STATUS_INVENTORI_TYPE,
         countDetailBarangKeluar: item.detailBarangKeluars.length,
+        tanggalDiajukan:
+          item.riwayatPengajuanBarangs.find(
+            (riwayat) => riwayat.author.role === ROLE_INTERNAL_TYPE.KASIR,
+          )?.createdAt ?? undefined,
         totalNilai: Number(item.totalNilai),
         author: author
           ? {
@@ -357,6 +363,27 @@ export class BarangKeluarServices {
       },
       select: {
         ...this.select,
+        riwayatPengajuanBarangs: {
+          where: {
+            status: STATUS_INVENTORI_TYPE.PENDING,
+          },
+          select: {
+            createdAt: true,
+            author: {
+              select: {
+                id: true,
+                nama: true,
+                username: true,
+                isActive: true,
+                role: true,
+              },
+            },
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+          take: 1,
+        },
         detailBarangKeluars: {
           select: {
             id: true,
@@ -400,11 +427,30 @@ export class BarangKeluarServices {
       }
     });
 
+    // get author
+    const author = result.riwayatPengajuanBarangs.find(
+      (item) => item.author.role === ROLE_INTERNAL_TYPE.KASIR,
+    )?.author;
+
+    // get tanggal di ajukan
+    const tanggalDiajukan = result.riwayatPengajuanBarangs[0]?.createdAt;
+
+    const { riwayatPengajuanBarangs, ...data } = result;
+
     return toResponseBarangKeluarWithDetail({
-      ...result,
-      status: result.status as STATUS_INVENTORI_TYPE,
-      totalNilai: Number(result.totalNilai),
-      detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
+      ...data,
+      tanggalDiajukan,
+      author: author
+        ? {
+            id: author.id,
+            nama: author.nama,
+            username: author.username,
+            isActive: author.isActive,
+          }
+        : undefined,
+      status: data.status as STATUS_INVENTORI_TYPE,
+      totalNilai: Number(data.totalNilai),
+      detailBarangKeluars: data.detailBarangKeluars.map((item) => ({
         ...item,
         produk: {
           ...item.produk,
@@ -714,6 +760,7 @@ export class BarangKeluarServices {
           status: status
             ? STATUS_INVENTORI_TYPE.PENDING
             : STATUS_INVENTORI_TYPE.DRAFT,
+          postedAt: null,
         },
 
         select: {

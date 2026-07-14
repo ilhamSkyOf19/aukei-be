@@ -61,6 +61,7 @@ export const toResponseBarangMasuk = (
 export interface ResponseBarangMasukWithMetaType {
   data: (ResponseBarangMasukType & {
     countDetailBarangMasuk: number;
+    tanggalDiajukan?: Date | null;
   })[];
   meta: MetaType;
 }

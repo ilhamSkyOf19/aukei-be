@@ -31,6 +31,8 @@ export class PengajuanBarangControllers {
       //   get kasir id
       const { id: authorId, nama } = req.data as { id: number; nama: string };
 
+      let statusPengajuan: STATUS_INVENTORI_TYPE | null = null;
+
       //   check barang masuk
       if (barangMasukId) {
         const findBarangMasuk =
@@ -50,10 +52,12 @@ export class PengajuanBarangControllers {
           );
 
         // update status
-        await BarangMasukServices.updateStatus({
+        const resultUpdate = await BarangMasukServices.updateStatus({
           id: findBarangMasuk.id,
           status: STATUS_INVENTORI_TYPE.PENDING,
         });
+
+        statusPengajuan = resultUpdate?.status ?? null;
       }
 
       //   check barang keluar
@@ -78,10 +82,12 @@ export class PengajuanBarangControllers {
           );
 
         // update status
-        await BarangKeluarServices.updateStatus({
+        const resultUpdate = await BarangKeluarServices.updateStatus({
           id: findBarangKeluar.id,
           status: STATUS_INVENTORI_TYPE.PENDING,
         });
+
+        statusPengajuan = resultUpdate?.status ?? null;
       }
 
       //   generate keterangan
@@ -91,12 +97,16 @@ export class PengajuanBarangControllers {
           ? `${nama} mengajukan barang keluar, harap lakukan verifikasi`
           : "";
 
+      if (statusPengajuan === null)
+        return ResponseResult.error(res, 400, "Status tidak ditemukan");
+
       // service
       const service = await PengajuanBarangServices.pengajuan({
         barangKeluarId,
         barangMasukId,
         authorId: authorId!,
         keterangan,
+        status: statusPengajuan,
       });
 
       // check service
@@ -222,6 +232,7 @@ export class PengajuanBarangControllers {
         barangMasukId,
         authorId: authorId!,
         keterangan: finalKeterangan,
+        status,
       });
 
       //   return
@@ -258,15 +269,15 @@ export class PengajuanBarangControllers {
         );
       }
 
-      if (barangMasukId) {
+      if (barangKeluarId) {
         await BarangKeluarControllers.utilsCancelPosted(
-          barangMasukId,
+          barangKeluarId,
           STATUS_INVENTORI_TYPE.CANCELLED,
         );
       }
 
       //   delete last riwayat
-      const service = await PengajuanBarangServices.deleteLastDataPosted({
+      await PengajuanBarangServices.deleteLastDataPosted({
         barangKeluarId,
         barangMasukId,
       });

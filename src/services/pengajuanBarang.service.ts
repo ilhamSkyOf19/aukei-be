@@ -17,9 +17,11 @@ export class PengajuanBarangServices {
     barangMasukId?: number;
     barangKeluarId?: number;
     keterangan: string;
+    status: STATUS_INVENTORI_TYPE;
   }): Promise<ResponsePengajuanBarangType | null> {
     // get params
-    const { barangKeluarId, barangMasukId, authorId, keterangan } = params;
+    const { barangKeluarId, barangMasukId, authorId, keterangan, status } =
+      params;
 
     // prisma
     const result = await prisma.riwayatPengajuanBarang.create({
@@ -28,6 +30,7 @@ export class PengajuanBarangServices {
         barangMasukId,
         barangKeluarId,
         authorId,
+        status,
       },
       select: {
         id: true,
@@ -58,7 +61,7 @@ export class PengajuanBarangServices {
     });
 
     // status
-    const status = ((result.barangKeluar?.status ||
+    const responseStatus = ((result.barangKeluar?.status ||
       result.barangMasuk?.status) ??
       "PENDING") as STATUS_INVENTORI_TYPE;
 
@@ -66,7 +69,7 @@ export class PengajuanBarangServices {
       ...result,
       barangMasukId: result.barangMasuk?.id,
       barangKeluarId: result.barangKeluar?.id,
-      status,
+      status: responseStatus,
       author: {
         ...result.author,
         role: result.author.role as ROLE_INTERNAL_TYPE,
@@ -91,6 +94,7 @@ export class PengajuanBarangServices {
         barangMasukId,
         barangKeluarId,
         authorId,
+        status: STATUS_INVENTORI_TYPE.REJECTED,
       },
       select: {
         id: true,
@@ -223,26 +227,32 @@ export class PengajuanBarangServices {
     barangKeluarId?: number;
   }): Promise<boolean> {
     const { barangMasukId, barangKeluarId } = params;
+    const or: Prisma.RiwayatPengajuanBarangWhereInput[] = [];
+
+    if (barangMasukId) {
+      or.push({
+        barangMasuk: {
+          id: barangMasukId,
+        },
+        status: STATUS_INVENTORI_TYPE.POSTED,
+      });
+    }
+
+    if (barangKeluarId) {
+      or.push({
+        barangKeluar: {
+          id: barangKeluarId,
+        },
+        status: STATUS_INVENTORI_TYPE.POSTED,
+      });
+    }
+
+    console.log(or);
 
     const result = await prisma.$transaction(async (tx) => {
       const findLastCreateData = await tx.riwayatPengajuanBarang.findFirst({
         where: {
-          OR: [
-            {
-              ...(barangMasukId && {
-                barangMasuk: {
-                  status: STATUS_INVENTORI_TYPE.POSTED,
-                },
-              }),
-            },
-            {
-              ...(barangKeluarId && {
-                barangKeluar: {
-                  status: STATUS_INVENTORI_TYPE.POSTED,
-                },
-              }),
-            },
-          ],
+          OR: or,
         },
         select: {
           id: true,
@@ -252,6 +262,8 @@ export class PengajuanBarangServices {
         },
         take: 1,
       });
+
+      console.log(findLastCreateData);
 
       if (!findLastCreateData) throw new Error("data riwayat tidak ditemukan");
 
