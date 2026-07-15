@@ -41,9 +41,11 @@ pengajuanBarangRoute.post(
 pengajuanBarangRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
-  validation<{ barangMasukId?: number; barangKeluarId?: number }>(
-    PengajuanBarangValidations.PENGAJUAN,
-  ),
+  validation<{
+    barangMasukId?: number;
+    barangKeluarId?: number;
+    keterangan?: string;
+  }>(PengajuanBarangValidations.PENGAJUAN),
   PengajuanBarangControllers.pengajuan,
 );
 

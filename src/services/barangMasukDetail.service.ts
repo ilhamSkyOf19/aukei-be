@@ -82,7 +82,9 @@ export class BarangMasukDetailServices {
       where: {
         id,
         barangMasuk: {
-          status: STATUS_INVENTORI_TYPE.DRAFT || STATUS_INVENTORI_TYPE.REJECTED,
+          status: {
+            in: [STATUS_INVENTORI_TYPE.DRAFT, STATUS_INVENTORI_TYPE.REJECTED],
+          },
         },
       },
       data: {

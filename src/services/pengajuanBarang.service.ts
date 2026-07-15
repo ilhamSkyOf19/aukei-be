@@ -12,7 +12,7 @@ import {
 } from "../types/constant.types";
 
 export class PengajuanBarangServices {
-  static async pengajuan(params: {
+  static async createRiwayat(params: {
     authorId: number;
     barangMasukId?: number;
     barangKeluarId?: number;

@@ -10,9 +10,14 @@ import {
 } from "../models/barangKeluar.model";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
 import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
-import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import {
+  ROLE_INTERNAL_TYPE,
+  STATUS_INVENTORI_TYPE,
+} from "../types/constant.types";
 import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
+import { AuthRequest } from "../types/request.type";
+import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
 
 export class BarangKeluarControllers {
   // utils posted
@@ -138,13 +143,16 @@ export class BarangKeluarControllers {
 
   // create
   static async create(
-    req: Request<{}, {}, CreateBarangKeluarForRequestType>,
+    req: AuthRequest<{}, {}, CreateBarangKeluarForRequestType>,
     res: Response<ResponseStructure<ResponseBarangKeluarType | null>>,
     next: NextFunction,
   ) {
     try {
       // get body
       const { tanggalKeluar, keterangan, jenisKeluarId } = req.body;
+
+      // get role
+      const { id, role } = req.data!;
 
       // find
       const getLastNumber =
@@ -166,6 +174,17 @@ export class BarangKeluarControllers {
       //   check service
       if (!service)
         return ResponseResult.error(res, 400, "Gagal membuat barang keluar");
+
+      // push riwayat
+      if (role === ROLE_INTERNAL_TYPE.KASIR) {
+        // push notifikasi
+        await PengajuanBarangServices.createRiwayat({
+          barangKeluarId: service.id,
+          authorId: id,
+          keterangan: "Membuat barang keluar",
+          status: service.status,
+        });
+      }
 
       return ResponseResult.success(
         service,
@@ -340,7 +359,7 @@ export class BarangKeluarControllers {
       const { id } = res.locals.validatedParams;
 
       // call posted
-      const posted = await this.utilsPosted(id);
+      const posted = await BarangKeluarControllers.utilsPosted(id);
 
       // check
       if (posted.data === null) {
@@ -376,7 +395,7 @@ export class BarangKeluarControllers {
       const { id } = res.locals.validatedParams;
 
       // call utils
-      const service = await this.utilsCancelPosted(id);
+      const service = await BarangKeluarControllers.utilsCancelPosted(id);
 
       if (service.data === null) {
         return ResponseResult.error(res, 400, service.message);
@@ -495,6 +514,47 @@ export class BarangKeluarControllers {
         res,
         "Success delete barang Keluar",
       );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all by author
+  static async findAllByAuthor(
+    req: AuthRequest,
+    res: Response<
+      ResponseStructure<ResponseBarangKeluarWithMetaType | null>,
+      {
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get author id
+      const id = req.data?.id;
+
+      // get query from validated query
+      const { limit, page, search, sort, endDate, startDate } =
+        res.locals.validatedQuery;
+
+      // call service
+      const service = await BarangKeluarServices.findAllByAuthor({
+        authorId: id!,
+        query: {
+          limit,
+          page,
+          search,
+          sort,
+          endDate,
+          startDate,
+        },
+      });
+
+      return ResponseResult.success(service, res, 200, "keluar");
     } catch (error) {
       next(error);
     }

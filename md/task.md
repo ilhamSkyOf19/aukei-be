@@ -39,9 +39,10 @@
 
 - [✅] membuat field is active untuk pegawai
 - [✅] membuat field is active untuk produkg
-- [✅] membuat service pengajuan barang masuk oleh kasir
-- [✅] membuat service pengajuan barang keluar oleh kasir
-- [ ] UI
+- [✅] membuat service daftar pengajuan barang masuk oleh kasir
+- [✅] membuat service daftar pengajuan barang keluar oleh kasir
+- [ ] menyesuaikan service ajukan barang masuk oleh kasir
+- [ ] menyesuaikan service ajukan pengajuan barang keluar oleh kasir
 
 - [ ] Service Delete Produk
 

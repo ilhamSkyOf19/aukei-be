@@ -97,11 +97,14 @@ export class BarangKeluarDetailControllers {
       const status = statusRaw.toUpperCase();
 
       // check status
-      if (status === STATUS_INVENTORI_TYPE.POSTED) {
+      if (
+        status === STATUS_INVENTORI_TYPE.POSTED ||
+        status === STATUS_INVENTORI_TYPE.PENDING
+      ) {
         return ResponseResult.error(
           res,
           400,
-          "Tidak dapat merubah produk pada barang keluar yang sudah diposting",
+          "Barang keluar tidak dapat diubah",
         );
       }
 
@@ -195,6 +198,8 @@ export class BarangKeluarDetailControllers {
         // }
       }
 
+      // tambahkan query ganti produk untuk barang keluar
+
       // create barang Keluar detail
       const service = await BarangKeluarDetailServices.updateBarangKeluar({
         id,
@@ -272,7 +277,10 @@ export class BarangKeluarDetailControllers {
       }
 
       // check status
-      if (status === STATUS_INVENTORI_TYPE.POSTED) {
+      if (
+        status === STATUS_INVENTORI_TYPE.POSTED ||
+        status === STATUS_INVENTORI_TYPE.PENDING
+      ) {
         // incremen stok produk
         // const incrementStok = await ProdukServices.incrementStok({
         //   id: findBarangKeluarDetail.produk.id,
@@ -284,7 +292,11 @@ export class BarangKeluarDetailControllers {
         //   return ResponseResult.error(res, 400, "Gagal mengupdate stok produk");
         // }
 
-        return ResponseResult.error(res, 400, "Barang Keluar sudah diposting");
+        return ResponseResult.error(
+          res,
+          400,
+          "Barang Keluar tidak dapat dihapus",
+        );
       }
 
       const service = await BarangKeluarDetailServices.deleteById({ id });

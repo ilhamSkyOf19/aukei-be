@@ -19,14 +19,18 @@ export class PengajuanBarangControllers {
     req: AuthRequest<
       {},
       {},
-      { barangMasukId?: number; barangKeluarId?: number }
+      { barangMasukId?: number; barangKeluarId?: number; keterangan?: string }
     >,
     res: Response<ResponseStructure<ResponsePengajuanBarangType | null>>,
     next: NextFunction,
   ) {
     try {
       // get body
-      const { barangKeluarId, barangMasukId } = req.body;
+      const {
+        barangKeluarId,
+        barangMasukId,
+        keterangan: keterangan,
+      } = req.body;
 
       //   get kasir id
       const { id: authorId, nama } = req.data as { id: number; nama: string };
@@ -91,7 +95,7 @@ export class PengajuanBarangControllers {
       }
 
       //   generate keterangan
-      const keterangan = barangMasukId
+      const finalKeterangan = barangMasukId
         ? `${nama} mengajukan barang masuk, harap lakukan verifikasi`
         : barangKeluarId
           ? `${nama} mengajukan barang keluar, harap lakukan verifikasi`
@@ -101,11 +105,11 @@ export class PengajuanBarangControllers {
         return ResponseResult.error(res, 400, "Status tidak ditemukan");
 
       // service
-      const service = await PengajuanBarangServices.pengajuan({
+      const service = await PengajuanBarangServices.createRiwayat({
         barangKeluarId,
         barangMasukId,
         authorId: authorId!,
-        keterangan,
+        keterangan: keterangan ?? finalKeterangan,
         status: statusPengajuan,
       });
 
@@ -227,7 +231,7 @@ export class PengajuanBarangControllers {
           : "";
 
       //   create riwayat
-      const service = await PengajuanBarangServices.pengajuan({
+      const service = await PengajuanBarangServices.createRiwayat({
         barangKeluarId,
         barangMasukId,
         authorId: authorId!,

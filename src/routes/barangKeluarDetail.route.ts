@@ -38,7 +38,7 @@ barangKeluarDetailRoute.patch(
 // delete
 barangKeluarDetailRoute.delete(
   "/:id/status/:status",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validationParams<{ id: number; status: STATUS_INVENTORI_TYPE }>(
     BarangKeluarDetailValidation.PARAMS_ID_AND_STATUS,
   ),

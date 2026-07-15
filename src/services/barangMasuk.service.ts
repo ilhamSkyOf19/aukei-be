@@ -250,7 +250,11 @@ export class BarangMasukServices {
         },
       }),
       riwayatPengajuanBarangs: {
-        some: {},
+        some: {
+          status: {
+            notIn: [STATUS_INVENTORI_TYPE.DRAFT],
+          },
+        },
       },
     };
 
@@ -328,6 +332,95 @@ export class BarangMasukServices {
     };
   }
 
+  // find all
+  static async findAllByAuthor(params: {
+    authorId: number;
+    query: PaginationType & {
+      startDate?: string;
+      endDate?: string;
+    };
+  }): Promise<ResponseBarangMasukWithMetaType | null> {
+    const {
+      authorId,
+      query: { page = 1, limit = 8, search, sort, endDate, startDate },
+    } = params;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    const startDateTime = startDate
+      ? new Date(`${startDate}T00:00:00.000`)
+      : undefined;
+
+    const endDateTime = endDate
+      ? new Date(`${endDate}T23:59:59.999`)
+      : undefined;
+
+    const conditional: Prisma.BarangMasukWhereInput = {
+      ...(search && {
+        kodeReferensi: {
+          startsWith: search,
+        },
+      }),
+      ...((startDateTime || endDateTime) && {
+        tanggalMasuk: {
+          ...(startDateTime && {
+            gte: startDateTime,
+          }),
+          ...(endDateTime && {
+            lte: endDateTime,
+          }),
+        },
+      }),
+      riwayatPengajuanBarangs: {
+        some: {
+          authorId,
+        },
+      },
+    };
+
+    const totalData = await prisma.barangMasuk.count({
+      where: conditional,
+    });
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    const result = await prisma.barangMasuk.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      select: {
+        ...this.select,
+        detailBarangMasuks: {
+          select: {
+            id: true,
+          },
+        },
+      },
+
+      orderBy: {
+        tanggalMasuk: (sort ?? "desc") as SORT_ORDER,
+      },
+    });
+
+    return {
+      data: result.map((item) => ({
+        ...item,
+        countDetailBarangMasuk: item.detailBarangMasuks.length,
+        status: item.status as STATUS_INVENTORI_TYPE,
+        totalNilai: Number(item.totalNilai),
+      })),
+      meta: {
+        totalData,
+        currentPage,
+        totalPage,
+        limit,
+      },
+    };
+  }
+
   // find by id
   static async findDetail(
     id: number,
@@ -341,10 +434,13 @@ export class BarangMasukServices {
         ...this.select,
         riwayatPengajuanBarangs: {
           where: {
-            status: STATUS_INVENTORI_TYPE.PENDING,
+            status: {
+              in: [STATUS_INVENTORI_TYPE.PENDING, STATUS_INVENTORI_TYPE.DRAFT],
+            },
           },
           select: {
             createdAt: true,
+            status: true,
             author: {
               select: {
                 id: true,
@@ -401,7 +497,9 @@ export class BarangMasukServices {
     )?.author;
 
     // get tanggal di ajukan
-    const tanggalDiajukan = result.riwayatPengajuanBarangs[0]?.createdAt;
+    const tanggalDiajukan = result.riwayatPengajuanBarangs.find(
+      (item) => item.status === STATUS_INVENTORI_TYPE.PENDING,
+    )?.createdAt;
 
     // generate img urls
     result.detailBarangMasuks.forEach((item) => {

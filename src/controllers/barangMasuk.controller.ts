@@ -11,8 +11,13 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { PaginationType } from "../models/pagination.model";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
-import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import {
+  ROLE_INTERNAL_TYPE,
+  STATUS_INVENTORI_TYPE,
+} from "../types/constant.types";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
+import { AuthRequest } from "../types/request.type";
+import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
 
 export class BarangMasukControllers {
   // utils posted
@@ -179,13 +184,16 @@ export class BarangMasukControllers {
 
   // create
   static async create(
-    req: Request<{}, {}, CreateBarangMasukForRequestType>,
+    req: AuthRequest<{}, {}, CreateBarangMasukForRequestType>,
     res: Response<ResponseStructure<ResponseBarangMasukType | null>>,
     next: NextFunction,
   ) {
     try {
       // get body
       const { tanggalMasuk, keterangan } = req.body;
+
+      // get role
+      const { id, role } = req.data!;
 
       // find
       const getLastNumber =
@@ -206,6 +214,17 @@ export class BarangMasukControllers {
       //   check service
       if (!service)
         return ResponseResult.error(res, 400, "Gagal membuat barang masuk");
+
+      // push riwayat
+      if (role === ROLE_INTERNAL_TYPE.KASIR) {
+        // push notifikasi
+        await PengajuanBarangServices.createRiwayat({
+          barangMasukId: service.id,
+          authorId: id,
+          keterangan: "Membuat barang masuk",
+          status: service.status,
+        });
+      }
 
       return ResponseResult.success(
         service,
@@ -367,7 +386,7 @@ export class BarangMasukControllers {
 
   // posted
   static async posted(
-    _req: Request,
+    _req: AuthRequest,
     res: Response<
       ResponseStructure<ResponseBarangMasukWithDetailType | null>,
       { validatedParams: { id: number } }
@@ -529,6 +548,52 @@ export class BarangMasukControllers {
       return ResponseResult.successNoContent(
         res,
         "Success delete barang masuk",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all by author
+  static async findAllByAuthor(
+    req: AuthRequest,
+    res: Response<
+      ResponseStructure<ResponseBarangMasukWithMetaType | null>,
+      {
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get author id
+      const id = req.data?.id;
+
+      // get query from validated query
+      const { limit, page, search, sort, endDate, startDate } =
+        res.locals.validatedQuery;
+
+      // call service
+      const service = await BarangMasukServices.findAllByAuthor({
+        authorId: id!,
+        query: {
+          limit,
+          page,
+          search,
+          sort,
+          endDate,
+          startDate,
+        },
+      });
+
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Success get all barang masuk",
       );
     } catch (error) {
       next(error);

@@ -75,6 +75,8 @@ model PenggunaInternal {
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   transactions            Transaction[]
+  barangMasuks            BarangMasuk[]
+  barangKeluars           BarangKeluar[]
   riwayatPengajuanBarangs RiwayatPengajuanBarang[]
 
   @@map("pengguna_internal")
@@ -155,6 +157,8 @@ model BarangMasuk {
   status                  StatusInventori          @default(DRAFT)
   detailBarangMasuks      DetailBarangMasuk[]
   riwayatPengajuanBarangs RiwayatPengajuanBarang[]
+  penggunaInternal        PenggunaInternal?        @relation(fields: [penggunaInternalId], references: [id])
+  penggunaInternalId      Int?
 
   @@map("barang_masuk")
 }
@@ -219,6 +223,8 @@ model BarangKeluar {
 
   detailBarangKeluars     DetailBarangKeluar[]
   riwayatPengajuanBarangs RiwayatPengajuanBarang[]
+  penggunaInternal        PenggunaInternal?        @relation(fields: [penggunaInternalId], references: [id])
+  penggunaInternalId      Int?
 
   @@map("barang_keluar")
 }

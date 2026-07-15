@@ -9,7 +9,7 @@ export class BarangMasukDetailValidation {
   static readonly PARAMS_ID_AND_STATUS = z
     .object({
       id: z.coerce.number().int().positive(),
-      status: z.enum(["draft", "posted"]),
+      status: z.enum(["draft", "posted", "rejected"]),
     })
     .strict() as z.ZodType<{
     id: number;

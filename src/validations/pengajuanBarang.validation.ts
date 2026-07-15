@@ -9,6 +9,7 @@ export class PengajuanBarangValidations {
     .object({
       barangMasukId: z.number().int().max(2147483647).optional(),
       barangKeluarId: z.number().int().max(2147483647).optional(),
+      keterangan: z.string().min(1).max(300).optional(),
     })
     .superRefine((data, ctx) => {
       const hasBarangMasukId =
@@ -35,6 +36,7 @@ export class PengajuanBarangValidations {
     .strict() satisfies z.ZodType<{
     barangMasukId?: number;
     barnagKeluarId?: number;
+    keterangan?: string;
   }>;
 
   // verifikasi

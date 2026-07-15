@@ -104,11 +104,14 @@ export class BarangMasukDetailControllers {
       const status = statusRaw.toUpperCase();
 
       // check status
-      if (status === STATUS_INVENTORI_TYPE.POSTED) {
+      if (
+        status === STATUS_INVENTORI_TYPE.POSTED ||
+        status === STATUS_INVENTORI_TYPE.PENDING
+      ) {
         return ResponseResult.error(
           res,
           400,
-          "Tidak dapat merubah produk pada barang masuk yang sudah diposting",
+          "Barang keluar tidak bisa diubah",
         );
       }
 
@@ -339,7 +342,10 @@ export class BarangMasukDetailControllers {
       }
 
       // check status
-      if (status === STATUS_INVENTORI_TYPE.POSTED) {
+      if (
+        status === STATUS_INVENTORI_TYPE.POSTED ||
+        status === STATUS_INVENTORI_TYPE.PENDING
+      ) {
         // get stok
         // const stok: number =
         //   findBarangMasukDetail.produk.isiPerBox *
@@ -356,7 +362,11 @@ export class BarangMasukDetailControllers {
         //   return ResponseResult.error(res, 400, "Gagal mengupdate stok produk");
         // }
 
-        return ResponseResult.error(res, 400, "Barang masuk sudah di posting");
+        return ResponseResult.error(
+          res,
+          400,
+          "Barang masuk tidak dapat dihapus",
+        );
       }
 
       const service = await BarangMasukDetailServices.deleteById({ id });

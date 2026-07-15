@@ -33,12 +33,20 @@ barangMasukRoute.patch(
   BarangMasukControllers.update,
 );
 
-// find all
+// find with all
 barangMasukRoute.get(
   "/author",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
   BarangMasukControllers.findAllWithAuthor,
+);
+
+// find all by author
+barangMasukRoute.get(
+  "/by-author",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
+  BarangMasukControllers.findAllByAuthor,
 );
 
 // find all
@@ -52,7 +60,7 @@ barangMasukRoute.get(
 // find by id
 barangMasukRoute.get(
   "/:id",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangMasukControllers.findDetail,
 );
@@ -76,7 +84,7 @@ barangMasukRoute.put(
 // delete many
 barangMasukRoute.delete(
   "/delete-many",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validation<{ ids: number[] }>(GlobalValidation.PARAMS_IDS),
   BarangMasukControllers.deleteMany,
 );
@@ -84,7 +92,7 @@ barangMasukRoute.delete(
 // delete
 barangMasukRoute.delete(
   "/:id",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangMasukControllers.delete,
 );
