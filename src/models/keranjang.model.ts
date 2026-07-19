@@ -1,6 +1,9 @@
 import { IPelangganType } from "./pelanggan.model";
 import { DetailsForCreate, ITransactionType } from "./transaction.model";
-import { CreateTransactionDetailForServiceType } from "./transactionDetail.model";
+import {
+  CreateTransactionDetailForServiceType,
+  ITransactionDetailType,
+} from "./transactionDetail.model";
 
 // create keranjang
 export interface CreateKeranjangType extends Pick<
@@ -19,8 +22,12 @@ export interface UpdateKeranjangType extends Omit<
 // response keranjang
 export interface ResponseKeranjangType extends Pick<
   ITransactionType,
-  "id" | "details" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
+  "id" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
 > {
+  details: Omit<
+    ITransactionDetailType,
+    "createdAt" | "updatedAt" | "hpp" | "laba"
+  >[];
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
 }
 

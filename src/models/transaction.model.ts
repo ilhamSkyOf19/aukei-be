@@ -1,4 +1,5 @@
 import {
+  BOOKING_MODE,
   HPP_STATUS,
   MetaType,
   PAYMENT_METHOD_TYPE,
@@ -46,6 +47,7 @@ export interface DetailsForCreate extends Pick<
   "diskon" | "hargaJual" | "quantity"
 > {
   produkId: number;
+  quantityDelivered?: number;
 }
 
 // created transaction
@@ -56,6 +58,7 @@ export interface CreateTransactionForRequestType extends Pick<
   status?: Exclude<TRANSACTION_STATUS_TYPE, "COMPLETED" | "CANCELLED" | "CART">;
   id?: number;
   diBayar: number;
+  kembalian: number;
   kasirId: number;
   details: DetailsForCreate[];
   tempo?: DataTempoType;
@@ -88,22 +91,21 @@ export interface CreateTransactionForServiceType extends Omit<
 > {
   id?: number;
   diBayar: number;
+  kembalian: number;
   details: CreateTransactionDetailForServiceType[];
   status?: Exclude<TRANSACTION_STATUS_TYPE, "COMPLETED" | "CANCELLED" | "CART">;
   fifoUpdates: {
     batchId: number;
-    quantity: number;
+    quantityDelivered: number;
   }[];
   fifoDetails: {
     produkId: number;
-    quantity: number;
+    quantityDelivered: number;
     hargaBeli: number;
     subtotalHpp: number;
     detailBarangMasukId: number;
   }[];
 }
-
-// create transaction to keranjang
 
 // update transaction for service
 export interface UpdateTransactionForServiceType extends Partial<
@@ -115,7 +117,7 @@ export interface UpdateTransactionForServiceType extends Partial<
 // response tempo
 export interface ResponseFieldTempo extends Pick<
   ITempo,
-  "id" | "jumlahCicilan" | "totalTagihan" | "uangMuka" | "tenor"
+  "id" | "periode" | "totalTagihan" | "uangMuka" | "jumlahCicilan" | "status"
 > {
   installments: Pick<
     ITempoInstallmentType,
@@ -181,7 +183,7 @@ export interface ResponseRiwayatTransaksiPelangganType {
       | "totalTransaksi"
       | "totalOmzet"
       | "totalRataRataTransaksi"
-      | "totalPiutang"
+      | "totalPiutangTempo"
       | "totalProdukTerjual"
       | "totalItemTerjual"
     >;

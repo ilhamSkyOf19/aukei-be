@@ -18,9 +18,6 @@ export const toResponsePengajuanBarangType = (
 ): ResponsePengajuanBarangType => barang;
 
 export interface ResponsePengajuanBarangWithMetaType {
-  data: Omit<
-    ResponsePengajuanBarangType,
-    "author" | "barangMasukId" | "barangKeluarId"
-  >[];
+  data: Omit<ResponsePengajuanBarangType, "barangMasukId" | "barangKeluarId">[];
   meta: MetaType;
 }

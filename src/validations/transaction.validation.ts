@@ -4,6 +4,7 @@ import {
   DetailsForCreate,
 } from "../models/transaction.model";
 import {
+  BOOKING_MODE,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
@@ -20,23 +21,9 @@ export class TransactionValidation {
       diskon: z.number().int().max(2147483647),
       hargaJual: z.number().int().max(2147483647),
       quantity: z.number().int().max(2147483647),
+      quantityDelivered: z.number().int().max(2147483647).optional(),
     })
     .strict() satisfies z.ZodType<DetailsForCreate>;
-
-  // private static readonly detailsSchemaWithId = z
-  //   .object({
-  //     id: z.number().int().max(2147483647).optional(),
-  //     produkId: z.number().int().positive().max(2147483647),
-  //     diskon: z.number().int().max(2147483647),
-  //     hargaJual: z.number().int().max(2147483647),
-  //     quantity: z.number().int().max(2147483647),
-  //   })
-  //   .strict() satisfies z.ZodType<
-  //   Pick<ITransactionDetailType, "diskon" | "hargaJual" | "quantity"> & {
-  //     id?: number;
-  //     produkId: number;
-  //   }
-  // >;
 
   // schema installments
   private static readonly installmentsSchema = z
@@ -56,8 +43,8 @@ export class TransactionValidation {
   private static readonly tempoSchema = z
     .object({
       uangMuka: z.number().int().max(2147483647).optional(),
+      periode: z.number().int().max(2147483647),
       jumlahCicilan: z.number().int().max(2147483647),
-      tenor: z.number().int().max(2147483647),
       installments: z.array(this.installmentsSchema).min(1),
     })
     .strict() satisfies z.ZodType<DataTempoType>;
@@ -71,6 +58,7 @@ export class TransactionValidation {
       metodePembayaran: z.enum(PAYMENT_METHOD_TYPE),
       status: z.enum([TRANSACTION_STATUS_TYPE.BOOKING]).optional(),
       diBayar: z.number().int().max(2147483647),
+      kembalian: z.number().int().max(2147483647),
       details: z.array(this.detailsSchema).min(1),
       tempo: this.tempoSchema.optional(),
     })
@@ -93,6 +81,40 @@ export class TransactionValidation {
             code: "custom",
             message: "tempo harus diisi",
             path: ["tempo"],
+          });
+        }
+      }
+
+      // check status booking and booking mode
+      const status = data.status;
+      // if (status === TRANSACTION_STATUS_TYPE.BOOKING) {
+      //   if (metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO) {
+      //     ctx.addIssue({
+      //       code: "custom",
+      //       message: "metode pembayaran tidak boleh tempo",
+      //       path: ["metodePembayaran"],
+      //     });
+      //   }
+
+      //   if (data.tempo) {
+      //     ctx.addIssue({
+      //       code: "custom",
+      //       message: "tempo tidak boleh diisi",
+      //       path: ["tempo"],
+      //     });
+      //   }
+      // }
+
+      if (status !== TRANSACTION_STATUS_TYPE.BOOKING) {
+        const findQuantityDelivered = data.details.some(
+          (detail) => detail.quantityDelivered && detail.quantityDelivered > 0,
+        );
+
+        if (findQuantityDelivered) {
+          ctx.addIssue({
+            code: "custom",
+            message: "quantity delivered tidak boleh diisi",
+            path: ["details"],
           });
         }
       }
@@ -126,6 +148,13 @@ export class TransactionValidation {
           message: "statusTempo harus lowercase",
         })
         .optional(),
+
+      statusTransaction: z
+        .enum(["booking", "completed"])
+        .refine((val) => val === val.toLowerCase(), {
+          message: "statusTempo harus lowercase",
+        })
+        .optional(),
     })
     .strict() satisfies z.ZodType<
     PaginationType & {
@@ -133,6 +162,7 @@ export class TransactionValidation {
       endDate?: string;
       metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
       statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
+      statusTransaction?: Lowercase<Exclude<TRANSACTION_STATUS_TYPE, "CART">>;
     }
   >;
 

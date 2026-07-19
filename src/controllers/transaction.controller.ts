@@ -18,6 +18,7 @@ import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
 import { generateJenisNotifikasiProduk } from "../helpers/helpers";
 import {
+  BOOKING_MODE,
   HPP_STATUS,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
@@ -27,15 +28,14 @@ import { PaginationType } from "../models/pagination.model";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
 import { TempoServices } from "../services/tempo.service";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
-import prisma from "../libs/prisma";
 import { endOfDay, format, startOfDay } from "date-fns";
 
-interface FifoResult {
-  batchId: number;
-  quantity: number;
-  hargaBeli: number;
-  subtotalHpp: number;
-}
+// interface FifoResult {
+//   batchId: number;
+//   quantity: number;
+//   hargaBeli: number;
+//   subtotalHpp: number;
+// }
 
 export class TransactionControllers {
   private static calculateFifo(
@@ -44,15 +44,15 @@ export class TransactionControllers {
       hargaBeli: number;
       sisaStok: number;
     }[],
-    quantity: number,
+    quantityDelivered: number,
   ) {
-    let remaining = quantity;
+    let remaining = quantityDelivered;
 
     let totalHpp = 0;
 
     const details: {
       batchId: number;
-      quantity: number;
+      quantityDelivered: number;
       hargaBeli: number;
       subtotalHpp: number;
     }[] = [];
@@ -69,7 +69,7 @@ export class TransactionControllers {
       details.push({
         batchId: batch.id,
 
-        quantity: qtyTake,
+        quantityDelivered: qtyTake,
 
         hargaBeli: batch.hargaBeli,
 
@@ -94,6 +94,7 @@ export class TransactionControllers {
       "quantity" | "hargaJual" | "diskon"
     > & {
       produkId: number;
+      quantityDelivered?: number;
     })[];
   }) {
     const { details, statusTransaction } = params;
@@ -102,19 +103,21 @@ export class TransactionControllers {
 
     const fifoUpdates: {
       batchId: number;
-      quantity: number;
+      quantityDelivered: number;
     }[] = [];
 
     const fifoDetails: {
       produkId: number;
-      quantity: number;
+      quantityDelivered: number;
       hargaBeli: number;
       subtotalHpp: number;
       detailBarangMasukId: number;
     }[] = [];
 
+    const isCart = statusTransaction === TRANSACTION_STATUS_TYPE.CART;
+    const isBooking = statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING;
+
     for (const item of details) {
-      // cari produk
       const produk = await ProdukServices.findById({
         id: item.produkId,
         withActive: true,
@@ -124,61 +127,88 @@ export class TransactionControllers {
         throw new Error("Produk tidak ditemukan");
       }
 
-      // transaksi biasa harus stok cukup
-      if (
-        statusTransaction !== TRANSACTION_STATUS_TYPE.BOOKING &&
-        produk.stok < item.quantity
-      ) {
-        throw new Error(
-          `${produk.nama} stok tidak mencukupi. Silakan gunakan transaksi BOOKING.`,
-        );
+      let quantityDelivered = item.quantity;
+      let quantityBooking = 0;
+
+      if (isCart) {
+        quantityDelivered = item.quantity;
+      } else if (isBooking) {
+        quantityDelivered = item.quantityDelivered ?? 0;
+
+        if (quantityDelivered < 0) {
+          throw new Error(`${produk.nama} quantity kirim tidak valid.`);
+        }
+
+        if (quantityDelivered > item.quantity) {
+          throw new Error(
+            `${produk.nama} quantity kirim melebihi quantity order.`,
+          );
+        }
+
+        if (quantityDelivered > produk.stok) {
+          throw new Error(`${produk.nama} stok tidak mencukupi.`);
+        }
+
+        quantityBooking = item.quantity - quantityDelivered;
+      } else {
+        if (produk.stok < item.quantity) {
+          throw new Error(`${produk.nama} stok tidak mencukupi.`);
+        }
+
+        quantityDelivered = item.quantity;
       }
 
-      // ambil batch FIFO
-      const batches = await BarangMasukDetailServices.getBacth(produk.id);
+      let hpp = 0;
 
-      // hitung fifo
-      const fifo = TransactionControllers.calculateFifo(batches, item.quantity);
+      let fifo: {
+        totalHpp: number;
+        remaining: number;
+        details: {
+          batchId: number;
+          quantityDelivered: number;
+          hargaBeli: number;
+          subtotalHpp: number;
+        }[];
+      } = {
+        totalHpp: 0,
+        remaining: 0,
+        details: [],
+      };
 
-      let hpp = fifo.totalHpp;
+      if (!isCart && quantityDelivered > 0) {
+        const batches = await BarangMasukDetailServices.getBacth(produk.id);
 
-      let hppStatus = HPP_STATUS.FINAL;
+        fifo = TransactionControllers.calculateFifo(batches, quantityDelivered);
 
-      let hargaBeliEstimasi: number | null = null;
+        if (fifo.remaining > 0) {
+          throw new Error(`${produk.nama} stok tidak mencukupi.`);
+        }
 
-      // booking
-      if (
-        statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING &&
-        fifo.remaining > 0
-      ) {
-        const estimasi = fifo.remaining * produk.hargaBeli;
-
-        hpp += estimasi;
-
-        hargaBeliEstimasi = produk.hargaBeli;
-
-        hppStatus = HPP_STATUS.ESTIMATED;
+        hpp = fifo.totalHpp;
       }
 
-      const totalHarga = item.quantity * item.hargaJual;
+      const totalHargaOrder = item.quantity * item.hargaJual;
 
-      const subtotal = totalHarga - item.diskon;
+      const totalHargaDelivered = quantityDelivered * item.hargaJual;
+
+      const subtotal = totalHargaDelivered - item.diskon;
 
       const laba = subtotal - hpp;
 
-      // prepare detail transaksi
       dataDetails.push({
         produkId: produk.id,
-
         namaProduk: produk.nama,
-
         kodeProduk: produk.kode,
 
         quantity: item.quantity,
 
+        quantityDelivered,
+
+        quantityBooking,
+
         hargaJual: item.hargaJual,
 
-        totalHarga,
+        totalHargaOrder,
 
         diskon: item.diskon,
 
@@ -187,35 +217,26 @@ export class TransactionControllers {
         hpp,
 
         laba,
-
-        hppStatus,
-
-        hargaBeliEstimasi,
       });
 
-      // prepare update batch
-      fifoUpdates.push(
-        ...fifo.details.map((detail) => ({
-          batchId: detail.batchId,
+      if (!isCart && quantityDelivered > 0) {
+        fifoUpdates.push(
+          ...fifo.details.map((detail) => ({
+            batchId: detail.batchId,
+            quantityDelivered: detail.quantityDelivered,
+          })),
+        );
 
-          quantity: detail.quantity,
-        })),
-      );
-
-      // prepare histori fifo
-      fifoDetails.push(
-        ...fifo.details.map((detail) => ({
-          produkId: produk.id,
-
-          quantity: detail.quantity,
-
-          hargaBeli: detail.hargaBeli,
-
-          subtotalHpp: detail.subtotalHpp,
-
-          detailBarangMasukId: detail.batchId,
-        })),
-      );
+        fifoDetails.push(
+          ...fifo.details.map((detail) => ({
+            produkId: produk.id,
+            quantityDelivered: detail.quantityDelivered,
+            hargaBeli: detail.hargaBeli,
+            subtotalHpp: detail.subtotalHpp,
+            detailBarangMasukId: detail.batchId,
+          })),
+        );
+      }
     }
 
     const totalDiskonAll = dataDetails.reduce(
@@ -223,10 +244,9 @@ export class TransactionControllers {
       0,
     );
 
-    const totalBayarAll = dataDetails.reduce(
-      (total, item) => total + item.subtotal,
-      0,
-    );
+    const totalBayarAll = dataDetails.reduce((total, item) => {
+      return total + (isBooking ? item.totalHargaOrder : item.subtotal);
+    }, 0);
 
     const totalItem = dataDetails.reduce(
       (total, item) => total + item.quantity,
@@ -235,15 +255,10 @@ export class TransactionControllers {
 
     return {
       dataDetails,
-
       fifoUpdates,
-
       fifoDetails,
-
       totalDiskonAll,
-
       totalBayarAll,
-
       totalItem,
     };
   }
@@ -264,6 +279,7 @@ export class TransactionControllers {
         diBayar,
         kasirId,
         status,
+        kembalian,
       } = req.body;
 
       // check existing transaction
@@ -330,6 +346,8 @@ export class TransactionControllers {
 
           diBayar,
 
+          kembalian,
+
           metodePembayaran,
 
           status,
@@ -385,9 +403,9 @@ export class TransactionControllers {
 
         // service
         const serviceTempo = await TempoServices.create({
+          periode: tempo.periode,
           jumlahCicilan: tempo.jumlahCicilan,
-          tenor: tempo.tenor,
-          totalTagihan: totalBayarAll,
+          totalTagihan: totalBayarAll - (tempo.uangMuka ?? 0),
           uangMuka: tempo.uangMuka,
           installments: tempo.installments,
           transactionId: service.id,
@@ -588,6 +606,9 @@ export class TransactionControllers {
           endDate?: string;
           metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
           statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
+          statusTransaction?: Lowercase<
+            Exclude<TRANSACTION_STATUS_TYPE, "CART">
+          >;
         };
       }
     >,
@@ -604,6 +625,7 @@ export class TransactionControllers {
         search,
         sort,
         statusTempo,
+        statusTransaction,
       } = res.locals.validatedQuery;
 
       // call service
@@ -617,6 +639,8 @@ export class TransactionControllers {
         metodePembayaran:
           metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
         statusTempo: statusTempo?.toUpperCase() as TEMPO_STATUS_TYPE,
+        statusTransaction:
+          statusTransaction?.toUpperCase() as TRANSACTION_STATUS_TYPE,
       });
 
       // response

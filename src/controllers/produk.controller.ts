@@ -28,7 +28,7 @@ export class ProdukControllers {
 
       const file = req.file;
 
-      const { hargaBeli, hargaJual, isiPerBox, kategoriId, stok, stokMinimum } =
+      const { hargaBeli, hargaJual, isiPerBox, kategoriId, stokMinimum } =
         req.body;
 
       // validation form data
@@ -40,7 +40,6 @@ export class ProdukControllers {
           hargaJual: Number(hargaJual),
           isiPerBox: Number(isiPerBox),
           kategoriId: Number(kategoriId),
-          stok: Number(stok),
           stokMinimum: Number(stokMinimum),
         },
       );
@@ -63,7 +62,6 @@ export class ProdukControllers {
         kode: validatedBody.data.kode,
         hargaBeli: validatedBody.data.hargaBeli,
         hargaJual: validatedBody.data.hargaJual,
-        stok: validatedBody.data.stok,
         isiPerBox: validatedBody.data.isiPerBox,
         stokMinimum: validatedBody.data.stokMinimum,
         img: file.filename,

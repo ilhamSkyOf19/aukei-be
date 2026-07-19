@@ -3,8 +3,6 @@ import { TransactionValidation } from "../validations/transaction.validation";
 import { StatistikControllers } from "../controllers/statistik.controller";
 import { validationQuery } from "../middlewares/validationQuery.model";
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { validationParams } from "../middlewares/validationParams.middleware";
-import { GlobalValidation } from "../validations/global.validation";
 import {
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
@@ -15,7 +13,7 @@ const statistikRoute: Router = Router();
 // ringkasan transaction
 statistikRoute.get(
   "/ringkasan",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;

@@ -21,59 +21,59 @@ import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
 
 export class TransactionServices {
-  private static select = {
-    id: true,
-    nomorTransaksi: true,
-    completedAt: true,
-    pelanggan: {
-      select: {
-        id: true,
-        nama: true,
-        noWa: true,
-      },
-    },
-    kasir: {
-      select: {
-        id: true,
-        nama: true,
-      },
-    },
-    details: {
-      select: {
-        id: true,
-        produk: {
-          select: {
-            id: true,
-            img: true,
-          },
-        },
-        hpp: true,
-        laba: true,
-        hppStatus: true,
-        hargaBeliEstimasi: true,
-        namaProduk: true,
-        kodeProduk: true,
-        hargaJual: true,
-        quantity: true,
-        totalHarga: true,
-        diskon: true,
-        subtotal: true,
-      },
-    },
-    totalItem: true,
-    totalBayar: true,
-    diBayar: true,
-    totalDiskon: true,
-    metodePembayaran: true,
-    createdAt: true,
-    updatedAt: true,
-    status: true,
-    tempo: {
-      select: {
-        id: true,
-      },
-    },
-  };
+  // private static select = {
+  //   id: true,
+  //   nomorTransaksi: true,
+  //   completedAt: true,
+  //   pelanggan: {
+  //     select: {
+  //       id: true,
+  //       nama: true,
+  //       noWa: true,
+  //     },
+  //   },
+  //   kasir: {
+  //     select: {
+  //       id: true,
+  //       nama: true,
+  //     },
+  //   },
+  //   details: {
+  //     select: {
+  //       id: true,
+  //       produk: {
+  //         select: {
+  //           id: true,
+  //           img: true,
+  //         },
+  //       },
+  //       hpp: true,
+  //       laba: true,
+  //       hppStatus: true,
+  //       hargaBeliEstimasi: true,
+  //       namaProduk: true,
+  //       kodeProduk: true,
+  //       hargaJual: true,
+  //       quantity: true,
+  //       totalHarga: true,
+  //       diskon: true,
+  //       subtotal: true,
+  //     },
+  //   },
+  //   totalItem: true,
+  //   totalBayar: true,
+  //   diBayar: true,
+  //   totalDiskon: true,
+  //   metodePembayaran: true,
+  //   createdAt: true,
+  //   updatedAt: true,
+  //   status: true,
+  //   tempo: {
+  //     select: {
+  //       id: true,
+  //     },
+  //   },
+  // };
 
   private static selectFull = {
     id: true,
@@ -96,8 +96,6 @@ export class TransactionServices {
       select: {
         hpp: true,
         laba: true,
-        hppStatus: true,
-        hargaBeliEstimasi: true,
         id: true,
         produk: {
           select: {
@@ -106,6 +104,7 @@ export class TransactionServices {
           },
         },
         namaProduk: true,
+        quantityDelivered: true,
         kodeProduk: true,
         hargaJual: true,
         quantity: true,
@@ -125,10 +124,11 @@ export class TransactionServices {
     tempo: {
       select: {
         id: true,
-        jumlahCicilan: true,
+        periode: true,
         totalTagihan: true,
         uangMuka: true,
-        tenor: true,
+        jumlahCicilan: true,
+        status: true,
         installments: {
           select: {
             id: true,
@@ -160,6 +160,7 @@ export class TransactionServices {
         kasirId,
         id,
         status,
+        kembalian,
       },
     } = params;
 
@@ -176,7 +177,7 @@ export class TransactionServices {
           },
           data: {
             sisaStok: {
-              decrement: item.quantity,
+              decrement: item.quantityDelivered,
             },
           },
         });
@@ -192,7 +193,7 @@ export class TransactionServices {
           },
           data: {
             stok: {
-              decrement: item.quantity,
+              decrement: item.quantityDelivered,
             },
           },
         });
@@ -232,11 +233,14 @@ export class TransactionServices {
 
             diBayar,
 
+            kembalian,
+
             metodePembayaran,
 
             status: status || "COMPLETED",
 
-            completedAt: new Date(),
+            completedAt:
+              status === TRANSACTION_STATUS_TYPE.BOOKING ? null : new Date(),
 
             details: {
               deleteMany: {},
@@ -250,9 +254,13 @@ export class TransactionServices {
 
                 quantity: item.quantity,
 
+                quantityDelivered: item.quantityDelivered,
+
+                quantityBooking: item.quantityBooking,
+
                 hargaJual: item.hargaJual,
 
-                totalHarga: item.totalHarga,
+                totalHarga: item.totalHargaOrder,
 
                 diskon: item.diskon,
 
@@ -261,10 +269,6 @@ export class TransactionServices {
                 hpp: item.hpp,
 
                 laba: item.laba,
-
-                hppStatus: item.hppStatus,
-
-                hargaBeliEstimasi: item.hargaBeliEstimasi,
               })),
             },
           },
@@ -295,11 +299,14 @@ export class TransactionServices {
 
             diBayar,
 
+            kembalian,
+
             metodePembayaran,
 
             status: status || "COMPLETED",
 
-            completedAt: new Date(),
+            completedAt:
+              status === TRANSACTION_STATUS_TYPE.BOOKING ? null : new Date(),
 
             details: {
               create: details.map((item) => ({
@@ -311,9 +318,13 @@ export class TransactionServices {
 
                 quantity: item.quantity,
 
+                quantityDelivered: item.quantityDelivered,
+
+                quantityBooking: item.quantityBooking,
+
                 hargaJual: item.hargaJual,
 
-                totalHarga: item.totalHarga,
+                totalHarga: item.totalHargaOrder,
 
                 diskon: item.diskon,
 
@@ -322,10 +333,6 @@ export class TransactionServices {
                 hpp: item.hpp,
 
                 laba: item.laba,
-
-                hppStatus: item.hppStatus,
-
-                hargaBeliEstimasi: item.hargaBeliEstimasi,
               })),
             },
           },
@@ -351,7 +358,7 @@ export class TransactionServices {
 
               detailBarangMasukId: fifo.detailBarangMasukId,
 
-              quantity: fifo.quantity,
+              quantity: fifo.quantityDelivered,
 
               hargaBeli: fifo.hargaBeli,
 
@@ -392,8 +399,6 @@ export class TransactionServices {
         kode: item.kodeProduk,
       },
       hpp: Number(item.hpp),
-      hargaBeliEstimasi: Number(item.hargaBeliEstimasi),
-      hppStatus: item.hppStatus as HPP_STATUS,
       laba: Number(item.laba),
       quantity: Number(item.quantity),
       harga: Number(item.hargaJual),
@@ -406,10 +411,11 @@ export class TransactionServices {
     const responseTempo: ResponseFieldTempo | null = _tempo
       ? {
           id: _tempo.id,
-          jumlahCicilan: _tempo.jumlahCicilan,
+          periode: _tempo.periode,
           uangMuka: Number(_tempo.uangMuka),
           totalTagihan: Number(_tempo.totalTagihan),
-          tenor: _tempo.tenor,
+          jumlahCicilan: _tempo.jumlahCicilan,
+          status: _tempo.status as TEMPO_STATUS_TYPE,
           installments: _tempo.installments.map((item) => ({
             id: item.id,
             cicilanKe: item.cicilanKe,
@@ -488,9 +494,7 @@ export class TransactionServices {
     const responseDetails = _details.map((item) => ({
       ...item,
       hpp: Number(item.hpp),
-      hargaBeliEstimasi: Number(item.hargaBeliEstimasi),
       laba: Number(item.laba),
-      hppStatus: item.hppStatus as HPP_STATUS,
       produk: {
         ...item.produk,
         img: generateImgUrl({
@@ -517,9 +521,11 @@ export class TransactionServices {
     const responseTempo: ResponseFieldTempo | null = _tempo
       ? {
           id: _tempo.id,
-          jumlahCicilan: _tempo.jumlahCicilan,
+          periode: _tempo.periode,
           totalTagihan: Number(_tempo.totalTagihan),
-          tenor: _tempo.tenor,
+          jumlahCicilan: _tempo.jumlahCicilan,
+          uangMuka: Number(_tempo.uangMuka),
+          status: _tempo.status as TEMPO_STATUS_TYPE,
           installments: _tempo.installments.map((item) => ({
             id: item.id,
             cicilanKe: item.cicilanKe,
@@ -817,7 +823,10 @@ export class TransactionServices {
     //
     // total piutang
     //
-    const totalPiutang = transaksiTempo.reduce(
+
+    // seperti nya perlu di kurangi dengan uang muka
+
+    const totalPiutangTempo = transaksiTempo.reduce(
       (acc, item) => acc + Number(item.totalBayar),
       0,
     );
@@ -850,7 +859,7 @@ export class TransactionServices {
           totalProdukTerjual,
           totalRataRataTransaksi,
           totalTransaksi,
-          totalPiutang,
+          totalPiutangTempo,
         },
         transaksi: result.map((item) => ({
           id: item.id,
@@ -936,6 +945,7 @@ export class TransactionServices {
       endDate?: string;
       metodePembayaran?: PAYMENT_METHOD_TYPE;
       statusTempo?: TEMPO_STATUS_TYPE;
+      statusTransaction?: TRANSACTION_STATUS_TYPE;
     },
   ): Promise<ResponseRiwayatTransactionType | null> {
     const {
@@ -947,6 +957,7 @@ export class TransactionServices {
       sort,
       startDate,
       statusTempo,
+      statusTransaction,
     } = query;
 
     // get current page
@@ -961,28 +972,34 @@ export class TransactionServices {
       : undefined;
 
     // conditional
-    const conditional: Prisma.TransactionWhereInput = {
-      ...(metodePembayaran && {
-        metodePembayaran,
-      }),
-      ...(startDateTime && {
-        completedAt: {
-          gte: startDateTime,
-        },
-      }),
+    const andConditions: Prisma.TransactionWhereInput[] = [];
 
-      ...(statusTempo && {
+    // Status
+    if (statusTempo) {
+      andConditions.push({
         tempo: {
           status: statusTempo,
         },
-      }),
+      });
+    }
 
-      ...(endDateTime && {
-        completedAt: {
-          lte: endDateTime,
-        },
-      }),
-      ...(search && {
+    // Metode pembayaran
+    if (metodePembayaran) {
+      andConditions.push({
+        metodePembayaran,
+      });
+    }
+
+    // Status tempo
+    if (statusTransaction) {
+      andConditions.push({
+        status: statusTransaction,
+      });
+    }
+
+    // Search
+    if (search) {
+      andConditions.push({
         OR: [
           {
             pelanggan: {
@@ -990,12 +1007,53 @@ export class TransactionServices {
                 contains: search,
               },
             },
+          },
+          {
             nomorTransaksi: {
               contains: search,
             },
           },
         ],
-      }),
+      });
+    }
+
+    // Filter tanggal
+    if (startDateTime || endDateTime) {
+      const bookingDate = {
+        ...(startDateTime && { gte: startDateTime }),
+        ...(endDateTime && { lte: endDateTime }),
+      };
+
+      if (statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING) {
+        andConditions.push({
+          createdAt: bookingDate,
+        });
+      } else if (statusTransaction) {
+        // COMPLETED / CANCELLED / dll
+        andConditions.push({
+          completedAt: bookingDate,
+        });
+      } else {
+        // Semua status
+        andConditions.push({
+          OR: [
+            {
+              status: TRANSACTION_STATUS_TYPE.BOOKING,
+              createdAt: bookingDate,
+            },
+            {
+              status: {
+                not: TRANSACTION_STATUS_TYPE.BOOKING,
+              },
+              completedAt: bookingDate,
+            },
+          ],
+        });
+      }
+    }
+
+    const conditional: Prisma.TransactionWhereInput = {
+      AND: andConditions,
     };
 
     // get total data transaction

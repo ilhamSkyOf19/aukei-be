@@ -54,6 +54,12 @@ export enum TRANSACTION_STATUS_TYPE {
   CANCELLED = "CANCELLED",
 }
 
+// booking mode
+export enum BOOKING_MODE {
+  FULL = "FULL", // booking semua
+  PARTIAL = "PARTIAL", // kirim stok yang ada
+}
+
 // cookie max age
 export const COOKIE_MAX_AGE = 24 * 60 * 60 * 1000;
 

@@ -184,6 +184,15 @@ export class PengajuanBarangServices {
       select: {
         id: true,
         keterangan: true,
+        author: {
+          select: {
+            id: true,
+            nama: true,
+            username: true,
+            isActive: true,
+            role: true,
+          },
+        },
         barangMasuk: {
           select: {
             id: true,
@@ -208,6 +217,10 @@ export class PengajuanBarangServices {
     return {
       data: result.map((item) => ({
         ...item,
+        author: {
+          ...item.author,
+          role: item.author.role as ROLE_INTERNAL_TYPE,
+        },
         status:
           ((item.barangMasuk?.status ||
             item.barangKeluar?.status) as STATUS_INVENTORI_TYPE) ?? undefined,

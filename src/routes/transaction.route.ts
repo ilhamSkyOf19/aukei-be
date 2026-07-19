@@ -35,6 +35,7 @@ transactionRoute.get(
       startDate?: string;
       endDate?: string;
       statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
+      statusTransaction?: Lowercase<Exclude<TRANSACTION_STATUS_TYPE, "CART">>;
       metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
     }
   >(TransactionValidation.QUERY),

@@ -255,28 +255,78 @@ export class StatistikServices {
     endDate?: string | Date;
     metodePembayaran?: PAYMENT_METHOD_TYPE;
     statusTempo?: TEMPO_STATUS_TYPE;
+    statusTransaction?: TRANSACTION_STATUS_TYPE;
   }): Promise<ResponseRingkasanStatistikType | null> {
-    const { startDate, endDate, metodePembayaran, statusTempo } = query;
+    const {
+      startDate,
+      endDate,
+      metodePembayaran,
+      statusTempo,
+      statusTransaction,
+    } = query;
+
+    const andConditions: Prisma.TransactionWhereInput[] = [];
+
+    // Status
+    if (statusTempo) {
+      andConditions.push({
+        tempo: {
+          status: statusTempo,
+        },
+      });
+    }
+
+    // Metode pembayaran
+    if (metodePembayaran) {
+      andConditions.push({
+        metodePembayaran,
+      });
+    }
+
+    // Status tempo
+    if (statusTransaction) {
+      andConditions.push({
+        status: statusTransaction,
+      });
+    }
+
+    // Filter tanggal
+    if (startDate || endDate) {
+      const bookingDate = {
+        ...(startDate && { gte: startDate }),
+        ...(endDate && { lte: endDate }),
+      };
+
+      if (statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING) {
+        andConditions.push({
+          createdAt: bookingDate,
+        });
+      } else if (statusTransaction) {
+        // COMPLETED / CANCELLED / dll
+        andConditions.push({
+          completedAt: bookingDate,
+        });
+      } else {
+        // Semua status
+        andConditions.push({
+          OR: [
+            {
+              status: TRANSACTION_STATUS_TYPE.BOOKING,
+              createdAt: bookingDate,
+            },
+            {
+              status: {
+                not: TRANSACTION_STATUS_TYPE.BOOKING,
+              },
+              completedAt: bookingDate,
+            },
+          ],
+        });
+      }
+    }
 
     const conditional: Prisma.TransactionWhereInput = {
-      ...(metodePembayaran && {
-        metodePembayaran,
-      }),
-
-      ...(metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO && {
-        ...(statusTempo && { tempo: { status: statusTempo } }),
-      }),
-
-      ...(startDate || endDate
-        ? {
-            completedAt: {
-              ...(startDate && { gte: startDate }),
-              ...(endDate && { lte: endDate }),
-            },
-          }
-        : {}),
-
-      status: TRANSACTION_STATUS_TYPE.COMPLETED,
+      AND: andConditions,
     };
 
     const result = await prisma.transaction.findMany({
@@ -301,6 +351,10 @@ export class StatistikServices {
 
         totalBayar: true,
 
+        diBayar: true,
+
+        kembalian: true,
+
         metodePembayaran: true,
 
         status: true,
@@ -315,7 +369,7 @@ export class StatistikServices {
 
             laba: true,
 
-            hppStatus: true,
+            subtotal: true,
           },
         },
 
@@ -332,11 +386,31 @@ export class StatistikServices {
     //
     const totalTransaksi = result.length;
 
+    // total uang di terima
+    const totalUangDiterima = result.reduce(
+      (acc, trx) => acc + Number(trx.diBayar),
+      0,
+    );
+
+    // total kembalian
+    const totalUangKembalian = result.reduce(
+      (acc, trx) => acc + Number(trx.kembalian),
+      0,
+    );
+
+    // total kas masuk
+    const totalKasMasuk = result.reduce(
+      (acc, trx) => acc + Number(trx.diBayar) - Number(trx.kembalian),
+      0,
+    );
+
     //
     // total omzet
     //
     const totalOmzet = result.reduce(
-      (acc, trx) => acc + Number(trx.totalBayar),
+      (acc, trx) =>
+        acc +
+        trx.details.reduce((sum, detail) => sum + Number(detail.subtotal), 0),
       0,
     );
 
@@ -383,8 +457,41 @@ export class StatistikServices {
     );
 
     //
+    // transaksi booking
+    //
+    const transaksiBooking = result.filter(
+      (item) => item.status === TRANSACTION_STATUS_TYPE.BOOKING,
+    );
+
+    //
+    // total nilai transaksi booking
+    //
+    const totalNilaiBooking = transaksiBooking.reduce(
+      (acc, item) => acc + Number(item.totalBayar),
+      0,
+    );
+
+    //
+    // total nilai transaksi booking terbayar
+    //
+    const totalBookingTerbayar = transaksiBooking.reduce(
+      (acc, item) => acc + Number(item.diBayar) - Number(item.kembalian),
+      0,
+    );
+
+    //
+    // total nilai transaksi booking belum terbayar
+    //
+    const totalBookingBelumTerbayar = Math.max(
+      0,
+      totalNilaiBooking - totalBookingTerbayar,
+    );
+
+    //
     // total piutang
     //
+
+    // seperti nya perlu di kurangi dengan uang muka
     const totalPiutang = transaksiTempo.reduce(
       (acc, item) => acc + Number(item.totalBayar),
       0,
@@ -423,6 +530,8 @@ export class StatistikServices {
     //   trx.details.every((detail) => detail.hppStatus === HPP_STATUS.FINAL),
     // ).length;
 
+    console.log(JSON.stringify(result, null, 2));
+
     return {
       totalTransaksi,
 
@@ -432,17 +541,33 @@ export class StatistikServices {
 
       totalLaba,
 
-      totalPiutang: metodePembayaran
+      totalUangDiterima,
+
+      totalUangKembalian,
+
+      totalKasMasuk,
+
+      totalPiutangTempo: metodePembayaran
         ? metodePembayaran === "TEMPO"
           ? totalPiutang
           : undefined
         : totalPiutang,
+
+      totalPiutangKasMasuk: Math.abs(totalOmzet - totalKasMasuk),
 
       totalProdukTerjual,
 
       totalItemTerjual,
 
       totalRataRataTransaksi,
+
+      totalBookingBelumTerbayar,
+
+      totalBookingTerbayar,
+
+      totalNilaiBooking,
+
+      totalTransaksiBooking: transaksiBooking.length,
     };
   }
 

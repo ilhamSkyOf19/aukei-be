@@ -20,21 +20,13 @@ export interface IProduk {
 // create
 export interface CreateProdukType extends Pick<
   IProduk,
-  | "nama"
-  | "kode"
-  | "hargaBeli"
-  | "hargaJual"
-  | "stok"
-  | "isiPerBox"
-  | "stokMinimum"
+  "nama" | "kode" | "hargaBeli" | "hargaJual" | "isiPerBox" | "stokMinimum"
 > {
   kategoriId: number;
 }
 
 // update
-export interface UpdateProdukType extends Partial<
-  Omit<CreateProdukType, "stok">
-> {}
+export interface UpdateProdukType extends Partial<CreateProdukType> {}
 
 // response
 export interface ProdukResponseType extends IProduk {}

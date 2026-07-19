@@ -43,7 +43,10 @@ export class KeranjangControllers {
       }
 
       // get data details
-      const thisDetails = await TransactionControllers.details({ details });
+      const thisDetails = await TransactionControllers.details({
+        details,
+        statusTransaction: TRANSACTION_STATUS_TYPE.CART,
+      });
 
       //   check
       if (!thisDetails) {
@@ -107,7 +110,10 @@ export class KeranjangControllers {
       }
 
       // get data details
-      const thisDetails = await TransactionControllers.details({ details });
+      const thisDetails = await TransactionControllers.details({
+        details,
+        statusTransaction: TRANSACTION_STATUS_TYPE.CART,
+      });
 
       //   check
       if (!thisDetails) {

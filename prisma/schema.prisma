@@ -304,6 +304,8 @@ model Transaction {
   totalBayar  Decimal @db.Decimal(15, 2)
   diBayar     Decimal @default(0) @db.Decimal(15, 2)
 
+  kembalian Decimal @default(0) @db.Decimal(15, 2)
+
   metodePembayaran PaymentMethod?
 
   details TransactionDetail[]
@@ -347,11 +349,9 @@ model TransactionDetail {
 
   laba Decimal? @db.Decimal(15, 2)
 
-  // apakah sudah final
-  hppStatus HppStatus @default(ESTIMATED)
+  quantityDelivered Int @default(0)
 
-  // dipakai saat stok minus
-  hargaBeliEstimasi Int?
+  quantityBooking Int @default(0)
 
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
@@ -396,9 +396,9 @@ model Tempo {
 
   uangMuka Decimal @db.Decimal(15, 2)
 
-  jumlahCicilan Int
+  periode Int
 
-  tenor Int
+  jumlahCicilan Int
 
   status TempoStatus @default(UNPAID)
 

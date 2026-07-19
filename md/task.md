@@ -41,8 +41,14 @@
 - [✅] membuat field is active untuk produkg
 - [✅] membuat service daftar pengajuan barang masuk oleh kasir
 - [✅] membuat service daftar pengajuan barang keluar oleh kasir
-- [ ] menyesuaikan service ajukan barang masuk oleh kasir
-- [ ] menyesuaikan service ajukan pengajuan barang keluar oleh kasir
+- [✅] menyesuaikan service ajukan barang masuk oleh kasir
+- [✅] menyesuaikan service ajukan pengajuan barang keluar oleh kasir
+
+- [✅] Membuat service booking transaksi
+
+- [ ] Buat UI booking
+
+- [ ] Membuat service retur barang
 
 - [ ] Service Delete Produk
 

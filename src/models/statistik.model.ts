@@ -21,9 +21,17 @@ export interface ResponseRingkasanStatistikType {
   totalRataRataTransaksi: number;
   totalModal: number;
   totalLaba: number;
-  totalPiutang?: number;
+  totalPiutangTempo?: number;
   totalProdukTerjual: number;
   totalItemTerjual: number;
+  totalTransaksiBooking: number;
+  totalNilaiBooking: number;
+  totalBookingTerbayar: number;
+  totalBookingBelumTerbayar: number;
+  totalUangDiterima: number;
+  totalUangKembalian: number;
+  totalKasMasuk: number;
+  totalPiutangKasMasuk: number;
 }
 
 // response statistik with persentase

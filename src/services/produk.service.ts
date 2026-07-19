@@ -1,4 +1,3 @@
-import { fa } from "zod/locales";
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
@@ -10,7 +9,6 @@ import {
   ResponseProdukWithMetaType,
   toProdukResponse,
   UpdateProdukType,
-  UpdateStatusType,
 } from "../models/produk.model";
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
@@ -49,7 +47,6 @@ export class ProdukServices {
         kode: req.kode,
         hargaBeliTerakhir: req.hargaBeli,
         hargaJual: req.hargaJual,
-        stok: req.stok,
         isiPerBox: req.isiPerBox,
         stokMinimum: req.stokMinimum,
         img: req.img,
@@ -82,6 +79,7 @@ export class ProdukServices {
       },
       data: {
         ...produk,
+        stok: 0,
         hargaBeliTerakhir: hargaBeli,
         ...(kategoriId && {
           kategori: {
@@ -435,12 +433,12 @@ export class ProdukServices {
     });
 
     // get total page
-    const totalPage = Math.ceil(totalData / 20);
+    const totalPage = Math.ceil(totalData / 30);
 
     // get data
     const result = await prisma.produk.findMany({
       where: conditional,
-      skip: (currentPage - 1) * 20,
+      skip: (currentPage - 1) * 30,
       take: 20,
       orderBy: {
         createdAt: "desc",
