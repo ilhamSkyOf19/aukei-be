@@ -11,7 +11,7 @@ export interface ITempoInstallmentType {
   tanggalLunas: Date | null;
   createdAt: Date;
   updatedAt: Date;
-  payments: Omit<ITempoPaymentType, "installmentId">[];
+  payments: Omit<ITempoPaymentType, "installmentId" | "metodePembayaran">[];
 }
 
 export interface CreateInstallmentType extends Pick<

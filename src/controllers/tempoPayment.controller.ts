@@ -20,7 +20,7 @@ export class TempoPaymentControllers {
   ) {
     try {
       // get body
-      const { installmentId, keterangan, nominal } = req.body;
+      const { installmentId, keterangan, nominal, metodePembayaran } = req.body;
 
       // check installment id
       const findInstallment = await InstallmentServices.findById({
@@ -42,13 +42,18 @@ export class TempoPaymentControllers {
           "Nominal melebihi sisa tagihan yang harus dibayarkan",
         );
 
-      const finalKeterangan = keterangan ?? "Membayar tagihan";
+      const finalKeterangan =
+        keterangan ?? `Pembayaran Cicilan Ke ${findInstallment.cicilanKe}`;
 
       const service = await TempoPaymentServices.payment({
         installmentId: findInstallment.id,
         nominal,
         keterangan: finalKeterangan,
+        metodePembayaran,
       });
+
+      //   check service
+      if (!service) return ResponseResult.error(res, 400, "Gagal payment");
 
       //   update status tempo
       if (findInstallment.diBayar === 0)
@@ -56,9 +61,6 @@ export class TempoPaymentControllers {
           id: findInstallment.tempoId,
           status: TEMPO_STATUS_TYPE.PARTIAL,
         });
-
-      //   check service
-      if (!service) return ResponseResult.error(res, 400, "Gagal payment");
 
       // check nominal and sisa tagihan
       if (service.nominal === sisaTagihan) {
@@ -68,6 +70,11 @@ export class TempoPaymentControllers {
           status: INSTALLMENT_STATUS_TYPE.PAID,
         });
       }
+
+      // update tempo if all paid
+      await TempoServices.checkLunasAndUpdate({
+        id: findInstallment.tempoId,
+      });
 
       return ResponseResult.success<ResponseTempoPaymentType | null>(
         service,

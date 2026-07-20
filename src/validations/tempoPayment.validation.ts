@@ -1,5 +1,6 @@
 import z from "zod";
 import { CreateTempoPaymentType } from "../models/tempoPayment.model";
+import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
 
 export class TempoPaymentValidations {
   // payment
@@ -11,7 +12,12 @@ export class TempoPaymentValidations {
     .object({
       nominal: this.numberSchema(),
       installmentId: z.number().int().positive().max(2147483647),
-      keterangan: z.string().min(1).max(300).optional(),
+      metodePembayaran: z.enum([
+        PAYMENT_METHOD_TYPE.CASH,
+        PAYMENT_METHOD_TYPE.QRIS,
+        PAYMENT_METHOD_TYPE.TRANSFER,
+      ]),
+      keterangan: z.string().max(300).optional(),
     })
     .strict() satisfies z.ZodType<CreateTempoPaymentType>;
 }

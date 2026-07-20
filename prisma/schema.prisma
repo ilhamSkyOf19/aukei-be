@@ -448,6 +448,8 @@ model TempoPayment {
 
   keterangan String?
 
+  metodePembayaran PaymentMethod
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

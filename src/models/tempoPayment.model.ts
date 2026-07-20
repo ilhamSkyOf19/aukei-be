@@ -1,6 +1,9 @@
+import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
+
 export interface ITempoPaymentType {
   id: number;
   installmentId: number;
+  metodePembayaran: Exclude<PAYMENT_METHOD_TYPE, "TEMPO">;
   nominal: number;
   tanggalBayar: Date;
   keterangan: string | null;
@@ -11,7 +14,7 @@ export interface ITempoPaymentType {
 // create
 export interface CreateTempoPaymentType extends Pick<
   ITempoPaymentType,
-  "nominal" | "installmentId"
+  "nominal" | "installmentId" | "metodePembayaran"
 > {
   keterangan?: string;
 }

@@ -619,4 +619,52 @@ export class TempoServices {
       status: result.status as TEMPO_STATUS_TYPE,
     };
   }
+
+  // check total isntallment
+  static async checkLunasAndUpdate(params: {
+    id: number;
+  }): Promise<boolean | null> {
+    return prisma.$transaction(async (tx) => {
+      const tempo = await tx.tempo.findUnique({
+        where: {
+          id: params.id,
+        },
+        select: {
+          installments: {
+            where: {
+              status: {
+                in: [
+                  INSTALLMENT_STATUS_TYPE.UNPAID,
+                  INSTALLMENT_STATUS_TYPE.OVERDUE,
+                ],
+              },
+            },
+            select: {
+              id: true,
+            },
+          },
+        },
+      });
+
+      // Tempo tidak ditemukan
+      if (!tempo) return null;
+
+      // Masih ada cicilan yang belum lunas
+      if (tempo.installments.length > 0) {
+        return false;
+      }
+
+      // Semua cicilan sudah lunas
+      await tx.tempo.update({
+        where: {
+          id: params.id,
+        },
+        data: {
+          status: TEMPO_STATUS_TYPE.PAID,
+        },
+      });
+
+      return true;
+    });
+  }
 }

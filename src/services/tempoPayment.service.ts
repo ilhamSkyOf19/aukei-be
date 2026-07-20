@@ -4,25 +4,33 @@ import {
   ResponseTempoPaymentType,
   toResponseTempoPaymentType,
 } from "../models/tempoPayment.model";
+import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
 
 export class TempoPaymentServices {
   // create
   static async payment(
     req: CreateTempoPaymentType,
   ): Promise<ResponseTempoPaymentType | null> {
-    const { installmentId, nominal: nominalRequest, keterangan } = req;
+    const {
+      installmentId,
+      nominal: nominalRequest,
+      keterangan,
+      metodePembayaran,
+    } = req;
     const result = await prisma.tempoPayment.create({
       data: {
         nominal: nominalRequest,
         keterangan,
         tempoInstallmentId: installmentId,
         tanggalBayar: new Date(),
+        metodePembayaran,
       },
       select: {
         id: true,
         nominal: true,
         keterangan: true,
         tanggalBayar: true,
+        metodePembayaran: true,
         tempoInstallmentId: true,
         createdAt: true,
         updatedAt: true,
@@ -38,6 +46,10 @@ export class TempoPaymentServices {
       ...resultSlice,
       nominal: Number(nominal),
       installmentId: tempoInstallmentId,
+      metodePembayaran: result.metodePembayaran as Exclude<
+        PAYMENT_METHOD_TYPE,
+        "TEMPO"
+      >,
     });
   }
 }
