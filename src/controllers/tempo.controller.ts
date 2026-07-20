@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   ResponseStatistikTempo,
+  ResponseTempoWithInstallment,
   ResponseTempoWithPelangganDetailType,
   ResponseTempoWithPelangganDetailWithMetaType,
   ResponseTempoWithPelangganWithMetaType,
@@ -159,6 +160,36 @@ export class TempoControllers {
             isActive: findPelanggan.isActive,
           },
         },
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find tempo with installmenst by tempo id
+  static async findWithInstallmentsByTempoId(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTempoWithInstallment | null>,
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id from params
+      const { id: tempoId } = res.locals.validatedParams;
+
+      const service = await TempoServices.findWithInstallmentsByTempoId({
+        tempoId,
+      });
+
+      return ResponseResult.success<ResponseTempoWithInstallment | null>(
+        service,
         res,
       );
     } catch (error) {

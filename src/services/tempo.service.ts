@@ -5,6 +5,7 @@ import {
   DataTempoForResponseType,
   ResponseStatistikTempo,
   ResponseTempoType,
+  ResponseTempoWithInstallment,
   ResponseTempoWithPelangganDetailType,
   ResponseTempoWithPelangganDetailWithMetaType,
   ResponseTempoWithPelangganWithMetaType,
@@ -18,6 +19,7 @@ import {
 } from "../types/constant.types";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
+import { ITempoInstallmentType } from "../models/tempoInstallment.model";
 
 export class TempoServices {
   // create
@@ -68,18 +70,19 @@ export class TempoServices {
             tanggalLunas: true,
             createdAt: true,
             updatedAt: true,
+            tempoPayments: {
+              select: {
+                id: true,
+                nominal: true,
+                tanggalBayar: true,
+                keterangan: true,
+                createdAt: true,
+                updatedAt: true,
+              },
+            },
           },
         },
-        payments: {
-          select: {
-            id: true,
-            nominal: true,
-            tanggalBayar: true,
-            keterangan: true,
-            createdAt: true,
-            updatedAt: true,
-          },
-        },
+
         createdAt: true,
         updatedAt: true,
       },
@@ -95,10 +98,10 @@ export class TempoServices {
         ...item,
         status: item.status as INSTALLMENT_STATUS_TYPE,
         nominal: Number(item.nominal),
-      })),
-      payments: result.payments.map((item) => ({
-        ...item,
-        nominal: Number(item.nominal),
+        payments: item.tempoPayments.map((item) => ({
+          ...item,
+          nominal: Number(item.nominal),
+        })),
       })),
     });
   }
@@ -490,6 +493,130 @@ export class TempoServices {
         totalData,
         totalPage,
       },
+    };
+  }
+
+  // find with installments by tempo id
+  static async findWithInstallmentsByTempoId(params: {
+    tempoId: number;
+  }): Promise<ResponseTempoWithInstallment | null> {
+    const result = await prisma.tempo.findUnique({
+      where: {
+        id: params.tempoId,
+      },
+      select: {
+        transaction: {
+          select: {
+            nomorTransaksi: true,
+            pelanggan: {
+              select: {
+                id: true,
+                nama: true,
+                noWa: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+        id: true,
+        jumlahCicilan: true,
+        periode: true,
+        status: true,
+        totalTagihan: true,
+        uangMuka: true,
+        createdAt: true,
+        installments: {
+          select: {
+            id: true,
+            status: true,
+            nominal: true,
+            jatuhTempo: true,
+            cicilanKe: true,
+            tanggalLunas: true,
+            tempoPayments: {
+              select: {
+                nominal: true,
+                tanggalBayar: true,
+                keterangan: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!result) return null;
+
+    let sisaCicilanBelumSelesai: number = 0;
+    let sisaTagihan: number = 0;
+
+    for (const installment of result.installments) {
+      const nominal = Number(installment.nominal);
+
+      if (installment.status !== "PAID") {
+        sisaTagihan += nominal;
+        sisaCicilanBelumSelesai++;
+      }
+    }
+
+    // installmenst
+    const installments: (Pick<
+      ITempoInstallmentType,
+      "id" | "jatuhTempo" | "nominal" | "tanggalLunas" | "cicilanKe" | "status"
+    > & { diBayar: number })[] = result.installments.map((item) => {
+      return {
+        id: item.id,
+        cicilanKe: item.cicilanKe,
+        jatuhTempo: item.jatuhTempo,
+        tanggalLunas: item.tanggalLunas,
+        status: item.status as INSTALLMENT_STATUS_TYPE,
+        nominal: Number(item.nominal),
+        diBayar: item.tempoPayments.reduce(
+          (acc, curr) => acc + Number(curr.nominal),
+          0,
+        ),
+      };
+    });
+
+    return {
+      jumlahCicilan: result.jumlahCicilan,
+      pelanggan: result.transaction.pelanggan,
+      periode: result.periode,
+      sisaCicilanBelumSelesai,
+      statusTempo: result.status as TEMPO_STATUS_TYPE,
+      tanggalTransaksi: result.createdAt,
+      nomorTransaksi: result.transaction.nomorTransaksi,
+      uangMuka: Number(result.uangMuka),
+      totalTagihan: Number(result.totalTagihan),
+      totalTagihanLunas: Number(result.totalTagihan) - sisaTagihan,
+      sisaTagihan,
+      installments,
+    };
+  }
+
+  // update status tfempo
+  static async updateStatusTempo(params: {
+    id: number;
+    status: TEMPO_STATUS_TYPE;
+  }): Promise<{ id: number; status: TEMPO_STATUS_TYPE } | null> {
+    const result = await prisma.tempo.update({
+      where: {
+        id: params.id,
+      },
+      data: {
+        status: params.status,
+      },
+      select: {
+        id: true,
+        status: true,
+      },
+    });
+
+    if (!result) return null;
+
+    return {
+      id: result.id,
+      status: result.status as TEMPO_STATUS_TYPE,
     };
   }
 }

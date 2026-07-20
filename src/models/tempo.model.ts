@@ -2,11 +2,13 @@ import {
   MetaType,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
+  TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { IPelangganType } from "./pelanggan.model";
 import {
   CreateInstallmentType,
   ITempoInstallmentType,
+  ResponseInstallmentType,
 } from "./tempoInstallment.model";
 import { ITempoPaymentType } from "./tempoPayment.model";
 
@@ -19,7 +21,6 @@ export interface ITempo {
   uangMuka?: number | null;
   status: TEMPO_STATUS_TYPE;
   installments: Omit<ITempoInstallmentType, "tempoId">[];
-  payments: Omit<ITempoPaymentType, "tempoId">[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -94,4 +95,20 @@ export interface ResponseTempoWithPelangganDetailType {
 export interface ResponseTempoWithPelangganDetailWithMetaType {
   data: ResponseTempoWithPelangganDetailType[];
   meta: MetaType;
+}
+
+// response
+export interface ResponseTempoWithInstallment extends Pick<
+  ITempo,
+  "uangMuka" | "jumlahCicilan" | "periode"
+> {
+  nomorTransaksi?: string | null;
+  tanggalTransaksi: Date;
+  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
+  statusTempo: TEMPO_STATUS_TYPE;
+  sisaCicilanBelumSelesai: number;
+  totalTagihan: number;
+  sisaTagihan: number;
+  totalTagihanLunas: number;
+  installments: ResponseInstallmentType[];
 }

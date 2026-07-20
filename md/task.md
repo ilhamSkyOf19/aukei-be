@@ -46,7 +46,12 @@
 
 - [✅] Membuat service booking transaksi
 
-- [ ] Membuat service tempo detail by pelanggan
+- [✅] Membuat service tempo detail by pelanggan
+
+- [✅] Membuat service daftar installmenst
+
+- [80%] Membuat service bayar installmenst
+  - [ ] Buat kondisi ketika installment terakhir sudah di bayarkan maka update status tempo nya menjadi PAID
 
 - [ ] Buat UI booking
 

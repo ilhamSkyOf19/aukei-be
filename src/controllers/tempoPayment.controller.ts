@@ -1,0 +1,80 @@
+import { NextFunction, Request, Response } from "express";
+import {
+  CreateTempoPaymentType,
+  ResponseTempoPaymentType,
+} from "../models/tempoPayment.model";
+import { ResponseResult, ResponseStructure } from "../types/response.type";
+import { InstallmentServices } from "../services/installment.service";
+import { TempoPaymentServices } from "../services/tempoPayment.service";
+import { TempoServices } from "../services/tempo.service";
+import {
+  INSTALLMENT_STATUS_TYPE,
+  TEMPO_STATUS_TYPE,
+} from "../types/constant.types";
+export class TempoPaymentControllers {
+  // payment
+  static async payment(
+    req: Request<{}, {}, CreateTempoPaymentType>,
+    res: Response<ResponseStructure<ResponseTempoPaymentType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      // get body
+      const { installmentId, keterangan, nominal } = req.body;
+
+      // check installment id
+      const findInstallment = await InstallmentServices.findById({
+        id: installmentId,
+      });
+
+      // check
+      if (!findInstallment)
+        return ResponseResult.error(res, 400, "installment tidak ditemukan");
+
+      // get sisa tagihan
+      const sisaTagihan = findInstallment.nominal - findInstallment.diBayar;
+
+      //   check request nominal
+      if (nominal > sisaTagihan)
+        return ResponseResult.error(
+          res,
+          400,
+          "Nominal melebihi sisa tagihan yang harus dibayarkan",
+        );
+
+      const finalKeterangan = keterangan ?? "Membayar tagihan";
+
+      const service = await TempoPaymentServices.payment({
+        installmentId: findInstallment.id,
+        nominal,
+        keterangan: finalKeterangan,
+      });
+
+      //   update status tempo
+      if (findInstallment.diBayar === 0)
+        await TempoServices.updateStatusTempo({
+          id: findInstallment.tempoId,
+          status: TEMPO_STATUS_TYPE.PARTIAL,
+        });
+
+      //   check service
+      if (!service) return ResponseResult.error(res, 400, "Gagal payment");
+
+      // check nominal and sisa tagihan
+      if (service.nominal === sisaTagihan) {
+        // update status installment
+        await InstallmentServices.updateStatus({
+          id: findInstallment.id,
+          status: INSTALLMENT_STATUS_TYPE.PAID,
+        });
+      }
+
+      return ResponseResult.success<ResponseTempoPaymentType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+}

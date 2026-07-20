@@ -16,6 +16,7 @@ import keranjangRoute from "./keranjang.route";
 import statistikRoute from "./statistik.route";
 import pengajuanBarangRoute from "./pengajuanBarang.route";
 import tempoRoute from "./tempo.route";
+import tempoPaymentRoute from "./tempoPayment.route";
 
 const appRoute: Router = Router();
 
@@ -74,7 +75,10 @@ appRoute.use("/api/statistik", statistikRoute);
 // pengajuan barang router
 appRoute.use("/api/pengajuan-barang", pengajuanBarangRoute);
 
-// pengajuan barang router
+// tempo router
 appRoute.use("/api/tempo", tempoRoute);
+
+// tmepo payment router
+appRoute.use("/api/tempo-payment", tempoPaymentRoute);
 
 export default appRoute;

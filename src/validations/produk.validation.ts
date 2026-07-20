@@ -12,7 +12,7 @@ export class ProdukValidation {
   }
 
   private static numberSchema() {
-    return z.coerce.number().int().min(0);
+    return z.coerce.number().int().min(0).max(2147483647);
   }
 
   static readonly CREATE = z

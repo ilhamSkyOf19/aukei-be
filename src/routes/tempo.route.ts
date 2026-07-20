@@ -41,6 +41,14 @@ tempoRoute.get(
 
 // find all
 tempoRoute.get(
+  "/:id",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  TempoControllers.findWithInstallmentsByTempoId,
+);
+
+// find all
+tempoRoute.get(
   "/",
   authMiddleware,
   validationQuery<PaginationType & { status?: Lowercase<TEMPO_STATUS_TYPE> }>(

@@ -404,8 +404,6 @@ model Tempo {
 
   installments TempoInstallment[]
 
-  payments TempoPayment[]
-
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -429,8 +427,9 @@ model TempoInstallment {
 
   tanggalLunas DateTime?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  tempoPayments TempoPayment[]
 
   @@unique([tempoId, cicilanKe])
   @@map("tempo_installments")
@@ -439,9 +438,9 @@ model TempoInstallment {
 model TempoPayment {
   id Int @id @default(autoincrement())
 
-  tempoId Int
+  tempoInstallmentId Int
 
-  tempo Tempo @relation(fields: [tempoId], references: [id], onDelete: Cascade)
+  installment TempoInstallment @relation(fields: [tempoInstallmentId], references: [id], onDelete: Cascade)
 
   nominal Decimal @db.Decimal(15, 2)
 

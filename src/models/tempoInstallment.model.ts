@@ -1,4 +1,5 @@
 import { INSTALLMENT_STATUS_TYPE } from "../types/constant.types";
+import { ITempoPaymentType } from "./tempoPayment.model";
 
 export interface ITempoInstallmentType {
   id: number;
@@ -10,9 +11,18 @@ export interface ITempoInstallmentType {
   tanggalLunas: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  payments: Omit<ITempoPaymentType, "installmentId">[];
 }
 
 export interface CreateInstallmentType extends Pick<
   ITempoInstallmentType,
   "cicilanKe" | "jatuhTempo" | "nominal"
 > {}
+
+// response
+export interface ResponseInstallmentType extends Pick<
+  ITempoInstallmentType,
+  "id" | "jatuhTempo" | "nominal" | "tanggalLunas" | "cicilanKe" | "status"
+> {
+  diBayar: number;
+}
