@@ -46,6 +46,8 @@
 
 - [✅] Membuat service booking transaksi
 
+- [ ] Membuat service tempo detail by pelanggan
+
 - [ ] Buat UI booking
 
 - [ ] Membuat service retur barang

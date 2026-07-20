@@ -5,6 +5,8 @@ import {
   DataTempoForResponseType,
   ResponseStatistikTempo,
   ResponseTempoType,
+  ResponseTempoWithPelangganDetailType,
+  ResponseTempoWithPelangganDetailWithMetaType,
   ResponseTempoWithPelangganWithMetaType,
   toResponseTempo,
 } from "../models/tempo.model";
@@ -12,10 +14,10 @@ import {
   INSTALLMENT_STATUS_TYPE,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
+  TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
-import { IPelangganType } from "../models/pelanggan.model";
 
 export class TempoServices {
   // create
@@ -102,8 +104,17 @@ export class TempoServices {
   }
 
   // // find with pelanggan
-  static async statistik(): Promise<ResponseStatistikTempo> {
+  static async statistik(params: {
+    pelangganId?: number;
+  }): Promise<ResponseStatistikTempo> {
     const result = await prisma.tempo.findMany({
+      where: {
+        ...(params.pelangganId !== undefined && {
+          transaction: {
+            pelangganId: params.pelangganId,
+          },
+        }),
+      },
       select: {
         transaction: {
           select: {
@@ -205,15 +216,6 @@ export class TempoServices {
               contains: search,
             },
           },
-          {
-            transactions: {
-              some: {
-                nomorTransaksi: {
-                  contains: search,
-                },
-              },
-            },
-          },
         ],
       }),
     };
@@ -269,8 +271,6 @@ export class TempoServices {
     // check result
     if (!result) return null;
 
-    console.log(JSON.stringify(result, null, 2));
-
     const data: DataTempoForResponseType[] = result.map((pelanggan) => {
       const tempos = pelanggan.transactions
         .map((transaction) => transaction.tempo)
@@ -293,12 +293,17 @@ export class TempoServices {
       let status: TEMPO_STATUS_TYPE = TEMPO_STATUS_TYPE.PAID;
 
       for (const tempo of tempos) {
-        const nominal = Number(tempo.totalTagihan);
+        for (const installment of tempo.installments) {
+          const nominal = Number(installment.nominal);
 
-        if (tempo.status === TEMPO_STATUS_TYPE.PAID) {
-          tagihanLunas += nominal;
-        } else {
-          tagihanBelumLunas += nominal;
+          if (installment.status === "PAID") {
+            tagihanLunas += nominal;
+          } else if (
+            installment.status === "UNPAID" ||
+            installment.status === "OVERDUE"
+          ) {
+            tagihanBelumLunas += nominal;
+          }
         }
 
         const nearestInstallment = tempo.installments.find(
@@ -341,6 +346,144 @@ export class TempoServices {
 
     return {
       data: data,
+      meta: {
+        currentPage,
+        limit,
+        totalData,
+        totalPage,
+      },
+    };
+  }
+
+  // find detail with id pelanggan
+  static async findByPelangganId(params: {
+    pelangganId: number;
+    query: PaginationType & {
+      status: Exclude<TEMPO_STATUS_TYPE, "PARTIAL" | "OVERDUE">;
+    };
+  }): Promise<ResponseTempoWithPelangganDetailWithMetaType | null> {
+    // get query
+    const {
+      query: { limit = 8, page = 1, search, sort, status },
+      pelangganId,
+    } = params;
+
+    // get current page
+    const currentPage = page < 1 ? 1 : page;
+
+    const conditional: Prisma.TempoWhereInput = {
+      transaction: {
+        pelangganId,
+
+        ...(search && {
+          nomorTransaksi: {
+            contains: search,
+          },
+        }),
+      },
+
+      ...(status && {
+        status:
+          status === TEMPO_STATUS_TYPE.PAID
+            ? TEMPO_STATUS_TYPE.PAID
+            : {
+                in: [
+                  TEMPO_STATUS_TYPE.UNPAID,
+                  TEMPO_STATUS_TYPE.PARTIAL,
+                  TEMPO_STATUS_TYPE.OVERDUE,
+                ],
+              },
+      }),
+    };
+
+    const totalData = await prisma.tempo.count({
+      where: conditional,
+    });
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    const result = await prisma.tempo.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      orderBy: {
+        createdAt: (sort ?? "desc") as SORT_ORDER,
+      },
+
+      select: {
+        transaction: {
+          select: {
+            nomorTransaksi: true,
+          },
+        },
+        id: true,
+        jumlahCicilan: true,
+        periode: true,
+        status: true,
+        totalTagihan: true,
+        uangMuka: true,
+        createdAt: true,
+        installments: {
+          select: {
+            status: true,
+            nominal: true,
+            jatuhTempo: true,
+          },
+        },
+      },
+    });
+
+    if (!result) return null;
+
+    const finalResult: ResponseTempoWithPelangganDetailType[] = result.map(
+      (item) => {
+        let tagihanBelumLunas: number = 0;
+        let tagihanLunas: number = 0;
+        let sisaCicilanBelumSelesai: number = 0;
+
+        let jatuhTempoTerdekat: Date | undefined;
+
+        for (const installment of item.installments) {
+          const nominal = Number(installment.nominal);
+
+          if (installment.status === "PAID") {
+            tagihanLunas += nominal;
+          } else {
+            tagihanBelumLunas += nominal;
+            sisaCicilanBelumSelesai++;
+
+            if (
+              !jatuhTempoTerdekat ||
+              installment.jatuhTempo < jatuhTempoTerdekat
+            ) {
+              jatuhTempoTerdekat = installment.jatuhTempo;
+            }
+          }
+        }
+
+        return {
+          id: item.id,
+          nomorTransaksi: item.transaction.nomorTransaksi,
+          tanggalTransaksi: item.createdAt,
+          totalTagihan: Number(item.totalTagihan),
+          jumlahCicilan: item.jumlahCicilan,
+          sisaCicilanBelumSelesai,
+          metodePembayaran: PAYMENT_METHOD_TYPE.TEMPO,
+          periode: item.periode,
+          status: item.status as TEMPO_STATUS_TYPE,
+          tenor: item.periode * item.jumlahCicilan,
+          tagihanBelumLunas,
+          tagihanLunas,
+          jatuhTempoTerdekat,
+        };
+      },
+    );
+
+    return {
+      data: finalResult,
       meta: {
         currentPage,
         limit,

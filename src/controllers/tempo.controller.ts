@@ -2,11 +2,14 @@ import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   ResponseStatistikTempo,
+  ResponseTempoWithPelangganDetailType,
+  ResponseTempoWithPelangganDetailWithMetaType,
   ResponseTempoWithPelangganWithMetaType,
 } from "../models/tempo.model";
 import { PaginationType } from "../models/pagination.model";
 import { TEMPO_STATUS_TYPE } from "../types/constant.types";
 import { TempoServices } from "../services/tempo.service";
+import { PelangganServices } from "../services/pelanggan.service";
 
 export class TempoControllers {
   // find tempo with pelanggan
@@ -45,6 +48,60 @@ export class TempoControllers {
     }
   }
 
+  static async findAllByPelanggan(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTempoWithPelangganDetailWithMetaType | null>,
+      {
+        validatedParams: {
+          pelangganId: number;
+        };
+        validatedQuery: PaginationType & {
+          status: Lowercase<Exclude<TEMPO_STATUS_TYPE, "PARTIAL" | "OVERDUE">>;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { status, limit, page, search, sort } = res.locals.validatedQuery;
+
+      // get params
+      const { pelangganId } = res.locals.validatedParams;
+
+      // chekc pelanggan
+      const findPelanggan = await PelangganServices.findById(pelangganId);
+
+      if (!findPelanggan)
+        return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+
+      // call service
+      const service = await TempoServices.findByPelangganId({
+        pelangganId: findPelanggan.id,
+        query: {
+          ...(status && {
+            status: status.toUpperCase() as Exclude<
+              TEMPO_STATUS_TYPE,
+              "PARTIAL" | "OVERDUE"
+            >,
+          }),
+          limit,
+          page,
+          search,
+          sort,
+        },
+      });
+
+      return ResponseResult.success<ResponseTempoWithPelangganDetailWithMetaType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // statsitik
   static async statistik(
     _req: Request,
@@ -52,10 +109,56 @@ export class TempoControllers {
     next: NextFunction,
   ) {
     try {
-      const service = await TempoServices.statistik();
+      const service = await TempoServices.statistik({});
 
       return ResponseResult.success<ResponseStatistikTempo | null>(
         service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // statsitik pelanggan
+  static async statistikDetailPelanggan(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseStatistikTempo | null>,
+      {
+        validatedParams: {
+          pelangganId: number;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get params
+      const { pelangganId } = res.locals.validatedParams;
+
+      // find pelanggan
+      const findPelanggan = await PelangganServices.findById(pelangganId);
+
+      // check
+      if (!findPelanggan)
+        return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+
+      const service = await TempoServices.statistik({ pelangganId });
+
+      if (!service)
+        return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+
+      return ResponseResult.success<ResponseStatistikTempo | null>(
+        {
+          ...service,
+          pelanggan: {
+            id: findPelanggan.id,
+            nama: findPelanggan.nama,
+            noWa: findPelanggan.noWa,
+            isActive: findPelanggan.isActive,
+          },
+        },
         res,
       );
     } catch (error) {

@@ -5,11 +5,39 @@ import { PaginationType } from "../models/pagination.model";
 import { TEMPO_STATUS_TYPE } from "../types/constant.types";
 import { TempoValidations } from "../validations/tempo.validation";
 import { TempoControllers } from "../controllers/tempo.controller";
+import { GlobalValidation } from "../validations/global.validation";
+import { validationParams } from "../middlewares/validationParams.middleware";
 
 const tempoRoute: Router = Router();
 
 // statistik
+tempoRoute.get(
+  "/statistik/pelanggan/:pelangganId",
+  authMiddleware,
+  validationParams<{ pelangganId: number }>(
+    GlobalValidation.PARAMS_PELANGGAN_ID,
+  ),
+  TempoControllers.statistikDetailPelanggan,
+);
+
+// statistik
 tempoRoute.get("/statistik", authMiddleware, TempoControllers.statistik);
+
+// find all by pelanggan
+tempoRoute.get(
+  "/pelanggan/:pelangganId",
+  authMiddleware,
+
+  validationParams<{ pelangganId: number }>(
+    GlobalValidation.PARAMS_PELANGGAN_ID,
+  ),
+  validationQuery<
+    PaginationType & {
+      status?: Lowercase<Exclude<TEMPO_STATUS_TYPE, "PARTIAL" | "OVERDUE">>;
+    }
+  >(TempoValidations.QUERY_SHORT),
+  TempoControllers.findAllByPelanggan,
+);
 
 // find all
 tempoRoute.get(

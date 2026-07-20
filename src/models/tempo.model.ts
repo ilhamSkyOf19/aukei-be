@@ -1,4 +1,8 @@
-import { MetaType, TEMPO_STATUS_TYPE } from "../types/constant.types";
+import {
+  MetaType,
+  PAYMENT_METHOD_TYPE,
+  TEMPO_STATUS_TYPE,
+} from "../types/constant.types";
 import { IPelangganType } from "./pelanggan.model";
 import {
   CreateInstallmentType,
@@ -51,7 +55,7 @@ export interface DataTempoForResponseType {
   totalTransaksiTempo: number;
   tagihanBelumLunas: number;
   tagihanLunas: number;
-  jatuhTempoTerdekat: Date | undefined;
+  jatuhTempoTerdekat?: Date;
   status: TEMPO_STATUS_TYPE;
 }
 
@@ -63,9 +67,31 @@ export interface ResponseTempoWithPelangganWithMetaType {
 
 // response statistik
 export interface ResponseStatistikTempo {
+  pelanggan?: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
   totalPelanggan: number;
   totalTagihanBelumSelesai: number;
   totalTagihanSelesai: number;
   totalTransaksiKredit: number;
   totalTagihanJatuhTempo: number;
+}
+
+export interface ResponseTempoWithPelangganDetailType {
+  id: number;
+  nomorTransaksi: string | null;
+  tanggalTransaksi: Date;
+  metodePembayaran: PAYMENT_METHOD_TYPE;
+  totalTagihan: number;
+  tenor: number;
+  periode: number;
+  jumlahCicilan: number;
+  sisaCicilanBelumSelesai: number;
+  tagihanBelumLunas: number;
+  tagihanLunas: number;
+  jatuhTempoTerdekat?: Date;
+  status: TEMPO_STATUS_TYPE;
+}
+// tempo detail
+export interface ResponseTempoWithPelangganDetailWithMetaType {
+  data: ResponseTempoWithPelangganDetailType[];
+  meta: MetaType;
 }
