@@ -39,6 +39,17 @@ tempoRoute.get(
   TempoControllers.findAllByPelanggan,
 );
 
+// history payment installment
+tempoRoute.get(
+  "/:id/history-payment",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationQuery<Omit<PaginationType, "search"> & { cicilanKe?: number }>(
+    TempoValidations.QUERY_HISTORY_PAYMENT,
+  ),
+  TempoControllers.findHistoryPaymentInstallmentByTempoId,
+);
+
 // find all
 tempoRoute.get(
   "/:id",

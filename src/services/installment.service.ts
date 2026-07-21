@@ -1,7 +1,15 @@
 import { dmmfToRuntimeDataModel } from "@prisma/client/runtime/client";
 import prisma from "../libs/prisma";
-import { ResponseInstallmentType } from "../models/tempoInstallment.model";
-import { INSTALLMENT_STATUS_TYPE } from "../types/constant.types";
+import {
+  ResponseHistoryPaymentWithMetaType,
+  ResponseInstallmentType,
+} from "../models/tempoInstallment.model";
+import {
+  INSTALLMENT_STATUS_TYPE,
+  PAYMENT_METHOD_TYPE,
+} from "../types/constant.types";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+import { Prisma } from "../../generated/prisma/client";
 
 export class InstallmentServices {
   // find by id
@@ -98,6 +106,94 @@ export class InstallmentServices {
         (acc, curr) => acc + Number(curr.nominal),
         0,
       ),
+    };
+  }
+
+  // find riwayat
+  static async historyPayment(params: {
+    tempoId: number;
+    query: PaginationType & {
+      cicilanKe?: number;
+    };
+  }): Promise<ResponseHistoryPaymentWithMetaType | null> {
+    // get params
+    const {
+      tempoId,
+      query: { cicilanKe = 1, limit = 8, page = 1, sort },
+    } = params;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    // cari installment berdasarkan tempo + cicilan
+    const installment = await prisma.tempoInstallment.findFirst({
+      where: {
+        tempoId,
+        cicilanKe,
+      },
+      select: {
+        id: true,
+        cicilanKe: true,
+        status: true,
+      },
+    });
+
+    if (!installment) {
+      return null;
+    }
+
+    // total data payment
+    const totalData = await prisma.tempoPayment.count({
+      where: {
+        tempoInstallmentId: installment.id,
+      },
+    });
+
+    const totalPage = Math.max(1, Math.ceil(totalData / limit));
+
+    // riwayat pembayaran
+    const payments = await prisma.tempoPayment.findMany({
+      where: {
+        tempoInstallmentId: installment.id,
+      },
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      orderBy: {
+        tanggalBayar: sort === "asc" ? "asc" : "desc",
+      },
+
+      select: {
+        id: true,
+        nominal: true,
+        tanggalBayar: true,
+        keterangan: true,
+        metodePembayaran: true,
+      },
+    });
+
+    return {
+      data: {
+        cicilanKe: installment.cicilanKe,
+        status: installment.status as INSTALLMENT_STATUS_TYPE,
+        payments: payments.map((item) => ({
+          id: item.id,
+          nominal: Number(item.nominal),
+          tanggalBayar: item.tanggalBayar,
+          keterangan: item.keterangan,
+          metodePembayaran: item.metodePembayaran as Exclude<
+            PAYMENT_METHOD_TYPE,
+            "TEMPO"
+          >,
+        })),
+      },
+      meta: {
+        currentPage,
+        limit,
+        totalData,
+        totalPage,
+      },
     };
   }
 }

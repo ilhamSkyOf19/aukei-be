@@ -184,6 +184,7 @@ export class PengajuanBarangServices {
       select: {
         id: true,
         keterangan: true,
+        status: true,
         author: {
           select: {
             id: true,
@@ -196,13 +197,11 @@ export class PengajuanBarangServices {
         barangMasuk: {
           select: {
             id: true,
-            status: true,
           },
         },
         barangKeluar: {
           select: {
             id: true,
-            status: true,
           },
         },
         createdAt: true,
@@ -221,9 +220,7 @@ export class PengajuanBarangServices {
           ...item.author,
           role: item.author.role as ROLE_INTERNAL_TYPE,
         },
-        status:
-          ((item.barangMasuk?.status ||
-            item.barangKeluar?.status) as STATUS_INVENTORI_TYPE) ?? undefined,
+        status: item.status as STATUS_INVENTORI_TYPE,
       })),
       meta: {
         currentPage,

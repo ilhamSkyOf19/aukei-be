@@ -43,7 +43,9 @@ export class TempoPaymentControllers {
         );
 
       const finalKeterangan =
-        keterangan ?? `Pembayaran Cicilan Ke ${findInstallment.cicilanKe}`;
+        keterangan && keterangan !== ""
+          ? keterangan
+          : `Pembayaran Cicilan Ke ${findInstallment.cicilanKe}`;
 
       const service = await TempoPaymentServices.payment({
         installmentId: findInstallment.id,

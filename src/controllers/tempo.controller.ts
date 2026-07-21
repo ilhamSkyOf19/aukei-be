@@ -11,6 +11,8 @@ import { PaginationType } from "../models/pagination.model";
 import { TEMPO_STATUS_TYPE } from "../types/constant.types";
 import { TempoServices } from "../services/tempo.service";
 import { PelangganServices } from "../services/pelanggan.service";
+import { ResponseHistoryPaymentWithMetaType } from "../models/tempoInstallment.model";
+import { InstallmentServices } from "../services/installment.service";
 
 export class TempoControllers {
   // find tempo with pelanggan
@@ -189,6 +191,49 @@ export class TempoControllers {
       });
 
       return ResponseResult.success<ResponseTempoWithInstallment | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find history payment installment
+  static async findHistoryPaymentInstallmentByTempoId(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseHistoryPaymentWithMetaType | null>,
+      {
+        validatedParams: {
+          id: number;
+        };
+        validatedQuery: Omit<PaginationType, "search"> & {
+          cicilanKe?: number;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id: tempoId } = res.locals.validatedParams;
+
+      // get query
+      const { cicilanKe, limit, page, sort } = res.locals.validatedQuery;
+
+      // call service
+      const service = await InstallmentServices.historyPayment({
+        tempoId: tempoId!,
+        query: {
+          cicilanKe,
+          limit,
+          page,
+          sort,
+        },
+      });
+
+      return ResponseResult.success<ResponseHistoryPaymentWithMetaType | null>(
         service,
         res,
       );

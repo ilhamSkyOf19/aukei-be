@@ -19,6 +19,20 @@ export class TempoValidations {
     PaginationType & { status?: Lowercase<TEMPO_STATUS_TYPE> }
   >;
 
+  static readonly QUERY_HISTORY_PAYMENT = z
+    .object({
+      page: z.coerce.number().optional(),
+
+      limit: z.coerce.number().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+
+      cicilanKe: z.coerce.number().optional(),
+    })
+    .strict() satisfies z.ZodType<
+    Omit<PaginationType, "search"> & { cicilanKe?: number }
+  >;
+
   static readonly QUERY_SHORT = z
     .object({
       page: z.coerce.number().optional(),

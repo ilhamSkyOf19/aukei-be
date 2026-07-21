@@ -1,5 +1,8 @@
-import { INSTALLMENT_STATUS_TYPE } from "../types/constant.types";
-import { ITempoPaymentType } from "./tempoPayment.model";
+import { INSTALLMENT_STATUS_TYPE, MetaType } from "../types/constant.types";
+import {
+  ITempoPaymentType,
+  ResponseTempoPaymentType,
+} from "./tempoPayment.model";
 
 export interface ITempoInstallmentType {
   id: number;
@@ -25,4 +28,17 @@ export interface ResponseInstallmentType extends Pick<
   "id" | "jatuhTempo" | "nominal" | "tanggalLunas" | "cicilanKe" | "status"
 > {
   diBayar: number;
+}
+
+// riwayat pembayaran
+export interface ResponseHistoryPaymentWithMetaType {
+  data: {
+    cicilanKe: number;
+    status: INSTALLMENT_STATUS_TYPE;
+    payments: Pick<
+      ResponseTempoPaymentType,
+      "id" | "nominal" | "tanggalBayar" | "keterangan" | "metodePembayaran"
+    >[];
+  };
+  meta: MetaType;
 }

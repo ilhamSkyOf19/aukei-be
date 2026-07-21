@@ -50,8 +50,10 @@
 
 - [✅] Membuat service daftar installmenst
 
-- [80%] Membuat service bayar installmenst
-  - [ ] Buat kondisi ketika installment terakhir sudah di bayarkan maka update status tempo nya menjadi PAID
+- [✅] Membuat service bayar installmenst
+  - [✅] Buat kondisi ketika installment terakhir sudah di bayarkan maka update status tempo nya menjadi PAID
+
+- [ ] Membuat service BOOKING
 
 - [ ] Buat UI booking
 
