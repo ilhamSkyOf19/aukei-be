@@ -38,3 +38,19 @@ export interface ResponseTransactionDetailType extends Omit<
 export const toResponseTransactionDetail = (
   transactionDetail: ResponseTransactionDetailType,
 ): ResponseTransactionDetailType => transactionDetail;
+
+// update harga dan diskon
+export interface UpdateHargaAndDiskonForRequestType {
+  hargaJual?: number;
+  diskon?: number;
+}
+
+// update harga dan diskon for service
+export interface UpdateHargaAndDiskonForServiceType {
+  transactionDetailId: number;
+  hargaJual?: number;
+  subtotal?: number;
+  diskon?: number;
+  laba: number;
+  totalHarga: number;
+}

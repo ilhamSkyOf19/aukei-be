@@ -1628,4 +1628,28 @@ export class TransactionServices {
       },
     };
   }
+
+  // update total bayar and diskon
+  static async updateTotalBayarAndDiskon(params: {
+    transactionId: number;
+    totalBayar: number;
+    totalDiskon: number;
+  }): Promise<boolean> {
+    const { transactionId, totalBayar, totalDiskon } = params;
+
+    const result = await prisma.transaction.update({
+      where: {
+        id: transactionId,
+      },
+      data: {
+        totalBayar,
+        totalDiskon,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return !!result.id;
+  }
 }

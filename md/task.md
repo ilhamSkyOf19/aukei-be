@@ -56,6 +56,9 @@
 - [ ] Membuat service BOOKING
   - [ ] Statistik Booking
 
+- [ ] Membuat service untuk update trasanaksi booking
+  - [ ] Update Harga Dan Diskon
+
 - [ ] Sesuaikan lagi statistik nya
 
 - [ ] Buat UI booking

@@ -1,73 +1,191 @@
-// import prisma from "../libs/prisma";
-// import {
-//   ResponseTransactionDetailType,
-//   toResponseTransactionDetail,
-// } from "../models/transactionDetail.model";
-// import { generateImgUrl } from "../utils/utils";
+import prisma from "../libs/prisma";
+import {
+  ResponseTransactionDetailType,
+  toResponseTransactionDetail,
+  UpdateHargaAndDiskonForServiceType,
+} from "../models/transactionDetail.model";
+import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
+import { generateImgUrl } from "../utils/utils";
 
-// export class TransactionDetailServices {
-//   // find by id
-//   static async findById(
-//     id: number,
-//   ): Promise<ResponseTransactionDetailType | null> {
-//     // call db
-//     const result = await prisma.transactionDetail.findUnique({
-//       where: {
-//         id,
-//       },
-//       select: {
-//         id: true,
-//         quantity: true,
-//         hargaJual: true,
-//         transactionId: true,
-//         createdAt: true,
-//         updatedAt: true,
-//         subtotal: true,
-//         totalHarga: true,
-//         diskon: true,
-//         produk: {
-//           select: {
-//             id: true,
-//             img: true,
-//           },
-//         },
-//         kodeProduk: true,
-//         namaProduk: true,
-//       },
-//     });
+export class TransactionDetailServices {
+  // update
+  static async findById(params: {
+    id: number;
+  }): Promise<
+    (ResponseTransactionDetailType & { transactionId: number }) | null
+  > {
+    // update
+    const result = await prisma.transactionDetail.findUnique({
+      where: {
+        id: params.id,
+      },
+      select: {
+        transactionId: true,
+        id: true,
+        diskon: true,
+        hargaJual: true,
+        hpp: true,
+        kodeProduk: true,
+        laba: true,
+        namaProduk: true,
+        quantity: true,
+        totalHarga: true,
+        quantityBooking: true,
+        quantityDelivered: true,
+        subtotal: true,
+        produk: {
+          select: {
+            id: true,
+            img: true,
+          },
+        },
+      },
+    });
 
-//     if (!result) return null;
+    if (!result) return null;
 
-//     return toResponseTransactionDetail({
-//       ...result,
-//       hargaJual: Number(result.hargaJual),
-//       diskon: Number(result.diskon),
-//       subtotal: Number(result.subtotal),
-//       totalHarga: Number(result.totalHarga),
-//       produk: {
-//         ...result.produk,
-//         img: generateImgUrl({
-//           filename: result.produk.img,
-//           folderPath: "produk",
-//         }),
-//         kode: result.kodeProduk,
-//         nama: result.namaProduk,
-//       },
-//     });
-//   }
+    return {
+      id: result.id,
+      diskon: Number(result.diskon),
+      hpp: Number(result.hpp),
+      laba: Number(result.laba),
+      quantity: result.quantity,
+      quantityDelivered: result.quantityDelivered,
+      subtotal: Number(result.subtotal),
+      totalHarga: Number(result.totalHarga),
+      hargaJual: Number(result.hargaJual),
+      transactionId: result.transactionId,
+      produk: {
+        id: result.produk.id,
+        img: result.produk.img,
+        kode: result.kodeProduk,
+        nama: result.namaProduk,
+      },
+    };
+  }
 
-//   //   check existing data
-//   static async checkExistingData(id: number): Promise<boolean> {
-//     // call db
-//     const result = await prisma.transactionDetail.findUnique({
-//       where: {
-//         id,
-//       },
-//     });
+  // update
+  static async update(
+    req: UpdateHargaAndDiskonForServiceType,
+  ): Promise<ResponseTransactionDetailType | null> {
+    const {
+      laba,
+      totalHarga,
+      transactionDetailId,
+      diskon,
+      hargaJual,
+      subtotal,
+    } = req;
 
-//     // check result
-//     if (!result) return false;
+    // update
+    const result = await prisma.transactionDetail.update({
+      where: {
+        id: transactionDetailId,
+        transaction: {
+          status: TRANSACTION_STATUS_TYPE.BOOKING,
+        },
+      },
+      data: {
+        laba,
+        totalHarga,
+        diskon,
+        hargaJual,
+        subtotal,
+      },
+      select: {
+        id: true,
+        diskon: true,
+        hargaJual: true,
+        hpp: true,
+        kodeProduk: true,
+        laba: true,
+        namaProduk: true,
+        quantity: true,
+        totalHarga: true,
+        quantityBooking: true,
+        quantityDelivered: true,
+        subtotal: true,
+        produk: {
+          select: {
+            id: true,
+            img: true,
+          },
+        },
+      },
+    });
 
-//     return true;
-//   }
-// }
+    if (!result) return null;
+
+    return toResponseTransactionDetail({
+      id: result.id,
+      diskon: Number(result.diskon),
+      hpp: Number(result.hpp),
+      laba: Number(result.laba),
+      quantity: result.quantity,
+      quantityDelivered: result.quantityDelivered,
+      subtotal: Number(result.subtotal),
+      totalHarga: Number(result.totalHarga),
+      hargaJual: Number(result.hargaJual),
+      produk: {
+        id: result.produk.id,
+        img: result.produk.img,
+        kode: result.kodeProduk,
+        nama: result.namaProduk,
+      },
+    });
+  }
+
+  //   get many transaction detail by transaction id
+  static async findManyByTransactionId(params: {
+    transactionId: number;
+  }): Promise<ResponseTransactionDetailType[] | null> {
+    // update
+    const result = await prisma.transactionDetail.findMany({
+      where: {
+        transactionId: params.transactionId,
+      },
+      select: {
+        id: true,
+        diskon: true,
+        hargaJual: true,
+        hpp: true,
+        kodeProduk: true,
+        laba: true,
+        namaProduk: true,
+        quantity: true,
+        totalHarga: true,
+        quantityBooking: true,
+        quantityDelivered: true,
+        subtotal: true,
+        produk: {
+          select: {
+            id: true,
+            img: true,
+          },
+        },
+      },
+    });
+
+    if (!result) return null;
+
+    return result.map((item) =>
+      toResponseTransactionDetail({
+        id: item.id,
+        diskon: Number(item.diskon),
+        hpp: Number(item.hpp),
+        laba: Number(item.laba),
+        quantity: item.quantity,
+        quantityDelivered: item.quantityDelivered,
+        subtotal: Number(item.subtotal),
+        totalHarga: Number(item.totalHarga),
+        hargaJual: Number(item.hargaJual),
+        produk: {
+          id: item.produk.id,
+          img: item.produk.img,
+          kode: item.kodeProduk,
+          nama: item.namaProduk,
+        },
+      }),
+    );
+  }
+}
