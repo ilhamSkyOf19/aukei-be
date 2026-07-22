@@ -26,10 +26,12 @@ export interface ITransactionType {
   totalDiskon: number;
   totalBayar: number;
   diBayar: number | null;
+  kembalian: number;
   metodePembayaran: PAYMENT_METHOD_TYPE | null;
   details: Omit<ITransactionDetailType, "createdAt" | "updatedAt">[];
   tempo?: number;
   status: TRANSACTION_STATUS_TYPE;
+  tanggalBooking?: Date | null;
   completedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -88,6 +90,7 @@ export interface CreateTransactionForServiceType extends Omit<
   | "completedAt"
   | "diBayar"
   | "tempo"
+  | "tanggalBooking"
 > {
   id?: number;
   diBayar: number;
@@ -121,7 +124,7 @@ export interface ResponseFieldTempo extends Pick<
 > {
   installments: Pick<
     ITempoInstallmentType,
-    "id" | "cicilanKe" | "jatuhTempo" | "nominal"
+    "id" | "cicilanKe" | "jatuhTempo" | "nominal" | "status"
   >[];
 }
 
@@ -130,8 +133,11 @@ export interface ResponseTransactionType extends Omit<
   ITransactionType,
   "tempo" | "pelangganId" | "kasirId"
 > {
-  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
-  kasir: Pick<IPenggunaInternalType, "id" | "nama"> | null;
+  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
+  kasir: Pick<
+    IPenggunaInternalType,
+    "id" | "nama" | "isActive" | "username"
+  > | null;
   tempo: ResponseFieldTempo | null;
 }
 
@@ -160,6 +166,7 @@ export interface ResponseRiwayatTransactionType {
     | "totalItem"
     | "totalBayar"
     | "metodePembayaran"
+    | "tanggalBooking"
   > & {
     pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
     kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username"> | null;
@@ -195,6 +202,7 @@ export interface ResponseRiwayatTransaksiPelangganType {
       | "totalItem"
       | "totalBayar"
       | "metodePembayaran"
+      | "tanggalBooking"
     > & {
       pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
       statusTempo?: TEMPO_STATUS_TYPE;
@@ -202,4 +210,55 @@ export interface ResponseRiwayatTransaksiPelangganType {
     })[];
   };
   meta?: MetaType;
+}
+
+export interface DataTransaksiBookingForResponseType {
+  id: number;
+  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+  totalTransaksiBooking: number;
+  totalItemBooking: number;
+  totalItemDikirim: number;
+  totalSisaItem: number;
+  status: TRANSACTION_STATUS_TYPE;
+}
+
+// response tempo with pelanggan
+export interface ResponseTransaksiBookingWithPelangganWithMetaType {
+  data: DataTransaksiBookingForResponseType[];
+  meta: MetaType;
+}
+
+// response transaksi booking by pelanggan
+export interface ResponseTransaksiBookingByPelangganType {
+  data: {
+    transaksi?: (Pick<
+      ITransactionType,
+      | "id"
+      | "nomorTransaksi"
+      | "totalItem"
+      | "totalBayar"
+      | "metodePembayaran"
+      | "tanggalBooking"
+      | "diBayar"
+    > & {
+      totalQuantityDelivered: number;
+      totalSisaQuantity: number;
+      statusTempo?: TEMPO_STATUS_TYPE;
+    })[];
+  };
+  meta?: MetaType;
+}
+
+export interface ResponseStatistikBookingType {
+  pelanggan?: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
+  totalBooking: number;
+  totalItemBooking: number;
+  totalItemDikirim: number;
+  totalSisaItem: number;
+
+  estimasiOmzet: number;
+  kasMasuk: number;
+  sisaPembayaran: number;
+
+  progressPengiriman: number;
 }

@@ -54,6 +54,9 @@
   - [✅] Buat kondisi ketika installment terakhir sudah di bayarkan maka update status tempo nya menjadi PAID
 
 - [ ] Membuat service BOOKING
+  - [ ] Statistik Booking
+
+- [ ] Sesuaikan lagi statistik nya
 
 - [ ] Buat UI booking
 

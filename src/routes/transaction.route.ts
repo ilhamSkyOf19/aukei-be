@@ -26,7 +26,49 @@ transactionRoute.post(
   TransactionControllers.create,
 );
 
-// find all
+// statistik
+transactionRoute.get(
+  "/booking/statistik/pelanggan/:pelangganId",
+  authMiddleware,
+  validationParams<{ pelangganId: number }>(
+    GlobalValidation.PARAMS_PELANGGAN_ID,
+  ),
+  TransactionControllers.statistikBookingByPelanggan,
+);
+
+// statistik
+transactionRoute.get(
+  "/booking/statistik",
+  authMiddleware,
+  TransactionControllers.statistikBookingAll,
+);
+
+// find all riwayat booking
+transactionRoute.get(
+  "/booking",
+  [authMiddleware],
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  TransactionControllers.findRiwayatTransaksiBooking,
+);
+
+// find all  booking by pelanggan
+transactionRoute.get(
+  "/booking/pelanggan/:pelangganId",
+  [authMiddleware],
+  validationParams<{ pelangganId: number }>(
+    GlobalValidation.PARAMS_PELANGGAN_ID,
+  ),
+  validationQuery<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
+      metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
+    }
+  >(TransactionValidation.QUERY),
+  TransactionControllers.findTransacionBookingByPelanggan,
+);
+
 transactionRoute.get(
   "/",
   [authMiddleware],

@@ -4,8 +4,11 @@ import {
   CreateTransactionForRequestType,
   ResponseRiwayatTransactionType,
   ResponseRiwayatTransaksiPelangganType,
+  ResponseStatistikBookingType,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
+  ResponseTransaksiBookingByPelangganType,
+  ResponseTransaksiBookingWithPelangganWithMetaType,
 } from "../models/transaction.model";
 import { PelangganServices } from "../services/pelanggan.service";
 import { TransactionServices } from "../services/transaction.service";
@@ -645,6 +648,185 @@ export class TransactionControllers {
 
       // response
       return ResponseResult.success<ResponseRiwayatTransactionType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // riwayat transaksi booking
+  static async findRiwayatTransaksiBooking(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTransaksiBookingWithPelangganWithMetaType | null>,
+      {
+        validatedQuery: PaginationType;
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { limit, page, search, sort } = res.locals.validatedQuery;
+
+      // call service
+      const service = await TransactionServices.findBookingWithPelanggan({
+        limit,
+        page,
+        search,
+        sort,
+      });
+
+      // response
+      return ResponseResult.success<ResponseTransaksiBookingWithPelangganWithMetaType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // statsitik
+  static async statistikBookingAll(
+    _req: Request,
+    res: Response<ResponseStructure<ResponseStatistikBookingType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      const service = await TransactionServices.statistikTransaksiBooking({});
+
+      return ResponseResult.success<ResponseStatistikBookingType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // statsitik pelanggan
+  static async statistikBookingByPelanggan(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseStatistikBookingType | null>,
+      {
+        validatedParams: {
+          pelangganId: number;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get params
+      const { pelangganId } = res.locals.validatedParams;
+
+      // find pelanggan
+      const findPelanggan = await PelangganServices.findById(pelangganId);
+
+      // check
+      if (!findPelanggan)
+        return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+
+      const service = await TransactionServices.statistikTransaksiBooking({
+        pelangganId,
+      });
+
+      if (!service)
+        return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+
+      return ResponseResult.success<ResponseStatistikBookingType | null>(
+        {
+          ...service,
+          pelanggan: {
+            id: findPelanggan.id,
+            nama: findPelanggan.nama,
+            noWa: findPelanggan.noWa,
+            isActive: findPelanggan.isActive,
+          },
+        },
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all
+  static async findTransacionBookingByPelanggan(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTransaksiBookingByPelangganType | null>,
+      {
+        validatedParams: { pelangganId: number };
+        validatedQuery: PaginationType & {
+          startDate?: string;
+          endDate?: string;
+          metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
+          statusTempo?: Lowercase<TEMPO_STATUS_TYPE>;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const {
+        limit,
+        page,
+        search,
+        sort,
+        startDate,
+        endDate,
+        statusTempo,
+        metodePembayaran,
+      } = res.locals.validatedQuery;
+
+      // get id
+      const { pelangganId } = res.locals.validatedParams;
+
+      // // start date time
+      // const startDateTime = startOfDay(
+      //   startDate ||
+      //     format(
+      //       new Date(
+      //         new Date().getFullYear(),
+      //         new Date().getMonth() - 1,
+      //         new Date().getDate(),
+      //       ),
+      //       "yyyy-MM-dd",
+      //     ),
+      // );
+
+      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+
+      // call service
+      const service =
+        await TransactionServices.findRiwayatTransaksiBookingByPelanggan({
+          pelangganId,
+          query: {
+            limit,
+            page,
+            search,
+            sort,
+            startDate,
+            endDate,
+            metodePembayaran:
+              metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
+            statusTempo: statusTempo?.toUpperCase() as TEMPO_STATUS_TYPE,
+          },
+        });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+      }
+
+      // response
+      return ResponseResult.success<ResponseTransaksiBookingByPelangganType | null>(
         service,
         res,
       );

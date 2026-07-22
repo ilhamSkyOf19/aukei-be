@@ -313,7 +313,11 @@ model Transaction {
 
   status TransactionStatus @default(CART)
 
+  tanggalBooking DateTime?
+
   completedAt DateTime?
+
+  sortDate DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
