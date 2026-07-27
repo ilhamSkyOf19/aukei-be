@@ -43,6 +43,16 @@ transactionRoute.get(
   TransactionControllers.statistikBookingAll,
 );
 
+// statistik
+transactionRoute.get(
+  "/booking/kebutuhan-barang",
+  [authMiddleware],
+  validationQuery<{ transactionId?: number }>(
+    TransactionValidation.QUERY_TRANSACTION_ID,
+  ),
+  TransactionControllers.kebutuhanBarang,
+);
+
 // find all riwayat booking
 transactionRoute.get(
   "/booking",

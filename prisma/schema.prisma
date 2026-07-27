@@ -59,6 +59,13 @@ enum TransactionStatus {
   CANCELLED
 }
 
+enum TransactionPaymentStatus {
+  TEMPO_DP
+  BOOKING_DP
+  PELUNASAN
+  REFUND
+}
+
 enum HppStatus {
   ESTIMATED
   FINAL
@@ -78,6 +85,8 @@ model PenggunaInternal {
   barangMasuks            BarangMasuk[]
   barangKeluars           BarangKeluar[]
   riwayatPengajuanBarangs RiwayatPengajuanBarang[]
+  transactionPayments     TransactionPayment[]
+  tempoPayments           TempoPayment[]
 
   @@map("pengguna_internal")
 }
@@ -295,47 +304,82 @@ model Transaction {
   pelangganId Int
   pelanggan   Pelanggan @relation(fields: [pelangganId], references: [id])
 
-  kasirId Int?
-  kasir   PenggunaInternal? @relation(fields: [kasirId], references: [id])
+  kasirId Int
+  kasir   PenggunaInternal @relation(fields: [kasirId], references: [id])
 
   totalItem Int
 
   totalDiskon Decimal @default(0) @db.Decimal(15, 2)
   totalBayar  Decimal @db.Decimal(15, 2)
-  diBayar     Decimal @default(0) @db.Decimal(15, 2)
 
-  kembalian Decimal @default(0) @db.Decimal(15, 2)
+  totalDiBayar Decimal @default(0) @db.Decimal(15, 2)
 
   metodePembayaran PaymentMethod?
 
   details TransactionDetail[]
-  tempo   Tempo?
+
+  tempo Tempo?
 
   status TransactionStatus @default(CART)
-
-  tanggalBooking DateTime?
 
   completedAt DateTime?
 
   sortDate DateTime?
 
+  tanggalBooking DateTime?
+
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  transactionPayments TransactionPayment[]
+
+  @@index([status, completedAt])
+  @@index([status, tanggalBooking])
+  @@index([sortDate])
+  @@map("transactions")
+}
+
+model TransactionPayment {
+  id Int @id @default(autoincrement())
+
+  transactionId Int
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  kasirId Int
+  kasir   PenggunaInternal @relation(fields: [kasirId], references: [id])
+
+  jenis TransactionPaymentStatus
+
+  metodePembayaran PaymentMethod
+
+  dibayar Decimal @db.Decimal(15, 2)
+
+  kembalian Decimal @default(0) @db.Decimal(15, 2)
+
+  nominal Decimal @db.Decimal(15, 2)
+
+  keterangan String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@map("transactions")
+  @@index([transactionId])
+  @@index([kasirId])
+  @@map("transaction_payments")
 }
 
 model TransactionDetail {
   id Int @id @default(autoincrement())
 
   transactionId Int
-  produkId      Int
+
+  produkId Int
 
   transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
 
   produk Produk @relation(fields: [produkId], references: [id])
 
   namaProduk String
+
   kodeProduk String
 
   quantity Int
@@ -348,17 +392,13 @@ model TransactionDetail {
 
   subtotal Decimal @db.Decimal(15, 2)
 
-  // HPP yang dipakai
   hpp Decimal? @db.Decimal(15, 2)
 
   laba Decimal? @db.Decimal(15, 2)
 
-  quantityDelivered Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  quantityBooking Int @default(0)
-
-  createdAt              DateTime                @default(now())
-  updatedAt              DateTime                @updatedAt
   transactionDetailFifos TransactionDetailFifo[]
 
   @@unique([transactionId, produkId])
@@ -441,6 +481,10 @@ model TempoInstallment {
 
 model TempoPayment {
   id Int @id @default(autoincrement())
+
+  kasirId Int
+
+  kasir PenggunaInternal @relation(fields: [kasirId], references: [id])
 
   tempoInstallmentId Int
 

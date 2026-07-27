@@ -28,6 +28,16 @@ const upload = FileService.upload({
 
 // find all
 produkRoute.get(
+  "/pantauan-stok",
+  authMiddleware,
+  validationQuery<PaginationType & { kategori?: number }>(
+    ProdukValidation.QUERY_WITH_KATEGORI,
+  ),
+  ProdukControllers.pantauanStok,
+);
+
+// find all
+produkRoute.get(
   "/",
   authMiddleware,
   validationQuery<PaginationType & { kategori?: number }>(

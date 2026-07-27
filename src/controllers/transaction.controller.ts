@@ -5,6 +5,7 @@ import {
   ResponseRiwayatTransactionType,
   ResponseRiwayatTransaksiPelangganType,
   ResponseStatistikBookingType,
+  ResponseStatistikKebutuhanBarang,
   ResponseTransactionType,
   ResponseTransactionWithMetaType,
   ResponseTransaksiBookingByPelangganType,
@@ -25,6 +26,7 @@ import {
   HPP_STATUS,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
+  TRANSACTION_PAYMENT_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { PaginationType } from "../models/pagination.model";
@@ -97,28 +99,29 @@ export class TransactionControllers {
       "quantity" | "hargaJual" | "diskon"
     > & {
       produkId: number;
-      quantityDelivered?: number;
     })[];
   }) {
     const { details, statusTransaction } = params;
 
     const dataDetails: CreateTransactionDetailForServiceType[] = [];
 
+    const notShouldCalculateFifo =
+      statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING ||
+      statusTransaction === TRANSACTION_STATUS_TYPE.CART ||
+      statusTransaction === TRANSACTION_STATUS_TYPE.CANCELLED;
+
     const fifoUpdates: {
       batchId: number;
-      quantityDelivered: number;
+      quantity: number;
     }[] = [];
 
     const fifoDetails: {
       produkId: number;
-      quantityDelivered: number;
+      quantity: number;
       hargaBeli: number;
       subtotalHpp: number;
       detailBarangMasukId: number;
     }[] = [];
-
-    const isCart = statusTransaction === TRANSACTION_STATUS_TYPE.CART;
-    const isBooking = statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING;
 
     for (const item of details) {
       const produk = await ProdukServices.findById({
@@ -130,88 +133,68 @@ export class TransactionControllers {
         throw new Error("Produk tidak ditemukan");
       }
 
-      let quantityDelivered = item.quantity;
-      let quantityBooking = 0;
+      if (item.quantity <= 0) {
+        throw new Error(`${produk.nama} quantity harus lebih dari 0.`);
+      }
 
-      if (isCart) {
-        quantityDelivered = item.quantity;
-      } else if (isBooking) {
-        quantityDelivered = item.quantityDelivered ?? 0;
+      const totalHarga = item.quantity * item.hargaJual;
 
-        if (quantityDelivered < 0) {
-          throw new Error(`${produk.nama} quantity kirim tidak valid.`);
-        }
+      const subtotal = totalHarga - item.diskon;
 
-        if (quantityDelivered > item.quantity) {
-          throw new Error(
-            `${produk.nama} quantity kirim melebihi quantity order.`,
-          );
-        }
+      let hpp = 0;
 
-        if (quantityDelivered > produk.stok) {
-          throw new Error(`${produk.nama} stok tidak mencukupi.`);
-        }
+      let laba = subtotal;
 
-        quantityBooking = item.quantity - quantityDelivered;
-      } else {
+      if (!notShouldCalculateFifo) {
         if (produk.stok < item.quantity) {
           throw new Error(`${produk.nama} stok tidak mencukupi.`);
         }
 
-        quantityDelivered = item.quantity;
-      }
-
-      let hpp = 0;
-
-      let fifo: {
-        totalHpp: number;
-        remaining: number;
-        details: {
-          batchId: number;
-          quantityDelivered: number;
-          hargaBeli: number;
-          subtotalHpp: number;
-        }[];
-      } = {
-        totalHpp: 0,
-        remaining: 0,
-        details: [],
-      };
-
-      if (!isCart && quantityDelivered > 0) {
         const batches = await BarangMasukDetailServices.getBacth(produk.id);
 
-        fifo = TransactionControllers.calculateFifo(batches, quantityDelivered);
+        const fifo = TransactionControllers.calculateFifo(
+          batches,
+          item.quantity,
+        );
 
         if (fifo.remaining > 0) {
           throw new Error(`${produk.nama} stok tidak mencukupi.`);
         }
 
         hpp = fifo.totalHpp;
+
+        laba = subtotal - hpp;
+
+        fifoUpdates.push(
+          ...fifo.details.map((detail) => ({
+            batchId: detail.batchId,
+            quantity: detail.quantityDelivered,
+          })),
+        );
+
+        fifoDetails.push(
+          ...fifo.details.map((detail) => ({
+            produkId: produk.id,
+            quantity: detail.quantityDelivered,
+            hargaBeli: detail.hargaBeli,
+            subtotalHpp: detail.subtotalHpp,
+            detailBarangMasukId: detail.batchId,
+          })),
+        );
       }
-
-      const totalHargaOrder = item.quantity * item.hargaJual;
-
-      const totalHargaDelivered = quantityDelivered * item.hargaJual;
-
-      const subtotal = totalHargaDelivered - item.diskon;
-
-      const laba = subtotal - hpp;
 
       dataDetails.push({
         produkId: produk.id,
+
         namaProduk: produk.nama,
+
         kodeProduk: produk.kode,
 
         quantity: item.quantity,
 
-        quantityDelivered,
-
-        quantityBooking,
-
         hargaJual: item.hargaJual,
 
-        totalHargaOrder,
+        totalHarga,
 
         diskon: item.diskon,
 
@@ -221,25 +204,6 @@ export class TransactionControllers {
 
         laba,
       });
-
-      if (!isCart && quantityDelivered > 0) {
-        fifoUpdates.push(
-          ...fifo.details.map((detail) => ({
-            batchId: detail.batchId,
-            quantityDelivered: detail.quantityDelivered,
-          })),
-        );
-
-        fifoDetails.push(
-          ...fifo.details.map((detail) => ({
-            produkId: produk.id,
-            quantityDelivered: detail.quantityDelivered,
-            hargaBeli: detail.hargaBeli,
-            subtotalHpp: detail.subtotalHpp,
-            detailBarangMasukId: detail.batchId,
-          })),
-        );
-      }
     }
 
     const totalDiskonAll = dataDetails.reduce(
@@ -247,9 +211,10 @@ export class TransactionControllers {
       0,
     );
 
-    const totalBayarAll = dataDetails.reduce((total, item) => {
-      return total + (isBooking ? item.totalHargaOrder : item.subtotal);
-    }, 0);
+    const totalBayarAll = dataDetails.reduce(
+      (total, item) => total + item.subtotal,
+      0,
+    );
 
     const totalItem = dataDetails.reduce(
       (total, item) => total + item.quantity,
@@ -283,6 +248,7 @@ export class TransactionControllers {
         kasirId,
         status,
         kembalian,
+        metodePembayaranUangDp,
       } = req.body;
 
       // check existing transaction
@@ -315,8 +281,8 @@ export class TransactionControllers {
 
       // calculate fifo
       const transactionDetails = await TransactionControllers.details({
-        statusTransaction: status,
         details,
+        statusTransaction: status,
       });
 
       const {
@@ -336,6 +302,8 @@ export class TransactionControllers {
         ? String(getLastNumber.lastNumber + 1).padStart(4, "0")
         : "0001";
 
+      console.log(nomorTransaksi);
+
       // create transaction
       const service = await TransactionServices.create({
         req: {
@@ -346,10 +314,6 @@ export class TransactionControllers {
           pelangganId: pelanggan.id,
 
           kasirId: kasir.id,
-
-          diBayar,
-
-          kembalian,
 
           metodePembayaran,
 
@@ -366,6 +330,20 @@ export class TransactionControllers {
           fifoUpdates,
 
           fifoDetails,
+
+          payment:
+            diBayar > 0
+              ? {
+                  metodePembayaran:
+                    metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO
+                      ? metodePembayaranUangDp
+                      : metodePembayaran,
+
+                  dibayar: diBayar,
+
+                  kembalian,
+                }
+              : undefined,
         },
       });
 
@@ -373,29 +351,33 @@ export class TransactionControllers {
         return ResponseResult.error(res, 400, "Gagal membuat transaksi");
       }
 
+      const shouldUpdateStock = service.status !== TRANSACTION_STATUS_TYPE.CART;
+
       // generate notifikasi produk
       const dataNotifikasiProduk: PushNotifikasiProdukType[] = [];
 
-      for (const item of service.details) {
-        const produk = await ProdukServices.findById({
-          id: item.id,
-        });
+      if (shouldUpdateStock) {
+        for (const item of service.details) {
+          const produk = await ProdukServices.findById({
+            id: item.id,
+          });
 
-        if (!produk) continue;
+          if (!produk) continue;
 
-        const generate = generateJenisNotifikasiProduk({
-          stokCurrent: produk.stok,
-          stokMinimum: produk.stokMinimum,
-        });
-
-        if (generate) {
-          dataNotifikasiProduk.push({
-            produkId: produk.id,
-
+          const generate = generateJenisNotifikasiProduk({
             stokCurrent: produk.stok,
-
             stokMinimum: produk.stokMinimum,
           });
+
+          if (generate) {
+            dataNotifikasiProduk.push({
+              produkId: produk.id,
+
+              stokCurrent: produk.stok,
+
+              stokMinimum: produk.stokMinimum,
+            });
+          }
         }
       }
 
@@ -404,19 +386,42 @@ export class TransactionControllers {
         if (!tempo)
           return ResponseResult.error(res, 400, "Tempo tidak boleh kosong");
 
-        // service
-        const serviceTempo = await TempoServices.create({
-          periode: tempo.periode,
-          jumlahCicilan: tempo.jumlahCicilan,
-          totalTagihan: totalBayarAll - (tempo.uangMuka ?? 0),
-          uangMuka: tempo.uangMuka,
-          installments: tempo.installments,
-          transactionId: service.id,
-        });
+        if (service.status === TRANSACTION_STATUS_TYPE.BOOKING) {
+          const createTempo = await TempoServices.createNonWithInstallment({
+            periode: tempo.periode,
+            jumlahCicilan: tempo.jumlahCicilan,
+            totalTagihan: totalBayarAll - (tempo.uangMuka ?? 0),
+            uangMuka: tempo.uangMuka,
+            transactionId: service.id,
+          });
 
-        // check
-        if (!serviceTempo) {
-          return ResponseResult.error(res, 400, "Gagal membuat tempo");
+          // check
+          if (!createTempo) {
+            return ResponseResult.error(res, 400, "Gagal membuat tempo");
+          }
+        } else {
+          // check installment
+          if (!tempo.installments)
+            return ResponseResult.error(
+              res,
+              400,
+              "Installment tidak boleh kosong",
+            );
+
+          // service
+          const serviceTempo = await TempoServices.create({
+            periode: tempo.periode,
+            jumlahCicilan: tempo.jumlahCicilan,
+            totalTagihan: totalBayarAll - (tempo.uangMuka ?? 0),
+            uangMuka: tempo.uangMuka,
+            installments: tempo.installments,
+            transactionId: service.id,
+          });
+
+          // check
+          if (!serviceTempo) {
+            return ResponseResult.error(res, 400, "Gagal membuat tempo");
+          }
         }
       }
 
@@ -827,6 +832,32 @@ export class TransactionControllers {
 
       // response
       return ResponseResult.success<ResponseTransaksiBookingByPelangganType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // statistik kebutuhan barang booking
+  static async kebutuhanBarang(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseStatistikKebutuhanBarang[] | null>,
+      { validatedQuery: { transactionId?: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { transactionId } = res.locals.validatedQuery;
+
+      // call service
+      const service = await TransactionServices.kebutuhanBarang(transactionId);
+
+      // response
+      return ResponseResult.success<ResponseStatistikKebutuhanBarang[] | null>(
         service,
         res,
       );

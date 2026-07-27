@@ -59,15 +59,6 @@ export class BarangKeluarDetailControllers {
         return ResponseResult.error(res, 400, "Gagal membuat barang keluar");
       }
 
-      // total nilai
-      const totalNilai = service.hargaModalSatuan * service.jumlahStok;
-
-      // increment total nilai barang keluar
-      await BarangKeluarServices.incrementTotalNilai({
-        id: service.barangKeluarId,
-        totalNilai,
-      });
-
       return ResponseResult.success<ResponseBarangKeluarDetailType | null>(
         service,
         res,

@@ -58,6 +58,7 @@ export const toResponsePelangganForKeranjang = (
 export interface ResponsePelangganWithRiwayatAndMetaType {
   data: (IPelangganType & {
     totalTransaction?: number;
+    booking?: number;
     kredit?: {
       berjalan: number;
       selesai: number;

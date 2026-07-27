@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import {
   CreateProdukType,
   ProdukResponseType,
+  ResponsePantauStokWithMetaType,
   ResponseProdukForChooseType,
   ResponseProdukForKasirWithMetaType,
   ResponseProdukWithMetaType,
@@ -322,6 +323,38 @@ export class ProdukControllers {
       });
 
       return ResponseResult.success<ResponseProdukForKasirWithMetaType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // pantauan stok
+
+  static async pantauanStok(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponsePantauStokWithMetaType | null>,
+      {
+        validatedQuery: PaginationType & { kategori: number };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { page, limit, search, sort, kategori } = res.locals.validatedQuery;
+
+      const service = await ProdukServices.pantauanStok({
+        page,
+        limit,
+        search,
+        sort,
+        kategori,
+      });
+
+      return ResponseResult.success<ResponsePantauStokWithMetaType | null>(
         service,
         res,
       );

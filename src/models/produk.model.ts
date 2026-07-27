@@ -59,7 +59,7 @@ export interface ResponseProdukForChooseType {
 // response produk for kasir
 export interface ResponseProdukForKasirType extends Pick<
   IProduk,
-  "id" | "nama" | "kode" | "hargaJual" | "stok" | "img"
+  "id" | "nama" | "kode" | "hargaJual" | "stok" | "img" | "kategori"
 > {
   hargaJualTerakhirTransaksi?: number;
 }
@@ -68,4 +68,19 @@ export interface ResponseProdukForKasirType extends Pick<
 export interface ResponseProdukForKasirWithMetaType {
   meta: MetaType;
   data: ResponseProdukForKasirType[];
+}
+
+export enum STATUS_PERGERAKAN {
+  CEPAT = "CEPAT",
+  NORMAL = "NORMAL",
+  LAMBAT = "LAMBAT",
+}
+
+export interface ResponsePantauStokWithMetaType {
+  meta: MetaType;
+  data: (ProdukResponseType & {
+    restockTerakhir: Date | null;
+
+    statusPergerakan: STATUS_PERGERAKAN | null;
+  })[];
 }

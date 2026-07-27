@@ -1,0 +1,32 @@
+import z from "zod";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+
+export class StatistikValidations {
+  static readonly QUERY_STATISTIK_TOP_PRODUK = z
+    .object({
+      page: z.coerce.number().int().positive().max(2147483647).optional(),
+
+      limit: z.coerce.number().int().positive().max(2147483647).optional(),
+
+      search: z.string().trim().optional(),
+
+      sortQty: z.enum(SORT_ORDER).optional(),
+
+      sortOmzet: z.enum(SORT_ORDER).optional(),
+
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+
+      kategori: z.coerce.number().int().positive().max(2147483647).optional(),
+    })
+    .strict() satisfies z.ZodType<
+    Pick<PaginationType, "page" | "limit" | "search"> & {
+      sortQty?: "desc" | "asc";
+      sortOmzet?: "desc" | "asc";
+      kategori?: number;
+      startDate?: string;
+      endDate?: string;
+    }
+  >;
+}

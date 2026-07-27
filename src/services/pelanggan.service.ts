@@ -154,7 +154,7 @@ export class PelangganServices {
   ): Promise<ResponsePelangganWithRiwayatAndMetaType | null> {
     const { page = 1, limit = 8, search, sort } = query;
 
-    const currentPage = page < 1 ? 1 : page;
+    const currentPage = Math.max(page, 1);
 
     const conditional: Prisma.PelangganWhereInput = {
       ...(search && {
@@ -181,11 +181,8 @@ export class PelangganServices {
 
     const result = await prisma.pelanggan.findMany({
       where: conditional,
-
       skip: (currentPage - 1) * limit,
-
       take: limit,
-
       orderBy: {
         createdAt: (sort ?? "desc") as SORT_ORDER,
       },
@@ -198,13 +195,10 @@ export class PelangganServices {
         isActive: true,
         transactions: {
           select: {
+            status: true,
             tempo: {
               select: {
-                installments: {
-                  select: {
-                    status: true,
-                  },
-                },
+                status: true,
               },
             },
           },
@@ -213,39 +207,61 @@ export class PelangganServices {
     });
 
     return {
-      data: result.map((item) => ({
-        id: item.id,
-        nama: item.nama,
-        noWa: item.noWa,
-        createdAt: item.createdAt,
-        updatedAt: item.updatedAt,
-        totalTransaction: item.transactions.length,
-        isActive: item.isActive,
-        kredit: item.transactions.some(
-          (transaction) => transaction.tempo !== null,
-        )
-          ? {
-              berjalan: item.transactions
-                .flatMap((item) => item.tempo)
-                .flatMap((installment) => installment?.installments)
-                .reduce((count, installment) => {
-                  return installment?.status === "UNPAID" ? count + 1 : count;
-                }, 0),
-              selesai: item.transactions
-                .flatMap((item) => item.tempo)
-                .flatMap((installment) => installment?.installments)
-                .reduce((count, installment) => {
-                  return installment?.status === "PAID" ? count + 1 : count;
-                }, 0),
-              terlambat: item.transactions
-                .flatMap((item) => item.tempo)
-                .flatMap((installment) => installment?.installments)
-                .reduce((count, installment) => {
-                  return installment?.status === "OVERDUE" ? count + 1 : count;
-                }, 0),
+      data: result.map((pelanggan) => {
+        const statistik = pelanggan.transactions.reduce(
+          (acc, transaction) => {
+            if (transaction.status === "BOOKING") {
+              acc.booking++;
             }
-          : undefined,
-      })),
+
+            if (!transaction.tempo) {
+              return acc;
+            }
+
+            switch (transaction.tempo.status) {
+              case "PARTIAL":
+              case "UNPAID":
+                acc.kredit.berjalan++;
+                break;
+
+              case "PAID":
+                acc.kredit.selesai++;
+                break;
+
+              case "OVERDUE":
+                acc.kredit.terlambat++;
+                break;
+            }
+
+            return acc;
+          },
+          {
+            booking: 0,
+            kredit: {
+              berjalan: 0,
+              selesai: 0,
+              terlambat: 0,
+            },
+          },
+        );
+
+        const hasKredit =
+          statistik.kredit.berjalan > 0 ||
+          statistik.kredit.selesai > 0 ||
+          statistik.kredit.terlambat > 0;
+
+        return {
+          id: pelanggan.id,
+          nama: pelanggan.nama,
+          noWa: pelanggan.noWa,
+          createdAt: pelanggan.createdAt,
+          updatedAt: pelanggan.updatedAt,
+          isActive: pelanggan.isActive,
+          totalTransaction: pelanggan.transactions.length,
+          booking: statistik.booking,
+          kredit: hasKredit ? statistik.kredit : undefined,
+        };
+      }),
       meta: {
         currentPage,
         limit,

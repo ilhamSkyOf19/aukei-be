@@ -1,12 +1,15 @@
+import { differenceInDays } from "date-fns";
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
   CreateProdukType,
   ProdukResponseType,
+  ResponsePantauStokWithMetaType,
   ResponseProdukForChooseType,
   ResponseProdukForKasirWithMetaType,
   ResponseProdukWithMetaType,
+  STATUS_PERGERAKAN,
   toProdukResponse,
   UpdateProdukType,
 } from "../models/produk.model";
@@ -450,6 +453,13 @@ export class ProdukServices {
         hargaJual: true,
         stok: true,
         img: true,
+        kategori: {
+          select: {
+            id: true,
+            nama: true,
+            keterangan: true,
+          },
+        },
         ...(pelangganId && {
           transactionDetails: {
             where: {
@@ -482,6 +492,7 @@ export class ProdukServices {
 
     return {
       data: result.map((item) => ({
+        kategori: item.kategori,
         id: item.id,
         nama: item.nama,
         kode: item.kode,
@@ -533,5 +544,157 @@ export class ProdukServices {
     });
 
     return result !== null;
+  }
+
+  static async pantauanStok(
+    query: PaginationType & {
+      kategori?: number;
+    },
+  ): Promise<ResponsePantauStokWithMetaType | null> {
+    const { page = 1, limit = 8, search, sort, kategori } = query;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    const conditional: Prisma.ProdukWhereInput = {
+      ...(kategori && { kategoriId: kategori }),
+      ...(search && {
+        OR: [
+          {
+            nama: {
+              contains: search,
+            },
+          },
+
+          {
+            kode: {
+              contains: search,
+            },
+          },
+
+          {
+            kategori: {
+              nama: {
+                contains: search,
+              },
+            },
+          },
+        ],
+      }),
+    };
+
+    const totalData = await prisma.produk.count({
+      where: conditional,
+    });
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    const result = await prisma.produk.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      select: {
+        ...this.select,
+        detailBarangMasuks: {
+          orderBy: {
+            barangMasuk: {
+              tanggalMasuk: "desc",
+            },
+          },
+          take: 1,
+          select: {
+            jumlahStok: true,
+            barangMasuk: {
+              select: {
+                tanggalMasuk: true,
+              },
+            },
+          },
+        },
+      },
+
+      orderBy: {
+        createdAt: (sort ?? "desc") as SORT_ORDER,
+      },
+    });
+
+    if (result.length === 0) {
+      return null;
+    }
+
+    // generate img urls
+    result.forEach((item) => {
+      if (item.img) {
+        item.img = generateImgUrl({
+          filename: item.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    const data = result.map((item) => {
+      const lastRestock = item.detailBarangMasuks[0];
+
+      const tanggalRestock: Date | undefined =
+        lastRestock?.barangMasuk.tanggalMasuk;
+
+      const jumlahRestock: number = lastRestock?.jumlahStok ?? 0;
+
+      const hariSejakRestock: number = tanggalRestock
+        ? differenceInDays(new Date(), tanggalRestock)
+        : 0;
+
+      const stokTerjual: number = jumlahRestock - item.stok;
+
+      const persentaseTerjual: number =
+        jumlahRestock > 0 ? (stokTerjual / jumlahRestock) * 100 : 0;
+
+      let statusPergerakan: STATUS_PERGERAKAN | null;
+
+      if (tanggalRestock === undefined) {
+        statusPergerakan = null;
+      } else {
+        if (hariSejakRestock <= 30) {
+          if (persentaseTerjual >= 70) {
+            statusPergerakan = STATUS_PERGERAKAN.CEPAT;
+          } else if (persentaseTerjual >= 30) {
+            statusPergerakan = STATUS_PERGERAKAN.NORMAL;
+          } else {
+            statusPergerakan = STATUS_PERGERAKAN.LAMBAT;
+          }
+        } else {
+          if (persentaseTerjual >= 80) {
+            statusPergerakan = STATUS_PERGERAKAN.CEPAT;
+          } else if (persentaseTerjual >= 50) {
+            statusPergerakan = STATUS_PERGERAKAN.NORMAL;
+          } else {
+            statusPergerakan = STATUS_PERGERAKAN.LAMBAT;
+          }
+        }
+      }
+
+      return {
+        ...toProdukResponse({
+          ...item,
+          hargaBeli: item.hargaBeliTerakhir,
+        }),
+
+        restockTerakhir: tanggalRestock ?? null,
+
+        statusPergerakan,
+      };
+    });
+
+    return {
+      data,
+      meta: {
+        totalData,
+        totalPage,
+        currentPage,
+        limit,
+      },
+    };
   }
 }

@@ -65,6 +65,13 @@ export class ProdukValidation {
     })
     .strict() satisfies z.ZodType<PaginationType & { kategori?: number }>;
 
+  // query kategori id
+  static readonly QUERY_KATEGORI_ID = z
+    .object({
+      kategori: z.coerce.number().max(2147483647).optional(),
+    })
+    .strict() satisfies z.ZodType<{ kategori?: number }>;
+
   // update sttaus
   static readonly UPDATE_STATUS = z
     .object({

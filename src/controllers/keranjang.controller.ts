@@ -9,17 +9,21 @@ import { PelangganServices } from "../services/pelanggan.service";
 import { KeranjangServices } from "../services/keranjang.service";
 import { TransactionControllers } from "./transaction.controller";
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
+import { AuthRequest } from "../types/request.type";
 
 export class KeranjangControllers {
   // create for keranjang
   static async create(
-    req: Request<{}, {}, CreateKeranjangType>,
+    req: AuthRequest<{}, {}, CreateKeranjangType>,
     res: Response<ResponseStructure<ResponseKeranjangType | null>>,
     next: NextFunction,
   ) {
     try {
       // get body
       const { details, pelangganId } = req.body;
+
+      // get id
+      const kasirId = req.data?.id;
 
       //   find pelanggan
       const findPelanggan = await PelangganServices.findById(pelangganId);
@@ -59,6 +63,7 @@ export class KeranjangControllers {
       //   service
       const service = await KeranjangServices.create({
         req: {
+          kasirId: kasirId!,
           status: TRANSACTION_STATUS_TYPE.CART,
           pelangganId: findPelanggan.id,
           totalItem,
@@ -87,7 +92,7 @@ export class KeranjangControllers {
 
   // update for keranjang
   static async update(
-    req: Request<{}, {}, UpdateKeranjangType>,
+    req: AuthRequest<{}, {}, UpdateKeranjangType>,
     res: Response<
       ResponseStructure<ResponseKeranjangType | null>,
       { validatedParams: { id: number } }
@@ -97,6 +102,9 @@ export class KeranjangControllers {
     try {
       // get id
       const { id } = res.locals.validatedParams;
+
+      // get id
+      const kasirId = req.data?.id;
 
       // get body
       const { details } = req.body;
@@ -127,6 +135,7 @@ export class KeranjangControllers {
       const service = await KeranjangServices.update({
         id,
         req: {
+          kasirId: kasirId!,
           status: TRANSACTION_STATUS_TYPE.CART,
           totalItem,
           totalDiskon: totalDiskonAll,

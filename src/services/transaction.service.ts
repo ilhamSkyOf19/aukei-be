@@ -7,6 +7,8 @@ import {
   ResponseRiwayatTransactionType,
   ResponseRiwayatTransaksiPelangganType,
   ResponseStatistikBookingType,
+  ResponseStatistikKebutuhanBarang,
+  ResponseStatistikKebutuhanBarangWithMetaType,
   ResponseTransactionType,
   ResponseTransaksiBookingByPelangganType,
   ResponseTransaksiBookingWithPelangganWithMetaType,
@@ -18,6 +20,7 @@ import {
   KODE_REFERENSI_PREFIX,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
+  TRANSACTION_PAYMENT_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
@@ -84,7 +87,24 @@ export class TransactionServices {
     nomorTransaksi: true,
     completedAt: true,
     tanggalBooking: true,
-    kembalian: true,
+    transactionPayments: {
+      select: {
+        id: true,
+        dibayar: true,
+        kembalian: true,
+        jenis: true,
+        keterangan: true,
+        metodePembayaran: true,
+        nominal: true,
+        createdAt: true,
+        kasir: {
+          select: {
+            id: true,
+            nama: true,
+          },
+        },
+      },
+    },
     pelanggan: {
       select: {
         id: true,
@@ -113,7 +133,6 @@ export class TransactionServices {
           },
         },
         namaProduk: true,
-        quantityDelivered: true,
         kodeProduk: true,
         hargaJual: true,
         quantity: true,
@@ -124,12 +143,12 @@ export class TransactionServices {
     },
     totalItem: true,
     totalBayar: true,
-    diBayar: true,
     totalDiskon: true,
     metodePembayaran: true,
     createdAt: true,
     updatedAt: true,
     status: true,
+    totalDiBayar: true,
     tempo: {
       select: {
         id: true,
@@ -166,47 +185,60 @@ export class TransactionServices {
         totalBayar,
         totalDiskon,
         totalItem,
-        diBayar,
         kasirId,
         id,
         status,
-        kembalian,
+        payment,
       },
     } = params;
 
+    const transactionStatus = status ?? TRANSACTION_STATUS_TYPE.COMPLETED;
+
+    const shouldUpdateStock =
+      transactionStatus === TRANSACTION_STATUS_TYPE.COMPLETED;
+
+    const shouldProcessFifo =
+      transactionStatus === TRANSACTION_STATUS_TYPE.COMPLETED;
+
     const today = dayjs().format("YYYYMMDD");
+
+    const now = new Date();
 
     const result = await prisma.$transaction(async (tx) => {
       //
       // update batch fifo
       //
-      for (const item of fifoUpdates) {
-        await tx.detailBarangMasuk.update({
-          where: {
-            id: item.batchId,
-          },
-          data: {
-            sisaStok: {
-              decrement: item.quantityDelivered,
+      if (shouldProcessFifo) {
+        for (const item of fifoUpdates) {
+          await tx.detailBarangMasuk.update({
+            where: {
+              id: item.batchId,
             },
-          },
-        });
+            data: {
+              sisaStok: {
+                decrement: item.quantity,
+              },
+            },
+          });
+        }
       }
 
       //
       // update cache stok
       //
-      for (const item of details) {
-        await tx.produk.update({
-          where: {
-            id: item.produkId,
-          },
-          data: {
-            stok: {
-              decrement: item.quantityDelivered,
+      if (shouldUpdateStock) {
+        for (const item of details) {
+          await tx.produk.update({
+            where: {
+              id: item.produkId,
             },
-          },
-        });
+            data: {
+              stok: {
+                decrement: item.quantity,
+              },
+            },
+          });
+        }
       }
 
       let transaction;
@@ -241,25 +273,29 @@ export class TransactionServices {
 
             totalDiskon,
 
-            diBayar,
-
-            kembalian,
-
             metodePembayaran,
 
-            status: status || "COMPLETED",
+            status: transactionStatus,
 
             sortDate:
-              status === TRANSACTION_STATUS_TYPE.BOOKING ||
-              status === TRANSACTION_STATUS_TYPE.COMPLETED
-                ? new Date()
+              transactionStatus === TRANSACTION_STATUS_TYPE.BOOKING ||
+              transactionStatus === TRANSACTION_STATUS_TYPE.COMPLETED
+                ? now
                 : null,
 
             tanggalBooking:
-              status === TRANSACTION_STATUS_TYPE.BOOKING ? new Date() : null,
+              transactionStatus === TRANSACTION_STATUS_TYPE.BOOKING
+                ? now
+                : null,
 
             completedAt:
-              status === TRANSACTION_STATUS_TYPE.BOOKING ? null : new Date(),
+              transactionStatus === TRANSACTION_STATUS_TYPE.COMPLETED
+                ? now
+                : null,
+
+            totalDiBayar: {
+              increment: payment?.dibayar ?? 0,
+            },
 
             details: {
               deleteMany: {},
@@ -273,13 +309,9 @@ export class TransactionServices {
 
                 quantity: item.quantity,
 
-                quantityDelivered: item.quantityDelivered,
-
-                quantityBooking: item.quantityBooking,
-
                 hargaJual: item.hargaJual,
 
-                totalHarga: item.totalHargaOrder,
+                totalHarga: item.totalHarga,
 
                 diskon: item.diskon,
 
@@ -316,25 +348,25 @@ export class TransactionServices {
 
             totalDiskon,
 
-            diBayar,
-
-            kembalian,
-
             metodePembayaran,
 
-            status: status || "COMPLETED",
+            status: transactionStatus,
 
             sortDate:
-              status === TRANSACTION_STATUS_TYPE.BOOKING ||
-              status === TRANSACTION_STATUS_TYPE.COMPLETED
-                ? new Date()
+              transactionStatus === TRANSACTION_STATUS_TYPE.BOOKING ||
+              transactionStatus === TRANSACTION_STATUS_TYPE.COMPLETED
+                ? now
                 : null,
 
             tanggalBooking:
-              status === TRANSACTION_STATUS_TYPE.BOOKING ? new Date() : null,
+              transactionStatus === TRANSACTION_STATUS_TYPE.BOOKING
+                ? now
+                : null,
 
             completedAt:
-              status === TRANSACTION_STATUS_TYPE.BOOKING ? null : new Date(),
+              transactionStatus === TRANSACTION_STATUS_TYPE.COMPLETED
+                ? now
+                : null,
 
             details: {
               create: details.map((item) => ({
@@ -346,13 +378,9 @@ export class TransactionServices {
 
                 quantity: item.quantity,
 
-                quantityDelivered: item.quantityDelivered,
-
-                quantityBooking: item.quantityBooking,
-
                 hargaJual: item.hargaJual,
 
-                totalHarga: item.totalHargaOrder,
+                totalHarga: item.totalHarga,
 
                 diskon: item.diskon,
 
@@ -374,26 +402,78 @@ export class TransactionServices {
       //
       // create fifo history
       //
-      for (const detail of transaction.details) {
-        const fifos = fifoDetails.filter(
-          (item) => item.produkId === detail.produkId,
-        );
+      if (shouldProcessFifo) {
+        for (const detail of transaction.details) {
+          const fifos = fifoDetails.filter(
+            (item) => item.produkId === detail.produkId,
+          );
 
-        if (fifos.length) {
-          await tx.transactionDetailFifo.createMany({
-            data: fifos.map((fifo) => ({
-              transactionDetailId: detail.id,
+          if (fifos.length) {
+            await tx.transactionDetailFifo.createMany({
+              data: fifos.map((fifo) => ({
+                transactionDetailId: detail.id,
 
-              detailBarangMasukId: fifo.detailBarangMasukId,
+                detailBarangMasukId: fifo.detailBarangMasukId,
 
-              quantity: fifo.quantityDelivered,
+                quantity: fifo.quantity,
 
-              hargaBeli: fifo.hargaBeli,
+                hargaBeli: fifo.hargaBeli,
 
-              subtotalHpp: fifo.subtotalHpp,
-            })),
-          });
+                subtotalHpp: fifo.subtotalHpp,
+              })),
+            });
+          }
         }
+      }
+
+      // create payment
+      if (payment) {
+        const nominal = payment.dibayar - payment.kembalian;
+
+        const jenis =
+          transactionStatus === TRANSACTION_STATUS_TYPE.BOOKING
+            ? TRANSACTION_PAYMENT_STATUS_TYPE.BOOKING_DP
+            : metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO
+              ? TRANSACTION_PAYMENT_STATUS_TYPE.TEMPO_DP
+              : TRANSACTION_PAYMENT_STATUS_TYPE.PELUNASAN;
+
+        const keterangan =
+          transactionStatus === TRANSACTION_STATUS_TYPE.BOOKING ||
+          metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO
+            ? "Pembayaran Uang DP"
+            : "Transaksi selesai";
+
+        const createPayment = await tx.transactionPayment.create({
+          data: {
+            transactionId: transaction.id,
+
+            kasirId: kasirId ?? 0,
+
+            metodePembayaran:
+              payment.metodePembayaran ?? PAYMENT_METHOD_TYPE.CASH,
+
+            dibayar: payment.dibayar,
+
+            kembalian: payment.kembalian,
+
+            nominal,
+
+            jenis,
+
+            keterangan,
+          },
+        });
+
+        await tx.transaction.update({
+          where: {
+            id: transaction.id,
+          },
+          data: {
+            totalDiBayar: {
+              increment: createPayment.nominal,
+            },
+          },
+        });
       }
 
       return tx.transaction.findUnique({
@@ -401,7 +481,9 @@ export class TransactionServices {
           id: transaction.id,
         },
 
-        select: this.selectFull,
+        select: {
+          ...this.selectFull,
+        },
       });
     });
 
@@ -455,7 +537,6 @@ export class TransactionServices {
       : null;
     return toResponseTransaction({
       ...rest,
-      kembalian: Number(result.kembalian),
       tanggalBooking: result.tanggalBooking,
       totalDiskon: Number(_totalDiskon),
       totalBayar: Number(_totalBayar),
@@ -464,7 +545,20 @@ export class TransactionServices {
       pelanggan,
       tempo: responseTempo,
       status: result.status as TRANSACTION_STATUS_TYPE,
-      diBayar: Number(result.diBayar),
+      totalDiBayar: Number(result.totalDiBayar),
+      paymentTransactions: result.transactionPayments
+        ? result.transactionPayments.map((item) => ({
+            id: item.id,
+            kasir: item.kasir,
+            keterangan: item.keterangan,
+            metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+            jenis: item.jenis as TRANSACTION_PAYMENT_STATUS_TYPE,
+            createdAt: item.createdAt,
+            nominal: Number(item.nominal),
+            diBayar: Number(item.dibayar ?? 0),
+            kembalian: Number(item.kembalian),
+          }))
+        : undefined,
     });
   }
 
@@ -479,9 +573,12 @@ export class TransactionServices {
         nomorTransaksi: {
           startsWith: `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.TRANSAKSI}-${today}`,
         },
+        status: {
+          not: TRANSACTION_STATUS_TYPE.CART,
+        },
       },
       orderBy: {
-        updatedAt: "desc",
+        sortDate: "desc",
       },
       select: {
         nomorTransaksi: true,
@@ -569,7 +666,6 @@ export class TransactionServices {
 
     return toResponseTransaction({
       ...rest,
-      kembalian: Number(result.kembalian),
       tanggalBooking: result.tanggalBooking,
       totalDiskon: Number(_totalDiskon),
       totalBayar: Number(_totalBayar),
@@ -578,7 +674,20 @@ export class TransactionServices {
       pelanggan,
       tempo: responseTempo,
       status: result.status as TRANSACTION_STATUS_TYPE,
-      diBayar: Number(result.diBayar),
+      totalDiBayar: Number(result.totalDiBayar),
+      paymentTransactions: result.transactionPayments
+        ? result.transactionPayments.map((item) => ({
+            id: item.id,
+            kasir: item.kasir,
+            keterangan: item.keterangan,
+            metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+            jenis: item.jenis as TRANSACTION_PAYMENT_STATUS_TYPE,
+            createdAt: item.createdAt,
+            nominal: Number(item.nominal),
+            diBayar: Number(item.dibayar ?? 0),
+            kembalian: Number(item.kembalian),
+          }))
+        : undefined,
     });
   }
 
@@ -1295,8 +1404,7 @@ export class TransactionServices {
 
             details: {
               select: {
-                quantityBooking: true,
-                quantityDelivered: true,
+                quantity: true,
               },
             },
           },
@@ -1306,18 +1414,10 @@ export class TransactionServices {
 
     const data: DataTransaksiBookingForResponseType[] = result.map(
       (pelanggan) => {
-        let totalItemBooking = 0;
-        let totalItemDikirim = 0;
-        let totalSisaItem = 0;
-
-        for (const trx of pelanggan.transactions) {
-          totalItemBooking += trx.totalItem;
-
-          for (const detail of trx.details) {
-            totalItemDikirim += detail.quantityDelivered;
-            totalSisaItem += detail.quantityBooking;
-          }
-        }
+        let totalItemBooking = pelanggan.transactions.reduce(
+          (total, trx) => total + trx.totalItem,
+          0,
+        );
 
         return {
           id: pelanggan.id,
@@ -1331,10 +1431,6 @@ export class TransactionServices {
           totalTransaksiBooking: pelanggan.transactions.length,
 
           totalItemBooking,
-
-          totalItemDikirim,
-
-          totalSisaItem,
 
           status: result?.[0].transactions?.[0]
             ?.status as TRANSACTION_STATUS_TYPE,
@@ -1377,22 +1473,17 @@ export class TransactionServices {
 
         totalBayar: true,
 
-        diBayar: true,
-
-        kembalian: true,
+        totalDiBayar: true,
 
         details: {
           select: {
-            quantityBooking: true,
-            quantityDelivered: true,
+            quantity: true,
           },
         },
       },
     });
 
     let totalItemBooking = 0;
-    let totalItemDikirim = 0;
-    let totalSisaItem = 0;
 
     let estimasiOmzet = 0;
     let kasMasuk = 0;
@@ -1403,41 +1494,24 @@ export class TransactionServices {
 
       estimasiOmzet += Number(transaction.totalBayar);
 
-      const uangMasuk =
-        Number(transaction.diBayar) - Number(transaction.kembalian);
+      kasMasuk += Number(transaction.totalDiBayar);
 
-      kasMasuk += uangMasuk;
-
-      sisaPembayaran += Math.max(0, Number(transaction.totalBayar) - uangMasuk);
-
-      for (const detail of transaction.details) {
-        totalItemDikirim += detail.quantityDelivered;
-
-        totalSisaItem += detail.quantityBooking;
-      }
+      sisaPembayaran += Math.max(
+        0,
+        Number(transaction.totalBayar) - Number(transaction.totalDiBayar),
+      );
     }
-
-    const progressPengiriman =
-      totalItemBooking === 0
-        ? 0
-        : Number(((totalItemDikirim / totalItemBooking) * 100).toFixed(2));
 
     return {
       totalBooking: result.length,
 
       totalItemBooking,
 
-      totalItemDikirim,
-
-      totalSisaItem,
-
       estimasiOmzet,
 
       kasMasuk,
 
       sisaPembayaran,
-
-      progressPengiriman,
     };
   }
 
@@ -1569,14 +1643,11 @@ export class TransactionServices {
 
         metodePembayaran: true,
 
-        diBayar: true,
-
-        kembalian: true,
+        totalDiBayar: true,
 
         details: {
           select: {
-            quantityBooking: true,
-            quantityDelivered: true,
+            quantity: true,
           },
         },
 
@@ -1601,20 +1672,11 @@ export class TransactionServices {
 
           totalItem: item.totalItem,
 
-          diBayar: Number(item.diBayar) - Number(item.kembalian),
+          totalDiBayar: Number(item.totalDiBayar),
 
           totalBayar: Number(item.totalBayar),
 
           metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
-
-          totalQuantityDelivered: item.details.reduce(
-            (acc, curr) => acc + curr.quantityDelivered,
-            0,
-          ),
-
-          totalSisaQuantity:
-            item.totalItem -
-            item.details.reduce((acc, curr) => acc + curr.quantityDelivered, 0),
 
           statusTempo: item.tempo?.status as TEMPO_STATUS_TYPE | undefined,
         })),
@@ -1651,5 +1713,196 @@ export class TransactionServices {
     });
 
     return !!result.id;
+  }
+  static async kebutuhanBarang(
+    transactionId?: number,
+  ): Promise<ResponseStatistikKebutuhanBarang[] | null> {
+    const where: Prisma.TransactionDetailWhereInput = {
+      transaction: {
+        status: TRANSACTION_STATUS_TYPE.BOOKING,
+        ...(transactionId !== undefined && {
+          id: transactionId,
+        }),
+      },
+    };
+
+    const bookingDetails = await prisma.transactionDetail.groupBy({
+      by: ["produkId"],
+      where,
+      _sum: {
+        quantity: true,
+      },
+    });
+
+    if (!bookingDetails.length) {
+      return [];
+    }
+
+    const produkIds = bookingDetails.map((item) => item.produkId);
+
+    const produks = await prisma.produk.findMany({
+      where: {
+        id: {
+          in: produkIds,
+        },
+      },
+      select: {
+        id: true,
+        nama: true,
+        kode: true,
+        stok: true,
+      },
+    });
+
+    if (!produks.length) {
+      return [];
+    }
+
+    const produkMap = new Map(produks.map((produk) => [produk.id, produk]));
+
+    return bookingDetails
+      .map((detail) => {
+        const produk = produkMap.get(detail.produkId);
+
+        if (!produk) {
+          return null;
+        }
+
+        const stokBooking = detail._sum.quantity ?? 0;
+        const stokTersedia = produk.stok;
+        const totalKebutuhanStok = Math.max(stokBooking - stokTersedia, 0);
+
+        return {
+          produk: {
+            id: produk.id,
+            nama: produk.nama,
+            kode: produk.kode,
+            stokBooking,
+            stokTersedia,
+            totalKebutuhanStok,
+          },
+          siapKirim: stokTersedia >= stokBooking,
+        };
+      })
+      .filter((item): item is ResponseStatistikKebutuhanBarang => item !== null)
+      .sort(
+        (a, b) => b.produk.totalKebutuhanStok - a.produk.totalKebutuhanStok,
+      );
+  }
+  // statistik kebutuhan barang
+  static async kebutuhanBarangWithMeta(
+    query: PaginationType & {
+      kategori?: number;
+    },
+  ): Promise<ResponseStatistikKebutuhanBarangWithMetaType> {
+    const { kategori, search, sort = "desc", page = 1, limit = 10 } = query;
+
+    const currentPage = Math.max(page, 1);
+    const offset = (currentPage - 1) * limit;
+
+    const where = Prisma.sql`
+    WHERE 1 = 1
+    ${kategori ? Prisma.sql`AND p.kategoriId = ${kategori}` : Prisma.empty}
+    ${
+      search
+        ? Prisma.sql`
+            AND (
+              p.nama LIKE ${`%${search}%`}
+              OR p.kode LIKE ${`%${search}%`}
+              OR k.nama LIKE ${`%${search}%`}
+            )
+          `
+        : Prisma.empty
+    }
+  `;
+
+    const orderBy =
+      sort === "asc"
+        ? Prisma.sql`ORDER BY totalKebutuhanStok ASC`
+        : Prisma.sql`ORDER BY totalKebutuhanStok DESC`;
+
+    const data = await prisma.$queryRaw<
+      {
+        id: number;
+        nama: string;
+        kode: string;
+        stokBooking: number;
+        stokTersedia: number;
+        totalKebutuhanStok: number;
+        img: string;
+        kategori: string | null;
+        stokMinimum: number;
+        isActive: boolean;
+      }[]
+    >(Prisma.sql`
+    SELECT
+      p.id,
+      p.nama,
+      p.kode,
+      SUM(td.quantity) AS stokBooking,
+      p.stok AS stokTersedia,
+      GREATEST(SUM(td.quantity) - p.stok, 0) AS totalKebutuhanStok,
+      p.img,
+      p.stokMinimum,
+      p.isActive,
+      k.nama AS kategori
+    FROM transaction_details td
+    INNER JOIN produk p
+      ON p.id = td.produkId
+    LEFT JOIN kategori_produk k
+      ON k.id = p.kategoriId
+    ${where}
+    GROUP BY
+      p.id,
+      p.nama,
+      p.kode,
+      p.stok,
+      p.img,
+      p.stokMinimum,
+      p.isActive,
+      k.nama
+    ${orderBy}
+    LIMIT ${limit}
+    OFFSET ${offset}
+  `);
+
+    const [{ total }] = await prisma.$queryRaw<{ total: bigint }[]>(
+      Prisma.sql`
+      SELECT COUNT(*) AS total
+      FROM (
+        SELECT p.id
+        FROM transaction_details td
+        INNER JOIN produk p
+          ON p.id = td.produkId
+        LEFT JOIN kategori_produk k
+          ON k.id = p.kategoriId
+        ${where}
+        GROUP BY p.id
+      ) t
+    `,
+    );
+
+    const totalData = Number(total);
+    const totalPage = Math.ceil(totalData / limit);
+
+    return {
+      data: data.map((item) => ({
+        ...item,
+        img: generateImgUrl({
+          filename: item?.img ?? "",
+          folderPath: "produk",
+        }),
+        kategori: item.kategori ?? "",
+        stokBooking: Number(item.stokBooking),
+        stokTersedia: Number(item.stokTersedia),
+        totalKebutuhanStok: Number(item.totalKebutuhanStok),
+      })),
+      meta: {
+        currentPage,
+        limit,
+        totalData,
+        totalPage,
+      },
+    };
   }
 }

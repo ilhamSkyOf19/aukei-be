@@ -40,6 +40,13 @@ export class KeranjangServices {
         subtotal: true,
       },
     },
+    kasir: {
+      select: {
+        id: true,
+        nama: true,
+        username: true,
+      },
+    },
     totalItem: true,
     totalBayar: true,
     totalDiskon: true,
@@ -54,7 +61,15 @@ export class KeranjangServices {
   }): Promise<ResponseKeranjangType | null> {
     // get params
     const {
-      req: { details, pelangganId, status, totalBayar, totalDiskon, totalItem },
+      req: {
+        details,
+        pelangganId,
+        status,
+        totalBayar,
+        totalDiskon,
+        totalItem,
+        kasirId,
+      },
     } = params;
 
     // call db
@@ -65,6 +80,7 @@ export class KeranjangServices {
         totalBayar,
         totalDiskon,
         status,
+        kasirId,
         details: {
           createMany: {
             data: details.map((item) => ({
@@ -73,7 +89,7 @@ export class KeranjangServices {
               namaProduk: item.namaProduk,
               kodeProduk: item.kodeProduk,
               quantity: item.quantity,
-              totalHarga: item.totalHargaOrder,
+              totalHarga: item.totalHarga,
               diskon: item.diskon,
               subtotal: item.subtotal,
             })),
@@ -91,6 +107,7 @@ export class KeranjangServices {
       totalDiskon: _totalDiskon,
       totalBayar: _totalBayar,
       totalItem: _totalItem,
+      kasir: _kasir,
     } = result;
 
     const responseDetails = _details.map((item) => ({
@@ -121,6 +138,7 @@ export class KeranjangServices {
       ...result,
       totalDiskon: Number(_totalDiskon),
       totalBayar: Number(_totalBayar),
+      kasir: _kasir,
       details: responseDetails.map((item) => ({
         id: item.id,
         diskon: item.diskon,
@@ -166,7 +184,7 @@ export class KeranjangServices {
               namaProduk: item.namaProduk,
               kodeProduk: item.kodeProduk,
               quantity: item.quantity,
-              totalHarga: item.totalHargaOrder,
+              totalHarga: item.totalHarga,
               diskon: item.diskon,
               subtotal: item.subtotal,
             })),

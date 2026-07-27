@@ -11,7 +11,6 @@ export interface ITransactionDetailType {
   subtotal: number;
   hpp: number | null;
   laba: number | null;
-  quantityDelivered: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,8 +24,7 @@ export interface CreateTransactionDetailForServiceType extends Omit<
   namaProduk: string;
   kodeProduk: string;
   quantity: number;
-  quantityBooking: number;
-  totalHargaOrder: number;
+  totalHarga: number;
 }
 
 // response detail for service

@@ -4,6 +4,7 @@ import {
   TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
+import { ResponseTransactionPaymentType } from "./paymentTransaction.model";
 import { IPelangganType } from "./pelanggan.model";
 import {
   CreateInstallmentType,
@@ -32,7 +33,7 @@ export interface CreateTempoType extends Pick<
 > {}
 
 export interface DataTempoType extends CreateTempoType {
-  installments: CreateInstallmentType[];
+  installments?: CreateInstallmentType[];
 }
 
 // // create for service
@@ -43,12 +44,22 @@ export interface CreateTempoForServiceType extends Pick<
   installments: CreateInstallmentType[];
 }
 
+export interface CreateTempoNonWithInstallmentForServiceType extends Pick<
+  ITempo,
+  "periode" | "totalTagihan" | "transactionId" | "uangMuka" | "jumlahCicilan"
+> {}
+
 // response tempo
 export interface ResponseTempoType extends ITempo {}
 
 // to response
 export const toResponseTempo = (tempo: ResponseTempoType): ResponseTempoType =>
   tempo;
+
+export interface ResponseNonInstallmentTempoType extends Omit<
+  ITempo,
+  "installments"
+> {}
 
 export interface DataTempoForResponseType {
   id: number;
@@ -111,4 +122,16 @@ export interface ResponseTempoWithInstallment extends Pick<
   sisaTagihan: number;
   totalTagihanLunas: number;
   installments: ResponseInstallmentType[];
+  paymentTransactions?: Pick<
+    ResponseTransactionPaymentType,
+    | "id"
+    | "jenis"
+    | "kasir"
+    | "keterangan"
+    | "metodePembayaran"
+    | "nominal"
+    | "createdAt"
+    | "diBayar"
+    | "kembalian"
+  >[];
 }

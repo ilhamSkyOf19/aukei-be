@@ -170,6 +170,12 @@ export class InstallmentServices {
         tanggalBayar: true,
         keterangan: true,
         metodePembayaran: true,
+        kasir: {
+          select: {
+            id: true,
+            nama: true,
+          },
+        },
       },
     });
 
@@ -179,6 +185,7 @@ export class InstallmentServices {
         status: installment.status as INSTALLMENT_STATUS_TYPE,
         payments: payments.map((item) => ({
           id: item.id,
+          kasir: item.kasir,
           nominal: Number(item.nominal),
           tanggalBayar: item.tanggalBayar,
           keterangan: item.keterangan,

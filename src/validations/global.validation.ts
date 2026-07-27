@@ -43,6 +43,30 @@ export class GlobalValidation {
     }
   >;
 
+  static readonly QUERY_WITH_RANGE_DATE_KATEGORI = z
+    .object({
+      page: z.coerce.number().int().positive().max(2147483647).optional(),
+
+      limit: z.coerce.number().int().positive().max(2147483647).optional(),
+
+      search: z.string().trim().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+
+      kategori: z.coerce.number().int().positive().max(2147483647).optional(),
+    })
+    .strict() satisfies z.ZodType<
+    PaginationType & {
+      kategori?: number;
+      startDate?: string;
+      endDate?: string;
+    }
+  >;
+
   // params id
   static readonly PARAMS_ID = z
     .object({
@@ -71,4 +95,10 @@ export class GlobalValidation {
       ids: z.array(z.coerce.number().int().positive().max(2147483647)).min(1),
     })
     .strict() satisfies z.ZodType<{ ids: number[] }>;
+
+  static readonly QUERY_KATEGORI = z
+    .object({
+      kategori: z.coerce.number().int().positive().max(2147483647).optional(),
+    })
+    .strict() satisfies z.ZodType<{ kategori?: number }>;
 }

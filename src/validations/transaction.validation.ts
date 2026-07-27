@@ -5,6 +5,7 @@ import {
 } from "../models/transaction.model";
 import {
   BOOKING_MODE,
+  INSTALLMENT_STATUS_TYPE,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
@@ -36,6 +37,7 @@ export class TransactionValidation {
           message: "jatuh tempo harus berupa tanggal valid",
         }),
       nominal: z.number().int().max(2147483647),
+      status: z.enum(INSTALLMENT_STATUS_TYPE),
     })
     .strict() satisfies z.ZodType<CreateInstallmentType>;
 
@@ -45,7 +47,7 @@ export class TransactionValidation {
       uangMuka: z.number().int().max(2147483647).optional(),
       periode: z.number().int().max(2147483647),
       jumlahCicilan: z.number().int().max(2147483647),
-      installments: z.array(this.installmentsSchema).min(1),
+      installments: z.array(this.installmentsSchema).min(1).optional(),
     })
     .strict() satisfies z.ZodType<DataTempoType>;
 
@@ -56,64 +58,96 @@ export class TransactionValidation {
       pelangganId: z.number().int().positive().max(2147483647),
       kasirId: z.number().int().positive().max(2147483647),
       metodePembayaran: z.enum(PAYMENT_METHOD_TYPE),
-      status: z.enum([TRANSACTION_STATUS_TYPE.BOOKING]).optional(),
+      status: z
+        .enum([
+          TRANSACTION_STATUS_TYPE.BOOKING,
+          TRANSACTION_STATUS_TYPE.COMPLETED,
+        ])
+        .optional(),
       diBayar: z.number().int().max(2147483647),
       kembalian: z.number().int().max(2147483647),
       details: z.array(this.detailsSchema).min(1),
+      metodePembayaranUangDp: z
+        .enum([
+          PAYMENT_METHOD_TYPE.CASH,
+          PAYMENT_METHOD_TYPE.TRANSFER,
+          PAYMENT_METHOD_TYPE.QRIS,
+        ])
+        .optional(),
       tempo: this.tempoSchema.optional(),
     })
     .superRefine((data, ctx) => {
-      // check details produk id
-      const produkIds = data.details.map((detail) => detail.produkId);
+      const { details, metodePembayaran, status, tempo } = data;
+
+      const isBooking = status === TRANSACTION_STATUS_TYPE.BOOKING;
+      const isTempo = metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO;
+
+      // ==========================
+      // Detail Produk
+      // ==========================
+
+      const produkIds = details.map((item) => item.produkId);
+
       if (produkIds.length !== new Set(produkIds).size) {
         ctx.addIssue({
           code: "custom",
-          message: "produk id tidak boleh sama",
+          message: "Produk tidak boleh duplikat",
           path: ["details"],
         });
       }
 
-      // check metode pembayaran tempo and tempo
-      const metodePembayaran = data.metodePembayaran;
-      if (metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO) {
-        if (!data.tempo) {
+      // ==========================
+      // Tempo
+      // ==========================
+
+      if (isTempo) {
+        if (!tempo) {
           ctx.addIssue({
             code: "custom",
-            message: "tempo harus diisi",
+            message: "Tempo harus diisi",
             path: ["tempo"],
+          });
+
+          return;
+        }
+
+        const hasDirectPayment = data.diBayar > 0;
+        const hasDownPayment = (tempo.uangMuka ?? 0) > 0;
+        const hasPaymentMethod = data.metodePembayaranUangDp !== undefined;
+
+        if (
+          (isBooking || hasDirectPayment || hasDownPayment) &&
+          !hasPaymentMethod
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Metode pembayaran uang DP harus diisi",
+            path: ["metodePembayaranUangDp"],
+          });
+        }
+
+        if (!isBooking && !tempo.installments) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Installments harus diisi",
+            path: ["tempo", "installments"],
           });
         }
       }
 
-      // check status booking and booking mode
-      const status = data.status;
-      // if (status === TRANSACTION_STATUS_TYPE.BOOKING) {
-      //   if (metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO) {
-      //     ctx.addIssue({
-      //       code: "custom",
-      //       message: "metode pembayaran tidak boleh tempo",
-      //       path: ["metodePembayaran"],
-      //     });
-      //   }
+      // ==========================
+      // Booking
+      // ==========================
 
-      //   if (data.tempo) {
-      //     ctx.addIssue({
-      //       code: "custom",
-      //       message: "tempo tidak boleh diisi",
-      //       path: ["tempo"],
-      //     });
-      //   }
-      // }
-
-      if (status !== TRANSACTION_STATUS_TYPE.BOOKING) {
-        const findQuantityDelivered = data.details.some(
-          (detail) => detail.quantityDelivered && detail.quantityDelivered > 0,
+      if (!isBooking) {
+        const hasQuantityDelivered = details.some(
+          (item) => (item.quantityDelivered ?? 0) > 0,
         );
 
-        if (findQuantityDelivered) {
+        if (hasQuantityDelivered) {
           ctx.addIssue({
             code: "custom",
-            message: "quantity delivered tidak boleh diisi",
+            message: "Quantity delivered tidak boleh diisi",
             path: ["details"],
           });
         }
@@ -232,5 +266,19 @@ export class TransactionValidation {
     .strict() satisfies z.ZodType<{
     startDate?: string;
     endDate?: string;
+  }>;
+
+  // query transaction id
+  static readonly QUERY_TRANSACTION_ID = z
+    .object({
+      transactionId: z.coerce
+        .number()
+        .int()
+        .positive()
+        .max(2147483647)
+        .optional(),
+    })
+    .strict() satisfies z.ZodType<{
+    transactionId?: number;
   }>;
 }

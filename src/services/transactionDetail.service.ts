@@ -30,8 +30,6 @@ export class TransactionDetailServices {
         namaProduk: true,
         quantity: true,
         totalHarga: true,
-        quantityBooking: true,
-        quantityDelivered: true,
         subtotal: true,
         produk: {
           select: {
@@ -50,7 +48,6 @@ export class TransactionDetailServices {
       hpp: Number(result.hpp),
       laba: Number(result.laba),
       quantity: result.quantity,
-      quantityDelivered: result.quantityDelivered,
       subtotal: Number(result.subtotal),
       totalHarga: Number(result.totalHarga),
       hargaJual: Number(result.hargaJual),
@@ -102,8 +99,6 @@ export class TransactionDetailServices {
         namaProduk: true,
         quantity: true,
         totalHarga: true,
-        quantityBooking: true,
-        quantityDelivered: true,
         subtotal: true,
         produk: {
           select: {
@@ -122,7 +117,6 @@ export class TransactionDetailServices {
       hpp: Number(result.hpp),
       laba: Number(result.laba),
       quantity: result.quantity,
-      quantityDelivered: result.quantityDelivered,
       subtotal: Number(result.subtotal),
       totalHarga: Number(result.totalHarga),
       hargaJual: Number(result.hargaJual),
@@ -154,8 +148,6 @@ export class TransactionDetailServices {
         namaProduk: true,
         quantity: true,
         totalHarga: true,
-        quantityBooking: true,
-        quantityDelivered: true,
         subtotal: true,
         produk: {
           select: {
@@ -175,7 +167,6 @@ export class TransactionDetailServices {
         hpp: Number(item.hpp),
         laba: Number(item.laba),
         quantity: item.quantity,
-        quantityDelivered: item.quantityDelivered,
         subtotal: Number(item.subtotal),
         totalHarga: Number(item.totalHarga),
         hargaJual: Number(item.hargaJual),

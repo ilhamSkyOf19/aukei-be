@@ -13,10 +13,15 @@ import {
   ResponseChartMetodePembayaranType,
   ResponseChartType,
   ResponseRingkasanStatistikType,
+  ResponseStatistikKebutuhanBarangBookingType,
+  ResponseStatistikPantauanStokType,
   ResponseStatistikTopPelangganType,
-  ResponseStatistikTopProdukType,
+  ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikType,
 } from "../models/statistik.model";
+import { Decimal } from "../../generated/prisma/internal/prismaNamespace";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+import { generateImgUrl } from "../utils/utils";
 export class StatistikServices {
   // statistik
   static async statistik(query: {
@@ -28,68 +33,59 @@ export class StatistikServices {
     const conditional: Prisma.TransactionWhereInput = {
       ...(startDate || endDate
         ? {
-            completedAt: {
+            sortDate: {
               ...(startDate && { gte: startDate }),
               ...(endDate && { lte: endDate }),
             },
           }
         : {}),
 
-      status: TRANSACTION_STATUS_TYPE.COMPLETED,
+      status: {
+        in: [
+          TRANSACTION_STATUS_TYPE.COMPLETED,
+          TRANSACTION_STATUS_TYPE.BOOKING,
+        ],
+      },
     };
 
     const result = await prisma.transaction.findMany({
       where: conditional,
 
       select: {
-        id: true,
-
-        nomorTransaksi: true,
-
-        pelanggan: {
-          select: {
-            id: true,
-            nama: true,
-            noWa: true,
-          },
-        },
-
-        completedAt: true,
-
         totalItem: true,
-
         totalBayar: true,
-
         metodePembayaran: true,
-
         status: true,
 
         details: {
           select: {
             produkId: true,
-
-            quantity: true,
-
             hpp: true,
-
             laba: true,
-
-            hppStatus: true,
           },
         },
 
         tempo: {
           select: {
-            status: true,
+            installments: {
+              select: {
+                tempoPayments: {
+                  select: {
+                    nominal: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+
+        transactionPayments: {
+          select: {
+            nominal: true,
           },
         },
       },
     });
-
-    //
-    // total transaksi
-    //
-    const totalTransaksi = result.length;
 
     // total kerugian barang
     const resultBarangKeluar = await prisma.barangKeluar.findMany({
@@ -116,136 +112,152 @@ export class StatistikServices {
       },
     });
 
-    const totalKerugian = resultBarangKeluar.reduce(
-      (barangAcc, barang) => barangAcc + Number(barang.totalNilai),
-      0,
-    );
+    const hitungTransactionPayment = (
+      payments: {
+        nominal: Decimal;
+      }[],
+    ): number => {
+      let total = 0;
+      for (const payment of payments) {
+        total += Number(payment.nominal);
+      }
+      return total;
+    };
 
-    // total barang rusak
-    const totalBarangRusak = resultBarangKeluar.filter(
-      (item) => item.jenisKeluar,
-    ).length;
+    const hitungTempoPayment = (
+      tempo: {
+        installments: {
+          tempoPayments: {
+            nominal: Decimal;
+          }[];
+        }[];
+      } | null,
+    ): number => {
+      if (!tempo) return 0;
 
-    // total barang hilang
-    const totalBarangHilang = resultBarangKeluar.filter(
-      (item) => item.jenisKeluar,
-    ).length;
+      let total = 0;
+      for (const installment of tempo.installments) {
+        for (const payment of installment.tempoPayments) {
+          total += Number(payment.nominal);
+        }
+      }
+      return total;
+    };
 
     //
-    // total omzet
+    // ==== KEUANGAN (REALISASI) + PENJUALAN + BOOKING + PIUTANG (single pass) ====
     //
-    const totalOmzet = result.reduce(
-      (acc, trx) => acc + Number(trx.totalBayar),
-      0,
-    );
 
-    //
-    // total modal (HPP)
-    //
-    const totalModalPenjualan = result.reduce(
-      (transactionAcc, transaction) =>
-        transactionAcc +
-        transaction.details.reduce(
-          (detailAcc, detail) => detailAcc + Number(detail.hpp ?? 0),
+    let totalKasMasuk = 0;
+
+    let totalTransaksiSelesai = 0;
+    let totalOmzetSelesai = 0;
+    let totalModalSelesai = 0;
+    let totalLabaKotorSelesai = 0;
+    let totalItemTerjual = 0;
+    const produkIdsSelesaiSet = new Set<number>();
+    let totalBookingAktif = 0;
+    let totalPotensiOmzetBooking = 0;
+    let totalDpBooking = 0;
+    let totalSisaTagihanBooking = 0;
+    let totalItemBooking = 0;
+    const produkIdsBookingSet = new Set<number>();
+
+    let totalPiutang = 0;
+
+    for (const trx of result) {
+      const totalBayar = Number(trx.totalBayar);
+
+      const transactionPaymentSum = hitungTransactionPayment(
+        trx.transactionPayments,
+      );
+      const tempoPaymentSum = hitungTempoPayment(trx.tempo);
+      const totalPembayaran = transactionPaymentSum + tempoPaymentSum;
+
+      totalKasMasuk += totalPembayaran;
+
+      if (trx.status === TRANSACTION_STATUS_TYPE.COMPLETED) {
+        totalTransaksiSelesai += 1;
+        totalOmzetSelesai += totalBayar;
+        totalItemTerjual += trx.totalItem;
+
+        for (const detail of trx.details) {
+          totalModalSelesai += Number(detail.hpp ?? 0);
+          totalLabaKotorSelesai += Number(detail.laba ?? 0);
+          produkIdsSelesaiSet.add(detail.produkId);
+        }
+      } else if (trx.status === TRANSACTION_STATUS_TYPE.BOOKING) {
+        totalBookingAktif += 1;
+        totalPotensiOmzetBooking += totalBayar;
+
+        totalDpBooking += transactionPaymentSum;
+        totalSisaTagihanBooking += Math.max(
+          totalBayar - transactionPaymentSum,
           0,
-        ),
-      0,
-    );
+        );
+
+        totalItemBooking += trx.totalItem;
+
+        for (const detail of trx.details) {
+          produkIdsBookingSet.add(detail.produkId);
+        }
+      }
+
+      if (trx.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO) {
+        totalPiutang += Math.max(totalBayar - totalPembayaran, 0);
+      }
+    }
+
+    const totalProdukTerjual = produkIdsSelesaiSet.size;
+    const totalProdukBooking = produkIdsBookingSet.size;
+
+    const rataRataTransaksiSelesai =
+      totalTransaksiSelesai > 0 ? totalOmzetSelesai / totalTransaksiSelesai : 0;
 
     //
-    // total laba
+    // ==== BARANG KELUAR (single pass) ====
     //
-    const totalLabaKotor = result.reduce(
-      (transactionAcc, transaction) =>
-        transactionAcc +
-        transaction.details.reduce(
-          (detailAcc, detail) => detailAcc + Number(detail.laba ?? 0),
-          0,
-        ),
-      0,
-    );
 
-    // total laba bersih
-    const totalLabaBersih = totalLabaKotor - totalKerugian;
+    let totalKerugian = 0;
+    let totalBarangRusak = 0;
+    let totalBarangHilang = 0;
 
-    //
-    // rata-rata transaksi
-    //
-    const totalRataRataTransaksi =
-      totalTransaksi > 0 ? totalOmzet / totalTransaksi : 0;
+    for (const barang of resultBarangKeluar) {
+      totalKerugian += Number(barang.totalNilai);
 
-    //
-    // transaksi tempo
-    //
-    const transaksiTempo = result.filter(
-      (item) =>
-        item.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO &&
-        (item.tempo?.status === TEMPO_STATUS_TYPE.UNPAID ||
-          item.tempo?.status === TEMPO_STATUS_TYPE.OVERDUE),
-    );
+      const namaJenis = barang.jenisKeluar.nama.toLowerCase();
+      if (namaJenis === "rusak") {
+        totalBarangRusak += 1;
+      } else if (namaJenis === "hilang") {
+        totalBarangHilang += 1;
+      }
+    }
 
-    //
-    // total piutang
-    //
-    const totalPiutang = transaksiTempo.reduce(
-      (acc, item) => acc + Number(item.totalBayar),
-      0,
-    );
-
-    //
-    // produk unik terjual
-    //
-    const produkIds = [
-      ...new Set(
-        result.flatMap((trx) => trx.details.map((detail) => detail.produkId)),
-      ),
-    ];
-
-    const totalProdukTerjual = produkIds.length;
-
-    //
-    // total item terjual
-    //
-    const totalItemTerjual = result.reduce(
-      (acc, trx) => acc + trx.totalItem,
-      0,
-    );
-
-    // //
-    // // transaksi estimasi
-    // //
-    // const totalTransaksiEstimasi = result.filter((trx) =>
-    //   trx.details.some((detail) => detail.hppStatus === HPP_STATUS.ESTIMATED),
-    // ).length;
-
-    // //
-    // // transaksi final
-    // //
-    // const totalTransaksiFinal = result.filter((trx) =>
-    //   trx.details.every((detail) => detail.hppStatus === HPP_STATUS.FINAL),
-    // ).length;
+    // total laba bersih transaksi selesai (dikurangi kerugian barang)
+    const totalLabaSelesai = totalLabaKotorSelesai - totalKerugian;
 
     return {
-      totalTransaksi,
+      totalKasMasuk,
 
-      totalOmzet,
-
-      totalModal: totalModalPenjualan,
-
-      totalKerugian,
-
-      totalLaba: totalLabaBersih,
-
+      totalTransaksiSelesai,
+      totalOmzetSelesai,
+      rataRataTransaksiSelesai,
+      totalModalSelesai,
+      totalLabaSelesai,
       totalPiutang,
 
       totalProdukTerjual,
-
       totalItemTerjual,
 
-      totalRataRataTransaksi,
+      totalBookingAktif,
+      totalPotensiOmzetBooking,
+      totalDpBooking,
+      totalSisaTagihanBooking,
+      totalProdukBooking,
+      totalItemBooking,
 
+      totalKerugian,
       totalBarangRusak,
-
       totalBarangHilang,
     };
   }
@@ -386,158 +398,104 @@ export class StatistikServices {
     //
     const totalTransaksi = result.length;
 
-    // total uang di terima
-    const totalUangDiterima = result.reduce(
-      (acc, trx) => acc + Number(trx.diBayar),
-      0,
-    );
-
-    // total kembalian
-    const totalUangKembalian = result.reduce(
-      (acc, trx) => acc + Number(trx.kembalian),
-      0,
-    );
-
-    // total kas masuk
-    const totalKasMasuk = result.reduce(
-      (acc, trx) => acc + Number(trx.diBayar) - Number(trx.kembalian),
-      0,
-    );
-
     //
-    // total omzet
+    // Statistik
     //
-    const totalOmzet = result.reduce(
-      (acc, trx) =>
-        acc +
-        trx.details.reduce((sum, detail) => sum + Number(detail.subtotal), 0),
-      0,
-    );
+    let totalUangDiterima = 0;
+    let totalUangKembalian = 0;
+    let totalKasMasuk = 0;
+
+    let totalOmzet = 0;
+    let totalModal = 0;
+    let totalLaba = 0;
+
+    let totalPiutangTempo = 0;
+
+    let totalNilaiBooking = 0;
+    let totalBookingTerbayar = 0;
+    let totalTransaksiBooking = 0;
+
+    let totalItemTerjual = 0;
+
+    const produkIds = new Set<number>();
 
     //
-    // total modal (HPP)
+    // Kalkulasi (Single Pass)
     //
-    const totalModalPenjualan = result.reduce(
-      (transactionAcc, transaction) =>
-        transactionAcc +
-        transaction.details.reduce(
-          (detailAcc, detail) => detailAcc + Number(detail.hpp ?? 0),
-          0,
-        ),
-      0,
-    );
+    for (const transaction of result) {
+      const totalBayar = Number(transaction.totalBayar);
+      const diBayar = Number(transaction.diBayar);
+      const kembalian = Number(transaction.kembalian);
+      const kasMasuk = diBayar - kembalian;
+
+      //
+      // Keuangan
+      //
+      totalUangDiterima += diBayar;
+      totalUangKembalian += kembalian;
+      totalKasMasuk += kasMasuk;
+
+      //
+      // Item
+      //
+      totalItemTerjual += transaction.totalItem;
+
+      //
+      // Detail transaksi
+      //
+      for (const detail of transaction.details) {
+        totalOmzet += Number(detail.subtotal);
+        totalModal += Number(detail.hpp ?? 0);
+        totalLaba += Number(detail.laba ?? 0);
+
+        produkIds.add(detail.produkId);
+      }
+
+      //
+      // Booking
+      //
+      if (transaction.status === TRANSACTION_STATUS_TYPE.BOOKING) {
+        totalTransaksiBooking++;
+
+        totalNilaiBooking += totalBayar;
+        totalBookingTerbayar += kasMasuk;
+      }
+
+      //
+      // Tempo
+      //
+      if (
+        transaction.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO &&
+        (transaction.tempo?.status === TEMPO_STATUS_TYPE.UNPAID ||
+          transaction.tempo?.status === TEMPO_STATUS_TYPE.OVERDUE)
+      ) {
+        // sementara dikurangi uang muka
+        totalPiutangTempo += Math.max(0, totalBayar - kasMasuk);
+
+        // jika nanti memakai TempoPayment
+        // totalPiutangTempo += totalBayar - totalTempoPayment
+      }
+    }
 
     //
-    // total laba
+    // Statistik turunan
     //
-    const totalLaba = result.reduce(
-      (transactionAcc, transaction) =>
-        transactionAcc +
-        transaction.details.reduce(
-          (detailAcc, detail) => detailAcc + Number(detail.laba ?? 0),
-          0,
-        ),
-      0,
-    );
+    const totalProdukTerjual = produkIds.size;
 
-    //
-    // rata-rata transaksi
-    //
-    const totalRataRataTransaksi =
-      totalTransaksi > 0 ? totalOmzet / totalTransaksi : 0;
-
-    //
-    // transaksi tempo
-    //
-    const transaksiTempo = result.filter(
-      (item) =>
-        item.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO &&
-        (item.tempo?.status === TEMPO_STATUS_TYPE.UNPAID ||
-          item.tempo?.status === TEMPO_STATUS_TYPE.OVERDUE),
-    );
-
-    //
-    // transaksi booking
-    //
-    const transaksiBooking = result.filter(
-      (item) => item.status === TRANSACTION_STATUS_TYPE.BOOKING,
-    );
-
-    //
-    // total nilai transaksi booking
-    //
-    const totalNilaiBooking = transaksiBooking.reduce(
-      (acc, item) => acc + Number(item.totalBayar),
-      0,
-    );
-
-    //
-    // total nilai transaksi booking terbayar
-    //
-    const totalBookingTerbayar = transaksiBooking.reduce(
-      (acc, item) => acc + Number(item.diBayar) - Number(item.kembalian),
-      0,
-    );
-
-    //
-    // total nilai transaksi booking belum terbayar
-    //
     const totalBookingBelumTerbayar = Math.max(
       0,
       totalNilaiBooking - totalBookingTerbayar,
     );
 
-    //
-    // total piutang
-    //
-
-    // seperti nya perlu di kurangi dengan uang muka
-    const totalPiutang = transaksiTempo.reduce(
-      (acc, item) => acc + Number(item.totalBayar),
-      0,
-    );
-
-    //
-    // produk unik terjual
-    //
-    const produkIds = [
-      ...new Set(
-        result.flatMap((trx) => trx.details.map((detail) => detail.produkId)),
-      ),
-    ];
-
-    const totalProdukTerjual = produkIds.length;
-
-    //
-    // total item terjual
-    //
-    const totalItemTerjual = result.reduce(
-      (acc, trx) => acc + trx.totalItem,
-      0,
-    );
-
-    // //
-    // // transaksi estimasi
-    // //
-    // const totalTransaksiEstimasi = result.filter((trx) =>
-    //   trx.details.some((detail) => detail.hppStatus === HPP_STATUS.ESTIMATED),
-    // ).length;
-
-    // //
-    // // transaksi final
-    // //
-    // const totalTransaksiFinal = result.filter((trx) =>
-    //   trx.details.every((detail) => detail.hppStatus === HPP_STATUS.FINAL),
-    // ).length;
-
-    console.log(JSON.stringify(result, null, 2));
+    const totalRataRataTransaksi =
+      totalTransaksi > 0 ? totalOmzet / totalTransaksi : 0;
 
     return {
       totalTransaksi,
 
       totalOmzet,
 
-      totalModal: totalModalPenjualan,
+      totalModal,
 
       totalLaba,
 
@@ -547,13 +505,12 @@ export class StatistikServices {
 
       totalKasMasuk,
 
-      totalPiutangTempo: metodePembayaran
-        ? metodePembayaran === "TEMPO"
-          ? totalPiutang
-          : undefined
-        : totalPiutang,
+      totalPiutangTempo:
+        metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO || !metodePembayaran
+          ? totalPiutangTempo
+          : undefined,
 
-      totalPiutangKasMasuk: Math.abs(totalOmzet - totalKasMasuk),
+      totalPiutangKasMasuk: Math.max(0, totalOmzet - totalKasMasuk),
 
       totalProdukTerjual,
 
@@ -567,7 +524,7 @@ export class StatistikServices {
 
       totalNilaiBooking,
 
-      totalTransaksiBooking: transaksiBooking.length,
+      totalTransaksiBooking,
     };
   }
 
@@ -596,6 +553,111 @@ export class StatistikServices {
         return {
           date: period.date,
           value: Number(total._sum.totalBayar ?? 0),
+        };
+      }),
+    );
+
+    return result;
+  }
+
+  // chart kas masuk
+  static async chartKasMasuk(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseChartType[] | null> {
+    const periods = getChartPeriods(startDate, endDate);
+
+    const result = await Promise.all(
+      periods.map(async (period) => {
+        const transactions = await prisma.transaction.findMany({
+          where: {
+            status: {
+              in: [
+                TRANSACTION_STATUS_TYPE.COMPLETED,
+                TRANSACTION_STATUS_TYPE.BOOKING,
+              ],
+            },
+            sortDate: {
+              gte: period.startDate,
+              lte: period.endDate,
+            },
+          },
+          select: {
+            transactionPayments: {
+              select: {
+                nominal: true,
+              },
+            },
+            tempo: {
+              select: {
+                installments: {
+                  select: {
+                    tempoPayments: {
+                      select: {
+                        nominal: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        const totalKasMasuk = transactions.reduce((acc, trx) => {
+          const totalTransactionPayment = trx.transactionPayments.reduce(
+            (paymentAcc, payment) => paymentAcc + Number(payment.nominal),
+            0,
+          );
+
+          const totalTempoPayment =
+            trx.tempo?.installments.reduce(
+              (installmentAcc, installment) =>
+                installmentAcc +
+                installment.tempoPayments.reduce(
+                  (paymentAcc, payment) => paymentAcc + Number(payment.nominal),
+                  0,
+                ),
+              0,
+            ) ?? 0;
+
+          return acc + totalTransactionPayment + totalTempoPayment;
+        }, 0);
+
+        return {
+          date: period.date,
+          value: totalKasMasuk,
+        };
+      }),
+    );
+
+    return result;
+  }
+
+  static async chartKerugian(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseChartType[] | null> {
+    const periods = getChartPeriods(startDate, endDate);
+
+    const result = await Promise.all(
+      periods.map(async (period) => {
+        const total = await prisma.barangKeluar.aggregate({
+          where: {
+            status: STATUS_INVENTORI_TYPE.POSTED,
+            createdAt: {
+              gte: period.startDate,
+              lte: period.endDate,
+            },
+          },
+          _sum: {
+            totalNilai: true,
+          },
+        });
+
+        return {
+          date: period.date,
+          value: Number(total._sum.totalNilai ?? 0),
         };
       }),
     );
@@ -712,6 +774,72 @@ export class StatistikServices {
         return {
           date: period.date,
           value: produkUniqe.length,
+        };
+      }),
+    );
+
+    return result;
+  }
+
+  // chart barang rusak
+  static async chartBarangRusak(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseChartType[] | null> {
+    const periods = getChartPeriods(startDate, endDate);
+
+    const result = await Promise.all(
+      periods.map(async (period) => {
+        const total = await prisma.barangKeluar.count({
+          where: {
+            createdAt: {
+              gte: period.startDate,
+              lte: period.endDate,
+            },
+            jenisKeluar: {
+              nama: {
+                equals: "rusak",
+              },
+            },
+          },
+        });
+
+        return {
+          date: period.date,
+          value: total,
+        };
+      }),
+    );
+
+    return result;
+  }
+
+  // chart barang hilang
+  static async chartBarangHilang(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseChartType[] | null> {
+    const periods = getChartPeriods(startDate, endDate);
+
+    const result = await Promise.all(
+      periods.map(async (period) => {
+        const total = await prisma.barangKeluar.count({
+          where: {
+            createdAt: {
+              gte: period.startDate,
+              lte: period.endDate,
+            },
+            jenisKeluar: {
+              nama: {
+                equals: "hilang",
+              },
+            },
+          },
+        });
+
+        return {
+          date: period.date,
+          value: total,
         };
       }),
     );
@@ -855,70 +983,367 @@ export class StatistikServices {
 
   // statistik top produk
   static async statistikTopProduk(
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ResponseStatistikTopProdukType[] | null> {
-    const result = await prisma.transactionDetail.groupBy({
-      by: ["produkId"],
-      where: {
-        transaction: {
-          status: TRANSACTION_STATUS_TYPE.COMPLETED,
-          completedAt: {
-            gte: startDate,
-            lte: endDate,
-          },
-        },
+    query: Pick<PaginationType, "limit" | "page" | "search"> & {
+      startDate?: Date;
+      endDate?: Date;
+      kategori?: number;
+      sortQty?: "desc" | "asc";
+      sortOmzet?: "desc" | "asc";
+    },
+  ): Promise<ResponseStatistikTopProdukWithMetaType | null> {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      sortQty,
+      sortOmzet,
+      startDate,
+      endDate,
+      kategori,
+    } = query;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    const conditional: Prisma.TransactionDetailWhereInput = {
+      produk: {
+        ...(kategori && {
+          kategoriId: kategori,
+        }),
+
+        ...(search && {
+          OR: [
+            {
+              nama: {
+                contains: search,
+              },
+            },
+            {
+              kode: {
+                contains: search,
+              },
+            },
+          ],
+        }),
       },
+
+      transaction: {
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        ...(startDate || endDate
+          ? {
+              completedAt: {
+                ...(startDate && {
+                  gte: startDate,
+                }),
+
+                ...(endDate && {
+                  lte: endDate,
+                }),
+              },
+            }
+          : {}),
+      },
+    };
+
+    const conditionalStar: Prisma.TransactionDetailWhereInput = {
+      transaction: {
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        ...(startDate || endDate
+          ? {
+              completedAt: {
+                ...(startDate && {
+                  gte: startDate,
+                }),
+
+                ...(endDate && {
+                  lte: endDate,
+                }),
+              },
+            }
+          : {}),
+      },
+    };
+
+    //
+    // Data lengkap (tanpa filter kategori/search) untuk hitung ranking global
+    //
+    const starGroup = await prisma.transactionDetail.groupBy({
+      by: ["produkId"],
+
+      where: conditionalStar,
+
       _sum: {
         quantity: true,
         subtotal: true,
       },
+
       orderBy: {
         _sum: {
           quantity: "desc",
         },
       },
-      take: 5,
     });
 
-    const totalOmzet = result.reduce(
-      (total, item) => total + Number(item._sum.subtotal ?? 0),
-      0,
-    );
-
-    const produkIds = result.map((item) => item.produkId);
-
-    const produk = await prisma.produk.findMany({
+    const starProduk = await prisma.produk.findMany({
       where: {
         id: {
-          in: produkIds,
+          in: starGroup.map((item) => item.produkId),
         },
       },
+
       select: {
         id: true,
         nama: true,
         kode: true,
+
+        kategori: {
+          select: {
+            id: true,
+          },
+        },
       },
     });
 
-    const produkMap = new Map(produk.map((item) => [item.id, item]));
+    const starProdukMap = new Map(starProduk.map((item) => [item.id, item]));
 
-    return result.map((item) => {
-      const p = produkMap.get(item.produkId);
-
-      const totalProduk = item._sum.subtotal ?? 0;
-
-      return {
-        id: item.produkId,
-        nama: p?.nama ?? "-",
-        kode: p?.kode ?? "-",
-        totalTerjual: item._sum.quantity ?? 0,
-        totalOmzet: Number(item._sum.subtotal ?? 0),
-        value:
-          totalOmzet === 0
-            ? 0
-            : Number(((Number(totalProduk) / totalOmzet) * 100).toFixed(2)),
-      };
+    //
+    // Total Data (dengan filter kategori/search)
+    //
+    const totalGroup = await prisma.transactionDetail.groupBy({
+      by: ["produkId"],
+      where: conditional,
     });
+
+    const totalData = totalGroup.length;
+
+    if (totalData === 0) {
+      return null;
+    }
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    const orderBy: Prisma.TransactionDetailOrderByWithAggregationInput = {
+      _sum: {
+        ...(sortOmzet
+          ? {
+              subtotal: sortOmzet,
+            }
+          : {
+              quantity: sortQty ?? "desc",
+            }),
+      },
+    };
+
+    //
+    // Data halaman saat ini
+    //
+    const result = await prisma.transactionDetail.groupBy({
+      by: ["produkId"],
+
+      where: conditional,
+
+      _sum: {
+        quantity: true,
+        subtotal: true,
+      },
+
+      orderBy: sortOmzet
+        ? {
+            _sum: {
+              subtotal: sortOmzet,
+            },
+          }
+        : sortQty
+          ? {
+              _sum: {
+                quantity: sortQty,
+              },
+            }
+          : {
+              _sum: {
+                quantity: "desc",
+              },
+            },
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+    });
+
+    //
+    // Produk untuk halaman saat ini
+    //
+    const produkPage = await prisma.produk.findMany({
+      where: {
+        id: {
+          in: result.map((item) => item.produkId),
+        },
+      },
+
+      select: {
+        id: true,
+        nama: true,
+        kode: true,
+        img: true,
+        kategori: {
+          select: {
+            nama: true,
+          },
+        },
+      },
+    });
+
+    const produkPageMap = new Map(produkPage.map((item) => [item.id, item]));
+
+    //
+    // Map produk global (dari starGroup) untuk hitung ranking
+    //
+    const produkMap = new Map<
+      number,
+      {
+        produkId: number;
+        nama: string;
+        kode: string;
+        totalQty: number;
+        totalOmzet: number;
+      }
+    >();
+
+    for (const item of starGroup) {
+      const p = starProdukMap.get(item.produkId);
+
+      if (!p) continue;
+
+      produkMap.set(item.produkId, {
+        produkId: item.produkId,
+        nama: p.nama,
+        kode: p.kode,
+        totalQty: item._sum.quantity ?? 0,
+        totalOmzet: Number(item._sum.subtotal ?? 0),
+      });
+    }
+
+    const rankQtyMap = new Map<number, number>();
+
+    [...produkMap.values()]
+      .sort((a, b) => b.totalQty - a.totalQty)
+      .slice(0, 5)
+      .forEach((item, index) => {
+        rankQtyMap.set(item.produkId, index + 1);
+      });
+
+    const rankOmzetMap = new Map<number, number>();
+
+    [...produkMap.values()]
+      .sort((a, b) => b.totalOmzet - a.totalOmzet)
+      .slice(0, 5)
+      .forEach((item, index) => {
+        rankOmzetMap.set(item.produkId, index + 1);
+      });
+
+    //
+    // Produk terlaris #1 per kategori
+    //
+    const topKategori = new Map<number, number>();
+
+    const kategoriSudahAda = new Set<number>();
+
+    for (const item of starGroup) {
+      const p = starProdukMap.get(item.produkId);
+
+      if (!p) continue;
+
+      const kategoriId = p.kategori.id;
+
+      if (!kategoriSudahAda.has(kategoriId)) {
+        topKategori.set(item.produkId, 1);
+        kategoriSudahAda.add(kategoriId);
+      }
+    }
+
+    const totalOmzet = result.reduce(
+      (sum, item) => sum + Number(item._sum.subtotal ?? 0),
+      0,
+    );
+
+    return {
+      data: result.map((item) => {
+        const p = produkPageMap.get(item.produkId);
+
+        const omzet = Number(item._sum.subtotal ?? 0);
+
+        return {
+          id: item.produkId,
+          nama: p?.nama ?? "-",
+          kode: p?.kode ?? "-",
+          kategori: p?.kategori?.nama ?? "-",
+          totalTerjual: item._sum.quantity ?? 0,
+          totalOmzet: omzet,
+          img: generateImgUrl({
+            filename: p?.img ?? "",
+            folderPath: "produk",
+          }),
+
+          rankQty: rankQtyMap.get(item.produkId) ?? null,
+          rankOmzet: rankOmzetMap.get(item.produkId) ?? null,
+
+          rankKategori: topKategori.get(item.produkId) ?? null,
+
+          value:
+            totalOmzet === 0
+              ? 0
+              : Number(((omzet / totalOmzet) * 100).toFixed(2)),
+        };
+      }),
+
+      meta: {
+        totalData,
+        totalPage,
+        currentPage,
+        limit,
+      },
+    };
+  }
+
+  // statistik pantauan stok
+  static async statistikPantauanStok(query: {
+    kategori?: number;
+  }): Promise<ResponseStatistikPantauanStokType | null> {
+    const { kategori } = query;
+
+    const conditional: Prisma.ProdukWhereInput = {
+      ...(kategori && {
+        kategoriId: kategori,
+      }),
+    };
+
+    const result = await prisma.produk.findMany({
+      where: conditional,
+      select: {
+        stok: true,
+        stokMinimum: true,
+      },
+    });
+
+    if (result.length === 0) {
+      return null;
+    }
+
+    let produkRestock = 0;
+    let totalItemRestock = 0;
+
+    for (const produk of result) {
+      if (produk.stok <= produk.stokMinimum) {
+        produkRestock++;
+
+        totalItemRestock += produk.stokMinimum - produk.stok;
+      }
+    }
+
+    return {
+      produkRestock,
+      totalItemRestock,
+    };
   }
 }

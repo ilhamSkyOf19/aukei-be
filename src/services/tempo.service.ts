@@ -2,7 +2,9 @@ import { differenceInCalendarDays, endOfDay } from "date-fns";
 import prisma from "../libs/prisma";
 import {
   CreateTempoForServiceType,
+  CreateTempoNonWithInstallmentForServiceType,
   DataTempoForResponseType,
+  ResponseNonInstallmentTempoType,
   ResponseStatistikTempo,
   ResponseTempoType,
   ResponseTempoWithInstallment,
@@ -15,6 +17,7 @@ import {
   INSTALLMENT_STATUS_TYPE,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
+  TRANSACTION_PAYMENT_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
@@ -58,6 +61,7 @@ export class TempoServices {
             cicilanKe: item.cicilanKe,
             jatuhTempo: endOfDay(item.jatuhTempo),
             nominal: item.nominal,
+            status: item.status,
           })),
         },
       },
@@ -87,6 +91,12 @@ export class TempoServices {
                 keterangan: true,
                 createdAt: true,
                 updatedAt: true,
+                kasir: {
+                  select: {
+                    id: true,
+                    nama: true,
+                  },
+                },
               },
             },
           },
@@ -113,6 +123,46 @@ export class TempoServices {
         })),
       })),
     });
+  }
+
+  // create non with installment
+  static async createNonWithInstallment(
+    data: CreateTempoNonWithInstallmentForServiceType,
+  ): Promise<ResponseNonInstallmentTempoType | null> {
+    // get data
+    const { periode, jumlahCicilan, uangMuka, transactionId, totalTagihan } =
+      data;
+
+    // call api
+    const result = await prisma.tempo.create({
+      data: {
+        transactionId,
+        periode,
+        totalTagihan,
+        jumlahCicilan,
+        uangMuka: uangMuka || 0,
+      },
+      select: {
+        id: true,
+        transactionId: true,
+        totalTagihan: true,
+        periode: true,
+        jumlahCicilan: true,
+        uangMuka: true,
+        status: true,
+
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    // return
+    return {
+      ...result,
+      totalTagihan: Number(result.totalTagihan),
+      uangMuka: Number(result.uangMuka || 0),
+      status: result.status as TEMPO_STATUS_TYPE,
+    };
   }
 
   // // find with pelanggan
@@ -546,6 +596,24 @@ export class TempoServices {
       select: {
         transaction: {
           select: {
+            transactionPayments: {
+              select: {
+                id: true,
+                metodePembayaran: true,
+                nominal: true,
+                dibayar: true,
+                createdAt: true,
+                jenis: true,
+                kasir: {
+                  select: {
+                    id: true,
+                    nama: true,
+                  },
+                },
+                kembalian: true,
+                keterangan: true,
+              },
+            },
             nomorTransaksi: true,
             pelanggan: {
               select: {
@@ -564,6 +632,7 @@ export class TempoServices {
         totalTagihan: true,
         uangMuka: true,
         createdAt: true,
+
         installments: {
           select: {
             id: true,
@@ -586,60 +655,68 @@ export class TempoServices {
 
     if (!result) return null;
 
-    const dataInstallments = result.installments.map((installment) => {
-      const totalDibayar = installment.tempoPayments.reduce(
-        (sum, payment) => sum + Number(payment.nominal),
-        0,
-      );
+    let totalTagihanLunas = 0;
+    let totalTagihanBelumLunas = 0;
+    let sisaCicilanBelumSelesai = 0;
 
-      return {
-        status: installment.status,
-        nominal: Number(installment.nominal),
-        totalDibayar,
-        sisa: Math.max(0, Number(installment.nominal) - totalDibayar),
-      };
-    });
-
-    const totalTagihanLunas = dataInstallments.reduce(
-      (sum, item) => sum + item.totalDibayar,
-      0,
-    );
-
-    const totalTagihanBelumLunas = dataInstallments.reduce(
-      (sum, item) => sum + item.sisa,
-      0,
-    );
-
-    let sisaCicilanBelumSelesai: number = 0;
-    let sisaTagihan: number = 0;
+    const installments: (Pick<
+      ITempoInstallmentType,
+      "id" | "jatuhTempo" | "nominal" | "tanggalLunas" | "cicilanKe" | "status"
+    > & { diBayar: number })[] = [];
 
     for (const installment of result.installments) {
       const nominal = Number(installment.nominal);
 
-      if (installment.status !== "PAID") {
-        sisaTagihan += nominal;
+      let totalDibayar = 0;
+
+      for (const payment of installment.tempoPayments) {
+        totalDibayar += Number(payment.nominal);
+      }
+
+      const sisa = Math.max(0, nominal - totalDibayar);
+
+      totalTagihanLunas += totalDibayar;
+      totalTagihanBelumLunas += sisa;
+
+      if (installment.status !== INSTALLMENT_STATUS_TYPE.PAID) {
         sisaCicilanBelumSelesai++;
       }
+
+      installments.push({
+        id: installment.id,
+        cicilanKe: installment.cicilanKe,
+        jatuhTempo: installment.jatuhTempo,
+        tanggalLunas: installment.tanggalLunas,
+        status: installment.status as INSTALLMENT_STATUS_TYPE,
+        nominal,
+        diBayar: totalDibayar,
+      });
     }
 
-    // installmenst
-    const installments: (Pick<
-      ITempoInstallmentType,
-      "id" | "jatuhTempo" | "nominal" | "tanggalLunas" | "cicilanKe" | "status"
-    > & { diBayar: number })[] = result.installments.map((item) => {
-      return {
-        id: item.id,
-        cicilanKe: item.cicilanKe,
-        jatuhTempo: item.jatuhTempo,
-        tanggalLunas: item.tanggalLunas,
-        status: item.status as INSTALLMENT_STATUS_TYPE,
-        nominal: Number(item.nominal),
-        diBayar: item.tempoPayments.reduce(
-          (acc, curr) => acc + Number(curr.nominal),
-          0,
-        ),
-      };
-    });
+    let uangMuka = 0;
+
+    const paymentTransactions = result.transaction.transactionPayments.map(
+      (item) => {
+        if (
+          item.jenis === TRANSACTION_PAYMENT_STATUS_TYPE.BOOKING_DP ||
+          item.jenis === TRANSACTION_PAYMENT_STATUS_TYPE.TEMPO_DP
+        ) {
+          uangMuka += Number(item.nominal);
+        }
+
+        return {
+          id: item.id,
+          kasir: item.kasir,
+          keterangan: item.keterangan,
+          metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+          jenis: item.jenis as TRANSACTION_PAYMENT_STATUS_TYPE,
+          createdAt: item.createdAt,
+          nominal: Number(item.nominal),
+          diBayar: Number(item.dibayar ?? 0),
+          kembalian: Number(item.kembalian),
+        };
+      },
+    );
 
     return {
       jumlahCicilan: result.jumlahCicilan,
@@ -649,11 +726,12 @@ export class TempoServices {
       statusTempo: result.status as TEMPO_STATUS_TYPE,
       tanggalTransaksi: result.createdAt,
       nomorTransaksi: result.transaction.nomorTransaksi,
-      uangMuka: Number(result.uangMuka),
+      uangMuka,
       totalTagihan: Number(result.totalTagihan),
       totalTagihanLunas,
       sisaTagihan: totalTagihanBelumLunas,
       installments,
+      paymentTransactions,
     };
   }
 

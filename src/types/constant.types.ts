@@ -31,6 +31,14 @@ export enum PAYMENT_METHOD_TYPE {
   TEMPO = "TEMPO",
 }
 
+// transaction payment status
+export enum TRANSACTION_PAYMENT_STATUS_TYPE {
+  TEMPO_DP = "TEMPO_DP",
+  BOOKING_DP = "BOOKING_DP",
+  PELUNASAN = "PELUNASAN",
+  REFUND = "REFUND",
+}
+
 // tempo status
 export enum TEMPO_STATUS_TYPE {
   UNPAID = "UNPAID",

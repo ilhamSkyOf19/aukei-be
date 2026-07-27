@@ -1,17 +1,74 @@
-import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
+import { MetaType, PAYMENT_METHOD_TYPE } from "../types/constant.types";
+import { IProduk } from "./produk.model";
 
 // response riwayat transaksi
 export interface ResponseStatistikType {
-  totalTransaksi: number;
-  totalOmzet: number;
-  totalRataRataTransaksi: number;
-  totalModal: number;
-  totalLaba: number;
+  // ===========================
+  // KEUANGAN (REALISASI)
+  // ===========================
+
+  /** Seluruh uang yang benar-benar diterima */
+  totalKasMasuk: number;
+
+  /** Jumlah transaksi yang sudah selesai */
+  totalTransaksiSelesai: number;
+
+  /** Omzet dari transaksi selesai */
+  totalOmzetSelesai: number;
+
+  /** Nilai rata-rata transaksi selesai */
+  rataRataTransaksiSelesai: number;
+
+  /** Total biaya modal transaksi selesai */
+  totalModalSelesai: number;
+
+  /** Total laba transaksi selesai */
+  totalLabaSelesai: number;
+
+  /** Total piutang yang belum lunas */
   totalPiutang: number;
+
+  // ===========================
+  // PENJUALAN
+  // ===========================
+
+  /** Jumlah produk unik yang berhasil terjual */
   totalProdukTerjual: number;
+
+  /** Total item yang berhasil terjual */
   totalItemTerjual: number;
+
+  // ===========================
+  // BOOKING
+  // ===========================
+
+  /** Jumlah transaksi booking yang masih aktif */
+  totalBookingAktif: number;
+
+  /** Potensi omzet seluruh booking */
+  totalPotensiOmzetBooking: number;
+
+  /** Total DP yang sudah diterima dari booking */
+  totalDpBooking: number;
+
+  /** Total sisa tagihan booking */
+  totalSisaTagihanBooking: number;
+
+  /** Jumlah produk unik pada booking */
+  totalProdukBooking: number;
+
+  /** Total item pada booking */
+  totalItemBooking: number;
+
+  // ===========================
+  // INVENTORI
+  // ===========================
+
+  /** Total kerugian akibat barang rusak / hilang */
   totalKerugian: number;
+
   totalBarangRusak: number;
+
   totalBarangHilang: number;
 }
 
@@ -35,62 +92,82 @@ export interface ResponseRingkasanStatistikType {
 }
 
 // response statistik with persentase
+export interface StatistikTrendType {
+  total: number;
+  persentase: number;
+  trend: "up" | "down" | "same";
+}
+
 export interface ResponseStatistikWithPersentaseType {
-  totalTransaksi: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalOmzet: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalRataRataTransaksi: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalModal: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalLaba: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalPiutang: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalProdukTerjual: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalItemTerjual: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalKerugian: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalBarangRusak: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
-  totalBarangHilang: {
-    total: number;
-    persentase: number;
-    trend: "up" | "down" | "same";
-  };
+  // ===========================
+  // KEUANGAN (REALISASI)
+  // ===========================
+
+  /** Seluruh uang yang benar-benar diterima */
+  totalKasMasuk: StatistikTrendType;
+
+  /** Jumlah transaksi yang sudah selesai */
+  totalTransaksiSelesai: StatistikTrendType;
+
+  /** Omzet dari transaksi selesai */
+  totalOmzetSelesai: StatistikTrendType;
+
+  /** Nilai rata-rata transaksi selesai */
+  rataRataTransaksiSelesai: StatistikTrendType;
+
+  /** Total biaya modal transaksi selesai */
+  totalModalSelesai: StatistikTrendType;
+
+  /** Total laba transaksi selesai */
+  totalLabaSelesai: StatistikTrendType;
+
+  /** Total piutang yang belum lunas */
+  totalPiutang: StatistikTrendType;
+
+  // ===========================
+  // PENJUALAN
+  // ===========================
+
+  /** Jumlah produk unik yang berhasil terjual */
+  totalProdukTerjual: StatistikTrendType;
+
+  /** Total item yang berhasil terjual */
+  totalItemTerjual: StatistikTrendType;
+
+  // ===========================
+  // BOOKING
+  // ===========================
+
+  /** Jumlah transaksi booking yang masih aktif */
+  totalBookingAktif: StatistikTrendType;
+
+  /** Potensi omzet seluruh booking */
+  totalPotensiOmzetBooking: StatistikTrendType;
+
+  /** Total DP yang sudah diterima */
+  totalDpBooking: StatistikTrendType;
+
+  /** Total sisa tagihan booking */
+  totalSisaTagihanBooking: StatistikTrendType;
+
+  /** Jumlah produk unik pada booking */
+  totalProdukBooking: StatistikTrendType;
+
+  /** Total item pada booking */
+  totalItemBooking: StatistikTrendType;
+
+  // ===========================
+  // INVENTORI
+  // ===========================
+
+  /** Total kerugian */
+  totalKerugian: StatistikTrendType;
+
+  /** Total barang rusak */
+  totalBarangRusak: StatistikTrendType;
+
+  /** Total barang hilang */
+  totalBarangHilang: StatistikTrendType;
 }
 
 export interface ResponseChartType {
@@ -120,11 +197,33 @@ export interface ResponseStatistikTopPelangganType {
 }
 
 // statistik top produk
-export interface ResponseStatistikTopProdukType {
-  id: number;
-  nama: string;
-  kode: string;
-  totalTerjual: number;
-  totalOmzet: number;
-  value: number;
+export interface ResponseStatistikTopProdukWithMetaType {
+  data: {
+    id: number;
+    nama: string;
+    kode: string;
+    totalTerjual: number;
+    totalOmzet: number;
+    value: number;
+    img: string;
+    kategori: string;
+    rankOmzet: number | null;
+    rankQty: number | null;
+    rankKategori: number | null;
+  }[];
+  meta: MetaType;
+}
+
+// statistik kebutuha barang
+export interface ResponseStatistikKebutuhanBarangBookingType {
+  totalProdukBooking: number;
+  totalItemBooking: number;
+  totalProdukPerluRestock: number;
+  totalKebutuhanStok: number;
+}
+
+// statistik pantauan stok
+export interface ResponseStatistikPantauanStokType {
+  produkRestock: number;
+  totalItemRestock: number;
 }

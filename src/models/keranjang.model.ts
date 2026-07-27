@@ -1,4 +1,5 @@
 import { IPelangganType } from "./pelanggan.model";
+import { IPenggunaInternalType } from "./penggunaInternal.model";
 import { DetailsForCreate, ITransactionType } from "./transaction.model";
 import {
   CreateTransactionDetailForServiceType,
@@ -29,12 +30,18 @@ export interface ResponseKeranjangType extends Pick<
     "createdAt" | "updatedAt" | "hpp" | "laba"
   >[];
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+  kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username">;
 }
 
 // create
 export interface CreateKeranjangForServiceType extends Pick<
   ITransactionType,
-  "pelangganId" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
+  | "pelangganId"
+  | "status"
+  | "totalBayar"
+  | "totalDiskon"
+  | "totalItem"
+  | "kasirId"
 > {
   details: CreateTransactionDetailForServiceType[];
 }

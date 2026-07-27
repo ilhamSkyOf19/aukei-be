@@ -19,7 +19,7 @@ export interface ITempoInstallmentType {
 
 export interface CreateInstallmentType extends Pick<
   ITempoInstallmentType,
-  "cicilanKe" | "jatuhTempo" | "nominal"
+  "cicilanKe" | "jatuhTempo" | "nominal" | "status"
 > {}
 
 // response
@@ -37,7 +37,12 @@ export interface ResponseHistoryPaymentWithMetaType {
     status: INSTALLMENT_STATUS_TYPE;
     payments: Pick<
       ResponseTempoPaymentType,
-      "id" | "nominal" | "tanggalBayar" | "keterangan" | "metodePembayaran"
+      | "id"
+      | "nominal"
+      | "tanggalBayar"
+      | "keterangan"
+      | "metodePembayaran"
+      | "kasir"
     >[];
   };
   meta: MetaType;

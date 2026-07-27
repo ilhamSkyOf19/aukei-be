@@ -9,11 +9,16 @@ import {
   ResponseChartMetodePembayaranType,
   ResponseChartType,
   ResponseRingkasanStatistikType,
+  ResponseStatistikKebutuhanBarangBookingType,
+  ResponseStatistikPantauanStokType,
   ResponseStatistikTopPelangganType,
-  ResponseStatistikTopProdukType,
+  ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikWithPersentaseType,
 } from "../models/statistik.model";
 import { StatistikServices } from "../services/statistik.service";
+import { ResponseStatistikKebutuhanBarangWithMetaType } from "../models/transaction.model";
+import { PaginationType } from "../models/pagination.model";
+import { TransactionServices } from "../services/transaction.service";
 
 export class StatistikControllers {
   private static calculateChange(
@@ -169,43 +174,55 @@ export class StatistikControllers {
       }
 
       const result: ResponseStatistikWithPersentaseType = {
-        totalTransaksi: {
-          total: current.totalTransaksi,
+        // ===========================
+        // KEUANGAN
+        // ===========================
+
+        totalKasMasuk: {
+          total: current.totalKasMasuk,
           ...StatistikControllers.calculateChange(
-            current.totalTransaksi,
-            previous.totalTransaksi,
+            current.totalKasMasuk,
+            previous.totalKasMasuk,
           ),
         },
 
-        totalOmzet: {
-          total: current.totalOmzet,
+        totalTransaksiSelesai: {
+          total: current.totalTransaksiSelesai,
           ...StatistikControllers.calculateChange(
-            current.totalOmzet,
-            previous.totalOmzet,
+            current.totalTransaksiSelesai,
+            previous.totalTransaksiSelesai,
           ),
         },
 
-        totalRataRataTransaksi: {
-          total: current.totalRataRataTransaksi,
+        totalOmzetSelesai: {
+          total: current.totalOmzetSelesai,
           ...StatistikControllers.calculateChange(
-            current.totalRataRataTransaksi,
-            previous.totalRataRataTransaksi,
+            current.totalOmzetSelesai,
+            previous.totalOmzetSelesai,
           ),
         },
 
-        totalModal: {
-          total: current.totalModal,
+        rataRataTransaksiSelesai: {
+          total: current.rataRataTransaksiSelesai,
           ...StatistikControllers.calculateChange(
-            current.totalModal,
-            previous.totalModal,
+            current.rataRataTransaksiSelesai,
+            previous.rataRataTransaksiSelesai,
           ),
         },
 
-        totalLaba: {
-          total: current.totalLaba,
+        totalModalSelesai: {
+          total: current.totalModalSelesai,
           ...StatistikControllers.calculateChange(
-            current.totalLaba,
-            previous.totalLaba,
+            current.totalModalSelesai,
+            previous.totalModalSelesai,
+          ),
+        },
+
+        totalLabaSelesai: {
+          total: current.totalLabaSelesai,
+          ...StatistikControllers.calculateChange(
+            current.totalLabaSelesai,
+            previous.totalLabaSelesai,
           ),
         },
 
@@ -216,6 +233,10 @@ export class StatistikControllers {
             previous.totalPiutang,
           ),
         },
+
+        // ===========================
+        // PENJUALAN
+        // ===========================
 
         totalProdukTerjual: {
           total: current.totalProdukTerjual,
@@ -232,6 +253,62 @@ export class StatistikControllers {
             previous.totalItemTerjual,
           ),
         },
+
+        // ===========================
+        // BOOKING
+        // ===========================
+
+        totalBookingAktif: {
+          total: current.totalBookingAktif,
+          ...StatistikControllers.calculateChange(
+            current.totalBookingAktif,
+            previous.totalBookingAktif,
+          ),
+        },
+
+        totalPotensiOmzetBooking: {
+          total: current.totalPotensiOmzetBooking,
+          ...StatistikControllers.calculateChange(
+            current.totalPotensiOmzetBooking,
+            previous.totalPotensiOmzetBooking,
+          ),
+        },
+
+        totalDpBooking: {
+          total: current.totalDpBooking,
+          ...StatistikControllers.calculateChange(
+            current.totalDpBooking,
+            previous.totalDpBooking,
+          ),
+        },
+
+        totalSisaTagihanBooking: {
+          total: current.totalSisaTagihanBooking,
+          ...StatistikControllers.calculateChange(
+            current.totalSisaTagihanBooking,
+            previous.totalSisaTagihanBooking,
+          ),
+        },
+
+        totalProdukBooking: {
+          total: current.totalProdukBooking,
+          ...StatistikControllers.calculateChange(
+            current.totalProdukBooking,
+            previous.totalProdukBooking,
+          ),
+        },
+
+        totalItemBooking: {
+          total: current.totalItemBooking,
+          ...StatistikControllers.calculateChange(
+            current.totalItemBooking,
+            previous.totalItemBooking,
+          ),
+        },
+
+        // ===========================
+        // INVENTORI
+        // ===========================
 
         totalKerugian: {
           total: current.totalKerugian,
@@ -257,7 +334,6 @@ export class StatistikControllers {
           ),
         },
       };
-
       return ResponseResult.success(result, res);
     } catch (error) {
       next(error);
@@ -348,6 +424,90 @@ export class StatistikControllers {
     }
   }
 
+  // chart kas masuk
+  static async chartKasMasuk(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseChartType[] | null>,
+      {
+        validatedQuery: {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { startDate, endDate } = res.locals.validatedQuery;
+
+      const startDateTime = startOfDay(
+        startDate ||
+          format(
+            new Date(
+              new Date().getFullYear(),
+              new Date().getMonth() - 1,
+              new Date().getDate(),
+            ),
+            "yyyy-MM-dd",
+          ),
+      );
+
+      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+
+      const result = await StatistikServices.chartKasMasuk(
+        startDateTime,
+        endDateTime,
+      );
+
+      return ResponseResult.success<ResponseChartType[] | null>(result, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // chart kerugian
+  static async chartKerugian(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseChartType[] | null>,
+      {
+        validatedQuery: {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { startDate, endDate } = res.locals.validatedQuery;
+
+      const startDateTime = startOfDay(
+        startDate ||
+          format(
+            new Date(
+              new Date().getFullYear(),
+              new Date().getMonth() - 1,
+              new Date().getDate(),
+            ),
+            "yyyy-MM-dd",
+          ),
+      );
+
+      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+
+      const result = await StatistikServices.chartKerugian(
+        startDateTime,
+        endDateTime,
+      );
+
+      return ResponseResult.success<ResponseChartType[] | null>(result, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async chartLaba(
     _req: Request,
     res: Response<
@@ -420,6 +580,90 @@ export class StatistikControllers {
       const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
 
       const result = await StatistikServices.chartProduk(
+        startDateTime,
+        endDateTime,
+      );
+
+      return ResponseResult.success<ResponseChartType[] | null>(result, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // barang rusak
+  static async chartBarangRusak(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseChartType[] | null>,
+      {
+        validatedQuery: {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { startDate, endDate } = res.locals.validatedQuery;
+
+      const startDateTime = startOfDay(
+        startDate ||
+          format(
+            new Date(
+              new Date().getFullYear(),
+              new Date().getMonth() - 1,
+              new Date().getDate(),
+            ),
+            "yyyy-MM-dd",
+          ),
+      );
+
+      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+
+      const result = await StatistikServices.chartBarangRusak(
+        startDateTime,
+        endDateTime,
+      );
+
+      return ResponseResult.success<ResponseChartType[] | null>(result, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // chart barang hilang
+  static async chartBarangHilang(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseChartType[] | null>,
+      {
+        validatedQuery: {
+          startDate?: string;
+          endDate?: string;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { startDate, endDate } = res.locals.validatedQuery;
+
+      const startDateTime = startOfDay(
+        startDate ||
+          format(
+            new Date(
+              new Date().getFullYear(),
+              new Date().getMonth() - 1,
+              new Date().getDate(),
+            ),
+            "yyyy-MM-dd",
+          ),
+      );
+
+      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+
+      const result = await StatistikServices.chartBarangHilang(
         startDateTime,
         endDateTime,
       );
@@ -565,40 +809,117 @@ export class StatistikControllers {
   static async statistikTopProduk(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseStatistikTopProdukType[] | null>,
+      ResponseStructure<ResponseStatistikTopProdukWithMetaType | null>,
       {
-        validatedQuery: {
+        validatedQuery: Pick<PaginationType, "page" | "limit" | "search"> & {
           startDate?: string;
           endDate?: string;
+          kategori?: number;
+          sortQty?: "desc" | "asc";
+          sortOmzet?: "desc" | "asc";
         };
       }
     >,
     next: NextFunction,
   ) {
     try {
-      const { startDate, endDate } = res.locals.validatedQuery;
+      const {
+        page,
+        limit,
+        search,
+        sortOmzet,
+        sortQty,
+        kategori,
+        startDate,
+        endDate,
+      } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
+      const query = {
+        page,
+        limit,
+        search,
+        kategori,
+        sortOmzet,
+        sortQty,
+
+        startDate: startOfDay(
+          startDate ??
+            format(
+              new Date(
+                new Date().getFullYear(),
+                new Date().getMonth() - 1,
+                new Date().getDate(),
+              ),
+              "yyyy-MM-dd",
             ),
-            "yyyy-MM-dd",
-          ),
+        ),
+
+        endDate: endOfDay(endDate ?? format(new Date(), "yyyy-MM-dd")),
+      };
+
+      const result = await StatistikServices.statistikTopProduk(query);
+
+      return ResponseResult.success(result, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // get kebutuhan barang
+  static async kebutuhanBarangBookingWithMeta(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseStatistikKebutuhanBarangWithMetaType | null>,
+      {
+        validatedQuery: PaginationType & {
+          kategori?: number;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { kategori, limit, page, search, sort } = res.locals.validatedQuery;
+
+      const service = await TransactionServices.kebutuhanBarangWithMeta({
+        limit,
+        page,
+        search,
+        sort,
+        kategori,
+      });
+
+      return ResponseResult.success<ResponseStatistikKebutuhanBarangWithMetaType | null>(
+        service,
+        res,
       );
+    } catch (error) {
+      next(error);
+    }
+  }
 
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+  // statistik pantauan stok
+  static async statistikPantauanStok(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseStatistikPantauanStokType | null>,
+      {
+        validatedQuery: {
+          kategori?: number;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { kategori } = res.locals.validatedQuery;
 
-      const result = await StatistikServices.statistikTopProduk(
-        startDateTime,
-        endDateTime,
-      );
+      const service = await StatistikServices.statistikPantauanStok({
+        kategori,
+      });
 
-      return ResponseResult.success<ResponseStatistikTopProdukType[] | null>(
-        result,
+      return ResponseResult.success<ResponseStatistikPantauanStokType | null>(
+        service,
         res,
       );
     } catch (error) {

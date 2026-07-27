@@ -53,17 +53,32 @@
 - [✅] Membuat service bayar installmenst
   - [✅] Buat kondisi ketika installment terakhir sudah di bayarkan maka update status tempo nya menjadi PAID
 
-- [ ] Membuat service BOOKING
-  - [ ] Statistik Booking
+- [✅] Membuat service BOOKING
+  - [✅] update data produk
+  - [✅] Perbaiki service keranjang !
+  - [✅] Perbaiki saat booking jangan minus stok nya
+  - [✅] Tambahkan response tersedia stok saat ini
+  - [✅] Ada bug saat membuat transaksi booking , sub total nya tidak compare dengan total harga - diskon
+  - [✅] Pada Pembayaran tempo payment sertakan kasir yang menangani nya
 
-- [ ] Membuat service untuk update trasanaksi booking
-  - [ ] Update Harga Dan Diskon
+  - [✅] Buat statistik kebutuhan booking atau kebutuhan barang
+
+- [✅] update pembayaran booking -> agar dapat complated
+
+- [✅] Membuat service untuk update trasanaksi booking
+  - [✅] Update Harga Dan Diskon
+
+- [✅] Daftar total produk terjual
+
+- [ ] Daftar total pelanggan transaksi
+
+- [ ] Membuat service push notifikasi jika ada tagihan yang overdue atau terlambat dan hampir jatuh tempo
 
 - [ ] Sesuaikan lagi statistik nya
 
 - [ ] Buat UI booking
 
-- [ ] Membuat service retur barang
+- [ ] Membuat service retur barang !
 
 - [ ] Service Delete Produk
 

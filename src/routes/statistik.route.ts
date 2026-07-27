@@ -7,6 +7,10 @@ import {
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
 } from "../types/constant.types";
+import { PaginationType } from "../models/pagination.model";
+import { GlobalValidation } from "../validations/global.validation";
+import { ProdukValidation } from "../validations/produk.validation";
+import { StatistikValidations } from "../validations/statistik.validation";
 
 const statistikRoute: Router = Router();
 
@@ -45,6 +49,28 @@ statistikRoute.get(
   StatistikControllers.chartOmzet,
 );
 
+// chart omzet
+statistikRoute.get(
+  "/chart-kas-masuk",
+  [authMiddleware],
+  validationQuery<{
+    startDate?: string;
+    endDate?: string;
+  }>(TransactionValidation.QUERY_STATISTIK),
+  StatistikControllers.chartKasMasuk,
+);
+
+// chart kerugian
+statistikRoute.get(
+  "/chart-kerugian",
+  [authMiddleware],
+  validationQuery<{
+    startDate?: string;
+    endDate?: string;
+  }>(TransactionValidation.QUERY_STATISTIK),
+  StatistikControllers.chartKerugian,
+);
+
 statistikRoute.get(
   "/chart-modal",
   [authMiddleware],
@@ -73,6 +99,26 @@ statistikRoute.get(
     endDate?: string;
   }>(TransactionValidation.QUERY_STATISTIK),
   StatistikControllers.chartProduk,
+);
+
+statistikRoute.get(
+  "/chart-barang-rusak",
+  [authMiddleware],
+  validationQuery<{
+    startDate?: string;
+    endDate?: string;
+  }>(TransactionValidation.QUERY_STATISTIK),
+  StatistikControllers.chartBarangRusak,
+);
+
+statistikRoute.get(
+  "/chart-barang-hilang",
+  [authMiddleware],
+  validationQuery<{
+    startDate?: string;
+    endDate?: string;
+  }>(TransactionValidation.QUERY_STATISTIK),
+  StatistikControllers.chartBarangHilang,
 );
 
 statistikRoute.get(
@@ -108,11 +154,34 @@ statistikRoute.get(
 statistikRoute.get(
   "/top-produk",
   [authMiddleware],
-  validationQuery<{
-    startDate?: string;
-    endDate?: string;
-  }>(TransactionValidation.QUERY_STATISTIK),
+  validationQuery<
+    Pick<PaginationType, "page" | "limit" | "search"> & {
+      startDate?: string;
+      endDate?: string;
+      kategori?: number;
+      sortQty?: "desc" | "asc";
+      sortOmzet?: "desc" | "asc";
+    }
+  >(StatistikValidations.QUERY_STATISTIK_TOP_PRODUK),
   StatistikControllers.statistikTopProduk,
+);
+
+// get kebutuhan barang
+statistikRoute.get(
+  "/kebutuhan-barang-booking",
+  [authMiddleware],
+  validationQuery<PaginationType & { kategori?: number }>(
+    ProdukValidation.QUERY_WITH_KATEGORI,
+  ),
+  StatistikControllers.kebutuhanBarangBookingWithMeta,
+);
+
+// statistik pantauan stok
+statistikRoute.get(
+  "/statistik-pantauan-stok",
+  [authMiddleware],
+  validationQuery<{ kategori?: number }>(ProdukValidation.QUERY_KATEGORI_ID),
+  StatistikControllers.statistikPantauanStok,
 );
 
 export default statistikRoute;

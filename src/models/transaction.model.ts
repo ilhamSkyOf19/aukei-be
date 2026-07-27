@@ -7,6 +7,7 @@ import {
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { PaginationType } from "./pagination.model";
+import { ResponseTransactionPaymentType } from "./paymentTransaction.model";
 import { IPelangganType } from "./pelanggan.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 import { ResponseRingkasanStatistikType } from "./statistik.model";
@@ -21,12 +22,11 @@ export interface ITransactionType {
   id: number;
   nomorTransaksi: string | null;
   pelangganId: number;
-  kasirId: number | null;
+  kasirId: number;
   totalItem: number;
   totalDiskon: number;
   totalBayar: number;
-  diBayar: number | null;
-  kembalian: number;
+  totalDiBayar: number;
   metodePembayaran: PAYMENT_METHOD_TYPE | null;
   details: Omit<ITransactionDetailType, "createdAt" | "updatedAt">[];
   tempo?: number;
@@ -35,6 +35,18 @@ export interface ITransactionType {
   completedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  paymentTransactions?: Pick<
+    ResponseTransactionPaymentType,
+    | "id"
+    | "jenis"
+    | "kasir"
+    | "keterangan"
+    | "metodePembayaran"
+    | "nominal"
+    | "createdAt"
+    | "diBayar"
+    | "kembalian"
+  >[];
 }
 
 // query
@@ -49,7 +61,6 @@ export interface DetailsForCreate extends Pick<
   "diskon" | "hargaJual" | "quantity"
 > {
   produkId: number;
-  quantityDelivered?: number;
 }
 
 // created transaction
@@ -57,7 +68,8 @@ export interface CreateTransactionForRequestType extends Pick<
   ITransactionType,
   "metodePembayaran" | "pelangganId"
 > {
-  status?: Exclude<TRANSACTION_STATUS_TYPE, "COMPLETED" | "CANCELLED" | "CART">;
+  status?: Exclude<TRANSACTION_STATUS_TYPE, "CANCELLED" | "CART">;
+  metodePembayaranUangDp?: Exclude<PAYMENT_METHOD_TYPE, "TEMPO">;
   id?: number;
   diBayar: number;
   kembalian: number;
@@ -91,23 +103,32 @@ export interface CreateTransactionForServiceType extends Omit<
   | "diBayar"
   | "tempo"
   | "tanggalBooking"
+  | "paymentTransactions"
+  | "totalDiBayar"
 > {
   id?: number;
-  diBayar: number;
-  kembalian: number;
   details: CreateTransactionDetailForServiceType[];
-  status?: Exclude<TRANSACTION_STATUS_TYPE, "COMPLETED" | "CANCELLED" | "CART">;
+  status?: Exclude<TRANSACTION_STATUS_TYPE, "CANCELLED">;
   fifoUpdates: {
     batchId: number;
-    quantityDelivered: number;
+    quantity: number;
   }[];
   fifoDetails: {
     produkId: number;
-    quantityDelivered: number;
+    quantity: number;
     hargaBeli: number;
     subtotalHpp: number;
     detailBarangMasukId: number;
   }[];
+  payment?: {
+    metodePembayaran?: PAYMENT_METHOD_TYPE | null;
+
+    dibayar: number;
+
+    kembalian: number;
+
+    keterangan?: string;
+  };
 }
 
 // update transaction for service
@@ -217,8 +238,6 @@ export interface DataTransaksiBookingForResponseType {
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
   totalTransaksiBooking: number;
   totalItemBooking: number;
-  totalItemDikirim: number;
-  totalSisaItem: number;
   status: TRANSACTION_STATUS_TYPE;
 }
 
@@ -239,10 +258,8 @@ export interface ResponseTransaksiBookingByPelangganType {
       | "totalBayar"
       | "metodePembayaran"
       | "tanggalBooking"
-      | "diBayar"
+      | "totalDiBayar"
     > & {
-      totalQuantityDelivered: number;
-      totalSisaQuantity: number;
       statusTempo?: TEMPO_STATUS_TYPE;
     })[];
   };
@@ -253,14 +270,38 @@ export interface ResponseStatistikBookingType {
   pelanggan?: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
   totalBooking: number;
   totalItemBooking: number;
-  totalItemDikirim: number;
-  totalSisaItem: number;
 
   estimasiOmzet: number;
   kasMasuk: number;
   sisaPembayaran: number;
-
-  progressPengiriman: number;
 }
 
+// statistik kebutuhan barang
+export interface ResponseStatistikKebutuhanBarang {
+  produk: {
+    id: number;
+    nama: string;
+    kode: string;
+    stokBooking: number;
+    stokTersedia: number;
+    totalKebutuhanStok: number;
+  };
+  siapKirim: boolean;
+}
 
+// kebutuhan barang with meta
+export interface ResponseStatistikKebutuhanBarangWithMetaType {
+  data: {
+    id: number;
+    nama: string;
+    kode: string;
+    stokBooking: number;
+    stokTersedia: number;
+    totalKebutuhanStok: number;
+    img: string;
+    kategori: string;
+    stokMinimum: number;
+    isActive: boolean;
+  }[];
+  meta: MetaType;
+}

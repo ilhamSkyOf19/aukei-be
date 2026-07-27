@@ -11,16 +11,20 @@ import {
   INSTALLMENT_STATUS_TYPE,
   TEMPO_STATUS_TYPE,
 } from "../types/constant.types";
+import { AuthRequest } from "../types/request.type";
 export class TempoPaymentControllers {
   // payment
   static async payment(
-    req: Request<{}, {}, CreateTempoPaymentType>,
+    req: AuthRequest<{}, {}, CreateTempoPaymentType>,
     res: Response<ResponseStructure<ResponseTempoPaymentType | null>>,
     next: NextFunction,
   ) {
     try {
       // get body
       const { installmentId, keterangan, nominal, metodePembayaran } = req.body;
+
+      // get id from params
+      const kasirId = req.data?.id;
 
       // check installment id
       const findInstallment = await InstallmentServices.findById({
@@ -48,6 +52,7 @@ export class TempoPaymentControllers {
           : `Pembayaran Cicilan Ke ${findInstallment.cicilanKe}`;
 
       const service = await TempoPaymentServices.payment({
+        kasirId: kasirId ?? 0,
         installmentId: findInstallment.id,
         nominal,
         keterangan: finalKeterangan,
