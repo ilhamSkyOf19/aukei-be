@@ -1,13 +1,13 @@
 import dotenv from "dotenv";
+// dotenv
+dotenv.config();
+
 import express from "express";
 import bodyParser from "body-parser";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import appRoute from "./routes/route";
 import { errorMiddleware } from "./middlewares/error.middleware";
-
-// dotenv
-dotenv.config();
 
 // initialize express app
 const app = express();

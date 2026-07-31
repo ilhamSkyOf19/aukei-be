@@ -18,6 +18,7 @@ import {
   toResponseBarangKeluarWithDetail,
   UpdateBarangKeluarForServiceType,
 } from "../models/barangKeluar.model";
+import { AppError } from "../types/response.type";
 
 export class BarangKeluarServices {
   private static select = {
@@ -655,7 +656,7 @@ export class BarangKeluarServices {
       const fifo = this.calculateFifoBarangKeluar(batches, detail.stok);
 
       if (fifo.remaining > 0) {
-        throw new Error(`Stok produk ${detail.stok} tidak mencukupi`);
+        throw new AppError("Stok tidak mencukupi", 400, ["stok_not_enough"]);
       }
 
       consumeBatches.push({

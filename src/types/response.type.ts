@@ -93,3 +93,17 @@ export class ResponseResult {
     });
   }
 }
+
+// app error custom throw error
+export class AppError extends Error {
+  statusCode: number;
+  customField?: string[];
+
+  constructor(message: string, statusCode = 400, customField?: string[]) {
+    super(message);
+
+    this.name = "AppError";
+    this.statusCode = statusCode;
+    this.customField = customField;
+  }
+}

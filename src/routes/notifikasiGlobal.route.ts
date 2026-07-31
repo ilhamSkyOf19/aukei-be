@@ -1,10 +1,35 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { aclMiddleware } from "../middlewares/acl.middleware";
-import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { NotifikasiGlobalControllers } from "../controllers/notifikasiGlobal.controller";
+import { validationQuery } from "../middlewares/validationQuery.model";
+import { PaginationType } from "../models/pagination.model";
+import { GlobalValidation } from "../validations/global.validation";
 
 const notifikasiGlobalRoute: Router = Router();
+
+// find all notifikasi produk
+notifikasiGlobalRoute.get(
+  "/produk",
+  [authMiddleware],
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  NotifikasiGlobalControllers.findAllNotifikasiProduk,
+);
+
+// find all ntofikasi tempo
+notifikasiGlobalRoute.get(
+  "/tempo",
+  [authMiddleware],
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  NotifikasiGlobalControllers.findAllNotifikasiTempo,
+);
+
+// find all notifikasi pengajuan barang
+notifikasiGlobalRoute.get(
+  "/notifikasi-pengajuan-barang",
+  authMiddleware,
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  NotifikasiGlobalControllers.findAllNotifikasiPengajuanBarang,
+);
 
 // find all
 notifikasiGlobalRoute.get(

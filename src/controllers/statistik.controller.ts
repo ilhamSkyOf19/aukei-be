@@ -12,6 +12,7 @@ import {
   ResponseStatistikKebutuhanBarangBookingType,
   ResponseStatistikPantauanStokType,
   ResponseStatistikTopPelangganType,
+  ResponseStatistikTopPelangganWithMetaType,
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikWithPersentaseType,
 } from "../models/statistik.model";
@@ -764,21 +765,31 @@ export class StatistikControllers {
   static async statistikTopPelanggan(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseStatistikTopPelangganType[] | null>,
+      ResponseStructure<ResponseStatistikTopPelangganWithMetaType | null>,
       {
-        validatedQuery: {
+        validatedQuery: Pick<PaginationType, "limit" | "page" | "search"> & {
           startDate?: string;
           endDate?: string;
+          sortTotalTransaksi?: "desc" | "asc";
+          sortTotalNilaiTransaksi?: "desc" | "asc";
         };
       }
     >,
     next: NextFunction,
   ) {
     try {
-      const { startDate, endDate } = res.locals.validatedQuery;
+      const {
+        page,
+        limit,
+        search,
+        startDate,
+        endDate,
+        sortTotalNilaiTransaksi,
+        sortTotalTransaksi,
+      } = res.locals.validatedQuery;
 
       const startDateTime = startOfDay(
-        startDate ||
+        startDate ??
           format(
             new Date(
               new Date().getFullYear(),
@@ -789,14 +800,19 @@ export class StatistikControllers {
           ),
       );
 
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const endDateTime = endOfDay(endDate ?? format(new Date(), "yyyy-MM-dd"));
 
-      const result = await StatistikServices.statistikTopPelanggan(
-        startDateTime,
-        endDateTime,
-      );
+      const result = await StatistikServices.statistikTopPelanggan({
+        page,
+        limit,
+        search,
+        startDate: startDateTime,
+        endDate: endDateTime,
+        sortTotalNilaiTransaksi,
+        sortTotalTransaksi,
+      });
 
-      return ResponseResult.success<ResponseStatistikTopPelangganType[] | null>(
+      return ResponseResult.success<ResponseStatistikTopPelangganWithMetaType | null>(
         result,
         res,
       );

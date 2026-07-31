@@ -24,6 +24,8 @@ import { generateJenisNotifikasiProduk } from "../helpers/helpers";
 import {
   BOOKING_MODE,
   HPP_STATUS,
+  INSTALLMENT_STATUS_TYPE,
+  JENIS_NOTIFIKASI_PRODUK_TYPE,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_PAYMENT_STATUS_TYPE,
@@ -33,7 +35,9 @@ import { PaginationType } from "../models/pagination.model";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
 import { TempoServices } from "../services/tempo.service";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
-import { endOfDay, format, startOfDay } from "date-fns";
+import { endOfDay, format, isToday, startOfDay } from "date-fns";
+import { NotifikasiTempoServices } from "../services/notifikasiTempo.service";
+import { PushNotifikasiTempoType } from "../models/notifikasiTempo.model";
 
 // interface FifoResult {
 //   batchId: number;
@@ -302,8 +306,6 @@ export class TransactionControllers {
         ? String(getLastNumber.lastNumber + 1).padStart(4, "0")
         : "0001";
 
-      console.log(nomorTransaksi);
-
       // create transaction
       const service = await TransactionServices.create({
         req: {
@@ -354,12 +356,14 @@ export class TransactionControllers {
       const shouldUpdateStock = service.status !== TRANSACTION_STATUS_TYPE.CART;
 
       // generate notifikasi produk
-      const dataNotifikasiProduk: PushNotifikasiProdukType[] = [];
+      const dataNotifikasiProduk: (PushNotifikasiProdukType & {
+        jenisNotifikasiProduk: JENIS_NOTIFIKASI_PRODUK_TYPE;
+      })[] = [];
 
       if (shouldUpdateStock) {
         for (const item of service.details) {
           const produk = await ProdukServices.findById({
-            id: item.id,
+            id: item.produk.id,
           });
 
           if (!produk) continue;
@@ -371,6 +375,8 @@ export class TransactionControllers {
 
           if (generate) {
             dataNotifikasiProduk.push({
+              jenisNotifikasiProduk: generate,
+
               produkId: produk.id,
 
               stokCurrent: produk.stok,
@@ -422,11 +428,44 @@ export class TransactionControllers {
           if (!serviceTempo) {
             return ResponseResult.error(res, 400, "Gagal membuat tempo");
           }
+
+          // check if overdue push notification
+          const isOverdue: PushNotifikasiTempoType[] = [];
+
+          // loop
+          for (const installment of serviceTempo.installments) {
+            if (installment.status === INSTALLMENT_STATUS_TYPE.OVERDUE) {
+              isOverdue.push({
+                installmentId: installment.id,
+                tempoId: serviceTempo.id,
+              });
+
+              continue;
+            }
+
+            if (
+              installment.status === INSTALLMENT_STATUS_TYPE.UNPAID &&
+              isToday(installment.jatuhTempo)
+            ) {
+              isOverdue.push({
+                installmentId: installment.id,
+                tempoId: serviceTempo.id,
+              });
+            }
+          }
+
+          // chekc
+          if (isOverdue.length > 0) {
+            await NotifikasiTempoServices.pushNotifikasiTempo(isOverdue);
+          }
         }
       }
 
+      // DEBUGG
       if (dataNotifikasiProduk.length > 0) {
-        await NotifikasiProdukServices.pushNotifikasi(dataNotifikasiProduk);
+        await NotifikasiProdukServices.pushNotifikasiAfterCheck(
+          dataNotifikasiProduk,
+        );
       }
 
       return ResponseResult.success<ResponseTransactionType | null>(

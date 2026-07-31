@@ -144,10 +144,15 @@ statistikRoute.get(
 statistikRoute.get(
   "/top-pelanggan",
   [authMiddleware],
-  validationQuery<{
-    startDate?: string;
-    endDate?: string;
-  }>(TransactionValidation.QUERY_STATISTIK),
+  validationQuery<
+    Pick<PaginationType, "page" | "limit" | "search"> & {
+      startDate?: string;
+      endDate?: string;
+      kategori?: number;
+      sortTotalTransaksi?: "desc" | "asc";
+      sortTotalNilaiTransaksi?: "desc" | "asc";
+    }
+  >(StatistikValidations.QUERY_STATISTIK_TOP_PELANGGAN),
   StatistikControllers.statistikTopPelanggan,
 );
 

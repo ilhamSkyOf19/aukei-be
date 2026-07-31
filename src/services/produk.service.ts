@@ -82,7 +82,6 @@ export class ProdukServices {
       },
       data: {
         ...produk,
-        stok: 0,
         hargaBeliTerakhir: hargaBeli,
         ...(kategoriId && {
           kategori: {
@@ -226,6 +225,7 @@ export class ProdukServices {
         nama: true,
         kode: true,
         img: true,
+        stok: true,
         hargaBeliTerakhir: true,
       },
     });
@@ -250,7 +250,7 @@ export class ProdukServices {
     id: number;
     withActive?: boolean;
   }): Promise<ProdukResponseType | null> {
-    const { id, withActive = false } = params;
+    const { id, withActive } = params;
 
     const result = await prisma.produk.findUnique({
       where: {

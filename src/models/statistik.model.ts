@@ -214,6 +214,20 @@ export interface ResponseStatistikTopProdukWithMetaType {
   meta: MetaType;
 }
 
+export interface ResponseStatistikTopPelangganWithMetaType {
+  data: {
+    id: number;
+    nama: string;
+    noWa: string;
+    isActive: boolean;
+    totalTransaksi: number;
+    totalNilaiTransaksi: number;
+    rankTransaksi: number | null;
+    rankNilaiTransaksi: number | null;
+  }[];
+  meta: MetaType;
+}
+
 // statistik kebutuha barang
 export interface ResponseStatistikKebutuhanBarangBookingType {
   totalProdukBooking: number;

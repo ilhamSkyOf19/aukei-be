@@ -76,7 +76,7 @@ export class BarangKeluarControllers {
     }
 
     // push notifikasi
-    await NotifikasiProdukServices.pushNotifikasi(
+    await NotifikasiProdukServices.pushNotifikasiRaw(
       service.detailBarangKeluars.map((item) => ({
         produkId: item.produk.id,
         stokCurrent: item.produk.stok,
@@ -181,7 +181,7 @@ export class BarangKeluarControllers {
         await PengajuanBarangServices.createRiwayat({
           barangKeluarId: service.id,
           authorId: id,
-          keterangan: "Membuat barang keluar",
+          keterangan: "Membuat data barang keluar",
           status: service.status,
         });
       }
@@ -402,7 +402,7 @@ export class BarangKeluarControllers {
       }
 
       // push notifikasi
-      await NotifikasiProdukServices.pushNotifikasi(
+      await NotifikasiProdukServices.pushNotifikasiRaw(
         service.data.detailBarangKeluars.map((item) => ({
           produkId: item.produk.id,
           stokCurrent: item.produk.stok,

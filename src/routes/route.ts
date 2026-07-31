@@ -18,6 +18,7 @@ import pengajuanBarangRoute from "./pengajuanBarang.route";
 import tempoRoute from "./tempo.route";
 import tempoPaymentRoute from "./tempoPayment.route";
 import transactionDetailRoute from "./transactionDetail.route";
+import schedulerRoute from "./scheduler.route";
 
 const appRoute: Router = Router();
 
@@ -83,6 +84,6 @@ appRoute.use("/api/tempo", tempoRoute);
 appRoute.use("/api/tempo-payment", tempoPaymentRoute);
 
 // transaction detail router
-appRoute.use("/api/transaction-detail", transactionDetailRoute);
+appRoute.use("/internal/scheduler", schedulerRoute);
 
 export default appRoute;

@@ -12,6 +12,7 @@ import {
   TEMPO_STATUS_TYPE,
 } from "../types/constant.types";
 import { AuthRequest } from "../types/request.type";
+import { NotifikasiTempoServices } from "../services/notifikasiTempo.service";
 export class TempoPaymentControllers {
   // payment
   static async payment(
@@ -62,13 +63,6 @@ export class TempoPaymentControllers {
       //   check service
       if (!service) return ResponseResult.error(res, 400, "Gagal payment");
 
-      //   update status tempo
-      if (findInstallment.diBayar === 0)
-        await TempoServices.updateStatusTempo({
-          id: findInstallment.tempoId,
-          status: TEMPO_STATUS_TYPE.PARTIAL,
-        });
-
       // check nominal and sisa tagihan
       if (service.nominal === sisaTagihan) {
         // update status installment
@@ -78,10 +72,35 @@ export class TempoPaymentControllers {
         });
       }
 
-      // update tempo if all paid
-      await TempoServices.checkLunasAndUpdate({
-        id: findInstallment.tempoId,
-      });
+      //   update status tempo
+      if (findInstallment.diBayar === 0) {
+        // delete notifikasi installmenst
+        await NotifikasiTempoServices.deleteByInstallmentId(findInstallment.id);
+
+        // check all paid
+        const checkIsAllPaid = await TempoServices.checkAllPaymentPaid({
+          id: findInstallment.tempoId,
+        });
+
+        // check installmenst overdue
+        const checkIsExistOverdue = await TempoServices.checkOverdueByTempoId({
+          id: findInstallment.tempoId,
+        });
+
+        if (checkIsAllPaid) {
+          // update status
+          await TempoServices.updateStatusTempo({
+            id: findInstallment.tempoId,
+            status: TEMPO_STATUS_TYPE.PAID,
+          });
+        } else if (checkIsExistOverdue === 0) {
+          // update status
+          await TempoServices.updateStatusTempo({
+            id: findInstallment.tempoId,
+            status: TEMPO_STATUS_TYPE.PARTIAL,
+          });
+        }
+      }
 
       return ResponseResult.success<ResponseTempoPaymentType | null>(
         service,

@@ -1,5 +1,9 @@
 import { NextFunction, Request, Response } from "express";
-import { ResponseResult, ResponseStructure } from "../types/response.type";
+import {
+  AppError,
+  ResponseResult,
+  ResponseStructure,
+} from "../types/response.type";
 import { ZodError } from "zod";
 import { Prisma } from "../../generated/prisma/client";
 import multer from "multer";
@@ -90,6 +94,15 @@ export const errorMiddleware = (
   }
 
   // error throw
+  if (err instanceof AppError) {
+    return ResponseResult.error(
+      res,
+      err.statusCode,
+      err.message,
+      err.customField,
+    );
+  }
+
   if (err instanceof Error) {
     return ResponseResult.error(res, 400, err.message);
   }

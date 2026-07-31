@@ -16,6 +16,7 @@ import {
   ResponseStatistikKebutuhanBarangBookingType,
   ResponseStatistikPantauanStokType,
   ResponseStatistikTopPelangganType,
+  ResponseStatistikTopPelangganWithMetaType,
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikType,
 } from "../models/statistik.model";
@@ -931,54 +932,269 @@ export class StatistikServices {
 
   // statistik top pelanggan
   static async statistikTopPelanggan(
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ResponseStatistikTopPelangganType[] | null> {
-    const result = await prisma.transaction.groupBy({
+    query: Pick<PaginationType, "limit" | "page" | "search"> & {
+      startDate?: Date;
+      endDate?: Date;
+      sortTotalTransaksi?: "desc" | "asc";
+      sortTotalNilaiTransaksi?: "desc" | "asc";
+    },
+  ): Promise<ResponseStatistikTopPelangganWithMetaType | null> {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      startDate,
+      endDate,
+      sortTotalNilaiTransaksi,
+      sortTotalTransaksi,
+    } = query;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    const conditional: Prisma.TransactionWhereInput = {
+      status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+      ...(startDate || endDate
+        ? {
+            completedAt: {
+              ...(startDate && {
+                gte: startDate,
+              }),
+
+              ...(endDate && {
+                lte: endDate,
+              }),
+            },
+          }
+        : {}),
+
+      pelanggan: {
+        ...(search && {
+          OR: [
+            {
+              nama: {
+                contains: search,
+              },
+            },
+            {
+              noWa: {
+                contains: search,
+              },
+            },
+          ],
+        }),
+      },
+    };
+
+    const conditionalStar: Prisma.TransactionWhereInput = {
+      status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+      ...(startDate || endDate
+        ? {
+            completedAt: {
+              ...(startDate && {
+                gte: startDate,
+              }),
+
+              ...(endDate && {
+                lte: endDate,
+              }),
+            },
+          }
+        : {}),
+    };
+
+    //
+    // Ranking Global
+    //
+    const starGroup = await prisma.transaction.groupBy({
       by: ["pelangganId"],
+
       where: {
-        status: TRANSACTION_STATUS_TYPE.COMPLETED,
-        completedAt: {
-          gte: startDate,
-          lte: endDate,
-        },
+        ...conditionalStar,
       },
-      _sum: {
-        totalBayar: true,
-      },
+
       _count: {
         id: true,
       },
-      orderBy: {
-        _sum: {
-          totalBayar: "desc",
-        },
+
+      _sum: {
+        totalBayar: true,
       },
-      take: 5,
     });
 
-    const pelangganIds = result.map((item) => item.pelangganId);
-
-    const pelanggan = await prisma.pelanggan.findMany({
+    const pelangganStar = await prisma.pelanggan.findMany({
       where: {
         id: {
-          in: pelangganIds,
+          in: starGroup.map((item) => item.pelangganId!).filter(Boolean),
         },
       },
+
       select: {
         id: true,
         nama: true,
+        noWa: true,
+        isActive: true,
       },
     });
 
-    const pelangganMap = new Map(pelanggan.map((item) => [item.id, item.nama]));
+    const pelangganStarMap = new Map(
+      pelangganStar.map((item) => [item.id, item]),
+    );
 
-    return result.map((item) => ({
-      id: item.pelangganId,
-      nama: pelangganMap.get(item.pelangganId) ?? "-",
-      totalTransaksi: item._count.id,
-      totalBelanja: Number(item._sum.totalBayar ?? 0),
-    }));
+    //
+    // Total Data
+    //
+    const totalGroup = await prisma.transaction.groupBy({
+      by: ["pelangganId"],
+
+      where: {
+        ...conditional,
+      },
+    });
+
+    const totalData = totalGroup.length;
+
+    if (totalData === 0) {
+      return null;
+    }
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    //
+    // Data Halaman
+    //
+    const result = await prisma.transaction.groupBy({
+      by: ["pelangganId"],
+
+      where: {
+        ...conditional,
+      },
+
+      _count: {
+        id: true,
+      },
+
+      _sum: {
+        totalBayar: true,
+      },
+
+      orderBy: sortTotalTransaksi
+        ? {
+            _count: {
+              id: sortTotalTransaksi,
+            },
+          }
+        : sortTotalNilaiTransaksi
+          ? {
+              _sum: {
+                totalBayar: sortTotalNilaiTransaksi,
+              },
+            }
+          : {
+              _count: {
+                id: "desc",
+              },
+            },
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+    });
+
+    //
+    // Data Pelanggan Halaman
+    //
+    const pelangganPage = await prisma.pelanggan.findMany({
+      where: {
+        id: {
+          in: result.map((item) => item.pelangganId!).filter(Boolean),
+        },
+      },
+
+      select: {
+        id: true,
+        nama: true,
+        noWa: true,
+        isActive: true,
+      },
+    });
+
+    const pelangganPageMap = new Map(
+      pelangganPage.map((item) => [item.id, item]),
+    );
+
+    //
+    // Ranking Global
+    //
+    const pelangganMap = new Map<
+      number,
+      {
+        pelangganId: number;
+        totalTransaksi: number;
+        totalNilaiTransaksi: number;
+      }
+    >();
+
+    for (const item of starGroup) {
+      if (!item.pelangganId) continue;
+
+      const pelanggan = pelangganStarMap.get(item.pelangganId);
+
+      if (!pelanggan) continue;
+
+      pelangganMap.set(item.pelangganId, {
+        pelangganId: item.pelangganId,
+        totalTransaksi: item._count.id,
+        totalNilaiTransaksi: Number(item._sum.totalBayar ?? 0),
+      });
+    }
+
+    const rankTransaksiMap = new Map<number, number>();
+
+    [...pelangganMap.values()]
+      .sort((a, b) => b.totalTransaksi - a.totalTransaksi)
+      .slice(0, 5)
+      .forEach((item, index) => {
+        rankTransaksiMap.set(item.pelangganId, index + 1);
+      });
+
+    const rankNilaiTransaksiMap = new Map<number, number>();
+
+    [...pelangganMap.values()]
+      .sort((a, b) => b.totalNilaiTransaksi - a.totalNilaiTransaksi)
+      .slice(0, 5)
+      .forEach((item, index) => {
+        rankNilaiTransaksiMap.set(item.pelangganId, index + 1);
+      });
+
+    return {
+      data: result.map((item) => {
+        const pelanggan = pelangganPageMap.get(item.pelangganId!);
+
+        return {
+          id: item.pelangganId!,
+          nama: pelanggan?.nama ?? "-",
+          noWa: pelanggan?.noWa ?? "-",
+          isActive: pelanggan?.isActive ?? false,
+
+          totalTransaksi: item._count.id,
+          totalNilaiTransaksi: Number(item._sum.totalBayar ?? 0),
+
+          rankTransaksi: rankTransaksiMap.get(item.pelangganId!) ?? null,
+
+          rankNilaiTransaksi:
+            rankNilaiTransaksiMap.get(item.pelangganId!) ?? null,
+        };
+      }),
+
+      meta: {
+        totalData,
+        totalPage,
+        currentPage,
+        limit,
+      },
+    };
   }
 
   // statistik top produk
@@ -1122,18 +1338,6 @@ export class StatistikServices {
     }
 
     const totalPage = Math.ceil(totalData / limit);
-
-    const orderBy: Prisma.TransactionDetailOrderByWithAggregationInput = {
-      _sum: {
-        ...(sortOmzet
-          ? {
-              subtotal: sortOmzet,
-            }
-          : {
-              quantity: sortQty ?? "desc",
-            }),
-      },
-    };
 
     //
     // Data halaman saat ini

@@ -73,20 +73,21 @@ enum HppStatus {
 
 // model user internal 
 model PenggunaInternal {
-  id                      Int                      @id @default(autoincrement())
-  nama                    String
-  username                String                   @unique
-  password                String
-  role                    RoleInternal
-  isActive                Boolean                  @default(true)
-  createdAt               DateTime                 @default(now())
-  updatedAt               DateTime                 @updatedAt
-  transactions            Transaction[]
-  barangMasuks            BarangMasuk[]
-  barangKeluars           BarangKeluar[]
-  riwayatPengajuanBarangs RiwayatPengajuanBarang[]
-  transactionPayments     TransactionPayment[]
-  tempoPayments           TempoPayment[]
+  id                        Int                        @id @default(autoincrement())
+  nama                      String
+  username                  String                     @unique
+  password                  String
+  role                      RoleInternal
+  isActive                  Boolean                    @default(true)
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  transactions              Transaction[]
+  barangMasuks              BarangMasuk[]
+  barangKeluars             BarangKeluar[]
+  riwayatPengajuanBarangs   RiwayatPengajuanBarang[]
+  transactionPayments       TransactionPayment[]
+  tempoPayments             TempoPayment[]
+  notifkasiPengajuanBarangs NotifkasiPengajuanBarang[]
 
   @@map("pengguna_internal")
 }
@@ -160,14 +161,15 @@ model BarangMasuk {
 
   postedAt DateTime?
 
-  createdAt               DateTime                 @default(now())
-  updatedAt               DateTime                 @updatedAt
-  totalNilai              BigInt                   @default(0)
-  status                  StatusInventori          @default(DRAFT)
-  detailBarangMasuks      DetailBarangMasuk[]
-  riwayatPengajuanBarangs RiwayatPengajuanBarang[]
-  penggunaInternal        PenggunaInternal?        @relation(fields: [penggunaInternalId], references: [id])
-  penggunaInternalId      Int?
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  totalNilai                BigInt                     @default(0)
+  status                    StatusInventori            @default(DRAFT)
+  detailBarangMasuks        DetailBarangMasuk[]
+  riwayatPengajuanBarangs   RiwayatPengajuanBarang[]
+  penggunaInternal          PenggunaInternal?          @relation(fields: [penggunaInternalId], references: [id])
+  penggunaInternalId        Int?
+  notifkasiPengajuanBarangs NotifkasiPengajuanBarang[]
 
   @@map("barang_masuk")
 }
@@ -230,10 +232,11 @@ model BarangKeluar {
   totalNilai BigInt          @default(0)
   status     StatusInventori @default(DRAFT)
 
-  detailBarangKeluars     DetailBarangKeluar[]
-  riwayatPengajuanBarangs RiwayatPengajuanBarang[]
-  penggunaInternal        PenggunaInternal?        @relation(fields: [penggunaInternalId], references: [id])
-  penggunaInternalId      Int?
+  detailBarangKeluars       DetailBarangKeluar[]
+  riwayatPengajuanBarangs   RiwayatPengajuanBarang[]
+  penggunaInternal          PenggunaInternal?          @relation(fields: [penggunaInternalId], references: [id])
+  penggunaInternalId        Int?
+  notifkasiPengajuanBarangs NotifkasiPengajuanBarang[]
 
   @@map("barang_keluar")
 }
@@ -294,6 +297,22 @@ model NotifikasiProduk {
 
   @@index([produkId])
   @@map("notifikasi_produk")
+}
+
+model NotifikasiTempo {
+  id Int @id @default(autoincrement())
+
+  tempoId Int
+  tempo   Tempo @relation(fields: [tempoId], references: [id], onDelete: Cascade)
+
+  installmentId Int
+  installment   TempoInstallment @relation(fields: [installmentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tempoId])
+  @@map("notifikasi_tempo")
 }
 
 model Transaction {
@@ -448,8 +467,9 @@ model Tempo {
 
   installments TempoInstallment[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  notifikasiTempos NotifikasiTempo[]
 
   @@map("tempos")
 }
@@ -471,9 +491,10 @@ model TempoInstallment {
 
   tanggalLunas DateTime?
 
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  tempoPayments TempoPayment[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  tempoPayments    TempoPayment[]
+  notifikasiTempos NotifikasiTempo[]
 
   @@unique([tempoId, cicilanKe])
   @@map("tempo_installments")
@@ -526,4 +547,29 @@ model RiwayatPengajuanBarang {
   updatedAt DateTime @updatedAt
 
   @@map("riwayat_pengajuan_barang")
+}
+
+// TYPO
+model NotifkasiPengajuanBarang {
+  id         Int    @unique @default(autoincrement())
+  keterangan String @db.VarChar(100)
+
+  authorId Int
+  author   PenggunaInternal @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  // id barang masuk
+  barangMasukId Int?         @unique
+  barangMasuk   BarangMasuk? @relation(fields: [barangMasukId], references: [id], onDelete: Cascade)
+
+  // id barang keluar
+  barangKeluarId Int?          @unique
+  barangKeluar   BarangKeluar? @relation(fields: [barangKeluarId], references: [id], onDelete: Cascade)
+
+  status StatusInventori
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // TYPO
+  @@map("notifkasi_pengajuan_barang")
 }

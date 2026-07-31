@@ -95,7 +95,7 @@ export class BarangMasukControllers {
     }
 
     // push notifikasi
-    await NotifikasiProdukServices.pushNotifikasi(
+    await NotifikasiProdukServices.pushNotifikasiRaw(
       service.detailBarangMasuks.map((item) => ({
         produkId: item.produk.id,
         stokCurrent: item.produk.stok,
@@ -443,7 +443,7 @@ export class BarangMasukControllers {
         return ResponseResult.error(res, 400, service.message);
 
       // push notifikasi
-      await NotifikasiProdukServices.pushNotifikasi(
+      await NotifikasiProdukServices.pushNotifikasiRaw(
         service.data.detailBarangMasuks.map((item) => ({
           produkId: item.produk.id,
           stokCurrent: item.produk.stok,

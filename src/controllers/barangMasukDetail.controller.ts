@@ -196,14 +196,20 @@ export class BarangMasukDetailControllers {
         // }
       }
 
+      let jumlahStok: number | undefined = undefined;
+
       // check jumlah box
-      // if (jumlahBox) {
-      //   // check same jumlah box
-      //   if (findBarangMasukDetail.jumlahBox === jumlahBox) {
-      //     return ResponseResult.error(res, 400, "Jumlah box tidak boleh sama", [
-      //       "same_jumlah_box",
-      //     ]);
-      //   }
+      if (jumlahBox) {
+        // check same jumlah box
+        if (findBarangMasukDetail.jumlahBox === jumlahBox) {
+          return ResponseResult.error(res, 400, "Jumlah box tidak boleh sama", [
+            "same_jumlah_box",
+          ]);
+        }
+
+        // set jumlah stok
+        jumlahStok = jumlahBox * findBarangMasukDetail.produk.isiPerBox;
+      }
 
       //   // check status
       //   // if (status === STATUS_INVENTORI_TYPE.POSTED) {
@@ -256,10 +262,13 @@ export class BarangMasukDetailControllers {
       //   }
       // }
 
+      // get jumlah stok if
+
       // update barang masuk detail
       const service = await BarangMasukDetailServices.updateBarangMasuk({
         id,
         req: {
+          jumlahStok,
           jumlahBox,
           hargaBeli,
           produkId,

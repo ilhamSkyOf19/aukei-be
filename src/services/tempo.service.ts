@@ -48,6 +48,12 @@ export class TempoServices {
       totalTagihan,
     } = data;
 
+    const status: TEMPO_STATUS_TYPE = installments.some(
+      (item) => item.status === INSTALLMENT_STATUS_TYPE.OVERDUE,
+    )
+      ? TEMPO_STATUS_TYPE.OVERDUE
+      : TEMPO_STATUS_TYPE.UNPAID;
+
     // call api
     const result = await prisma.tempo.create({
       data: {
@@ -55,6 +61,7 @@ export class TempoServices {
         periode,
         totalTagihan,
         jumlahCicilan,
+        status,
         uangMuka: uangMuka || 0,
         installments: {
           create: installments.map((item) => ({
@@ -807,5 +814,32 @@ export class TempoServices {
 
       return true;
     });
+  }
+
+  // check status overdue in isntallmenst by tempo id
+  static async checkOverdueByTempoId(params: { id: number }): Promise<number> {
+    return prisma.tempoInstallment.count({
+      where: {
+        tempoId: params.id,
+        status: INSTALLMENT_STATUS_TYPE.OVERDUE,
+      },
+    });
+  }
+
+  // check all payment paid
+  static async checkAllPaymentPaid(params: { id: number }): Promise<boolean> {
+    return (
+      (await prisma.tempoInstallment.count({
+        where: {
+          tempoId: params.id,
+          status: {
+            in: [
+              INSTALLMENT_STATUS_TYPE.UNPAID,
+              INSTALLMENT_STATUS_TYPE.OVERDUE,
+            ],
+          },
+        },
+      })) === 0
+    );
   }
 }

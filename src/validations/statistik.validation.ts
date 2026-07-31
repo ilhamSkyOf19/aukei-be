@@ -29,4 +29,30 @@ export class StatistikValidations {
       endDate?: string;
     }
   >;
+
+  static readonly QUERY_STATISTIK_TOP_PELANGGAN = z
+    .object({
+      page: z.coerce.number().int().positive().max(2147483647).optional(),
+
+      limit: z.coerce.number().int().positive().max(2147483647).optional(),
+
+      search: z.string().trim().optional(),
+
+      sortTotalTransaksi: z.enum(SORT_ORDER).optional(),
+
+      sortTotalNilaiTransaksi: z.enum(SORT_ORDER).optional(),
+
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+    })
+    .strict() satisfies z.ZodType<
+    Pick<PaginationType, "page" | "limit" | "search"> & {
+      sortTotalTransaksi?: "desc" | "asc";
+      sortTotalNilaiTransaksi?: "desc" | "asc";
+      kategori?: number;
+      startDate?: string;
+      endDate?: string;
+    }
+  >;
 }

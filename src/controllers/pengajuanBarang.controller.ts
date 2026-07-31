@@ -12,6 +12,9 @@ import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { BarangMasukControllers } from "./barangMasuk.controller";
 import { BarangKeluarControllers } from "./barangKeluar.controller";
 import { PaginationType } from "../models/pagination.model";
+import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
+import { NotifikasiPengajuanBarangServices } from "../services/notifikasiPengajuanBarang.service";
+import { PushNotifikasiPengajuanBarangType } from "../models/notifikasiPengajuanBarang.model";
 
 export class PengajuanBarangControllers {
   // pengajuan
@@ -116,6 +119,25 @@ export class PengajuanBarangControllers {
       // check service
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal mengajukan barang");
+      }
+
+      // push notifkasi
+      if (service.status !== STATUS_INVENTORI_TYPE.DRAFT) {
+        if (barangKeluarId) {
+          await NotifikasiPengajuanBarangServices.upsertBarangKeluar({
+            authorId: service.author.id,
+            keterangan: service.keterangan,
+            status: service.status,
+            barangKeluarId: service.barangKeluarId ?? undefined,
+          });
+        } else {
+          await NotifikasiPengajuanBarangServices.upsertBarangMasuk({
+            authorId: service.author.id,
+            keterangan: service.keterangan,
+            status: service.status,
+            barangMasukId: service.barangMasukId ?? undefined,
+          });
+        }
       }
 
       return ResponseResult.success<ResponsePengajuanBarangType | null>(
@@ -239,6 +261,25 @@ export class PengajuanBarangControllers {
         status,
       });
 
+      // push notifkasi
+      if (barangMasukId) {
+        await NotifikasiPengajuanBarangServices.upsertBarangMasuk({
+          authorId,
+          keterangan: finalKeterangan,
+          status,
+          barangMasukId,
+        });
+      }
+
+      if (barangKeluarId) {
+        await NotifikasiPengajuanBarangServices.upsertBarangKeluar({
+          authorId,
+          keterangan: finalKeterangan,
+          status,
+          barangKeluarId,
+        });
+      }
+
       //   return
       return ResponseResult.success<ResponsePengajuanBarangType | null>(
         service,
@@ -266,25 +307,104 @@ export class PengajuanBarangControllers {
       // get body
       const { barangKeluarId, barangMasukId } = req.body;
 
+      let dataCancelPosted:
+        | {
+            produkId: number;
+            stokCurrent: number;
+            stokMinimum: number;
+          }[]
+        | null = null;
+
       if (barangMasukId) {
-        await BarangMasukControllers.utilsCancelPosted(
-          barangMasukId,
-          STATUS_INVENTORI_TYPE.CANCELLED,
+        const serviceBarangMasuk =
+          await BarangMasukControllers.utilsCancelPosted(
+            barangMasukId,
+            STATUS_INVENTORI_TYPE.CANCELLED,
+          );
+
+        if (!serviceBarangMasuk.data) {
+          return ResponseResult.error(
+            res,
+            400,
+            serviceBarangMasuk.message,
+            serviceBarangMasuk.customField,
+          );
+        }
+
+        // data cancel posted
+        dataCancelPosted = serviceBarangMasuk.data.detailBarangMasuks.map(
+          (item) => ({
+            produkId: item.produk.id,
+            stokCurrent: item.produk.stok,
+            stokMinimum: item.stokMinimum!,
+          }),
         );
       }
 
       if (barangKeluarId) {
-        await BarangKeluarControllers.utilsCancelPosted(
-          barangKeluarId,
-          STATUS_INVENTORI_TYPE.CANCELLED,
+        const serviceBarangKeluar =
+          await BarangKeluarControllers.utilsCancelPosted(
+            barangKeluarId,
+            STATUS_INVENTORI_TYPE.CANCELLED,
+          );
+
+        if (!serviceBarangKeluar.data) {
+          return ResponseResult.error(res, 400, serviceBarangKeluar.message);
+        }
+
+        // data cancel posted
+        dataCancelPosted = serviceBarangKeluar.data.detailBarangKeluars.map(
+          (item) => ({
+            produkId: item.produk.id,
+            stokCurrent: item.produk.stok,
+            stokMinimum: item.stokMinimum!,
+          }),
         );
       }
 
+      if (!dataCancelPosted) {
+        return ResponseResult.error(res, 400, "data tidak ditemukan");
+      }
+
+      //   push notifikasi
+      await NotifikasiProdukServices.pushNotifikasiRaw(
+        dataCancelPosted.map((item) => ({
+          produkId: item.produkId,
+          stokCurrent: item.stokCurrent,
+          stokMinimum: item.stokMinimum,
+        })),
+      );
+
       //   delete last riwayat
-      await PengajuanBarangServices.deleteLastDataPosted({
-        barangKeluarId,
-        barangMasukId,
-      });
+      const deleteLastDataPosted =
+        await PengajuanBarangServices.deleteLastDataPosted({
+          barangKeluarId,
+          barangMasukId,
+        });
+
+      if (!deleteLastDataPosted) {
+        return ResponseResult.error(res, 400, "data tidak ditemukan");
+      }
+
+
+      // push notifkasi
+      if (barangMasukId) {
+        await NotifikasiPengajuanBarangServices.upsertBarangMasuk({
+          authorId: deleteLastDataPosted.author.id,
+          keterangan: deleteLastDataPosted.keterangan,
+          status: deleteLastDataPosted.status,
+          barangMasukId,
+        });
+      }
+
+      if (barangKeluarId) {
+        await NotifikasiPengajuanBarangServices.upsertBarangKeluar({
+          authorId: deleteLastDataPosted.author.id,
+          keterangan: deleteLastDataPosted.keterangan,
+          status: deleteLastDataPosted.status,
+          barangKeluarId,
+        });
+      }
 
       //   return
       return ResponseResult.successNoContent(res);

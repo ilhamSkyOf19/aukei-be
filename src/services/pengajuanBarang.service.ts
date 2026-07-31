@@ -235,7 +235,7 @@ export class PengajuanBarangServices {
   static async deleteLastDataPosted(params: {
     barangMasukId?: number;
     barangKeluarId?: number;
-  }): Promise<boolean> {
+  }): Promise<ResponsePengajuanBarangType | null> {
     const { barangMasukId, barangKeluarId } = params;
     const or: Prisma.RiwayatPengajuanBarangWhereInput[] = [];
 
@@ -244,7 +244,9 @@ export class PengajuanBarangServices {
         barangMasuk: {
           id: barangMasukId,
         },
-        status: STATUS_INVENTORI_TYPE.POSTED,
+        status: {
+          in: [STATUS_INVENTORI_TYPE.POSTED, STATUS_INVENTORI_TYPE.PENDING],
+        },
       });
     }
 
@@ -253,39 +255,77 @@ export class PengajuanBarangServices {
         barangKeluar: {
           id: barangKeluarId,
         },
-        status: STATUS_INVENTORI_TYPE.POSTED,
+        status: {
+          in: [STATUS_INVENTORI_TYPE.POSTED, STATUS_INVENTORI_TYPE.PENDING],
+        },
       });
     }
 
-    console.log(or);
-
     const result = await prisma.$transaction(async (tx) => {
-      const findLastCreateData = await tx.riwayatPengajuanBarang.findFirst({
+      const findLastCreateData = await tx.riwayatPengajuanBarang.findMany({
         where: {
           OR: or,
-        },
-        select: {
-          id: true,
         },
         orderBy: {
           createdAt: "desc",
         },
-        take: 1,
-      });
+        take: 2,
 
-      console.log(findLastCreateData);
-
-      if (!findLastCreateData) throw new Error("data riwayat tidak ditemukan");
-
-      const result = await tx.riwayatPengajuanBarang.delete({
-        where: {
-          id: findLastCreateData.id,
+        select: {
+          id: true,
+          keterangan: true,
+          barangMasuk: {
+            select: {
+              id: true,
+              status: true,
+            },
+          },
+          barangKeluar: {
+            select: {
+              id: true,
+              status: true,
+            },
+          },
+          author: {
+            select: {
+              id: true,
+              nama: true,
+              username: true,
+              role: true,
+            },
+          },
+          createdAt: true,
+          updatedAt: true,
         },
       });
 
-      return result ? true : false;
+      if (!findLastCreateData) throw new Error("data riwayat tidak ditemukan");
+
+      const deleted = await tx.riwayatPengajuanBarang.delete({
+        where: {
+          id: findLastCreateData[0].id,
+        },
+      });
+
+      if (!deleted) throw new Error("data riwayat tidak ditemukan");
+
+      // return data riwayat yang terakhir setelah di hapus , untuk digunakan update notifikasi
+      return findLastCreateData[1];
     });
 
-    return result;
+    const responseStatus = ((result.barangKeluar?.status ||
+      result.barangMasuk?.status) ??
+      "PENDING") as STATUS_INVENTORI_TYPE;
+
+    return toResponsePengajuanBarangType({
+      ...result,
+      barangMasukId: result.barangMasuk?.id,
+      barangKeluarId: result.barangKeluar?.id,
+      status: responseStatus,
+      author: {
+        ...result.author,
+        role: result.author.role as ROLE_INTERNAL_TYPE,
+      },
+    });
   }
 }

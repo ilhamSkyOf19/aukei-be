@@ -1,2 +1,0 @@
--- AlterTable
-ALTER TABLE `transactions` ADD COLUMN `status` ENUM('PENDING', 'COMPLETED') NOT NULL DEFAULT 'PENDING';

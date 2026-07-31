@@ -44,6 +44,13 @@ export class BarangKeluarDetailControllers {
         return ResponseResult.error(res, 400, "Produk tidak ditemukan");
       }
 
+      // check stok
+      if (findProduks.stok < jumlahStok) {
+        return ResponseResult.error(res, 400, "Stok tidak mencukupi", [
+          "stok_not_enough",
+        ]);
+      }
+
       // create barang keluar detail
       const service = await BarangKeluarDetailServices.addBarangKeluar({
         req: {
@@ -119,6 +126,15 @@ export class BarangKeluarDetailControllers {
         if (!findProduk)
           return ResponseResult.error(res, 400, "Produk tidak active");
 
+        // check stok
+        if (jumlahStok) {
+          if (findProduk.stok < jumlahStok) {
+            return ResponseResult.error(res, 400, "Stok tidak mencukupi", [
+              "stok_not_enough",
+            ]);
+          }
+        }
+
         // check same id
         if (findBarangKeluarDetail.produk.id === produkId)
           return ResponseResult.error(res, 400, "Produk tidak boleh sama");
@@ -157,6 +173,13 @@ export class BarangKeluarDetailControllers {
 
       // check jumlah stok
       if (jumlahStok) {
+        // check current stok
+        if (findBarangKeluarDetail.produk.stok < jumlahStok) {
+          return ResponseResult.error(res, 400, "Stok tidak mencukupi", [
+            "stok_not_enough",
+          ]);
+        }
+
         // check same jumlah stok
         if (findBarangKeluarDetail.jumlahStok === jumlahStok) {
           return ResponseResult.error(res, 400, "Jumlah stok tidak boleh sama");

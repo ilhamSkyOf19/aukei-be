@@ -70,9 +70,13 @@
 
 - [✅] Daftar total produk terjual
 
-- [ ] Daftar total pelanggan transaksi
+- [✅] Daftar total pelanggan transaksi
 
-- [ ] Membuat service push notifikasi jika ada tagihan yang overdue atau terlambat dan hampir jatuh tempo
+- [✅] cek di service pengeluaran barang jika ada miss terkait push notifikasi stok minim atau habis
+
+- [✅] Membuat service push notifikasi jika ada tagihan yang overdue atau terlambat dan hampir jatuh tempo
+
+- [ ] Buat service notifikasi pengajuan barang
 
 - [ ] Sesuaikan lagi statistik nya
 
