@@ -88,6 +88,17 @@ export class PengajuanBarangControllers {
             ["empty_barang_keluar"],
           );
 
+        // check stok barang
+        if (
+          findBarangKeluar.detailBarangKeluars.some(
+            (item) => item.jumlahStok > item.produk.stok,
+          )
+        ) {
+          return ResponseResult.error(res, 400, "Stok barang tidak mencukupi", [
+            "stok_not_enough",
+          ]);
+        }
+
         // update status
         const resultUpdate = await BarangKeluarServices.updateStatus({
           id: findBarangKeluar.id,
@@ -385,7 +396,6 @@ export class PengajuanBarangControllers {
       if (!deleteLastDataPosted) {
         return ResponseResult.error(res, 400, "data tidak ditemukan");
       }
-
 
       // push notifkasi
       if (barangMasukId) {

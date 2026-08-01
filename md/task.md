@@ -76,7 +76,9 @@
 
 - [✅] Membuat service push notifikasi jika ada tagihan yang overdue atau terlambat dan hampir jatuh tempo
 
-- [ ] Buat service notifikasi pengajuan barang
+- [✅] Buat service notifikasi pengajuan barang
+
+- [ ] Sesuaikan throw new Error di service agar menggunakan custom error -> AppError -> contoh di service barang keluar
 
 - [ ] Sesuaikan lagi statistik nya
 
