@@ -103,4 +103,11 @@ export class ProdukValidation {
     search?: string;
     kategori?: number;
   }>;
+
+  // update harga jual
+  static readonly UPDATE_HARGA_JUAL = z
+    .object({
+      hargaJual: this.numberSchema(),
+    })
+    .strict() satisfies z.ZodType<{ hargaJual: number }>;
 }

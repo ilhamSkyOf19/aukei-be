@@ -5,6 +5,7 @@ import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
   CreateProdukType,
   ProdukResponseType,
+  ResponseGetModalType,
   ResponsePantauStokWithMetaType,
   ResponseProdukForChooseType,
   ResponseProdukForKasirWithMetaType,
@@ -15,6 +16,7 @@ import {
 } from "../models/produk.model";
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
+import { AppError } from "../types/response.type";
 
 export class ProdukServices {
   private static select = {
@@ -696,5 +698,68 @@ export class ProdukServices {
         limit,
       },
     };
+  }
+
+  // get harga modal all by produk id
+  static async getModalHarga(params: {
+    produkId: number;
+  }): Promise<ResponseGetModalType> {
+    const batches = await prisma.detailBarangMasuk.findMany({
+      where: {
+        produkId: params.produkId,
+        sisaStok: {
+          gt: 0,
+        },
+      },
+      select: {
+        hargaBeli: true,
+        sisaStok: true,
+      },
+    });
+
+    if (!batches.length) {
+      throw new AppError(
+        "Produk tidak memiliki stok yang dapat dihitung.",
+        400,
+        ["empty_stok"],
+      );
+    }
+
+    let totalModal = 0;
+    let totalStok = 0;
+
+    for (const batch of batches) {
+      totalModal += batch.hargaBeli * batch.sisaStok;
+      totalStok += batch.sisaStok;
+    }
+
+    return {
+      totalModal,
+      totalStok,
+    };
+  }
+
+  // update harga
+  static async updateHargaJual(
+    id: number,
+    hargaJual: number,
+  ): Promise<ProdukResponseType | null> {
+    const result = await prisma.produk.update({
+      where: {
+        id,
+      },
+      data: {
+        hargaJual,
+      },
+      select: this.select,
+    });
+
+    if (!result)
+      throw new AppError("Produk tidak ditemukan.", 404, ["not_found"]);
+
+    return toProdukResponse({
+      ...result,
+      hargaBeli: result.hargaBeliTerakhir,
+    });
   }
 }

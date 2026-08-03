@@ -85,3 +85,8 @@ export interface ResponsePantauStokWithMetaType {
     statusPergerakan: STATUS_PERGERAKAN | null;
   })[];
 }
+
+export interface ResponseGetModalType {
+  totalModal: number;
+  totalStok: number;
+}

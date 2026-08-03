@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import {
   CreateProdukType,
   ProdukResponseType,
+  ResponseGetModalType,
   ResponsePantauStokWithMetaType,
   ResponseProdukForChooseType,
   ResponseProdukForKasirWithMetaType,
@@ -358,6 +359,55 @@ export class ProdukControllers {
         service,
         res,
       );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // get modal
+  static async getModalHarga(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseGetModalType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // call service
+      const service = await ProdukServices.getModalHarga({ produkId: id });
+
+      // return
+      return ResponseResult.success<ResponseGetModalType | null>(service, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // update harga jual
+  static async updateHargaJual(
+    req: Request<{}, {}, { hargaJual: number }>,
+    res: Response<
+      ResponseStructure<ProdukResponseType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // get harga jual
+      const hargaJual = req.body.hargaJual;
+
+      // call service
+      const service = await ProdukServices.updateHargaJual(id, hargaJual);
+
+      // return
+      return ResponseResult.success<ProdukResponseType | null>(service, res);
     } catch (error) {
       next(error);
     }

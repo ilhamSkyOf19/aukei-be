@@ -36,6 +36,14 @@ produkRoute.get(
   ProdukControllers.pantauanStok,
 );
 
+// get modal harga
+produkRoute.get(
+  "/:id/harga-modal",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  ProdukControllers.getModalHarga,
+);
+
 // find all
 produkRoute.get(
   "/",
@@ -81,12 +89,13 @@ produkRoute.post(
   ProdukControllers.create,
 );
 
+// update harga jual
 produkRoute.patch(
-  "/:id",
+  "/:id/harga-jual",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  upload.single("img"),
-  ProdukControllers.update,
+  validation<{ hargaJual: number }>(ProdukValidation.UPDATE_HARGA_JUAL),
+  ProdukControllers.updateHargaJual,
 );
 
 // update is active
@@ -96,6 +105,14 @@ produkRoute.patch(
   validation<UpdateStatusType>(ProdukValidation.UPDATE_STATUS),
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   ProdukControllers.updateIsActive,
+);
+
+produkRoute.patch(
+  "/:id",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  upload.single("img"),
+  ProdukControllers.update,
 );
 
 produkRoute.delete(
