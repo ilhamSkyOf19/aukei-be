@@ -8,9 +8,13 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import appRoute from "./routes/route";
 import { errorMiddleware } from "./middlewares/error.middleware";
+import path from "path";
 
 // initialize express app
 const app = express();
+
+app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "utils", "views"));
 
 // global origin
 app.use(

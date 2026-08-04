@@ -191,3 +191,11 @@ export const getChartPeriods = (
 
   return periods;
 };
+
+export const formatTanggalPanjang = (iso: Date | string) => {
+  return new Date(iso).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+};
