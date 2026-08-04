@@ -1,17 +1,63 @@
-import { Request, Response } from "express";
+import { NextFunction, Request, Response } from "express";
 import PDFDocument from "pdfkit";
-import { InvoiceDataType } from "../models/invoice.model";
-import { paginate } from "../helpers/paginate";
-import { formatAngka } from "../helpers/currency";
+import {
+  InvoiceDataType,
+  InvoiceItem,
+  InvoiceKreditDataType,
+  InvoiceTempoPaymentDataType,
+  PaymentDataType,
+  TempoScheduleItem,
+} from "../models/invoice.model";
+import { paginate, paginateKredit } from "../helpers/paginate";
+import { formatAngka, formatRupiah } from "../helpers/currency";
 import { InvoiceServices } from "../services/invoice.service";
+import { formatPhoneNumber } from "../helpers/helpers";
+import { ResponseResult, ResponseStructure } from "../types/response.type";
 
 const MAX_ROWS_PER_PAGE = 12;
 const MAX_ROWS_LAST_PAGE = 6;
 
+function buatJadwalCicilanDummy(jumlah: number): TempoScheduleItem[] {
+  const data: TempoScheduleItem[] = [];
+
+  const tanggalAwal = new Date("2026-08-10");
+
+  for (let i = 1; i <= jumlah; i++) {
+    const jatuhTempo = new Date(tanggalAwal);
+
+    // tambah 7 hari setiap cicilan
+    jatuhTempo.setDate(tanggalAwal.getDate() + (i - 1) * 7);
+
+    const status = i <= 2 ? "LUNAS" : "BELUM_LUNAS";
+
+    data.push({
+      no: i,
+      cicilanKe: i,
+      jatuhTempo: jatuhTempo.toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      }),
+      nominal: 1_000_000,
+      status,
+      tanggalLunas:
+        status === "LUNAS"
+          ? jatuhTempo.toLocaleDateString("id-ID", {
+              day: "2-digit",
+              month: "long",
+              year: "numeric",
+            })
+          : "-",
+    });
+  }
+
+  return data;
+}
+
 export class InvoiceControllers {
   // render invoice print
   static renderInvoicePrint(invoice: InvoiceDataType, res: Response): void {
-    const pages = paginate(
+    const pages = paginate<InvoiceItem>(
       invoice.items,
       MAX_ROWS_PER_PAGE,
       MAX_ROWS_LAST_PAGE,
@@ -31,7 +77,62 @@ export class InvoiceControllers {
     });
   }
 
-  // print
+  // render invoice kredit print
+  static renderInvoicePrintKredit(
+    invoice: InvoiceKreditDataType,
+    res: Response,
+  ): void {
+    const pages = paginateKredit<TempoScheduleItem>(invoice.items, 10);
+
+    const totalPages = pages.length;
+
+    res.render("invoice-kredit", {
+      meta: invoice.meta,
+      customer: invoice.customer,
+      kasir: invoice.kasir,
+      installments: invoice.items,
+      company: {
+        name: "AUKEI",
+        address:
+          "Jl. Contoh Alamat No. 123, Kel. Dummy, Kec. Contoh, Kota Dummy 12345",
+        phone: "0812-0000-0000",
+      },
+      pages,
+      totalPages,
+      formatRupiah,
+      formatPhoneNumber,
+    });
+  }
+
+  // render invoice kredit payment print
+  static renderInvoicePrintKreditPayment(
+    invoice: InvoiceTempoPaymentDataType,
+    res: Response,
+  ): void {
+    const pages = paginate<PaymentDataType>(invoice.payments, 12, 6);
+
+    const totalPages = pages.length;
+
+    res.render("invoice-payment", {
+      meta: invoice.meta,
+      customer: invoice.customer,
+      kasir: invoice.kasir,
+      installment: invoice.installment,
+      payments: invoice.payments,
+      company: {
+        name: "AUKEI",
+        address:
+          "Jl. Contoh Alamat No. 123, Kel. Dummy, Kec. Contoh, Kota Dummy 12345",
+        phone: "0812-0000-0000",
+      },
+      pages,
+      totalPages,
+      formatRupiah,
+      formatPhoneNumber,
+    });
+  }
+
+  // print invoice
   static async print(
     _req: Request,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
@@ -49,5 +150,49 @@ export class InvoiceControllers {
     }
 
     InvoiceControllers.renderInvoicePrint(invoice, res);
+  }
+
+  // print kredit
+  static async printInvoiceKredit(
+    _req: Request,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+  ) {
+    // get id
+    const { id } = res.locals.validatedParams;
+
+    // service
+    const invoice = await InvoiceServices.findTempoScheduleByTransactionId({
+      transactionId: id,
+    });
+
+    if (!invoice) {
+      return res.status(404).json({ message: "Invoice tidak ditemukan" });
+    }
+
+    InvoiceControllers.renderInvoicePrintKredit(invoice, res);
+  }
+
+  // print kredit payment
+  static async printInvoiceKreditPayment(
+    _req: Request,
+    res: Response<
+      { message: string },
+      { validatedQuery: { installmentId: number; tempoPaymentIds?: number[] } }
+    >,
+  ) {
+    // get id
+    const { installmentId, tempoPaymentIds } = res.locals.validatedQuery;
+
+    // service
+    const invoice = await InvoiceServices.findInvoiceTempoPayment({
+      installmentId,
+      tempoPaymentIds,
+    });
+
+    if (!invoice) {
+      return res.status(404).json({ message: "Invoice tidak ditemukan" });
+    }
+
+    InvoiceControllers.renderInvoicePrintKreditPayment(invoice, res);
   }
 }

@@ -54,3 +54,70 @@ export interface InvoiceDataType {
   payment: PaymentInfo;
   summary: InvoiceSummary;
 }
+
+// invoice meta kredit
+export interface InvoiceMetaKredit extends Pick<
+  InvoiceMeta,
+  "noTransaksi" | "tglPenjualan"
+> {
+  totalTagihan: number;
+  uangMuka: number;
+  sisaTagihan: number;
+  periodeWeeks: number;
+  periodeDays: number;
+  jumlahCicilan: number;
+  tenorWeeks: number;
+  tenorDays: number;
+}
+
+// invoice tempo
+export interface TempoScheduleItem {
+  no: number;
+  cicilanKe: number;
+  jatuhTempo: string;
+  nominal: number;
+  status: "LUNAS" | "BELUM_LUNAS";
+  tanggalLunas?: string;
+}
+
+export interface InvoiceKreditDataType {
+  company: CompanyInfo;
+  meta: InvoiceMetaKredit;
+  customer: Pick<IPelangganType, "nama" | "noWa">;
+  kasir: Pick<IPenggunaInternalType, "nama">;
+  items: TempoScheduleItem[];
+}
+
+export interface PaymentDataType {
+  no: number;
+  dibayar: number;
+  metodePembayaran: PAYMENT_METHOD_TYPE;
+  tanggal: string;
+}
+
+export interface InvoiceTempoPaymentDataType {
+  company: CompanyInfo;
+
+  meta: {
+    noTransaksi: string;
+    tglPenjualan: string;
+  };
+
+  customer: Pick<IPelangganType, "nama" | "noWa">;
+
+  kasir: Pick<IPenggunaInternalType, "nama">;
+
+  installment: {
+    status: "LUNAS" | "BELUM_LUNAS";
+    cicilanKe: number;
+    tagihan: number;
+    jatuhTempo: string;
+  };
+
+  payments: PaymentDataType[];
+
+  summary: {
+    totalPembayaran: number;
+    sisaTagihan: number;
+  };
+}

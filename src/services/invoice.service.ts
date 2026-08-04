@@ -1,12 +1,19 @@
 import { formatDate } from "date-fns";
 import prisma from "../libs/prisma";
-import { InvoiceDataType, InvoiceItem } from "../models/invoice.model";
+import {
+  InvoiceDataType,
+  InvoiceItem,
+  InvoiceKreditDataType,
+  InvoiceTempoPaymentDataType,
+} from "../models/invoice.model";
 import {
   PAYMENT_METHOD_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { formatTanggalPanjang } from "../helpers/helpers";
 import { terbilang } from "../helpers/terbilang";
+import { AppError } from "../types/response.type";
+import { Prisma } from "../../generated/prisma/client";
 
 const COMPANY_INFO = {
   name: "AUKEI",
@@ -146,6 +153,281 @@ export class InvoiceServices {
         pembayaran: Number(payment.dibayar),
         terbilangText: terbilang(summary.grandTotal),
         kembalian: payment ? Number(payment.kembalian) : undefined,
+      },
+    };
+  }
+
+  static async findTempoScheduleByTransactionId(params: {
+    transactionId: number;
+  }): Promise<InvoiceKreditDataType | null> {
+    const transaction = await prisma.transaction.findUnique({
+      where: {
+        id: params.transactionId,
+      },
+      select: {
+        nomorTransaksi: true,
+
+        completedAt: true,
+
+        tanggalBooking: true,
+
+        metodePembayaran: true,
+
+        pelanggan: {
+          select: {
+            nama: true,
+            noWa: true,
+          },
+        },
+
+        kasir: {
+          select: {
+            nama: true,
+          },
+        },
+
+        tempo: {
+          select: {
+            totalTagihan: true,
+
+            uangMuka: true,
+
+            periode: true,
+
+            jumlahCicilan: true,
+
+            status: true,
+
+            installments: {
+              orderBy: {
+                cicilanKe: "asc",
+              },
+
+              select: {
+                cicilanKe: true,
+                jatuhTempo: true,
+                nominal: true,
+                status: true,
+                tanggalLunas: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!transaction?.tempo) {
+      return null;
+    }
+
+    const tempo = transaction.tempo;
+
+    const periodeWeeks = tempo.periode / 7;
+
+    const tenorWeeks = (tempo.periode * tempo.jumlahCicilan) / 7;
+
+    const tenorDays = tenorWeeks * 7;
+
+    return {
+      company: {
+        name: COMPANY_INFO.name,
+        address: COMPANY_INFO.address,
+        phone: COMPANY_INFO.phone,
+      },
+
+      meta: {
+        noTransaksi: transaction.nomorTransaksi ?? "-",
+
+        tglPenjualan: formatTanggalPanjang(
+          transaction.completedAt ?? transaction.tanggalBooking ?? new Date(),
+        ),
+
+        totalTagihan: Number(tempo.totalTagihan),
+
+        uangMuka: Number(tempo.uangMuka),
+
+        sisaTagihan: Number(tempo.totalTagihan) - Number(tempo.uangMuka),
+
+        periodeWeeks,
+
+        periodeDays: tempo.periode,
+
+        jumlahCicilan: tempo.jumlahCicilan,
+
+        tenorWeeks,
+
+        tenorDays,
+      },
+
+      customer: {
+        nama: transaction.pelanggan?.nama ?? "-",
+        noWa: transaction.pelanggan?.noWa ?? "-",
+      },
+
+      kasir: {
+        nama: transaction.kasir.nama,
+      },
+
+      items: tempo.installments.map((item, index) => ({
+        no: index + 1,
+
+        cicilanKe: item.cicilanKe,
+
+        jatuhTempo: formatTanggalPanjang(item.jatuhTempo),
+
+        nominal: Number(item.nominal),
+
+        status: item.status === "PAID" ? "LUNAS" : "BELUM_LUNAS",
+
+        tanggalLunas:
+          item.status === "PAID" && item.tanggalLunas
+            ? formatTanggalPanjang(item.tanggalLunas)
+            : undefined,
+      })),
+    };
+  }
+
+  static async findInvoiceTempoPayment(params: {
+    installmentId: number;
+    tempoPaymentIds?: number[];
+  }): Promise<InvoiceTempoPaymentDataType | null> {
+    const where: Prisma.TempoPaymentWhereInput = {
+      tempoInstallmentId: params.installmentId,
+    };
+
+    if (params.tempoPaymentIds && params.tempoPaymentIds.length > 0) {
+      where.id = {
+        in: params.tempoPaymentIds,
+      };
+    }
+
+    const payments = await prisma.tempoPayment.findMany({
+      where,
+      orderBy: {
+        tanggalBayar: "asc",
+      },
+
+      include: {
+        kasir: {
+          select: {
+            nama: true,
+          },
+        },
+
+        installment: {
+          include: {
+            tempo: {
+              include: {
+                transaction: {
+                  select: {
+                    nomorTransaksi: true,
+                    completedAt: true,
+
+                    pelanggan: {
+                      select: {
+                        nama: true,
+                        noWa: true,
+                      },
+                    },
+                  },
+                },
+
+                installments: {
+                  select: {
+                    id: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (payments.length === 0) {
+      throw new AppError("Data pembayaran tidak ditemukan.");
+    }
+
+    const installmentIds = [
+      ...new Set(payments.map((item) => item.tempoInstallmentId)),
+    ];
+
+    if (installmentIds.length > 1) {
+      throw new AppError(
+        "Pembayaran yang dipilih harus berasal dari cicilan yang sama.",
+      );
+    }
+
+    const first = payments[0];
+
+    const installment = first.installment;
+
+    const tempo = installment.tempo;
+
+    const transaction = tempo.transaction;
+
+    const totalPembayaran = payments.reduce(
+      (sum, item) => sum + Number(item.nominal),
+      0,
+    );
+
+    const totalSudahDibayar = await prisma.tempoPayment.aggregate({
+      where: {
+        tempoInstallmentId: installment.id,
+      },
+
+      _sum: {
+        nominal: true,
+      },
+    });
+
+    const sudahDibayar = Number(totalSudahDibayar._sum.nominal ?? 0);
+
+    return {
+      company: {
+        name: COMPANY_INFO.name,
+        address: COMPANY_INFO.address,
+        phone: COMPANY_INFO.phone,
+      },
+
+      meta: {
+        noTransaksi: transaction.nomorTransaksi ?? "-",
+        tglPenjualan: formatTanggalPanjang(transaction.completedAt!),
+      },
+
+      customer: {
+        nama: transaction.pelanggan?.nama ?? "-",
+        noWa: transaction.pelanggan?.noWa ?? "-",
+      },
+
+      kasir: {
+        nama: first.kasir.nama,
+      },
+
+      installment: {
+        status: installment.status === "PAID" ? "LUNAS" : "BELUM_LUNAS",
+
+        cicilanKe: installment.cicilanKe,
+
+        jatuhTempo: formatTanggalPanjang(installment.jatuhTempo),
+
+        tagihan: Number(installment.nominal),
+      },
+
+      payments: payments.map((item, index) => ({
+        no: index + 1,
+
+        tanggal: formatTanggalPanjang(item.tanggalBayar),
+
+        metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+
+        dibayar: Number(item.nominal),
+      })),
+
+      summary: {
+        totalPembayaran,
+
+        sisaTagihan: Number(installment.nominal) - sudahDibayar,
       },
     };
   }

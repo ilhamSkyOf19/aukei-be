@@ -98,15 +98,6 @@
             <% } %>
 
 
-            <% if(meta.jenisTransaksi === "BOOKING") { %>
-
-            <div class="info-row">
-              <p class="label">Status</p>
-              <p class="colon">:</p>
-              <p class="value"><%= jenisTransaksiLabel %></p>
-            </div>
-
-            <% } %>
           </div>
         </div>
 
@@ -216,14 +207,15 @@
 
             <td></td>
             
+            
             <td class="right bold">
-              <%= payment.lunas === false ? meta.jenisTransaksi !== "COMPLETED" || payment.method === "TEMPO" ? "Uang Muka" : paymentLabel : "" %>
+              <%= payment.lunas === undefined || payment.lunas === false ? meta.jenisTransaksi !== "COMPLETED" || payment.method === "TEMPO" ? "Uang Muka" : paymentLabel : "" %>
             </td>
 
             <td></td>
 
             <td class="right bold">
-              <%= payment.lunas === false ? payment.dibayar
+              <%= payment.lunas === undefined || payment.lunas === false ? payment.dibayar
                     ? formatAngka(payment.dibayar)
                     : "-" : "" %>
             </td>

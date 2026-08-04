@@ -194,8 +194,16 @@ export const getChartPeriods = (
 
 export const formatTanggalPanjang = (iso: Date | string) => {
   return new Date(iso).toLocaleDateString("id-ID", {
-    day: "numeric",
+    day: "2-digit",
     month: "long",
     year: "numeric",
   });
+};
+
+export const formatPhoneNumber = (phone?: string | null): string => {
+  if (!phone) return "-";
+
+  const cleaned = phone.replace(/\D/g, "");
+
+  return cleaned.replace(/(\d{4})(\d{4})(\d+)/, "$1-$2-$3");
 };

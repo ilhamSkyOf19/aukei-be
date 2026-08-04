@@ -603,6 +603,7 @@ export class TempoServices {
       select: {
         transaction: {
           select: {
+            id: true,
             transactionPayments: {
               select: {
                 id: true,
@@ -726,6 +727,7 @@ export class TempoServices {
     );
 
     return {
+      transactionId: result.transaction.id,
       jumlahCicilan: result.jumlahCicilan,
       pelanggan: result.transaction.pelanggan,
       periode: result.periode,

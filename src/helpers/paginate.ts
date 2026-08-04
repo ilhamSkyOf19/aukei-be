@@ -34,3 +34,27 @@ export function paginate<T>(
 
   return pages;
 }
+
+export function paginateKredit<T>(items: T[], firstPageMax: number): T[][] {
+  if (items.length <= 3) {
+    return [items];
+  }
+
+  // Jika semua data masih muat di halaman pertama,
+  // sisakan 1 item untuk halaman terakhir.
+  if (items.length <= firstPageMax) {
+    return [items.slice(0, items.length - 1), items.slice(items.length - 1)];
+  }
+
+  const pages: T[][] = [];
+
+  let remaining = [...items];
+
+  while (remaining.length > firstPageMax) {
+    pages.push(remaining.splice(0, firstPageMax));
+  }
+
+  pages.push(remaining);
+
+  return pages;
+}
