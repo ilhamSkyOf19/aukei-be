@@ -108,17 +108,21 @@ export class BarangKeluarServices {
 
   //   create barang keluar
   static async create(
-    req: CreateBarangKeluarForServiceType,
+    req: CreateBarangKeluarForServiceType & {
+      customKodeReferensi?: string;
+    },
+    tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangKeluarType | null> {
-    // call db
-
+    const { customKodeReferensi, ...data } = req;
     // today
     const today = dayjs().format("YYYYMMDD");
 
-    const result = await prisma.barangKeluar.create({
+    const result = await (tx ?? prisma).barangKeluar.create({
       data: {
-        ...req,
-        kodeReferensi: `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.BARANG_KELUAR}-${today}-${req.kodeReferensi}`,
+        ...data,
+        kodeReferensi:
+          customKodeReferensi ??
+          `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.BARANG_KELUAR}-${today}-${req.kodeReferensi}`,
       },
       select: this.select,
     });
@@ -449,9 +453,10 @@ export class BarangKeluarServices {
   // find by id
   static async findDetail(
     id: number,
+    tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangKeluarWithDetailType | null> {
     // call db
-    const result = await prisma.barangKeluar.findUnique({
+    const result = await (tx ?? prisma).barangKeluar.findUnique({
       where: {
         id,
       },
@@ -588,12 +593,13 @@ export class BarangKeluarServices {
   // update status
   static async updateStatus(params: {
     id: number;
-    status: Exclude<StatusInventori, "DRAF" | "POSTED">;
+    status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "POSTED">;
+    tx?: Prisma.TransactionClient;
   }): Promise<ResponseBarangKeluarType | null> {
     // get params
-    const { id, status } = params;
+    const { id, status, tx } = params;
 
-    const result = await prisma.barangKeluar.update({
+    const result = await (tx ?? prisma).barangKeluar.update({
       where: {
         id,
       },
@@ -766,6 +772,180 @@ export class BarangKeluarServices {
     if (!result) return null;
 
     // generate img urls
+    result.detailBarangKeluars.forEach((item) => {
+      if (item.produk.img) {
+        item.produk.img = generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    return toResponseBarangKeluarWithDetail({
+      ...result,
+      status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: Number(result.totalNilai),
+      detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
+        ...item,
+        stokMinimum: item.produk.stokMinimum,
+        produk: {
+          ...item.produk,
+          kategori: {
+            ...item.produk.kategori,
+          },
+        },
+      })),
+    });
+  }
+
+  // posted tx
+  static async postedTx(
+    req: PostedBarangKeluarForServiceType,
+    tx: Prisma.TransactionClient,
+    decrementStok?: boolean,
+  ): Promise<ResponseBarangKeluarWithDetailType | null> {
+    const { barangKeluarId, produks, status } = req;
+
+    const isDecrementStok = decrementStok !== undefined ? decrementStok : true;
+
+    //
+    // Validasi semua batch
+    //
+    const consumeBatches: {
+      detailBarangKeluarId: number;
+      produkId: number;
+      jumlahStok: number;
+      batches: {
+        batchId: number;
+        quantity: number;
+      }[];
+    }[] = [];
+
+    for (const detail of produks) {
+      const detailBarangMasuks = await tx.detailBarangMasuk.findMany({
+        where: {
+          produkId: detail.id,
+          sisaStok: {
+            gt: 0,
+          },
+          barangMasuk: {
+            status: STATUS_INVENTORI_TYPE.POSTED,
+          },
+        },
+        orderBy: {
+          hargaBeli: "asc",
+        },
+        select: {
+          id: true,
+          sisaStok: true,
+        },
+      });
+
+      const fifo = this.calculateFifoBarangKeluar(
+        detailBarangMasuks,
+        detail.stok,
+      );
+
+      if (fifo.remaining > 0) {
+        throw new AppError("Stok tidak mencukupi", 400, ["stok_not_enough"]);
+      }
+
+      consumeBatches.push({
+        detailBarangKeluarId: detail.barangKeluarDetailId,
+        produkId: detail.id,
+        jumlahStok: detail.stok,
+        batches: fifo.details,
+      });
+    }
+
+    //
+    // Update
+    //
+    for (const item of consumeBatches) {
+      for (const batch of item.batches) {
+        // Hanya update stok jika memang affect inventory
+        if (isDecrementStok) {
+          await tx.detailBarangMasuk.update({
+            where: {
+              id: batch.batchId,
+            },
+            data: {
+              sisaStok: {
+                decrement: batch.quantity,
+              },
+            },
+          });
+        }
+
+        // Histori tetap selalu dibuat
+        await tx.detailBarangKeluarBatch.create({
+          data: {
+            detailBarangKeluarId: item.detailBarangKeluarId,
+            detailBarangMasukId: batch.batchId,
+            quantity: batch.quantity,
+          },
+        });
+      }
+
+      if (isDecrementStok) {
+        await tx.produk.update({
+          where: {
+            id: item.produkId,
+          },
+          data: {
+            stok: {
+              decrement: item.jumlahStok,
+            },
+          },
+        });
+      }
+    }
+
+    const result = await tx.barangKeluar.update({
+      where: {
+        id: barangKeluarId,
+      },
+
+      data: {
+        status,
+        postedAt: new Date(),
+      },
+
+      select: {
+        ...this.select,
+        detailBarangKeluars: {
+          select: {
+            id: true,
+            jumlahStok: true,
+            createdAt: true,
+            updatedAt: true,
+            hargaModalSatuan: true,
+            produk: {
+              select: {
+                id: true,
+                nama: true,
+                kategori: {
+                  select: {
+                    id: true,
+                    nama: true,
+                    keterangan: true,
+                  },
+                },
+                img: true,
+                kode: true,
+                stok: true,
+                stokMinimum: true,
+                isiPerBox: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!result) return null;
+
     result.detailBarangKeluars.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -1104,11 +1284,12 @@ export class BarangKeluarServices {
 
   // increment total nilai
   static async incrementTotalNilai(params: {
+    tx?: Prisma.TransactionClient;
     id: number;
     totalNilai: number;
   }): Promise<ResponseBarangKeluarType | null> {
-    const { id, totalNilai } = params;
-    const result = await prisma.barangKeluar.update({
+    const { id, totalNilai, tx } = params;
+    const result = await (tx ?? prisma).barangKeluar.update({
       where: {
         id,
       },
@@ -1200,5 +1381,23 @@ export class BarangKeluarServices {
     if (!result) return false;
 
     return true;
+  }
+
+  // find by kode referensi for verifikasi return
+  static async findByKodeReferensiForVerifikasiReturn(
+    kodeReferensi: string,
+  ): Promise<number | null> {
+    const result = await prisma.barangKeluar.findUnique({
+      where: {
+        kodeReferensi,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!result) return null;
+
+    return result.id;
   }
 }

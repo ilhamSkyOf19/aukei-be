@@ -18,16 +18,20 @@ import {
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { AuthRequest } from "../types/request.type";
 import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
+import { Prisma } from "../../generated/prisma/client";
 
 export class BarangMasukControllers {
   // utils posted
-  static async utilsPosted(id: number): Promise<{
+  static async utilsPosted(
+    id: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<{
     data: ResponseBarangMasukWithDetailType | null;
     message: string;
     customField?: string[];
   }> {
     // find barang masuk detail
-    const findBarangMasuk = await BarangMasukServices.findDetail(id);
+    const findBarangMasuk = await BarangMasukServices.findDetail(id, tx);
 
     // check
     if (!findBarangMasuk) {
@@ -46,6 +50,7 @@ export class BarangMasukControllers {
     const findBarangMasukDetails =
       await BarangMasukDetailServices.findManyByIds(
         findBarangMasuk.detailBarangMasuks.map((item) => item.id),
+        tx,
       );
 
     // check
@@ -75,16 +80,33 @@ export class BarangMasukControllers {
       };
     }
 
-    // service
-    const service = await BarangMasukServices.posted({
-      barangMasukId: id,
-      barangMasukDetails: findBarangMasukDetails.map((item) => ({
-        id: item.id,
-        jumlahStok: item.jumlahStok,
-      })),
-      produks: getFinalStok,
-      status: STATUS_INVENTORI_TYPE.POSTED,
-    });
+    let service: ResponseBarangMasukWithDetailType | null = null;
+
+    if (tx) {
+      // service
+      service = await BarangMasukServices.postedTx(
+        {
+          barangMasukId: id,
+          barangMasukDetails: findBarangMasukDetails.map((item) => ({
+            id: item.id,
+            jumlahStok: item.jumlahStok,
+          })),
+          produks: getFinalStok,
+          status: STATUS_INVENTORI_TYPE.POSTED,
+        },
+        tx,
+      );
+    } else {
+      service = await BarangMasukServices.posted({
+        barangMasukId: id,
+        barangMasukDetails: findBarangMasukDetails.map((item) => ({
+          id: item.id,
+          jumlahStok: item.jumlahStok,
+        })),
+        produks: getFinalStok,
+        status: STATUS_INVENTORI_TYPE.POSTED,
+      });
+    }
 
     // check service
     if (!service) {
@@ -96,11 +118,14 @@ export class BarangMasukControllers {
 
     // push notifikasi
     await NotifikasiProdukServices.pushNotifikasiRaw(
-      service.detailBarangMasuks.map((item) => ({
-        produkId: item.produk.id,
-        stokCurrent: item.produk.stok,
-        stokMinimum: item.stokMinimum!,
-      })),
+      service.detailBarangMasuks.map(
+        (item) => ({
+          produkId: item.produk.id,
+          stokCurrent: item.produk.stok,
+          stokMinimum: item.stokMinimum!,
+        }),
+        tx,
+      ),
     );
 
     return {

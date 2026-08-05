@@ -20,6 +20,7 @@ import tempoPaymentRoute from "./tempoPayment.route";
 import transactionDetailRoute from "./transactionDetail.route";
 import schedulerRoute from "./scheduler.route";
 import invoiceRoute from "./invoice.route";
+import returnRoute from "./return.route";
 
 const appRoute: Router = Router();
 
@@ -89,5 +90,8 @@ appRoute.use("/internal/scheduler", schedulerRoute);
 
 // invoice router
 appRoute.use("/api/invoice", invoiceRoute);
+
+// invoice router
+appRoute.use("/api/return", returnRoute);
 
 export default appRoute;

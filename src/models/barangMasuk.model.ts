@@ -34,9 +34,10 @@ export interface UpdateBarangMasukForRequestType extends Partial<CreateBarangMas
 // create
 export interface CreateBarangMasukType extends Pick<
   IBarangMasukType,
-  "kodeReferensi" | "tanggalMasuk"
+  "tanggalMasuk"
 > {
   keterangan?: string;
+  kodeReferensi?: string;
 }
 
 // update

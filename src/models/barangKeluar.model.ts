@@ -36,8 +36,9 @@ export interface UpdateBarangKeluarForRequestType extends Partial<CreateBarangKe
 // create
 export interface CreateBarangKeluarForServiceType extends Pick<
   IBarangKeluarType,
-  "kodeReferensi" | "tanggalKeluar"
+  "tanggalKeluar"
 > {
+  kodeReferensi?: string;
   keterangan?: string;
   jenisKeluarId: number;
 }

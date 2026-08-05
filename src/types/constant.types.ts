@@ -85,6 +85,7 @@ export const KODE_REFERENSI_PREFIX = {
   BARANG_MASUK: "BM",
   BARANG_KELUAR: "BK",
   TRANSAKSI: "TS",
+  RETURN: "RT",
 };
 
 // status barang masuk
@@ -121,4 +122,11 @@ invoice
 export enum HPP_STATUS {
   ESTIMATED = "ESTIMATED",
   FINAL = "FINAL",
+}
+
+export enum RETURN_STATUS {
+  PENDING = "PENDING",
+  APPROVED = "APPROVED",
+  REJECTED = "REJECTED",
+  CANCELLED = "CANCELLED",
 }

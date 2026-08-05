@@ -1,3 +1,4 @@
+import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import {
   CreateBarangMasukDetailType,
@@ -14,11 +15,13 @@ export class BarangMasukDetailServices {
       produkId: number;
       hargaBeli: number;
       isiPerBox: number;
+      jumlahStok?: number;
     })[];
+    tx?: Prisma.TransactionClient;
   }): Promise<number> {
-    const { req } = params;
+    const { req, tx } = params;
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await (tx ?? prisma).$transaction(async (tx) => {
       // create detail
       const create = await tx.detailBarangMasuk.createMany({
         data: req.map((item) => ({
@@ -27,7 +30,7 @@ export class BarangMasukDetailServices {
           jumlahBox: item.jumlahBox,
           hargaBeli: item.hargaBeli,
           isiPerBox: item.isiPerBox,
-          jumlahStok: item.jumlahBox * item.isiPerBox,
+          jumlahStok: item.jumlahStok ?? item.jumlahBox * item.isiPerBox,
           sisaStok: 0,
         })),
       });
@@ -140,9 +143,10 @@ export class BarangMasukDetailServices {
   // find by id
   static async findManyByIds(
     ids: number[],
+    tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukDetailType[] | null> {
     // call db
-    const result = await prisma.detailBarangMasuk.findMany({
+    const result = await (tx ?? prisma).detailBarangMasuk.findMany({
       where: {
         id: {
           in: ids,

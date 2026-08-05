@@ -78,6 +78,7 @@ export class NotifikasiProdukServices {
   // push notifikasi raw
   static async pushNotifikasiRaw(
     req: PushNotifikasiProdukType[],
+    tx?: Prisma.TransactionClient,
   ): Promise<void> {
     const produkIdForDelete: number[] = [];
 
@@ -86,7 +87,9 @@ export class NotifikasiProdukServices {
       jenisNotifikasiProduk: JENIS_NOTIFIKASI_PRODUK_TYPE;
     }[] = [];
 
-    const existingNotifications = await prisma.notifikasiProduk.findMany({
+    const existingNotifications = await (
+      tx ?? prisma
+    ).notifikasiProduk.findMany({
       where: {
         produkId: {
           in: req.map((item) => item.produkId),

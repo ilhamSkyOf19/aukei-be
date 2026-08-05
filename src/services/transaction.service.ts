@@ -1905,4 +1905,43 @@ export class TransactionServices {
       },
     };
   }
+
+  // find transaction
+  static async findTransactionForReturn(params: { id: number }): Promise<{
+    id: number;
+    status: TRANSACTION_STATUS_TYPE;
+    nomorTransaksi: string;
+    details: { id: number; produkId: number; quantity: number }[];
+  } | null> {
+    const result = await prisma.transaction.findUnique({
+      where: {
+        id: params.id,
+      },
+      select: {
+        id: true,
+        status: true,
+        nomorTransaksi: true,
+        details: {
+          select: {
+            id: true,
+            produkId: true,
+            quantity: true,
+          },
+        },
+      },
+    });
+
+    if (!result) return null;
+
+    return {
+      ...result,
+      nomorTransaksi: result.nomorTransaksi ?? "",
+      status: result.status as TRANSACTION_STATUS_TYPE,
+      details: result.details.map((item) => ({
+        ...item,
+        produkId: Number(item.produkId),
+        quantity: Number(item.quantity),
+      })),
+    };
+  }
 }

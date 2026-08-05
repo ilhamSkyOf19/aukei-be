@@ -71,6 +71,13 @@ enum HppStatus {
   FINAL
 }
 
+enum ReturnStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 // model user internal 
 model PenggunaInternal {
   id                        Int                        @id @default(autoincrement())
@@ -88,6 +95,11 @@ model PenggunaInternal {
   transactionPayments       TransactionPayment[]
   tempoPayments             TempoPayment[]
   notifkasiPengajuanBarangs NotifkasiPengajuanBarang[]
+
+  returnTransactionsCreated ReturnTransaction[] @relation("ReturnCreatedBy")
+
+  returnTransactionsVerified ReturnTransaction[]      @relation("ReturnVerifiedBy")
+  riwayatPengajuanReturns    RiwayatPengajuanReturn[]
 
   @@map("pengguna_internal")
 }
@@ -144,6 +156,7 @@ model Produk {
   detailBarangKeluars DetailBarangKeluar[]
   notifikasiProduks   NotifikasiProduk[]
   transactionDetails  TransactionDetail[]
+  returnDetails       ReturnDetail[]
 
   @@index([kategoriId])
   @@map("produk")
@@ -350,6 +363,7 @@ model Transaction {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   transactionPayments TransactionPayment[]
+  returnTransactions  ReturnTransaction[]
 
   @@index([status, completedAt])
   @@index([status, tanggalBooking])
@@ -419,6 +433,7 @@ model TransactionDetail {
   updatedAt DateTime @updatedAt
 
   transactionDetailFifos TransactionDetailFifo[]
+  returnDetails          ReturnDetail[]
 
   @@unique([transactionId, produkId])
   @@map("transaction_details")
@@ -572,4 +587,93 @@ model NotifkasiPengajuanBarang {
 
   // TYPO
   @@map("notifkasi_pengajuan_barang")
+}
+
+// return 
+model ReturnTransaction {
+  id Int @id @default(autoincrement())
+
+  kodeReferensi String @unique
+
+  transactionId Int
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+
+  // User yang mengajukan return
+  createdById Int
+  createdBy   PenggunaInternal @relation("ReturnCreatedBy", fields: [createdById], references: [id])
+
+  tanggalReturn DateTime
+
+  status ReturnStatus @default(PENDING)
+
+  keterangan String? @db.VarChar(300)
+
+  totalRefund BigInt @default(0)
+
+  // Owner yang melakukan approve / reject
+  verifiedById Int?
+  verifiedBy   PenggunaInternal? @relation("ReturnVerifiedBy", fields: [verifiedById], references: [id])
+
+  verifiedAt DateTime?
+
+  // ini hapus saja karna sudah ada keterangan
+  verificationNote String? @db.VarChar(300)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  details                 ReturnDetail[]
+  riwayatPengajuanReturns RiwayatPengajuanReturn[]
+
+  @@index([transactionId])
+  @@index([status])
+  @@map("return_transaction")
+}
+
+model ReturnDetail {
+  id Int @id @default(autoincrement())
+
+  returnTransactionId Int
+
+  returnTransaction ReturnTransaction @relation(fields: [returnTransactionId], references: [id], onDelete: Cascade)
+
+  transactionDetailId Int
+
+  transactionDetail TransactionDetail @relation(fields: [transactionDetailId], references: [id])
+
+  // Jumlah yang diajukan customer
+  quantityReturn Int
+
+  quantityGood Int
+
+  quantityDamaged Int
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  produk   Produk? @relation(fields: [produkId], references: [id])
+  produkId Int?
+
+  @@index([returnTransactionId])
+  @@index([transactionDetailId])
+  @@map("return_detail")
+}
+
+model RiwayatPengajuanReturn {
+  id         Int    @unique @default(autoincrement())
+  keterangan String @db.VarChar(100)
+
+  authorId Int
+  author   PenggunaInternal @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  returnTransactionId Int?
+  returnTransaction   ReturnTransaction? @relation(fields: [returnTransactionId], references: [id], onDelete: Cascade)
+
+  status StatusInventori
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("riwayat_pengajuan_return")
 }

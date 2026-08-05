@@ -179,4 +179,52 @@ export class TransactionDetailServices {
       }),
     );
   }
+
+  //   check for return
+  static async checkForReturn(params: {
+    transactionDetailIds: number[];
+    transactionId: number;
+  }): Promise<boolean> {
+    // update
+    const result = await prisma.transactionDetail.count({
+      where: {
+        id: {
+          in: params.transactionDetailIds,
+        },
+        transaction: {
+          id: params.transactionId,
+          status: TRANSACTION_STATUS_TYPE.COMPLETED,
+        },
+      },
+    });
+
+    if (result === params.transactionDetailIds.length) return true;
+    return false;
+  }
+
+  static async getQuantityByIds(params: { ids: number[] }): Promise<
+    {
+      transactionDetailId: number;
+      quantity: number;
+    }[]
+  > {
+    const { ids } = params;
+
+    const result = await prisma.transactionDetail.findMany({
+      where: {
+        id: {
+          in: ids,
+        },
+      },
+      select: {
+        id: true,
+        quantity: true,
+      },
+    });
+
+    return result.map((item) => ({
+      transactionDetailId: item.id,
+      quantity: item.quantity,
+    }));
+  }
 }

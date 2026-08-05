@@ -1,0 +1,96 @@
+import z from "zod";
+import { CreateReturnRequestType } from "../models/return.model";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+
+export class ReturnValidations {
+  static readonly CREATE = z
+    .object({
+      transactionId: z.number("transactionId wajib diisi").int().positive(),
+
+      keterangan: z.string().trim().max(300).optional(),
+
+      details: z
+        .array(
+          z
+            .object({
+              transactionDetailId: z
+                .number("transactionDetailId wajib diisi")
+                .int()
+                .positive(),
+
+              quantityGood: z.number("quantityGood wajib diisi").int().min(0),
+
+              quantityDamaged: z
+                .number("quantityDamaged wajib diisi")
+                .int()
+                .min(0),
+            })
+            .strict()
+            .superRefine((value, ctx) => {
+              if (value.quantityGood + value.quantityDamaged <= 0) {
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  path: ["quantityGood"],
+                  message:
+                    "Jumlah return harus lebih dari 0 (quantityGood + quantityDamaged).",
+                });
+              }
+            }),
+        )
+        .min(1, "Minimal harus terdapat 1 detail return."),
+    })
+    .strict()
+    .superRefine((data, ctx) => {
+      const ids = new Set<number>();
+
+      data.details.forEach((detail, index) => {
+        if (ids.has(detail.transactionDetailId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["details", index, "transactionDetailId"],
+            message: "transactionDetailId tidak boleh duplikat.",
+          });
+        }
+
+        ids.add(detail.transactionDetailId);
+      });
+    }) satisfies z.ZodType<CreateReturnRequestType>;
+
+  static readonly VERIFIKASI = z
+    .object({
+      kodeReferensi: z
+        .string()
+        .trim()
+        .min(1, "Kode referensi wajib diisi.")
+        .max(50, "Kode referensi maksimal 50 karakter.")
+        .startsWith("AU-RT", {
+          message: "Kode referensi harus diawali dengan 'AU-RT'.",
+        })
+        .regex(
+          /^AU-RT-\d{8}-\d{4}$/,
+          "Format kode referensi tidak valid. Contoh: AU-RT-20260805-0001.",
+        ),
+      status: z.enum([
+        STATUS_INVENTORI_TYPE.POSTED,
+        STATUS_INVENTORI_TYPE.REJECTED,
+      ]),
+      keterangan: z.string().trim().max(300).optional(),
+    })
+    .superRefine((data, ctx) => {
+      const hasKeterangan =
+        data.keterangan !== null && data.keterangan !== undefined;
+
+      // check status and keterangan
+      if (data.status === STATUS_INVENTORI_TYPE.REJECTED && !hasKeterangan) {
+        return ctx.addIssue({
+          code: "custom",
+          message: "Keterangan harap diisi jika status rejected",
+        });
+      }
+    })
+    .strict() satisfies z.ZodType<{
+    kodeReferensi: string;
+    status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "PENDING">;
+    keterangan?: string;
+  }>;
+}

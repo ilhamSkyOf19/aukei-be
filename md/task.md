@@ -78,9 +78,12 @@
 
 - [✅] Buat service notifikasi pengajuan barang
 
-- [ ] Buat fitur struk
-- [ ] Struk transaksi
-- [ ] Struk tempo
+- [✅] Buat fitur struk
+- [✅] Struk transaksi
+- [✅] Struk tempo
+
+- Fitur retur barang
+
 - [ ] Struk surat jalan
 
 - [ ] Sesuaikan throw new Error di service agar menggunakan custom error -> AppError -> contoh di service barang keluar

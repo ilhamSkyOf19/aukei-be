@@ -18,16 +18,20 @@ import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { AuthRequest } from "../types/request.type";
 import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
+import { Prisma } from "../../generated/prisma/client";
 
 export class BarangKeluarControllers {
   // utils posted
-  static async utilsPosted(id: number): Promise<{
+  static async utilsPosted(
+    id: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<{
     data: ResponseBarangKeluarWithDetailType | null;
     message: string;
     customField?: string[];
   }> {
     // find barang Keluar detail
-    const findBarangKeluar = await BarangKeluarServices.findDetail(id);
+    const findBarangKeluar = await BarangKeluarServices.findDetail(id, tx);
 
     // check
     if (!findBarangKeluar) {
@@ -46,6 +50,7 @@ export class BarangKeluarControllers {
     const findBarangKeluarDetails =
       await BarangKeluarDetailServices.findManyByIds(
         findBarangKeluar.detailBarangKeluars.map((item) => item.id),
+        tx,
       );
 
     // check
@@ -56,16 +61,34 @@ export class BarangKeluarControllers {
       };
     }
 
+    let service: ResponseBarangKeluarWithDetailType | null = null;
+
     // service
-    const service = await BarangKeluarServices.posted({
-      barangKeluarId: id,
-      produks: findBarangKeluarDetails.map((item) => ({
-        id: item.produk.id,
-        stok: item.jumlahStok,
-        barangKeluarDetailId: item.id,
-      })),
-      status: STATUS_INVENTORI_TYPE.POSTED,
-    });
+    if (tx) {
+      service = await BarangKeluarServices.postedTx(
+        {
+          barangKeluarId: id,
+          produks: findBarangKeluarDetails.map((item) => ({
+            id: item.produk.id,
+            stok: item.jumlahStok,
+            barangKeluarDetailId: item.id,
+          })),
+          status: STATUS_INVENTORI_TYPE.POSTED,
+        },
+        tx,
+        false,
+      );
+    } else {
+      service = await BarangKeluarServices.posted({
+        barangKeluarId: id,
+        produks: findBarangKeluarDetails.map((item) => ({
+          id: item.produk.id,
+          stok: item.jumlahStok,
+          barangKeluarDetailId: item.id,
+        })),
+        status: STATUS_INVENTORI_TYPE.POSTED,
+      });
+    }
 
     // check service
     if (!service) {
@@ -77,11 +100,14 @@ export class BarangKeluarControllers {
 
     // push notifikasi
     await NotifikasiProdukServices.pushNotifikasiRaw(
-      service.detailBarangKeluars.map((item) => ({
-        produkId: item.produk.id,
-        stokCurrent: item.produk.stok,
-        stokMinimum: item.stokMinimum!,
-      })),
+      service.detailBarangKeluars.map(
+        (item) => ({
+          produkId: item.produk.id,
+          stokCurrent: item.produk.stok,
+          stokMinimum: item.stokMinimum!,
+        }),
+        tx,
+      ),
     );
 
     return {

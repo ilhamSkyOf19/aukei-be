@@ -86,15 +86,21 @@ export class BarangMasukServices {
 
   //   create barang masuk
   static async create(
-    req: CreateBarangMasukType,
+    req: CreateBarangMasukType & {
+      customKodeReferensi?: string;
+    },
+    tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukType | null> {
+    const { customKodeReferensi, ...data } = req;
     // today
     const today = dayjs().format("YYYYMMDD");
 
-    const result = await prisma.barangMasuk.create({
+    const result = await (tx ?? prisma).barangMasuk.create({
       data: {
-        ...req,
-        kodeReferensi: `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.BARANG_MASUK}-${today}-${req.kodeReferensi}`,
+        ...data,
+        kodeReferensi:
+          customKodeReferensi ??
+          `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.BARANG_MASUK}-${today}-${req.kodeReferensi}`,
       },
       select: this.select,
     });
@@ -424,9 +430,10 @@ export class BarangMasukServices {
   // find by id
   static async findDetail(
     id: number,
+    tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     // call db
-    const result = await prisma.barangMasuk.findUnique({
+    const result = await (tx ?? prisma).barangMasuk.findUnique({
       where: {
         id,
       },
@@ -566,11 +573,12 @@ export class BarangMasukServices {
   static async updateStatus(params: {
     id: number;
     status: Exclude<StatusInventori, "DRAF" | "POSTED">;
+    tx?: Prisma.TransactionClient;
   }): Promise<ResponseBarangMasukType | null> {
     // get params
-    const { id, status } = params;
+    const { id, status, tx } = params;
 
-    const result = await prisma.barangMasuk.update({
+    const result = await (tx ?? prisma).barangMasuk.update({
       where: {
         id,
       },
@@ -701,6 +709,124 @@ export class BarangMasukServices {
       status: result.status as STATUS_INVENTORI_TYPE,
       totalNilai: Number(result.totalNilai),
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
+        ...item,
+        stokMinimum: item.produk.stokMinimum,
+        produk: {
+          ...item.produk,
+          hargaBeli: item.produk.hargaBeliTerakhir,
+          kategori: {
+            ...item.produk.kategori,
+          },
+        },
+      })),
+    });
+  }
+
+  static async postedTx(
+    req: PostedBarangMasukForServiceType,
+    tx: Prisma.TransactionClient,
+  ): Promise<ResponseBarangMasukWithDetailType | null> {
+    // get request
+    const { barangMasukId, produks, status, barangMasukDetails } = req;
+
+    // call transaction
+    // update status barang masuk
+    await tx.barangMasuk.update({
+      where: {
+        id: barangMasukId,
+      },
+      data: {
+        status,
+        postedAt: new Date(),
+      },
+    });
+
+    // update sisa stok di batch
+    for (const batch of barangMasukDetails) {
+      await tx.detailBarangMasuk.update({
+        where: {
+          id: batch.id,
+        },
+        data: {
+          sisaStok: {
+            increment: batch.jumlahStok,
+          },
+        },
+      });
+    }
+
+    // update stok produk
+    await Promise.all(
+      produks.map((item) =>
+        tx.produk.update({
+          where: {
+            id: item.id,
+          },
+          data: {
+            stok: item.stok,
+          },
+        }),
+      ),
+    );
+
+    // find barang masuk with detail
+    const findBarangMasuk = await tx.barangMasuk.findUnique({
+      where: {
+        id: barangMasukId,
+      },
+      select: {
+        ...this.select,
+        detailBarangMasuks: {
+          select: {
+            id: true,
+            jumlahBox: true,
+            createdAt: true,
+            updatedAt: true,
+            jumlahStok: true,
+            sisaStok: true,
+            produk: {
+              select: {
+                id: true,
+                nama: true,
+                kategori: {
+                  select: {
+                    id: true,
+                    nama: true,
+                    keterangan: true,
+                  },
+                },
+                img: true,
+                kode: true,
+                hargaBeliTerakhir: true,
+                stok: true,
+                stokMinimum: true,
+                isiPerBox: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // check result
+    if (!findBarangMasuk) return null;
+
+    // generate img urls
+    findBarangMasuk.detailBarangMasuks.forEach((item) => {
+      if (item.produk.img) {
+        item.produk.img = generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    return toResponseBarangMasukWithDetail({
+      ...findBarangMasuk,
+      status: findBarangMasuk.status as STATUS_INVENTORI_TYPE,
+      totalNilai: Number(findBarangMasuk.totalNilai),
+      detailBarangMasuks: findBarangMasuk.detailBarangMasuks.map((item) => ({
         ...item,
         stokMinimum: item.produk.stokMinimum,
         produk: {
@@ -848,11 +974,12 @@ export class BarangMasukServices {
 
   // increment total nilai
   static async incrementTotalNilai(params: {
+    tx?: Prisma.TransactionClient;
     id: number;
     totalNilai: number;
   }): Promise<ResponseBarangMasukType | null> {
-    const { id, totalNilai } = params;
-    const result = await prisma.barangMasuk.update({
+    const { id, totalNilai, tx } = params;
+    const result = await (tx ?? prisma).barangMasuk.update({
       where: {
         id,
       },
@@ -947,5 +1074,23 @@ export class BarangMasukServices {
     if (!result) return false;
 
     return true;
+  }
+
+  // find by kode referensi for verifikasi return
+  static async findByKodeReferensiForVerifikasiReturn(
+    kodeReferensi: string,
+  ): Promise<number | null> {
+    const result = await prisma.barangMasuk.findUnique({
+      where: {
+        kodeReferensi,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!result) return null;
+
+    return result.id;
   }
 }

@@ -85,6 +85,8 @@ export class PengajuanBarangValidations {
     .strict() satisfies z.ZodType<{
     barangMasukId?: number;
     barnagKeluarId?: number;
+    status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "PENDING">;
+    keterangan?: string;
   }>;
 
   // cancel
