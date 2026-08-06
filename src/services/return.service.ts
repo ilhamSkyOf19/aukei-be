@@ -12,9 +12,11 @@ import { Prisma } from "../../generated/prisma/client";
 import {
   CreateReturnDetailRequestType,
   CreateReturnRequestType,
-  ResponseCreateReturnType,
+  IReturnTransactionType,
   ResponseRegularReturnTransactionType,
-  ReturnTransactionWithDetailType,
+  ResponseReturnDetailType,
+  ResponseUpdateStatusReturnTransactionType,
+  ReturnTransactionWithDetailFifoType,
 } from "../models/return.model";
 import { BarangMasukServices } from "./barangMasuk.service";
 import { BarangMasukDetailServices } from "./barangMasukDetail.service";
@@ -22,6 +24,9 @@ import { BarangKeluarDetailServices } from "./barangKeluarDetail.service";
 import { BarangKeluarServices } from "./barangKeluar.service";
 import { BarangMasukControllers } from "../controllers/barangMasuk.controller";
 import { BarangKeluarControllers } from "../controllers/barangKeluar.controller";
+import { NotifikasiProdukServices } from "./notifikasiProduk.service";
+import { PengajuanBarangServices } from "./pengajuanBarang.service";
+import { RiwayatPengajuanReturnServices } from "./riwayatPengajuanReturn.service";
 
 export class ReturnServices {
   static async findLastTodayReturn(): Promise<{
@@ -63,17 +68,18 @@ export class ReturnServices {
     keterangan: string;
     createdById: number;
     kodeReferensi: string;
-  }) {
+  }): Promise<
+    Pick<IReturnTransactionType, "id" | "kodeReferensi" | "transactionId">
+  > {
     const { tx, transactionId, createdById, kodeReferensi, keterangan } =
       params;
 
-    return tx.returnTransaction.create({
+    const result = await tx.returnTransaction.create({
       data: {
         kodeReferensi,
         transactionId,
         createdById,
         tanggalReturn: new Date(), // hapus jika sudah tidak digunakan
-        status: RETURN_STATUS.PENDING,
         keterangan,
       },
       select: {
@@ -81,15 +87,28 @@ export class ReturnServices {
         kodeReferensi: true,
         status: true,
         createdAt: true,
+        verifiedById: true,
+        createdById: true,
+        transactionId: true,
       },
     });
+
+    return {
+      id: result.id,
+      kodeReferensi: result.kodeReferensi,
+      transactionId: result.transactionId,
+    };
   }
 
   private static async createDetails(params: {
     tx: Prisma.TransactionClient;
     returnTransactionId: number;
-    details: CreateReturnDetailRequestType[];
-  }): Promise<ReturnTransactionWithDetailType["details"]> {
+    details: Array<
+      CreateReturnDetailRequestType & {
+        hargaJual: number;
+      }
+    >;
+  }): Promise<ReturnTransactionWithDetailFifoType["details"]> {
     const { tx, returnTransactionId, details } = params;
 
     await tx.returnDetail.createMany({
@@ -99,6 +118,9 @@ export class ReturnServices {
         quantityGood: item.quantityGood,
         quantityDamaged: item.quantityDamaged,
         quantityReturn: item.quantityGood + item.quantityDamaged,
+        totalRefund:
+          item.customTotalRefund ??
+          (item.quantityGood + item.quantityDamaged) * item.hargaJual,
       })),
     });
 
@@ -156,7 +178,7 @@ export class ReturnServices {
 
   private static async processReturnDetail(params: {
     tx: Prisma.TransactionClient;
-    detail: ReturnTransactionWithDetailType["details"][number];
+    detail: ReturnTransactionWithDetailFifoType["details"][number];
     barangMasukId?: number | null;
     barangKeluarId?: number | null;
   }) {
@@ -259,7 +281,7 @@ export class ReturnServices {
   private static async prepareInventory(params: {
     tx: Prisma.TransactionClient;
     returnTransaction: {
-      details: ReturnTransactionWithDetailType["details"];
+      details: ReturnTransactionWithDetailFifoType["details"];
       kodeReferensi: string;
     };
   }) {
@@ -306,10 +328,17 @@ export class ReturnServices {
     }
   }
 
+  // create
   static async create(
-    request: CreateReturnRequestType,
+    request: Pick<CreateReturnRequestType, "keterangan" | "transactionId"> & {
+      details: Array<
+        CreateReturnDetailRequestType & {
+          hargaJual: number;
+        }
+      >;
+    },
     createdById: number,
-  ): Promise<ResponseCreateReturnType> {
+  ): Promise<ResponseReturnDetailType> {
     return prisma.$transaction(async (tx) => {
       // 1. Cari transaksi
       const transaction = await TransactionServices.findTransactionForReturn({
@@ -329,6 +358,8 @@ export class ReturnServices {
       // 3. Generate nomor return
       const lastReturn = await ReturnServices.findLastTodayReturn();
 
+      console.log("lastReturn", lastReturn);
+
       const lastNumber = lastReturn
         ? String(lastReturn.lastNumber + 1).padStart(4, "0")
         : "0001";
@@ -347,7 +378,7 @@ export class ReturnServices {
         keterangan: request.keterangan ?? "Pengajuan Return",
       });
 
-      const returnData = await this.createDetails({
+      const returnDetails = await this.createDetails({
         tx,
         returnTransactionId: returnTransaction.id,
         details: request.details,
@@ -356,33 +387,85 @@ export class ReturnServices {
       await this.prepareInventory({
         tx,
         returnTransaction: {
-          details: returnData,
+          details: returnDetails,
           kodeReferensi: returnTransaction.kodeReferensi,
         },
       });
 
-      // update total refund transaction
-      await tx.returnTransaction.update({
+      // find by id
+      const findReturnTransaction = await tx.returnTransaction.findUnique({
         where: {
           id: returnTransaction.id,
         },
-        data: {
-          totalRefund: {
-            increment: returnData.reduce(
-              (prev, curr) => prev + curr.transactionDetail.hargaJual,
-              0,
-            ),
+        select: {
+          id: true,
+          kodeReferensi: true,
+          status: true,
+          createdAt: true,
+          verifiedById: true,
+          createdById: true,
+          transactionId: true,
+          details: {
+            select: {
+              id: true,
+              quantityGood: true,
+              quantityDamaged: true,
+              quantityReturn: true,
+              totalRefund: true,
+              transactionDetail: {
+                select: {
+                  id: true,
+                  quantity: true,
+                  hargaJual: true,
+                  subtotal: true,
+                  produk: {
+                    select: {
+                      id: true,
+                      kode: true,
+                      nama: true,
+                      hargaBeliTerakhir: true,
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       });
 
-      // 6. Response
-      return {
-        id: returnTransaction.id,
-        kodeReferensi: returnTransaction.kodeReferensi,
-        status: returnTransaction.status as RETURN_STATUS,
-        createdAt: returnTransaction.createdAt,
+      if (!findReturnTransaction)
+        throw new AppError("return transaction tidak ditemukan", 400, [
+          "not_found",
+        ]);
+
+      const finalResponseReturnTransaction = {
+        ...findReturnTransaction,
+        status: findReturnTransaction.status as RETURN_STATUS,
+        totalRefundAll: findReturnTransaction.details.reduce(
+          (acc, curr) => acc + Number(curr.totalRefund),
+          0,
+        ),
+        details: findReturnTransaction.details.map((item) => ({
+          ...item,
+          totalRefund: Number(item.totalRefund),
+          transactionDetail: {
+            ...item.transactionDetail,
+            hargaJual: Number(item.transactionDetail.hargaJual),
+            subtotal: Number(item.transactionDetail.subtotal),
+            produk: {
+              id: item.transactionDetail.produk.id,
+              nama: item.transactionDetail.produk.nama,
+              kode: item.transactionDetail.produk.kode,
+              hargaBeli: Number(
+                item.transactionDetail.produk.hargaBeliTerakhir,
+              ),
+            },
+          },
+        })),
       };
+
+      // 6. Response
+      return finalResponseReturnTransaction;
     });
   }
 
@@ -393,7 +476,7 @@ export class ReturnServices {
     barangMasukId?: number | null;
     barangKeluarId?: number | null;
     status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "PENDING">;
-  }): Promise<boolean> {
+  }): Promise<ResponseRegularReturnTransactionType> {
     const {
       status,
       barangKeluarId,
@@ -402,7 +485,7 @@ export class ReturnServices {
       verifiedById,
     } = params;
 
-    await prisma.$transaction(
+    const result = await prisma.$transaction(
       async (tx) => {
         if (barangMasukId) {
           // check status
@@ -475,7 +558,7 @@ export class ReturnServices {
         }
 
         // update data return
-        await ReturnServices.updateData({
+        const serviceUpdate = await ReturnServices.updateData({
           verifiedById,
           id: returnTransactionId,
           status:
@@ -484,13 +567,15 @@ export class ReturnServices {
               : RETURN_STATUS.REJECTED,
           tx,
         });
+
+        return serviceUpdate;
       },
       {
-        timeout: 60000,
+        timeout: 1000,
       },
     );
 
-    return true;
+    return result;
   }
 
   // update status
@@ -526,7 +611,6 @@ export class ReturnServices {
         },
         tanggalReturn: true,
         keterangan: true,
-        totalRefund: true,
         verifiedBy: {
           select: {
             id: true,
@@ -537,6 +621,11 @@ export class ReturnServices {
         verifiedAt: true,
         createdAt: true,
         updatedAt: true,
+        details: {
+          select: {
+            totalRefund: true,
+          },
+        },
       },
     });
 
@@ -557,7 +646,10 @@ export class ReturnServices {
       },
       tanggalReturn: result.tanggalReturn,
       keterangan: result.keterangan,
-      totalRefund: Number(result.totalRefund),
+      totalRefundAll: result.details.reduce(
+        (acc, curr) => acc + Number(curr.totalRefund),
+        0,
+      ),
       verifiedBy: result.verifiedBy
         ? {
             ...result.verifiedBy,
@@ -570,38 +662,23 @@ export class ReturnServices {
   }
 
   // find by kode referensi
-  static async findByKodeReferensi(
-    kodeReferensi: string,
-    tx?: Prisma.TransactionClient,
-  ): Promise<ResponseRegularReturnTransactionType | null> {
+  static async findByKodeReferensiOrIdAndStatus(params: {
+    kodeReferensi?: string;
+    id?: number;
+    status?: RETURN_STATUS;
+    tx?: Prisma.TransactionClient;
+  }): Promise<{ id: number; verifiedAt: Date } | null> {
+    const { kodeReferensi, id, status, tx } = params;
+
     const result = await (tx ?? prisma).returnTransaction.findFirst({
       where: {
-        kodeReferensi,
+        ...(kodeReferensi && { kodeReferensi }),
+        ...(id && { id }),
+        status: status ?? RETURN_STATUS.PENDING,
       },
       select: {
         id: true,
-        kodeReferensi: true,
-        status: true,
-        transactionId: true,
-        createdBy: {
-          select: {
-            id: true,
-            nama: true,
-            role: true,
-          },
-        },
-        tanggalReturn: true,
-        keterangan: true,
-        totalRefund: true,
-        verifiedBy: {
-          select: {
-            id: true,
-            nama: true,
-            role: true,
-          },
-        },
         verifiedAt: true,
-        createdAt: true,
         updatedAt: true,
       },
     });
@@ -613,25 +690,7 @@ export class ReturnServices {
 
     return {
       id: result.id,
-      kodeReferensi: result.kodeReferensi,
-      status: result.status as RETURN_STATUS,
-      transactionId: result.transactionId,
-      createdAt: result.createdAt,
-      createdBy: {
-        ...result.createdBy,
-        role: result.createdBy.role as ROLE_INTERNAL_TYPE,
-      },
-      tanggalReturn: result.tanggalReturn,
-      keterangan: result.keterangan,
-      totalRefund: Number(result.totalRefund),
-      verifiedBy: result.verifiedBy
-        ? {
-            ...result.verifiedBy,
-            role: result.verifiedBy.role as ROLE_INTERNAL_TYPE,
-          }
-        : null,
-      verifiedAt: result.verifiedAt,
-      updatedAt: result.updatedAt,
+      verifiedAt: result.verifiedAt ?? result.updatedAt,
     };
   }
 
@@ -660,6 +719,219 @@ export class ReturnServices {
       transactionDetailId: item.transactionDetailId,
       quantityReturn: item._sum.quantityReturn ?? 0,
     }));
+  }
+
+  static async updateStatus(params: {
+    id: number;
+    status: Exclude<
+      RETURN_STATUS,
+      "DRAF" | "POSTED" | "REJECTED" | "CANCELLED"
+    >;
+  }): Promise<ResponseUpdateStatusReturnTransactionType | null> {
+    // get params
+    const { id, status } = params;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const updateStatusReturnTransaction = await tx.returnTransaction.update({
+        where: {
+          id,
+        },
+        data: {
+          status,
+        },
+        select: {
+          id: true,
+          kodeReferensi: true,
+          status: true,
+          updatedAt: true,
+          details: {
+            select: {
+              quantityGood: true,
+              quantityDamaged: true,
+            },
+          },
+        },
+      });
+
+      // update barang masuk
+      if (
+        updateStatusReturnTransaction.details.some(
+          (item) => item.quantityGood > 0,
+        )
+      ) {
+        await tx.barangMasuk.update({
+          where: {
+            kodeReferensi: updateStatusReturnTransaction.kodeReferensi,
+          },
+          data: {
+            status:
+              updateStatusReturnTransaction.status as STATUS_INVENTORI_TYPE,
+          },
+        });
+      }
+
+      // update barang keluar
+      if (
+        updateStatusReturnTransaction.details.some(
+          (item) => item.quantityDamaged > 0,
+        )
+      ) {
+        await tx.barangKeluar.update({
+          where: {
+            kodeReferensi: updateStatusReturnTransaction.kodeReferensi,
+          },
+          data: {
+            status:
+              updateStatusReturnTransaction.status as STATUS_INVENTORI_TYPE,
+          },
+        });
+      }
+
+      const { details, ...response } = updateStatusReturnTransaction;
+
+      return response;
+    });
+
+    if (!result) throw new AppError("Return transaction tidak ditemukan", 400);
+
+    return {
+      id: result.id,
+      kodeReferensi: result.kodeReferensi,
+      status: result.status as RETURN_STATUS,
+      tanggalDiAjukan: result.updatedAt,
+    };
+  }
+
+  // cancel verifikasi
+  static async cancelVerifikasi(params: {
+    returnTransactionId: number;
+    barangMasukId?: number | null;
+    barangKeluarId?: number | null;
+  }): Promise<
+    Pick<
+      ResponseUpdateStatusReturnTransactionType,
+      "id" | "kodeReferensi" | "status"
+    >
+  > {
+    const { barangKeluarId, barangMasukId, returnTransactionId } = params;
+
+    const result = await prisma.$transaction(
+      async (tx) => {
+        let dataCancelPosted:
+          | {
+              produkId: number;
+              stokCurrent: number;
+              stokMinimum: number;
+            }[]
+          | null = null;
+
+        if (barangMasukId) {
+          const serviceBarangMasuk = await BarangMasukServices.cancelPostedTx({
+            barangMasukId,
+            status: STATUS_INVENTORI_TYPE.PENDING,
+            tx,
+          });
+
+          if (!serviceBarangMasuk) {
+            throw new AppError("barang masuk tidak ditemukan", 400, [
+              "not_found",
+            ]);
+          }
+
+          await NotifikasiProdukServices.pushNotifikasiRaw(
+            serviceBarangMasuk.detailBarangMasuks.map((item) => ({
+              produkId: item.produk.id,
+              stokCurrent: item.produk.stok,
+              stokMinimum: item.stokMinimum!,
+            })),
+          );
+
+          // data cancel posted
+          dataCancelPosted = serviceBarangMasuk.detailBarangMasuks.map(
+            (item) => ({
+              produkId: item.produk.id,
+              stokCurrent: item.produk.stok,
+              stokMinimum: item.stokMinimum!,
+            }),
+          );
+        }
+
+        if (barangKeluarId) {
+          const serviceBarangKeluar = await BarangKeluarServices.cancelPostedTx(
+            {
+              barangKeluarId,
+              status: STATUS_INVENTORI_TYPE.PENDING,
+              tx,
+            },
+          );
+
+          if (!serviceBarangKeluar) {
+            throw new AppError("barang kelaur tidak ditemukan", 400);
+          }
+
+          await NotifikasiProdukServices.pushNotifikasiRaw(
+            serviceBarangKeluar.detailBarangKeluars.map((item) => ({
+              produkId: item.produk.id,
+              stokCurrent: item.produk.stok,
+              stokMinimum: item.stokMinimum!,
+            })),
+          );
+
+          // data cancel posted
+          dataCancelPosted = serviceBarangKeluar.detailBarangKeluars.map(
+            (item) => ({
+              produkId: item.produk.id,
+              stokCurrent: item.produk.stok,
+              stokMinimum: item.stokMinimum!,
+            }),
+          );
+        }
+
+        if (!dataCancelPosted) {
+          throw new AppError("data tidak ditemukan", 400);
+        }
+
+        //   push notifikasi
+        await NotifikasiProdukServices.pushNotifikasiRaw(
+          dataCancelPosted.map((item) => ({
+            produkId: item.produkId,
+            stokCurrent: item.stokCurrent,
+            stokMinimum: item.stokMinimum,
+          })),
+          tx,
+        );
+
+        // update return status
+        const resultUpdateReturnTransaction = await tx.returnTransaction.update(
+          {
+            where: {
+              id: returnTransactionId,
+            },
+            data: {
+              status: RETURN_STATUS.PENDING,
+              verifiedAt: null,
+              verifiedById: null,
+            },
+            select: {
+              id: true,
+              kodeReferensi: true,
+              status: true,
+            },
+          },
+        );
+
+        return resultUpdateReturnTransaction;
+      },
+      {
+        timeout: 1000,
+      },
+    );
+
+    return {
+      id: result.id,
+      kodeReferensi: result.kodeReferensi,
+      status: result.status as RETURN_STATUS,
+    };
   }
 
   //   private static async verification(params: {

@@ -572,7 +572,7 @@ export class BarangMasukServices {
   // update status
   static async updateStatus(params: {
     id: number;
-    status: Exclude<StatusInventori, "DRAF" | "POSTED">;
+    status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "CANCELLED">;
     tx?: Prisma.TransactionClient;
   }): Promise<ResponseBarangMasukType | null> {
     // get params
@@ -843,7 +843,7 @@ export class BarangMasukServices {
   // cancel posted
   static async cancelPosted(
     barangMasukId: number,
-    status?: STATUS_INVENTORI_TYPE.CANCELLED,
+    status?: STATUS_INVENTORI_TYPE.PENDING,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     const result = await prisma.$transaction(async (tx) => {
       const details = await tx.detailBarangMasuk.findMany({
@@ -959,6 +959,138 @@ export class BarangMasukServices {
       status: result.status as STATUS_INVENTORI_TYPE,
       totalNilai: Number(result.totalNilai),
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
+        ...item,
+        stokMinimum: item.produk.stokMinimum,
+        produk: {
+          ...item.produk,
+          hargaBeli: item.produk.hargaBeliTerakhir,
+          kategori: {
+            ...item.produk.kategori,
+          },
+        },
+      })),
+    });
+  }
+
+  // cancel posted tx
+  static async cancelPostedTx(params: {
+    barangMasukId: number;
+    status?: STATUS_INVENTORI_TYPE.PENDING;
+    tx: Prisma.TransactionClient;
+  }): Promise<ResponseBarangMasukWithDetailType | null> {
+    const { barangMasukId, status, tx } = params;
+
+    const details = await tx.detailBarangMasuk.findMany({
+      where: {
+        barangMasukId,
+      },
+
+      select: {
+        id: true,
+        jumlahStok: true,
+        produk: {
+          select: {
+            id: true,
+            stok: true,
+          },
+        },
+      },
+    });
+
+    //
+    // restore batch
+    //
+    for (const detail of details) {
+      await tx.detailBarangMasuk.update({
+        where: {
+          id: detail.id,
+        },
+
+        data: {
+          sisaStok: 0,
+        },
+      });
+
+      //
+      // restore stok
+      //
+      await tx.produk.update({
+        where: {
+          id: detail.produk.id,
+        },
+
+        data: {
+          stok: {
+            decrement: detail.jumlahStok,
+          },
+        },
+      });
+    }
+
+    const resultUpdate = await tx.barangMasuk.update({
+      where: {
+        id: barangMasukId,
+      },
+
+      data: {
+        status: status
+          ? STATUS_INVENTORI_TYPE.PENDING
+          : STATUS_INVENTORI_TYPE.DRAFT,
+        postedAt: null,
+      },
+
+      select: {
+        ...this.select,
+        detailBarangMasuks: {
+          select: {
+            id: true,
+            jumlahBox: true,
+            createdAt: true,
+            updatedAt: true,
+            jumlahStok: true,
+            sisaStok: true,
+            produk: {
+              select: {
+                id: true,
+                nama: true,
+                kategori: {
+                  select: {
+                    id: true,
+                    nama: true,
+                    keterangan: true,
+                  },
+                },
+                img: true,
+                kode: true,
+                hargaBeliTerakhir: true,
+                stok: true,
+                stokMinimum: true,
+                isiPerBox: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    // check result
+    if (!resultUpdate) return null;
+
+    // generate img urls
+    resultUpdate.detailBarangMasuks.forEach((item) => {
+      if (item.produk.img) {
+        item.produk.img = generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    return toResponseBarangMasukWithDetail({
+      ...resultUpdate,
+      status: resultUpdate.status as STATUS_INVENTORI_TYPE,
+      totalNilai: Number(resultUpdate.totalNilai),
+      detailBarangMasuks: resultUpdate.detailBarangMasuks.map((item) => ({
         ...item,
         stokMinimum: item.produk.stokMinimum,
         produk: {

@@ -125,6 +125,7 @@ export enum HPP_STATUS {
 }
 
 export enum RETURN_STATUS {
+  DRAFT = "DRAFT",
   PENDING = "PENDING",
   APPROVED = "APPROVED",
   REJECTED = "REJECTED",

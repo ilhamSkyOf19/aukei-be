@@ -35,6 +35,7 @@ export class PengajuanBarangValidations {
     })
     .strict() satisfies z.ZodType<{
     barangMasukId?: number;
+    // TYPO
     barnagKeluarId?: number;
     keterangan?: string;
   }>;

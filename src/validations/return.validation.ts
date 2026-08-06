@@ -93,4 +93,33 @@ export class ReturnValidations {
     status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "PENDING">;
     keterangan?: string;
   }>;
+
+  static readonly PENGAJUAN = z
+    .object({
+      id: z.number().int().max(2147483647),
+      keterangan: z.string().min(1).max(300).optional(),
+    })
+    .strict() satisfies z.ZodType<{
+    id: number;
+    keterangan?: string;
+  }>;
+
+  static readonly KODE_REFERENSI = z
+    .object({
+      kodeReferensi: z
+        .string()
+        .trim()
+        .min(1, "Kode referensi wajib diisi.")
+        .max(50, "Kode referensi maksimal 50 karakter.")
+        .startsWith("AU-RT", {
+          message: "Kode referensi harus diawali dengan 'AU-RT'.",
+        })
+        .regex(
+          /^AU-RT-\d{8}-\d{4}$/,
+          "Format kode referensi tidak valid. Contoh: AU-RT-20260805-0001.",
+        ),
+    })
+    .strict() satisfies z.ZodType<{
+    kodeReferensi: string;
+  }>;
 }

@@ -12,6 +12,17 @@ import { ReturnControllers } from "../controllers/return.controller";
 
 const returnRoute: Router = Router();
 
+// pengajuan
+returnRoute.post(
+  "/pengajuan",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  validation<{
+    id: number;
+    keterangan?: string;
+  }>(ReturnValidations.PENGAJUAN),
+  ReturnControllers.pengajuan,
+);
+
 // verifikasi
 returnRoute.post(
   "/verifikasi",
@@ -21,6 +32,15 @@ returnRoute.post(
     status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "PENDING">;
   }>(ReturnValidations.VERIFIKASI),
   ReturnControllers.verifikasi,
+);
+
+returnRoute.post(
+  "/cancel-verifikasi",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validation<{
+    kodeReferensi: string;
+  }>(ReturnValidations.KODE_REFERENSI),
+  ReturnControllers.cancelVerifikasi,
 );
 
 // create

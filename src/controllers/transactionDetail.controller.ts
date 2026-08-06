@@ -48,17 +48,17 @@ export class TransactionDetailControllers {
       const subtotal = totalHarga - finalDiskon;
 
       // Laba hanya dari barang yang sudah dikirim
-      let laba: number = 0;
+      let laba: number = totalHarga - (findTransactionDetail.hpp ?? 0);
 
-      if (
-        findTransactionDetail.quantityDelivered > 0 &&
-        findTransactionDetail.hpp !== null
-      ) {
-        const totalHargaDelivered =
-          finalHargaJual * findTransactionDetail.quantityDelivered;
+      // if (
+      //   findTransactionDetail.quantityDelivered > 0 &&
+      //   findTransactionDetail.hpp !== null
+      // ) {
+      //   const totalHargaDelivered =
+      //     finalHargaJual * findTransactionDetail.quantityDelivered;
 
-        laba = totalHargaDelivered - findTransactionDetail.hpp - finalDiskon;
-      }
+      //   laba = totalHargaDelivered - findTransactionDetail.hpp - finalDiskon;
+      // }
 
       // update detail
       const service = await TransactionDetailServices.update({

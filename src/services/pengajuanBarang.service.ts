@@ -233,8 +233,8 @@ export class PengajuanBarangServices {
 
   // delete last create data status posted
   static async deleteLastDataPosted(params: {
-    barangMasukId?: number;
-    barangKeluarId?: number;
+    barangMasukId?: number | null;
+    barangKeluarId?: number | null;
   }): Promise<ResponsePengajuanBarangType | null> {
     const { barangMasukId, barangKeluarId } = params;
     const or: Prisma.RiwayatPengajuanBarangWhereInput[] = [];

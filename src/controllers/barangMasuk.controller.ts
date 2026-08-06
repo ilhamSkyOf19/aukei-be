@@ -137,7 +137,7 @@ export class BarangMasukControllers {
   // utils cancel posted
   static async utilsCancelPosted(
     id: number,
-    status?: STATUS_INVENTORI_TYPE.CANCELLED,
+    status?: STATUS_INVENTORI_TYPE.PENDING,
   ): Promise<{
     data: ResponseBarangMasukWithDetailType | null;
     message: string;
@@ -191,6 +191,7 @@ export class BarangMasukControllers {
     }
 
     // service
+
     const service = await BarangMasukServices.cancelPosted(id, status);
 
     // check service

@@ -184,9 +184,9 @@ export class TransactionDetailServices {
   static async checkForReturn(params: {
     transactionDetailIds: number[];
     transactionId: number;
-  }): Promise<boolean> {
+  }): Promise<{ transactionDetailId: number; hargaJual: number }[] | null> {
     // update
-    const result = await prisma.transactionDetail.count({
+    const result = await prisma.transactionDetail.findMany({
       where: {
         id: {
           in: params.transactionDetailIds,
@@ -196,10 +196,18 @@ export class TransactionDetailServices {
           status: TRANSACTION_STATUS_TYPE.COMPLETED,
         },
       },
+      select: {
+        id: true,
+        hargaJual: true,
+      },
     });
 
-    if (result === params.transactionDetailIds.length) return true;
-    return false;
+    if (result.length !== params.transactionDetailIds.length) return null;
+
+    return result.map((item) => ({
+      transactionDetailId: item.id,
+      hargaJual: Number(item.hargaJual),
+    }));
   }
 
   static async getQuantityByIds(params: { ids: number[] }): Promise<

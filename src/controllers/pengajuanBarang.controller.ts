@@ -330,7 +330,7 @@ export class PengajuanBarangControllers {
         const serviceBarangMasuk =
           await BarangMasukControllers.utilsCancelPosted(
             barangMasukId,
-            STATUS_INVENTORI_TYPE.CANCELLED,
+            STATUS_INVENTORI_TYPE.PENDING,
           );
 
         if (!serviceBarangMasuk.data) {
@@ -356,7 +356,7 @@ export class PengajuanBarangControllers {
         const serviceBarangKeluar =
           await BarangKeluarControllers.utilsCancelPosted(
             barangKeluarId,
-            STATUS_INVENTORI_TYPE.CANCELLED,
+            STATUS_INVENTORI_TYPE.PENDING,
           );
 
         if (!serviceBarangKeluar.data) {

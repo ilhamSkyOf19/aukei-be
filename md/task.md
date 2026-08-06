@@ -84,6 +84,19 @@
 
 - Fitur retur barang
 
+- [✅] Selesaikan pengerjaan service return
+  - [✅] Menyesuaikan response nya
+  - [✅] Membuat service pengajuan
+  - [✅] Membuat service push riwayat return pengajuan
+  - [✅] Buat push riwayat return saat verifikasi
+  - [✅] Buat service find all riwayat by role
+  - [✅] Membuat cancel verify
+  - [✅] Testing Ulang + Testing Status Rejected
+  - [✅] Melengkapi data database di tabel return agar tidak null (jika tidak di butuhkan hapus saja)
+  - [✅] Lengkapi validasi
+  - [ ] Integrasi FE
+  - [ ] Testing + FE
+
 - [ ] Struk surat jalan
 
 - [ ] Sesuaikan throw new Error di service agar menggunakan custom error -> AppError -> contoh di service barang keluar

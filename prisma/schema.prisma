@@ -72,6 +72,7 @@ enum HppStatus {
 }
 
 enum ReturnStatus {
+  DRAFT
   PENDING
   APPROVED
   REJECTED
@@ -89,8 +90,6 @@ model PenggunaInternal {
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt
   transactions              Transaction[]
-  barangMasuks              BarangMasuk[]
-  barangKeluars             BarangKeluar[]
   riwayatPengajuanBarangs   RiwayatPengajuanBarang[]
   transactionPayments       TransactionPayment[]
   tempoPayments             TempoPayment[]
@@ -156,7 +155,6 @@ model Produk {
   detailBarangKeluars DetailBarangKeluar[]
   notifikasiProduks   NotifikasiProduk[]
   transactionDetails  TransactionDetail[]
-  returnDetails       ReturnDetail[]
 
   @@index([kategoriId])
   @@map("produk")
@@ -180,8 +178,6 @@ model BarangMasuk {
   status                    StatusInventori            @default(DRAFT)
   detailBarangMasuks        DetailBarangMasuk[]
   riwayatPengajuanBarangs   RiwayatPengajuanBarang[]
-  penggunaInternal          PenggunaInternal?          @relation(fields: [penggunaInternalId], references: [id])
-  penggunaInternalId        Int?
   notifkasiPengajuanBarangs NotifkasiPengajuanBarang[]
 
   @@map("barang_masuk")
@@ -247,8 +243,6 @@ model BarangKeluar {
 
   detailBarangKeluars       DetailBarangKeluar[]
   riwayatPengajuanBarangs   RiwayatPengajuanBarang[]
-  penggunaInternal          PenggunaInternal?          @relation(fields: [penggunaInternalId], references: [id])
-  penggunaInternalId        Int?
   notifkasiPengajuanBarangs NotifkasiPengajuanBarang[]
 
   @@map("barang_keluar")
@@ -604,20 +598,15 @@ model ReturnTransaction {
 
   tanggalReturn DateTime
 
-  status ReturnStatus @default(PENDING)
+  status ReturnStatus @default(DRAFT)
 
   keterangan String? @db.VarChar(300)
-
-  totalRefund BigInt @default(0)
 
   // Owner yang melakukan approve / reject
   verifiedById Int?
   verifiedBy   PenggunaInternal? @relation("ReturnVerifiedBy", fields: [verifiedById], references: [id])
 
   verifiedAt DateTime?
-
-  // ini hapus saja karna sudah ada keterangan
-  verificationNote String? @db.VarChar(300)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -648,12 +637,11 @@ model ReturnDetail {
 
   quantityDamaged Int
 
+  totalRefund BigInt @default(0)
+
   createdAt DateTime @default(now())
 
   updatedAt DateTime @updatedAt
-
-  produk   Produk? @relation(fields: [produkId], references: [id])
-  produkId Int?
 
   @@index([returnTransactionId])
   @@index([transactionDetailId])
@@ -670,7 +658,7 @@ model RiwayatPengajuanReturn {
   returnTransactionId Int?
   returnTransaction   ReturnTransaction? @relation(fields: [returnTransactionId], references: [id], onDelete: Cascade)
 
-  status StatusInventori
+  status ReturnStatus
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

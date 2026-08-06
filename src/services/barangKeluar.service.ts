@@ -975,7 +975,7 @@ export class BarangKeluarServices {
   // cancel posted
   static async cancelPosted(
     barangKeluarId: number,
-    status?: STATUS_INVENTORI_TYPE.CANCELLED,
+    status?: STATUS_INVENTORI_TYPE.PENDING,
   ): Promise<ResponseBarangKeluarWithDetailType | null> {
     const result = await prisma.$transaction(async (tx) => {
       const details = await tx.detailBarangKeluar.findMany({
@@ -1095,6 +1095,142 @@ export class BarangKeluarServices {
       status: result.status as STATUS_INVENTORI_TYPE,
       totalNilai: Number(result.totalNilai),
       detailBarangKeluars: result.detailBarangKeluars.map((item) => ({
+        ...item,
+        stokMinimum: item.produk.stokMinimum,
+        produk: {
+          ...item.produk,
+          kategori: {
+            ...item.produk.kategori,
+          },
+        },
+      })),
+    });
+  }
+
+  // cancel posted tx
+  static async cancelPostedTx(params: {
+    barangKeluarId: number;
+    status?: STATUS_INVENTORI_TYPE.PENDING;
+    tx: Prisma.TransactionClient;
+  }): Promise<ResponseBarangKeluarWithDetailType | null> {
+    const { barangKeluarId, status, tx } = params;
+
+    const details = await tx.detailBarangKeluar.findMany({
+      where: {
+        barangKeluarId,
+      },
+
+      include: {
+        detailBarangKeluarBatches: true,
+      },
+    });
+
+    //
+    // restore batch
+    //
+    for (const detail of details) {
+      for (const batch of detail.detailBarangKeluarBatches) {
+        await tx.detailBarangMasuk.update({
+          where: {
+            id: batch.detailBarangMasukId,
+          },
+
+          data: {
+            sisaStok: {
+              increment: batch.quantity,
+            },
+          },
+        });
+      }
+
+      //
+      // restore stok
+      //
+      await tx.produk.update({
+        where: {
+          id: detail.produkId,
+        },
+
+        data: {
+          stok: {
+            increment: detail.jumlahStok,
+          },
+        },
+      });
+
+      //
+      // hapus histori
+      //
+      await tx.detailBarangKeluarBatch.deleteMany({
+        where: {
+          detailBarangKeluarId: detail.id,
+        },
+      });
+    }
+
+    const resultUpdate = await tx.barangKeluar.update({
+      where: {
+        id: barangKeluarId,
+      },
+
+      data: {
+        status: status
+          ? STATUS_INVENTORI_TYPE.PENDING
+          : STATUS_INVENTORI_TYPE.DRAFT,
+        postedAt: null,
+      },
+
+      select: {
+        ...this.select,
+        detailBarangKeluars: {
+          select: {
+            id: true,
+            jumlahStok: true,
+            createdAt: true,
+            updatedAt: true,
+            hargaModalSatuan: true,
+            produk: {
+              select: {
+                id: true,
+                nama: true,
+                kategori: {
+                  select: {
+                    id: true,
+                    nama: true,
+                    keterangan: true,
+                  },
+                },
+                img: true,
+                kode: true,
+                stok: true,
+                stokMinimum: true,
+                isiPerBox: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // check result
+    if (!resultUpdate) return null;
+
+    // generate img urls
+    resultUpdate.detailBarangKeluars.forEach((item) => {
+      if (item.produk.img) {
+        item.produk.img = generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    return toResponseBarangKeluarWithDetail({
+      ...resultUpdate,
+      status: resultUpdate.status as STATUS_INVENTORI_TYPE,
+      totalNilai: Number(resultUpdate.totalNilai),
+      detailBarangKeluars: resultUpdate.detailBarangKeluars.map((item) => ({
         ...item,
         stokMinimum: item.produk.stokMinimum,
         produk: {

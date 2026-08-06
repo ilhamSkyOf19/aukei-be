@@ -21,6 +21,7 @@ import transactionDetailRoute from "./transactionDetail.route";
 import schedulerRoute from "./scheduler.route";
 import invoiceRoute from "./invoice.route";
 import returnRoute from "./return.route";
+import riwayatPengajuanReturnRoute from "./riwayatPengajuanReturn.route";
 
 const appRoute: Router = Router();
 
@@ -93,5 +94,8 @@ appRoute.use("/api/invoice", invoiceRoute);
 
 // invoice router
 appRoute.use("/api/return", returnRoute);
+
+// invoice riwayat pengajuan return
+appRoute.use("/api/riwayat-pengajuan-return", riwayatPengajuanReturnRoute);
 
 export default appRoute;
