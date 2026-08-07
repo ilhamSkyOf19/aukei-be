@@ -179,21 +179,21 @@ export const toResponseTransactionWithMeta = (
 ): ResponseTransactionWithMetaType => transaction;
 
 export interface ResponseRiwayatTransactionType {
-  data: (Pick<
-    ITransactionType,
-    | "id"
-    | "nomorTransaksi"
-    | "completedAt"
-    | "totalItem"
-    | "totalBayar"
-    | "metodePembayaran"
-    | "tanggalBooking"
-  > & {
-    pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
-    kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username"> | null;
-    statusTempo?: TEMPO_STATUS_TYPE;
-    status?: TRANSACTION_STATUS_TYPE;
-  })[];
+  data: Array<
+    Pick<
+      ITransactionType,
+      | "id"
+      | "nomorTransaksi"
+      | "completedAt"
+      | "totalItem"
+      | "totalBayar"
+      | "metodePembayaran"
+    > & {
+      status: TRANSACTION_STATUS_TYPE;
+      pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+      kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username"> | null;
+    }
+  >;
   meta: MetaType;
 }
 
@@ -211,7 +211,6 @@ export interface ResponseRiwayatTransaksiPelangganType {
       | "totalTransaksi"
       | "totalOmzet"
       | "totalRataRataTransaksi"
-      | "totalPiutangTempo"
       | "totalProdukTerjual"
       | "totalItemTerjual"
     >;
@@ -223,11 +222,9 @@ export interface ResponseRiwayatTransaksiPelangganType {
       | "totalItem"
       | "totalBayar"
       | "metodePembayaran"
-      | "tanggalBooking"
     > & {
       pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
-      statusTempo?: TEMPO_STATUS_TYPE;
-      status?: TRANSACTION_STATUS_TYPE;
+      status: TRANSACTION_STATUS_TYPE;
     })[];
   };
   meta?: MetaType;
@@ -304,4 +301,13 @@ export interface ResponseStatistikKebutuhanBarangWithMetaType {
     isActive: boolean;
   }[];
   meta: MetaType;
+}
+
+// response for retur barang
+export interface ResponseForReturBarang extends Pick<
+  ITransactionType,
+  "id" | "nomorTransaksi" | "completedAt" | "status" | "details"
+> {
+  kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username" | "isActive">;
+  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
 }

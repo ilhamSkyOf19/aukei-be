@@ -614,6 +614,8 @@ model ReturnTransaction {
   details                 ReturnDetail[]
   riwayatPengajuanReturns RiwayatPengajuanReturn[]
 
+  totalRefundAll BigInt @default(0)
+
   @@index([transactionId])
   @@index([status])
   @@map("return_transaction")

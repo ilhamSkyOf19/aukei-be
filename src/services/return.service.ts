@@ -68,11 +68,21 @@ export class ReturnServices {
     keterangan: string;
     createdById: number;
     kodeReferensi: string;
+    totalRefund: number;
   }): Promise<
-    Pick<IReturnTransactionType, "id" | "kodeReferensi" | "transactionId">
+    Pick<
+      IReturnTransactionType,
+      "id" | "kodeReferensi" | "transactionId" | "totalRefundAll"
+    >
   > {
-    const { tx, transactionId, createdById, kodeReferensi, keterangan } =
-      params;
+    const {
+      tx,
+      transactionId,
+      createdById,
+      kodeReferensi,
+      keterangan,
+      totalRefund,
+    } = params;
 
     const result = await tx.returnTransaction.create({
       data: {
@@ -81,6 +91,7 @@ export class ReturnServices {
         createdById,
         tanggalReturn: new Date(), // hapus jika sudah tidak digunakan
         keterangan,
+        totalRefundAll: totalRefund,
       },
       select: {
         id: true,
@@ -90,6 +101,7 @@ export class ReturnServices {
         verifiedById: true,
         createdById: true,
         transactionId: true,
+        totalRefundAll: true,
       },
     });
 
@@ -97,6 +109,7 @@ export class ReturnServices {
       id: result.id,
       kodeReferensi: result.kodeReferensi,
       transactionId: result.transactionId,
+      totalRefundAll: Number(result.totalRefundAll),
     };
   }
 
@@ -119,7 +132,6 @@ export class ReturnServices {
         quantityDamaged: item.quantityDamaged,
         quantityReturn: item.quantityGood + item.quantityDamaged,
         totalRefund:
-          item.customTotalRefund ??
           (item.quantityGood + item.quantityDamaged) * item.hargaJual,
       })),
     });
@@ -330,7 +342,10 @@ export class ReturnServices {
 
   // create
   static async create(
-    request: Pick<CreateReturnRequestType, "keterangan" | "transactionId"> & {
+    request: Pick<
+      CreateReturnRequestType,
+      "keterangan" | "transactionId" | "customTotalRefund"
+    > & {
       details: Array<
         CreateReturnDetailRequestType & {
           hargaJual: number;
@@ -358,8 +373,6 @@ export class ReturnServices {
       // 3. Generate nomor return
       const lastReturn = await ReturnServices.findLastTodayReturn();
 
-      console.log("lastReturn", lastReturn);
-
       const lastNumber = lastReturn
         ? String(lastReturn.lastNumber + 1).padStart(4, "0")
         : "0001";
@@ -376,6 +389,14 @@ export class ReturnServices {
         createdById,
         kodeReferensi: kodeReferensiFinal,
         keterangan: request.keterangan ?? "Pengajuan Return",
+        totalRefund:
+          request.customTotalRefund ??
+          request.details.reduce(
+            (acc, detail) =>
+              acc +
+              (detail.quantityDamaged + detail.quantityGood) * detail.hargaJual,
+            0,
+          ),
       });
 
       const returnDetails = await this.createDetails({
@@ -405,6 +426,7 @@ export class ReturnServices {
           verifiedById: true,
           createdById: true,
           transactionId: true,
+          totalRefundAll: true,
           details: {
             select: {
               id: true,
@@ -441,10 +463,7 @@ export class ReturnServices {
       const finalResponseReturnTransaction = {
         ...findReturnTransaction,
         status: findReturnTransaction.status as RETURN_STATUS,
-        totalRefundAll: findReturnTransaction.details.reduce(
-          (acc, curr) => acc + Number(curr.totalRefund),
-          0,
-        ),
+        totalRefundAll: Number(findReturnTransaction.totalRefundAll),
         details: findReturnTransaction.details.map((item) => ({
           ...item,
           totalRefund: Number(item.totalRefund),
@@ -708,6 +727,9 @@ export class ReturnServices {
       where: {
         transactionDetailId: {
           in: transactionDetailIds,
+        },
+        returnTransaction: {
+          status: RETURN_STATUS.APPROVED,
         },
       },
       _sum: {

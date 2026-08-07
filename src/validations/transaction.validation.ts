@@ -200,6 +200,35 @@ export class TransactionValidation {
     }
   >;
 
+  static readonly QUERY_COMPLETED = z
+    .object({
+      page: z.coerce.number().optional(),
+
+      limit: z.coerce.number().optional(),
+
+      search: z.string().trim().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+
+      metodePembayaran: z
+        .enum(["cash", "transfer", "qris"])
+        .refine((val) => val === val.toLowerCase(), {
+          message: "metodePembayaran harus lowercase",
+        })
+        .optional(),
+    })
+    .strict() satisfies z.ZodType<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      metodePembayaran?: Lowercase<Exclude<PAYMENT_METHOD_TYPE, "TEMPO">>;
+    }
+  >;
+
   static readonly QUERY_WITH_STATUS_TRANSACTION = z
     .object({
       page: z.coerce.number().optional(),

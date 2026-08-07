@@ -11,6 +11,7 @@ export interface ITransactionDetailType {
   subtotal: number;
   hpp: number | null;
   laba: number | null;
+  totalRetur: number;
   createdAt: Date;
   updatedAt: Date;
 }

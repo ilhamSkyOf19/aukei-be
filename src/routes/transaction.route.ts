@@ -79,6 +79,32 @@ transactionRoute.get(
   TransactionControllers.findTransacionBookingByPelanggan,
 );
 
+// find by pelanggan id
+transactionRoute.get(
+  "/completed/pelanggan/:pelangganId",
+  [authMiddleware],
+  validationParams<{ pelangganId: number }>(
+    GlobalValidation.PARAMS_PELANGGAN_ID,
+  ),
+  validationQuery<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+      status?: Lowercase<TRANSACTION_STATUS_TYPE>;
+      metodePembayaran?: Lowercase<Exclude<PAYMENT_METHOD_TYPE, "TEMPO">>;
+    }
+  >(TransactionValidation.QUERY_COMPLETED),
+  TransactionControllers.findAllCompletedNotTempoByPelanggan,
+);
+
+//  find for retur barang
+transactionRoute.get(
+  "/:id/for-retur-barang",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  TransactionControllers.findDetailForReturBarang,
+);
+
 transactionRoute.get(
   "/",
   [authMiddleware],
@@ -92,23 +118,6 @@ transactionRoute.get(
     }
   >(TransactionValidation.QUERY),
   TransactionControllers.findRiwayatTransaksi,
-);
-
-// find by pelanggan id
-transactionRoute.get(
-  "/pelanggan/:pelangganId",
-  [authMiddleware],
-  validationParams<{ pelangganId: number }>(
-    GlobalValidation.PARAMS_PELANGGAN_ID,
-  ),
-  validationQuery<
-    PaginationType & {
-      startDate?: string;
-      endDate?: string;
-      status?: Lowercase<TRANSACTION_STATUS_TYPE>;
-    }
-  >(TransactionValidation.QUERY),
-  TransactionControllers.findAllByPelanggan,
 );
 
 // find by id

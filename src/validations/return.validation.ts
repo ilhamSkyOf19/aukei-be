@@ -9,6 +9,11 @@ export class ReturnValidations {
 
       keterangan: z.string().trim().max(300).optional(),
 
+      customTotalRefund: z
+        .number("customTotalRefund wajib diisi")
+        .min(0)
+        .optional(),
+
       details: z
         .array(
           z
@@ -46,7 +51,7 @@ export class ReturnValidations {
       data.details.forEach((detail, index) => {
         if (ids.has(detail.transactionDetailId)) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: ["details", index, "transactionDetailId"],
             message: "transactionDetailId tidak boleh duplikat.",
           });

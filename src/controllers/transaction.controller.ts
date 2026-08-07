@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   CreateTransactionForRequestType,
+  ResponseForReturBarang,
   ResponseRiwayatTransactionType,
   ResponseRiwayatTransaksiPelangganType,
   ResponseStatistikBookingType,
@@ -526,7 +527,7 @@ export class TransactionControllers {
   // }
 
   // find all
-  static async findAllByPelanggan(
+  static async findAllCompletedNotTempoByPelanggan(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseRiwayatTransaksiPelangganType | null>,
@@ -535,7 +536,7 @@ export class TransactionControllers {
         validatedQuery: PaginationType & {
           startDate?: string;
           endDate?: string;
-          status?: Lowercase<TRANSACTION_STATUS_TYPE>;
+          metodePembayaran?: Lowercase<Exclude<PAYMENT_METHOD_TYPE, "TEMPO">>;
         };
       }
     >,
@@ -543,8 +544,15 @@ export class TransactionControllers {
   ) {
     try {
       // get query
-      const { limit, page, search, sort, startDate, endDate, status } =
-        res.locals.validatedQuery;
+      const {
+        limit,
+        page,
+        search,
+        sort,
+        startDate,
+        endDate,
+        metodePembayaran,
+      } = res.locals.validatedQuery;
 
       // get id
       const { pelangganId } = res.locals.validatedParams;
@@ -584,20 +592,22 @@ export class TransactionControllers {
       const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
 
       // call service
-      const service = await TransactionServices.findAllByPelanggan({
-        pelangganId,
-        query: {
-          limit,
-          page,
-          search,
-          sort,
-          startDate: startDateTime,
-          endDate: endDateTime,
-          ...(status && {
-            status: status?.toUpperCase() as TRANSACTION_STATUS_TYPE,
-          }),
-        },
-      });
+      const service =
+        await TransactionServices.findAllCompletedNotTempoByPelanggan({
+          pelangganId,
+          query: {
+            limit,
+            page,
+            search,
+            sort,
+            startDate: startDateTime,
+            endDate: endDateTime,
+            metodePembayaran: metodePembayaran?.toUpperCase() as Exclude<
+              PAYMENT_METHOD_TYPE,
+              "TEMPO"
+            >,
+          },
+        });
 
       // check service
       if (!service) {
@@ -671,8 +681,6 @@ export class TransactionControllers {
         page,
         search,
         sort,
-        statusTempo,
-        statusTransaction,
       } = res.locals.validatedQuery;
 
       // call service
@@ -685,9 +693,6 @@ export class TransactionControllers {
         sort,
         metodePembayaran:
           metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
-        statusTempo: statusTempo?.toUpperCase() as TEMPO_STATUS_TYPE,
-        statusTransaction:
-          statusTransaction?.toUpperCase() as TRANSACTION_STATUS_TYPE,
       });
 
       // response
@@ -897,6 +902,31 @@ export class TransactionControllers {
 
       // response
       return ResponseResult.success<ResponseStatistikKebutuhanBarang[] | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async findDetailForReturBarang(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseForReturBarang | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query
+      const { id } = res.locals.validatedParams;
+
+      // call service
+      const service = await TransactionServices.findDetailForReturBarang(id);
+
+      // response
+      return ResponseResult.success<ResponseForReturBarang | null>(
         service,
         res,
       );

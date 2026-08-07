@@ -38,6 +38,8 @@ export interface IReturnTransactionType {
 
   transactionId: number;
 
+  totalRefundAll: number;
+
   transaction?: Pick<
     ITransactionType,
     | "id"
@@ -127,6 +129,8 @@ export interface CreateReturnRequestType {
 
   keterangan?: string;
 
+  customTotalRefund?: number;
+
   details: CreateReturnDetailRequestType[];
 }
 
@@ -136,8 +140,6 @@ export interface CreateReturnDetailRequestType {
   quantityGood: number;
 
   quantityDamaged: number;
-
-  customTotalRefund?: number;
 }
 
 export type ReturnTransactionWithDetailFifoType = Pick<

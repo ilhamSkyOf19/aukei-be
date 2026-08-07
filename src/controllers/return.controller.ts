@@ -86,6 +86,7 @@ export class ReturnControllers {
             res,
             400,
             `ID ${item.transactionDetailId}: refund ${totalRefund} melebihi qty ${item.quantity}`,
+            ["overload_qty"],
           );
         }
       }
@@ -108,7 +109,6 @@ export class ReturnControllers {
             detailsGrouped.set(item.transactionDetailId, {
               transactionDetailId: item.transactionDetailId,
               hargaJual: dataHargaJual.hargaJual,
-              customTotalRefund: item.customTotalRefund,
               quantityGood: item.quantityGood,
               quantityDamaged: item.quantityDamaged,
             });
@@ -122,6 +122,7 @@ export class ReturnControllers {
       // service
       const service = await ReturnServices.create(
         {
+          customTotalRefund: request.customTotalRefund,
           transactionId: request.transactionId,
           keterangan: request.keterangan,
           details: finalDetails,
