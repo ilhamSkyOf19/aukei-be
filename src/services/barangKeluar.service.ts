@@ -110,6 +110,7 @@ export class BarangKeluarServices {
   static async create(
     req: CreateBarangKeluarForServiceType & {
       customKodeReferensi?: string;
+      status?: STATUS_INVENTORI_TYPE;
     },
     tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangKeluarType | null> {

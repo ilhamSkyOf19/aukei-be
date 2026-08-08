@@ -4,7 +4,9 @@ import {
   CreateReturnDetailRequestType,
   CreateReturnRequestType,
   ResponseRegularReturnTransactionType,
+  ResponseRegularReturnTransactionWithMetaType,
   ResponseReturnDetailType,
+  ResponseReturnForByIdType,
   ResponseUpdateStatusReturnTransactionType,
 } from "../models/return.model";
 import { TransactionServices } from "../services/transaction.service";
@@ -19,6 +21,8 @@ import { BarangMasukControllers } from "./barangMasuk.controller";
 import { BarangKeluarControllers } from "./barangKeluar.controller";
 import { check } from "zod/mini";
 import { RiwayatPengajuanReturnServices } from "../services/riwayatPengajuanReturn.service";
+import { PaginationType } from "../models/pagination.model";
+import { endOfDay, startOfDay } from "date-fns";
 
 export class ReturnControllers {
   static async create(
@@ -129,6 +133,14 @@ export class ReturnControllers {
         },
         id,
       );
+
+      // push notifikasi riwayat pengajuan return
+      await RiwayatPengajuanReturnServices.create({
+        authorId: service.createdById,
+        keterangan: "Mengajukan return, harap lakukan verifikasi",
+        returnTransactionId: service.id,
+        status: service.status,
+      });
 
       return ResponseResult.success(service, res, 201, "success create return");
     } catch (error) {
@@ -263,9 +275,10 @@ export class ReturnControllers {
 
       //   generate keterangan
       const finalKeterangan =
-        (keterangan ?? service.status === RETURN_STATUS.APPROVED)
+        keterangan ??
+        (service.status === RETURN_STATUS.APPROVED
           ? "menyetujui return"
-          : "menolak return";
+          : "menolak return");
 
       // push riwayat pengajuan
       await RiwayatPengajuanReturnServices.create({
@@ -422,6 +435,80 @@ export class ReturnControllers {
         200,
         "success cancel verifikasi",
       );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all
+  static async findAll(
+    req: AuthRequest,
+    res: Response<
+      ResponseStructure<ResponseRegularReturnTransactionWithMetaType | null>,
+      {
+        validatedParams: { id: number };
+        validatedQuery: PaginationType & {
+          status?: Lowercase<RETURN_STATUS>;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get params
+      const { id: transactionId } = res.locals.validatedParams;
+
+      // get role
+      const role = req?.data?.role;
+
+      // get query
+      const { limit, page, search, sort, status } = res.locals.validatedQuery;
+
+      // find all
+      const service = await ReturnServices.findAll({
+        role: role!,
+        transactionId,
+        query: {
+          limit,
+          page,
+          search,
+          sort,
+          status: status?.toUpperCase() as RETURN_STATUS,
+        },
+      });
+
+      // return
+      return ResponseResult.success(service, res, 200, "success find all");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find by id
+  static async findById(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseReturnForByIdType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // call service
+      const service = await ReturnServices.findById({
+        returnTransactionid: id,
+      });
+
+      // check service
+      if (!service) {
+        return ResponseResult.error(res, 400, "Data tidak valid");
+      }
+
+      // response
+      return ResponseResult.success(service, res);
     } catch (error) {
       next(error);
     }

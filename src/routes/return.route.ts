@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { aclMiddleware } from "../middlewares/acl.middleware";
 import {
+  RETURN_STATUS,
   ROLE_INTERNAL_TYPE,
   STATUS_INVENTORI_TYPE,
 } from "../types/constant.types";
@@ -9,6 +10,10 @@ import { validation } from "../middlewares/validation.middleware";
 import { CreateReturnRequestType } from "../models/return.model";
 import { ReturnValidations } from "../validations/return.validation";
 import { ReturnControllers } from "../controllers/return.controller";
+import { validationQuery } from "../middlewares/validationQuery.model";
+import { PaginationType } from "../models/pagination.model";
+import { GlobalValidation } from "../validations/global.validation";
+import { validationParams } from "../middlewares/validationParams.middleware";
 
 const returnRoute: Router = Router();
 
@@ -29,7 +34,7 @@ returnRoute.post(
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validation<{
     kodeReferensi: string;
-    status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "PENDING">;
+    status: Exclude<STATUS_INVENTORI_TYPE, "DRAFT" | "PENDING">;
   }>(ReturnValidations.VERIFIKASI),
   ReturnControllers.verifikasi,
 );
@@ -43,10 +48,31 @@ returnRoute.post(
   ReturnControllers.cancelVerifikasi,
 );
 
+// find all by transaction id
+returnRoute.get(
+  "/transaction/:id",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationQuery<
+    PaginationType & {
+      status?: Lowercase<RETURN_STATUS>;
+    }
+  >(ReturnValidations.QUERY_WITH_STATUS),
+  ReturnControllers.findAll,
+);
+
+// find by id
+returnRoute.get(
+  "/:id",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  ReturnControllers.findById,
+);
+
 // create
 returnRoute.post(
   "/",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  authMiddleware,
   validation<CreateReturnRequestType>(ReturnValidations.CREATE),
   ReturnControllers.create,
 );

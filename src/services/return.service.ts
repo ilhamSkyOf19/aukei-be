@@ -7,6 +7,7 @@ import {
   RETURN_STATUS,
   ROLE_INTERNAL_TYPE,
   STATUS_INVENTORI_TYPE,
+  TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { Prisma } from "../../generated/prisma/client";
 import {
@@ -14,7 +15,9 @@ import {
   CreateReturnRequestType,
   IReturnTransactionType,
   ResponseRegularReturnTransactionType,
+  ResponseRegularReturnTransactionWithMetaType,
   ResponseReturnDetailType,
+  ResponseReturnForByIdType,
   ResponseUpdateStatusReturnTransactionType,
   ReturnTransactionWithDetailFifoType,
 } from "../models/return.model";
@@ -27,6 +30,8 @@ import { BarangKeluarControllers } from "../controllers/barangKeluar.controller"
 import { NotifikasiProdukServices } from "./notifikasiProduk.service";
 import { PengajuanBarangServices } from "./pengajuanBarang.service";
 import { RiwayatPengajuanReturnServices } from "./riwayatPengajuanReturn.service";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+import { generateImgUrl } from "../utils/utils";
 
 export class ReturnServices {
   static async findLastTodayReturn(): Promise<{
@@ -92,6 +97,7 @@ export class ReturnServices {
         tanggalReturn: new Date(), // hapus jika sudah tidak digunakan
         keterangan,
         totalRefundAll: totalRefund,
+        status: RETURN_STATUS.PENDING,
       },
       select: {
         id: true,
@@ -313,6 +319,7 @@ export class ReturnServices {
             customKodeReferensi: returnTransaction.kodeReferensi,
             tanggalMasuk: new Date(),
             keterangan: `Return Transaksi ${returnTransaction.kodeReferensi}`,
+            status: STATUS_INVENTORI_TYPE.PENDING,
           },
           tx,
         )
@@ -325,6 +332,7 @@ export class ReturnServices {
             tanggalKeluar: new Date(),
             keterangan: `Return Transaksi ${returnTransaction.kodeReferensi}`,
             jenisKeluarId: 1,
+            status: STATUS_INVENTORI_TYPE.PENDING,
           },
           tx,
         )
@@ -953,6 +961,309 @@ export class ReturnServices {
       id: result.id,
       kodeReferensi: result.kodeReferensi,
       status: result.status as RETURN_STATUS,
+    };
+  }
+
+  // find all with pagination
+  static async findAll(params: {
+    role: ROLE_INTERNAL_TYPE;
+    transactionId: number;
+    query: PaginationType & {
+      status?: RETURN_STATUS;
+    };
+  }): Promise<ResponseRegularReturnTransactionWithMetaType | null> {
+    const {
+      role,
+      transactionId,
+      query: { page = 1, limit = 10, search, sort, status },
+    } = params;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    const conditional: Prisma.ReturnTransactionWhereInput = {
+      transactionId,
+
+      ...(role === ROLE_INTERNAL_TYPE.OWNER && {
+        status: {
+          notIn: [RETURN_STATUS.DRAFT],
+        },
+      }),
+
+      ...(role === ROLE_INTERNAL_TYPE.KASIR && {
+        createdBy: {
+          role: {
+            notIn: [ROLE_INTERNAL_TYPE.OWNER],
+          },
+        },
+      }),
+
+      ...(status && {
+        status,
+      }),
+
+      ...(search && {
+        OR: [
+          {
+            kodeReferensi: {
+              contains: search,
+            },
+          },
+          {
+            keterangan: {
+              contains: search,
+            },
+          },
+          {
+            createdBy: {
+              nama: {
+                contains: search,
+              },
+            },
+          },
+        ],
+      }),
+    };
+
+    const totalData = await prisma.returnTransaction.count({
+      where: conditional,
+    });
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    const result = await prisma.returnTransaction.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      orderBy: {
+        createdAt: (sort ?? "desc") as SORT_ORDER,
+      },
+
+      select: {
+        id: true,
+        kodeReferensi: true,
+        status: true,
+        transactionId: true,
+        totalRefundAll: true,
+        createdBy: {
+          select: {
+            id: true,
+            nama: true,
+            role: true,
+          },
+        },
+        tanggalReturn: true,
+        keterangan: true,
+        verifiedBy: {
+          select: {
+            id: true,
+            nama: true,
+            role: true,
+          },
+        },
+        verifiedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        details: {
+          select: {
+            totalRefund: true,
+          },
+        },
+      },
+    });
+
+    return {
+      data: result.map((item) => ({
+        id: item.id,
+        kodeReferensi: item.kodeReferensi,
+        status: item.status as RETURN_STATUS,
+        transactionId: item.transactionId,
+        createdAt: item.createdAt,
+        createdBy: {
+          ...item.createdBy,
+          role: item.createdBy.role as ROLE_INTERNAL_TYPE,
+        },
+        tanggalReturn: item.tanggalReturn,
+        keterangan: item.keterangan,
+        totalRefundAll: Number(item.totalRefundAll),
+        verifiedBy: item.verifiedBy
+          ? {
+              ...item.verifiedBy,
+              role: item.verifiedBy.role as ROLE_INTERNAL_TYPE,
+            }
+          : null,
+        verifiedAt: item.verifiedAt,
+        updatedAt: item.updatedAt,
+      })),
+      meta: {
+        totalData,
+        totalPage,
+        currentPage,
+        limit,
+      },
+    };
+  }
+
+  // find by id
+  static async findById(params: {
+    returnTransactionid: number;
+  }): Promise<ResponseReturnForByIdType> {
+    const { returnTransactionid } = params;
+
+    const result = await prisma.returnTransaction.findUnique({
+      where: {
+        id: returnTransactionid,
+      },
+      select: {
+        id: true,
+        kodeReferensi: true,
+        status: true,
+        createdAt: true,
+        keterangan: true,
+        tanggalReturn: true,
+        verifiedAt: true,
+        verifiedBy: {
+          select: {
+            id: true,
+            nama: true,
+            username: true,
+            role: true,
+          },
+        },
+        createdBy: {
+          select: {
+            id: true,
+            nama: true,
+            username: true,
+            role: true,
+          },
+        },
+        transaction: {
+          select: {
+            id: true,
+            nomorTransaksi: true,
+            status: true,
+            completedAt: true,
+            pelanggan: {
+              select: {
+                id: true,
+                nama: true,
+                noWa: true,
+                isActive: true,
+              },
+            },
+            details: {
+              select: {
+                id: true,
+                produk: {
+                  select: {
+                    id: true,
+                    img: true,
+                  },
+                },
+                namaProduk: true,
+                kodeProduk: true,
+                hargaJual: true,
+                quantity: true,
+                diskon: true,
+                subtotal: true,
+                returnDetails: {
+                  where: {
+                    returnTransaction: {
+                      status: RETURN_STATUS.APPROVED,
+                    },
+                  },
+                  select: {
+                    quantityReturn: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        totalRefundAll: true,
+        details: {
+          select: {
+            id: true,
+            quantityGood: true,
+            quantityDamaged: true,
+            quantityReturn: true,
+            totalRefund: true,
+            createdAt: true,
+            updatedAt: true,
+            transactionDetailId: true,
+          },
+        },
+      },
+    });
+
+    if (!result)
+      throw new AppError("Return transaction tidak ditemukan", 404, [
+        "not_found",
+      ]);
+
+    return {
+      id: result.id,
+      createdBy: {
+        ...result.createdBy,
+        role: result.createdBy.role as ROLE_INTERNAL_TYPE,
+      },
+      verifiedBy: result.verifiedBy
+        ? {
+            ...result.verifiedBy,
+            role: result.verifiedBy.role as ROLE_INTERNAL_TYPE,
+          }
+        : undefined,
+      kodeReferensi: result.kodeReferensi,
+      keterangan: result.keterangan,
+      status: result.status as RETURN_STATUS,
+      tanggalReturn: result.tanggalReturn,
+      totalRefundAll: Number(result.totalRefundAll),
+      verifiedAt: result.verifiedAt ?? undefined,
+      transaction: {
+        id: result.transaction.id,
+        nomorTransaksi: result.transaction.nomorTransaksi,
+        pelanggan: {
+          id: result.transaction.pelanggan.id,
+          nama: result.transaction.pelanggan.nama,
+          noWa: result.transaction.pelanggan.noWa,
+          isActive: result.transaction.pelanggan.isActive,
+        },
+        status: result.transaction.status as TRANSACTION_STATUS_TYPE,
+        details: result.transaction.details.map((item) => ({
+          id: item.id,
+          produk: {
+            id: item.produk.id,
+            nama: item.namaProduk,
+            img: generateImgUrl({
+              filename: item.produk.img,
+              folderPath: "produk",
+            }),
+            kode: item.kodeProduk,
+          },
+          hargaJual: Number(item.hargaJual),
+          subtotal: Number(item.subtotal),
+          diskon: Number(item.diskon),
+          quantity: item.quantity,
+          totalRetur: item.returnDetails.reduce(
+            (prev, curr) => prev + curr.quantityReturn,
+            0,
+          ),
+        })),
+        completedAt: result.transaction.completedAt,
+      },
+      returDetails: result.details.map((item) => ({
+        id: item.id,
+        quantityGood: item.quantityGood,
+        quantityDamaged: item.quantityDamaged,
+        quantityReturn: item.quantityReturn,
+        totalRefund: Number(item.totalRefund),
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+        transactionDetailId: item.transactionDetailId,
+      })),
     };
   }
 

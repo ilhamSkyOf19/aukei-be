@@ -17,5 +17,12 @@ riwayatPengajuanReturnRoute.get(
   RiwayatPengajuanReturnControllers.findAll,
 );
 
+// find all for highlight
+riwayatPengajuanReturnRoute.get(
+  "/highlight",
+  authMiddleware,
+  RiwayatPengajuanReturnControllers.findAllForHighlight,
+);
+
 // export
 export default riwayatPengajuanReturnRoute;

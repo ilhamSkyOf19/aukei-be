@@ -11,19 +11,21 @@ export interface CreateRiwayatPengajuanReturnType {
 // response
 export interface ResponseRiwayatPengajuanReturnType {
   id: number;
-  returnTransactionId?: number | null;
+  returnTransactionId: number;
   author: Pick<IPenggunaInternalType, "id" | "nama" | "role">;
   status: RETURN_STATUS;
   createdAt: Date;
   updatedAt: Date;
+  keterangan: string;
 }
 
 // response with meta type
 export interface ResponseRiwayatPengajuanReturnWithMetaType {
-  data: Array<
-    ResponseRiwayatPengajuanReturnType & {
-      keterangan: string;
-    }
-  >;
+  data: Array<ResponseRiwayatPengajuanReturnType>;
   meta: MetaType;
+}
+
+export interface ResponseRiwayatPengajuanReturnForHighlightType extends ResponseRiwayatPengajuanReturnType {
+  pelangganId: number;
+  transactionId: number;
 }

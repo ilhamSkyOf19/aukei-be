@@ -1,6 +1,7 @@
 import z from "zod";
 import { CreateReturnRequestType } from "../models/return.model";
-import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import { RETURN_STATUS, STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 
 export class ReturnValidations {
   static readonly CREATE = z
@@ -95,7 +96,7 @@ export class ReturnValidations {
     })
     .strict() satisfies z.ZodType<{
     kodeReferensi: string;
-    status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "PENDING">;
+    status: Exclude<STATUS_INVENTORI_TYPE, "DRAFT" | "PENDING">;
     keterangan?: string;
   }>;
 
@@ -127,4 +128,22 @@ export class ReturnValidations {
     .strict() satisfies z.ZodType<{
     kodeReferensi: string;
   }>;
+
+  static readonly QUERY_WITH_STATUS = z
+    .object({
+      page: z.coerce.number().optional(),
+
+      limit: z.coerce.number().optional(),
+
+      search: z.string().trim().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+
+      status: z.enum(["approved", "pending", "rejected", "draft"]).optional(),
+    })
+    .strict() satisfies z.ZodType<
+    PaginationType & {
+      status?: Lowercase<RETURN_STATUS>;
+    }
+  >;
 }

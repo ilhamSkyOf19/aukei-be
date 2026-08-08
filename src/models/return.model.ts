@@ -1,5 +1,6 @@
-import { RETURN_STATUS } from "../types/constant.types";
+import { MetaType, RETURN_STATUS } from "../types/constant.types";
 import { ResponseFifoDetailType } from "./fifo.model";
+import { IPelangganType } from "./pelanggan.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 import { IProduk } from "./produk.model";
 import { ITransactionType } from "./transaction.model";
@@ -7,8 +8,6 @@ import { ITransactionDetailType } from "./transactionDetail.model";
 
 export interface IReturnDetailType {
   id: number;
-
-  returnTransactionId: number;
 
   transactionDetailId: number;
 
@@ -52,7 +51,7 @@ export interface IReturnTransactionType {
 
   createdById: number;
 
-  createdBy?: Pick<IPenggunaInternalType, "id" | "nama" | "username">;
+  createdBy?: Pick<IPenggunaInternalType, "id" | "nama" | "username" | "role">;
 
   tanggalReturn: Date;
 
@@ -62,17 +61,29 @@ export interface IReturnTransactionType {
 
   verifiedById?: number | null;
 
-  verifiedBy?: Pick<IPenggunaInternalType, "id" | "nama" | "username"> | null;
+  verifiedBy?: Pick<
+    IPenggunaInternalType,
+    "id" | "nama" | "username" | "role"
+  > | null;
 
   verifiedAt?: Date | null;
 
-  details?: IReturnDetailType[];
+  details?: Pick<
+    IReturnDetailType,
+    | "id"
+    | "createdAt"
+    | "quantityDamaged"
+    | "quantityGood"
+    | "quantityReturn"
+    | "totalRefund"
+    | "updatedAt"
+  >[];
 
   createdAt: Date;
 
   updatedAt: Date;
 }
-export type ResponseReturnType = Pick<
+export type ResponseReturnForByIdType = Pick<
   IReturnTransactionType,
   | "id"
   | "createdBy"
@@ -82,16 +93,27 @@ export type ResponseReturnType = Pick<
   | "tanggalReturn"
   | "verifiedBy"
   | "verifiedAt"
-  | "details"
+  | "totalRefundAll"
 > & {
-  transaction?: Pick<
+  returDetails: Omit<IReturnDetailType, "transactionDetail">[];
+  transaction: Pick<
     ITransactionType,
-    "id" | "nomorTransaksi" | "pelangganId" | "status" | "completedAt"
-  >;
-
-  createdBy?: Pick<IPenggunaInternalType, "id" | "nama">;
-
-  verifiedBy?: Pick<IPenggunaInternalType, "id" | "nama"> | null;
+    "id" | "nomorTransaksi" | "status" | "completedAt"
+  > & {
+    details: Array<
+      Pick<
+        ITransactionDetailType,
+        | "id"
+        | "hargaJual"
+        | "produk"
+        | "totalRetur"
+        | "diskon"
+        | "quantity"
+        | "subtotal"
+      >
+    >;
+    pelanggan: Pick<IPelangganType, "id" | "noWa" | "nama" | "isActive">;
+  };
 };
 
 export type ResponseReturnDetailType = Pick<
@@ -198,4 +220,10 @@ export interface ResponseUpdateStatusReturnTransactionType extends Pick<
   "id" | "status" | "kodeReferensi"
 > {
   tanggalDiAjukan: Date;
+}
+
+// response with meta
+export interface ResponseRegularReturnTransactionWithMetaType {
+  data: Array<ResponseRegularReturnTransactionType>;
+  meta: MetaType;
 }

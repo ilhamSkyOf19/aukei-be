@@ -1,8 +1,9 @@
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
-import { PaginationType } from "../models/pagination.model";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
   CreateRiwayatPengajuanReturnType,
+  ResponseRiwayatPengajuanReturnForHighlightType,
   ResponseRiwayatPengajuanReturnType,
   ResponseRiwayatPengajuanReturnWithMetaType,
 } from "../models/riwayatPengajuanReturn.model";
@@ -66,8 +67,6 @@ export class RiwayatPengajuanReturnServices {
         },
       });
 
-      console.log("findLastRiwayat", findLastRiwayat);
-
       if (!findLastRiwayat)
         throw new AppError("Riwayat pengajuan return tidak ditemukan", 404, [
           "not_found",
@@ -117,12 +116,10 @@ export class RiwayatPengajuanReturnServices {
   static async findAll(params: {
     returnTransactionId: number;
     query: PaginationType;
-    role: ROLE_INTERNAL_TYPE;
   }): Promise<ResponseRiwayatPengajuanReturnWithMetaType | null> {
     // get query
     const {
-      query: { limit = 8, page = 1, search, sort },
-      role,
+      query: { limit = 8, page = 1, sort },
     } = params;
 
     // get current page
@@ -132,10 +129,11 @@ export class RiwayatPengajuanReturnServices {
     const conditional: Prisma.RiwayatPengajuanReturnWhereInput = {
       returnTransactionId: params.returnTransactionId,
       status: {
-        in:
-          role === ROLE_INTERNAL_TYPE.KASIR
-            ? [RETURN_STATUS.APPROVED, RETURN_STATUS.REJECTED]
-            : [RETURN_STATUS.PENDING],
+        in: [
+          RETURN_STATUS.APPROVED,
+          RETURN_STATUS.REJECTED,
+          RETURN_STATUS.PENDING,
+        ],
       },
     };
 
@@ -151,7 +149,7 @@ export class RiwayatPengajuanReturnServices {
     const result = await prisma.riwayatPengajuanReturn.findMany({
       where: conditional,
       orderBy: {
-        createdAt: sort,
+        createdAt: sort ? (sort as SORT_ORDER) : "desc",
       },
       skip: (currentPage - 1) * limit,
       take: limit,
@@ -188,5 +186,94 @@ export class RiwayatPengajuanReturnServices {
         limit,
       },
     };
+  }
+
+  // find all by role for higlight
+  static async findAllForHighlight(params: {
+    role: ROLE_INTERNAL_TYPE;
+    limit?: number;
+  }): Promise<ResponseRiwayatPengajuanReturnForHighlightType[] | null> {
+    // role
+    const { role, limit } = params;
+
+    const result = await prisma.riwayatPengajuanReturn.findMany({
+      where: {
+        returnTransaction: {
+          createdBy: {
+            role: {
+              notIn: [ROLE_INTERNAL_TYPE.OWNER],
+            },
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      select: {
+        id: true,
+        keterangan: true,
+        author: {
+          select: {
+            id: true,
+            nama: true,
+            role: true,
+          },
+        },
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        returnTransaction: {
+          select: {
+            id: true,
+            transaction: {
+              select: {
+                id: true,
+                pelangganId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // Ambil hanya riwayat TERBARU untuk setiap returnTransaction
+    const latestByReturnTransaction = new Map<
+      number,
+      (typeof result)[number]
+    >();
+
+    for (const item of result) {
+      if (!latestByReturnTransaction.has(item.returnTransaction.id)) {
+        latestByReturnTransaction.set(item.returnTransaction.id, item);
+      }
+    }
+
+    const filtered = [...latestByReturnTransaction.values()]
+      .filter((item) => {
+        if (role === ROLE_INTERNAL_TYPE.OWNER) {
+          return item.status === RETURN_STATUS.PENDING;
+        }
+
+        return (
+          item.status === RETURN_STATUS.APPROVED ||
+          item.status === RETURN_STATUS.REJECTED
+        );
+      })
+      .slice(0, limit ?? 4);
+
+    return filtered.map((item) => ({
+      id: item.id,
+      createdAt: item.createdAt,
+      keterangan: item.keterangan,
+      pelangganId: item.returnTransaction.transaction.pelangganId,
+      transactionId: item.returnTransaction.transaction.id,
+      updatedAt: item.updatedAt,
+      returnTransactionId: item.returnTransaction.id,
+      status: item.status as RETURN_STATUS,
+      author: {
+        ...item.author,
+        role: item.author.role as ROLE_INTERNAL_TYPE,
+      },
+    }));
   }
 }

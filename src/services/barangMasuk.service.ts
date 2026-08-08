@@ -88,6 +88,7 @@ export class BarangMasukServices {
   static async create(
     req: CreateBarangMasukType & {
       customKodeReferensi?: string;
+      status?: STATUS_INVENTORI_TYPE;
     },
     tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukType | null> {

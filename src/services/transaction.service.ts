@@ -187,7 +187,7 @@ export class TransactionServices {
     },
   };
 
-  private static mapTransactionDetails(
+  static mapTransactionDetails(
     details: TransactionDetails,
   ): ResponseTransactionType["details"] {
     return details.map((item) => ({

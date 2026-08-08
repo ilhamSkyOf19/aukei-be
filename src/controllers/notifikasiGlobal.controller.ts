@@ -9,6 +9,7 @@ import { INotifikasiTempoWithMetaType } from "../models/notifikasiTempo.model";
 import { AuthRequest } from "../types/request.type";
 import { ResponseNotifikasiPengajuanBarangWithMetaType } from "../models/notifikasiPengajuanBarang.model";
 import { NotifikasiPengajuanBarangServices } from "../services/notifikasiPengajuanBarang.service";
+import { RiwayatPengajuanReturnServices } from "../services/riwayatPengajuanReturn.service";
 
 export class NotifikasiGlobalControllers {
   // find all
@@ -38,17 +39,27 @@ export class NotifikasiGlobalControllers {
           query: { limit: 4 },
         });
 
+      // call notifikasi pengajuan retur barang
+      const notifikasiPengajuanReturBarang =
+        await RiwayatPengajuanReturnServices.findAllForHighlight({
+          role: role!,
+        });
+
       // check length
       if (
         (notifikasi && notifikasi.data.length > 0) ||
         (notifikasiOverdue && notifikasiOverdue.data.length > 0) ||
-        (notifikasiPengajuanBarang && notifikasiPengajuanBarang.data.length > 0)
+        (notifikasiPengajuanBarang &&
+          notifikasiPengajuanBarang.data.length > 0) ||
+        (notifikasiPengajuanReturBarang &&
+          notifikasiPengajuanReturBarang.length > 0)
       ) {
         // push notifikasi produk
         data = {
           notifikasiProduk: notifikasi?.data ?? [],
           notifikasiTempoOverdue: notifikasiOverdue?.data ?? [],
           notifikasiPengajuanBarang: notifikasiPengajuanBarang?.data ?? [],
+          notifikasiPengajuanReturBarang: notifikasiPengajuanReturBarang ?? [],
         };
       }
 

@@ -657,8 +657,9 @@ model RiwayatPengajuanReturn {
   authorId Int
   author   PenggunaInternal @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  returnTransactionId Int?
-  returnTransaction   ReturnTransaction? @relation(fields: [returnTransactionId], references: [id], onDelete: Cascade)
+  // jangan opsional
+  returnTransactionId Int
+  returnTransaction   ReturnTransaction @relation(fields: [returnTransactionId], references: [id], onDelete: Cascade)
 
   status ReturnStatus
 
