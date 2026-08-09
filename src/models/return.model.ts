@@ -110,6 +110,7 @@ export type ResponseReturnForByIdType = Pick<
         | "diskon"
         | "quantity"
         | "subtotal"
+        | "totalHarga"
       >
     >;
     pelanggan: Pick<IPelangganType, "id" | "noWa" | "nama" | "isActive">;
@@ -227,3 +228,13 @@ export interface ResponseRegularReturnTransactionWithMetaType {
   data: Array<ResponseRegularReturnTransactionType>;
   meta: MetaType;
 }
+
+export interface ResponseDataReturBarangDetailType extends Pick<
+  IReturnDetailType,
+  | "id"
+  | "quantityDamaged"
+  | "quantityGood"
+  | "quantityReturn"
+  | "totalRefund"
+  | "transactionDetailId"
+> {}

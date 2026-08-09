@@ -14,6 +14,7 @@ import {
   CreateReturnDetailRequestType,
   CreateReturnRequestType,
   IReturnTransactionType,
+  ResponseDataReturBarangDetailType,
   ResponseRegularReturnTransactionType,
   ResponseRegularReturnTransactionWithMetaType,
   ResponseReturnDetailType,
@@ -1169,6 +1170,7 @@ export class ReturnServices {
                 quantity: true,
                 diskon: true,
                 subtotal: true,
+                totalHarga: true,
                 returnDetails: {
                   where: {
                     returnTransaction: {
@@ -1244,6 +1246,7 @@ export class ReturnServices {
             kode: item.kodeProduk,
           },
           hargaJual: Number(item.hargaJual),
+          totalHarga: Number(item.totalHarga),
           subtotal: Number(item.subtotal),
           diskon: Number(item.diskon),
           quantity: item.quantity,
@@ -1265,6 +1268,108 @@ export class ReturnServices {
         transactionDetailId: item.transactionDetailId,
       })),
     };
+  }
+
+  // delete
+  static async delete(params: { id: number }): Promise<boolean> {
+    // params
+    const { id } = params;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const findData = await tx.returnTransaction.findUnique({
+        where: {
+          id,
+          status: {
+            in: [RETURN_STATUS.DRAFT, RETURN_STATUS.REJECTED],
+          },
+        },
+        select: {
+          id: true,
+          kodeReferensi: true,
+          details: {
+            select: {
+              quantityDamaged: true,
+              quantityGood: true,
+            },
+          },
+        },
+      });
+
+      // check data
+      if (!findData)
+        throw new AppError("Return transaction tidak ditemukan", 404, [
+          "not_found",
+        ]);
+
+      // delete data
+      const deleteData = await tx.returnTransaction.delete({
+        where: {
+          id,
+        },
+      });
+
+      // check delete
+      if (!deleteData)
+        throw new AppError("Return transaction tidak ditemukan", 404, [
+          "not_found",
+        ]);
+
+      // check some retur good
+      if (findData.details.some((item) => item.quantityGood > 0)) {
+        // delete barang masuk by kode referensi
+        await tx.barangMasuk.deleteMany({
+          where: {
+            kodeReferensi: findData.kodeReferensi,
+          },
+        });
+      }
+
+      // check some retur damaged
+      if (findData.details.some((item) => item.quantityDamaged > 0)) {
+        // delete barang masuk by kode referensi
+        await tx.barangKeluar.deleteMany({
+          where: {
+            kodeReferensi: findData.kodeReferensi,
+          },
+        });
+      }
+
+      return true;
+    });
+
+    return result;
+  }
+
+  static async findAllByReturnTransactionId(params: {
+    returnTransactionId: number;
+  }): Promise<ResponseDataReturBarangDetailType[]> {
+    const { returnTransactionId } = params;
+
+    const result = await prisma.returnDetail.findMany({
+      where: {
+        returnTransactionId,
+      },
+      select: {
+        id: true,
+        quantityGood: true,
+        quantityDamaged: true,
+        quantityReturn: true,
+        totalRefund: true,
+        transactionDetailId: true,
+      },
+      orderBy: {
+        id: "asc",
+      },
+    });
+
+    return result.map((item) => ({
+      id: item.id,
+      quantityGood: item.quantityGood,
+      quantityDamaged: item.quantityDamaged,
+      quantityReturn: item.quantityReturn,
+      totalRefund: Number(item.totalRefund),
+      transactionDetailId: item.transactionDetailId,
+    }));
   }
 
   //   private static async verification(params: {

@@ -95,7 +95,7 @@
   - [✅] Melengkapi data database di tabel return agar tidak null (jika tidak di butuhkan hapus saja)
   - [✅] Lengkapi validasi
   - [✅] Ada perubahan di custom total refund , sekarang custom nya ada di return transaction bukan di setiap detail nya, bersihkan data di db -> migrate -> generate -> sesuaikan service nya -> testing ulang
-  - [ ] Buat service daftar retur barang berdasarkan role nya
+  - [✅] Buat service daftar retur barang berdasarkan role nya
 
   - [ ] Integrasi FE
   - [ ] Testing + FE

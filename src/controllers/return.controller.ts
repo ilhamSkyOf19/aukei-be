@@ -3,6 +3,7 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   CreateReturnDetailRequestType,
   CreateReturnRequestType,
+  ResponseDataReturBarangDetailType,
   ResponseRegularReturnTransactionType,
   ResponseRegularReturnTransactionWithMetaType,
   ResponseReturnDetailType,
@@ -508,6 +509,49 @@ export class ReturnControllers {
       }
 
       // response
+      return ResponseResult.success(service, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // delete
+  static async delete(
+    _req: Request,
+    res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
+    next: NextFunction,
+  ) {
+    try {
+      // get id from params
+      const { id } = res.locals.validatedParams;
+
+      // get service
+      await ReturnServices.delete({ id });
+
+      return ResponseResult.successNoContent(res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // findAllByReturnTransactionId
+  static async findAllByReturnTransactionId(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseDataReturBarangDetailType[] | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // get service
+      const service = await ReturnServices.findAllByReturnTransactionId({
+        returnTransactionId: id,
+      });
+
       return ResponseResult.success(service, res);
     } catch (error) {
       next(error);

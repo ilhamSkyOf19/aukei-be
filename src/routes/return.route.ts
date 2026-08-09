@@ -63,10 +63,26 @@ returnRoute.get(
 
 // find by id
 returnRoute.get(
+  "/:id/return-details",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  ReturnControllers.findAllByReturnTransactionId,
+);
+
+// find by id
+returnRoute.get(
   "/:id",
   [authMiddleware],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   ReturnControllers.findById,
+);
+
+// delete by id
+returnRoute.delete(
+  "/:id",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  ReturnControllers.delete,
 );
 
 // create
