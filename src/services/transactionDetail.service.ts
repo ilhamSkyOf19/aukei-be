@@ -4,7 +4,10 @@ import {
   toResponseTransactionDetail,
   UpdateHargaAndDiskonForServiceType,
 } from "../models/transactionDetail.model";
-import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
+import {
+  RETURN_STATUS,
+  TRANSACTION_STATUS_TYPE,
+} from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
 
 export class TransactionDetailServices {
@@ -31,6 +34,16 @@ export class TransactionDetailServices {
         quantity: true,
         totalHarga: true,
         subtotal: true,
+        returnDetails: {
+          where: {
+            returnTransaction: {
+              status: RETURN_STATUS.APPROVED,
+            },
+          },
+          select: {
+            quantityReturn: true,
+          },
+        },
         produk: {
           select: {
             id: true,
@@ -52,6 +65,10 @@ export class TransactionDetailServices {
       totalHarga: Number(result.totalHarga),
       hargaJual: Number(result.hargaJual),
       transactionId: result.transactionId,
+      totalRetur: result.returnDetails.reduce(
+        (prev, curr) => prev + curr.quantityReturn,
+        0,
+      ),
       produk: {
         id: result.produk.id,
         img: result.produk.img,
@@ -100,6 +117,16 @@ export class TransactionDetailServices {
         quantity: true,
         totalHarga: true,
         subtotal: true,
+        returnDetails: {
+          where: {
+            returnTransaction: {
+              status: RETURN_STATUS.APPROVED,
+            },
+          },
+          select: {
+            quantityReturn: true,
+          },
+        },
         produk: {
           select: {
             id: true,
@@ -120,6 +147,10 @@ export class TransactionDetailServices {
       subtotal: Number(result.subtotal),
       totalHarga: Number(result.totalHarga),
       hargaJual: Number(result.hargaJual),
+      totalRetur: result.returnDetails.reduce(
+        (prev, curr) => prev + curr.quantityReturn,
+        0,
+      ),
       produk: {
         id: result.produk.id,
         img: result.produk.img,
@@ -149,6 +180,16 @@ export class TransactionDetailServices {
         quantity: true,
         totalHarga: true,
         subtotal: true,
+        returnDetails: {
+          where: {
+            returnTransaction: {
+              status: RETURN_STATUS.APPROVED,
+            },
+          },
+          select: {
+            quantityReturn: true,
+          },
+        },
         produk: {
           select: {
             id: true,
@@ -170,6 +211,10 @@ export class TransactionDetailServices {
         subtotal: Number(item.subtotal),
         totalHarga: Number(item.totalHarga),
         hargaJual: Number(item.hargaJual),
+        totalRetur: item.returnDetails.reduce(
+          (prev, curr) => prev + curr.quantityReturn,
+          0,
+        ),
         produk: {
           id: item.produk.id,
           img: item.produk.img,

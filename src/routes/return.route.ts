@@ -85,6 +85,15 @@ returnRoute.delete(
   ReturnControllers.delete,
 );
 
+// update
+returnRoute.put(
+  "/:id",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validation<CreateReturnRequestType>(ReturnValidations.CREATE),
+  ReturnControllers.update,
+);
+
 // create
 returnRoute.post(
   "/",

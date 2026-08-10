@@ -150,7 +150,7 @@ export type ResponseReturnDetailType = Pick<
 export interface CreateReturnRequestType {
   transactionId: number;
 
-  keterangan?: string;
+  keterangan?: string | null;
 
   customTotalRefund?: number;
 
@@ -164,6 +164,9 @@ export interface CreateReturnDetailRequestType {
 
   quantityDamaged: number;
 }
+
+// update
+export interface UpdateReturnRequestType extends CreateReturnRequestType {}
 
 export type ReturnTransactionWithDetailFifoType = Pick<
   IReturnTransactionType,
@@ -229,12 +232,35 @@ export interface ResponseRegularReturnTransactionWithMetaType {
   meta: MetaType;
 }
 
-export interface ResponseDataReturBarangDetailType extends Pick<
-  IReturnDetailType,
-  | "id"
-  | "quantityDamaged"
-  | "quantityGood"
-  | "quantityReturn"
-  | "totalRefund"
-  | "transactionDetailId"
-> {}
+export interface ResponseDataReturBarangDetailType {
+  customTotalRefund: number;
+  keterangan: string | null;
+  details: Array<
+    Pick<
+      IReturnDetailType,
+      | "id"
+      | "quantityDamaged"
+      | "quantityGood"
+      | "quantityReturn"
+      | "totalRefund"
+      | "transactionDetailId"
+    >
+  >;
+}
+
+export type UpdateReturnDetailRequestType = {
+  transactionDetailId: number;
+  quantityGood: number;
+  quantityDamaged: number;
+  hargaJual: number;
+};
+
+export interface UpdateReturnRequestType {
+  keterangan?: string;
+  customTotalRefund?: number;
+  details: Array<
+    CreateReturnDetailRequestType & {
+      hargaJual: number;
+    }
+  >;
+}

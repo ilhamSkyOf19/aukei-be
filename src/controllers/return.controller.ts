@@ -9,6 +9,7 @@ import {
   ResponseReturnDetailType,
   ResponseReturnForByIdType,
   ResponseUpdateStatusReturnTransactionType,
+  UpdateReturnRequestType,
 } from "../models/return.model";
 import { TransactionServices } from "../services/transaction.service";
 import { TransactionDetailServices } from "../services/transactionDetail.service";
@@ -538,7 +539,7 @@ export class ReturnControllers {
   static async findAllByReturnTransactionId(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseDataReturBarangDetailType[] | null>,
+      ResponseStructure<ResponseDataReturBarangDetailType | null>,
       { validatedParams: { id: number } }
     >,
     next: NextFunction,
@@ -552,7 +553,140 @@ export class ReturnControllers {
         returnTransactionId: id,
       });
 
-      return ResponseResult.success(service, res);
+      return ResponseResult.success<ResponseDataReturBarangDetailType>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // update
+  static async update(
+    req: AuthRequest<{}, {}, UpdateReturnRequestType>,
+    res: Response<
+      ResponseStructure<ResponseReturnDetailType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const request = req.body;
+
+      // get pengguna id
+      const id = req.data?.id!;
+
+      // get return transaction id
+      const { id: returnTransactionId } = res.locals.validatedParams;
+
+      // check existing return
+      const checkExistingTransactionDetails =
+        await TransactionDetailServices.checkForReturn({
+          transactionDetailIds: request.details.map(
+            (item) => item.transactionDetailId,
+          ),
+          transactionId: request.transactionId,
+        });
+
+      if (!checkExistingTransactionDetails) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Transaksi detail tidak ditemukan.",
+        );
+      }
+
+      // check qty
+      const findQty = await TransactionDetailServices.getQuantityByIds({
+        ids: request.details.map((item) => item.transactionDetailId),
+      });
+
+      // check total yang sudah di return
+      const getQtyOldRefund =
+        await ReturnServices.getQuantityReturnByTransactionDetailIds(
+          findQty.map((item) => item.transactionDetailId),
+        );
+
+      const refunds = [
+        ...getQtyOldRefund,
+        ...request.details.map((item) => ({
+          transactionDetailId: item.transactionDetailId,
+          quantityReturn: item.quantityGood + item.quantityDamaged,
+        })),
+      ];
+
+      const refundMap = new Map<number, number>();
+
+      for (const item of refunds) {
+        refundMap.set(
+          item.transactionDetailId,
+          (refundMap.get(item.transactionDetailId) ?? 0) + item.quantityReturn,
+        );
+      }
+
+      // check
+      for (const item of findQty) {
+        const totalRefund = refundMap.get(item.transactionDetailId) ?? 0;
+
+        if (totalRefund > item.quantity) {
+          return ResponseResult.error(
+            res,
+            400,
+            `ID ${item.transactionDetailId}: refund ${totalRefund} melebihi qty ${item.quantity}`,
+            ["overload_qty"],
+          );
+        }
+      }
+
+      // request grouped
+      const detailsGrouped = new Map<
+        number,
+        CreateReturnDetailRequestType & { hargaJual: number }
+      >();
+
+      for (const item of request.details) {
+        const transactionDetailId = detailsGrouped.get(
+          item.transactionDetailId,
+        );
+
+        if (transactionDetailId) continue;
+
+        for (const dataHargaJual of checkExistingTransactionDetails) {
+          if (dataHargaJual.transactionDetailId === item.transactionDetailId) {
+            detailsGrouped.set(item.transactionDetailId, {
+              transactionDetailId: item.transactionDetailId,
+              hargaJual: dataHargaJual.hargaJual,
+              quantityGood: item.quantityGood,
+              quantityDamaged: item.quantityDamaged,
+            });
+          }
+        }
+      }
+
+      // final details
+      const finalDetails = Array.from(detailsGrouped.values());
+
+      // service
+      const service = await ReturnServices.update({
+        request: {
+          customTotalRefund: request.customTotalRefund,
+          transactionId: request.transactionId,
+          keterangan: request.keterangan,
+          details: finalDetails,
+        },
+        returnTransactionId,
+      });
+
+      // push notifikasi riwayat pengajuan return
+      await RiwayatPengajuanReturnServices.create({
+        authorId: id,
+        keterangan: "Mengajukan kembali return, harap lakukan verifikasi",
+        returnTransactionId: service.id,
+        status: service.status,
+      });
+
+      return ResponseResult.success(service, res, 201, "success update return");
     } catch (error) {
       next(error);
     }

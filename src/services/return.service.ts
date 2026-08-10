@@ -21,6 +21,8 @@ import {
   ResponseReturnForByIdType,
   ResponseUpdateStatusReturnTransactionType,
   ReturnTransactionWithDetailFifoType,
+  UpdateReturnDetailRequestType,
+  UpdateReturnRequestType,
 } from "../models/return.model";
 import { BarangMasukServices } from "./barangMasuk.service";
 import { BarangMasukDetailServices } from "./barangMasukDetail.service";
@@ -120,6 +122,7 @@ export class ReturnServices {
     };
   }
 
+  // update details
   private static async createDetails(params: {
     tx: Prisma.TransactionClient;
     returnTransactionId: number;
@@ -1342,34 +1345,747 @@ export class ReturnServices {
 
   static async findAllByReturnTransactionId(params: {
     returnTransactionId: number;
-  }): Promise<ResponseDataReturBarangDetailType[]> {
+  }): Promise<ResponseDataReturBarangDetailType> {
     const { returnTransactionId } = params;
 
-    const result = await prisma.returnDetail.findMany({
+    const result = await prisma.returnTransaction.findUnique({
+      where: {
+        id: returnTransactionId,
+      },
+      select: {
+        totalRefundAll: true,
+        keterangan: true,
+        details: {
+          select: {
+            id: true,
+            quantityGood: true,
+            quantityDamaged: true,
+            quantityReturn: true,
+            totalRefund: true,
+            transactionDetailId: true,
+          },
+        },
+      },
+    });
+
+    if (!result)
+      throw new AppError("Return transaction tidak ditemukan", 404, [
+        "not_found",
+      ]);
+
+    return {
+      customTotalRefund: Number(result.totalRefundAll),
+      keterangan: result.keterangan,
+      details: result.details.map((item) => ({
+        id: item.id,
+        quantityGood: item.quantityGood,
+        quantityDamaged: item.quantityDamaged,
+        quantityReturn: item.quantityReturn,
+        totalRefund: Number(item.totalRefund),
+        transactionDetailId: item.transactionDetailId,
+      })),
+    };
+  }
+
+  // find for update
+  private static async findForUpdate(params: {
+    tx: Prisma.TransactionClient;
+    returnTransactionId: number;
+  }) {
+    const { tx, returnTransactionId } = params;
+
+    const result = await tx.returnTransaction.findUnique({
+      where: {
+        id: returnTransactionId,
+      },
+      select: {
+        id: true,
+        kodeReferensi: true,
+        status: true,
+        transactionId: true,
+        totalRefundAll: true,
+        keterangan: true,
+        createdById: true,
+        verifiedById: true,
+
+        details: {
+          select: {
+            id: true,
+            transactionDetailId: true,
+            quantityGood: true,
+            quantityDamaged: true,
+            quantityReturn: true,
+            totalRefund: true,
+
+            transactionDetail: {
+              select: {
+                id: true,
+                quantity: true,
+                hargaJual: true,
+                produkId: true,
+
+                transactionDetailFifos: {
+                  select: {
+                    id: true,
+                    quantity: true,
+                    hargaBeli: true,
+                    subtotalHpp: true,
+                    detailBarangMasukId: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!result) {
+      throw new AppError("Return transaction tidak ditemukan.", 404, [
+        "not_found",
+      ]);
+    }
+
+    return result;
+  }
+
+  // update header
+  private static async updateHeader(params: {
+    tx: Prisma.TransactionClient;
+    returnTransactionId: number;
+    request: Pick<
+      CreateReturnRequestType,
+      "keterangan" | "customTotalRefund"
+    > & {
+      details: Array<
+        CreateReturnDetailRequestType & {
+          hargaJual: number;
+        }
+      >;
+    };
+  }) {
+    const { tx, returnTransactionId, request } = params;
+
+    const totalRefund =
+      request.customTotalRefund ??
+      request.details.reduce(
+        (acc, detail) =>
+          acc +
+          (detail.quantityGood + detail.quantityDamaged) * detail.hargaJual,
+        0,
+      );
+
+    return tx.returnTransaction.update({
+      where: {
+        id: returnTransactionId,
+      },
+      data: {
+        keterangan: request.keterangan ?? "Pengajuan Return",
+        totalRefundAll: totalRefund,
+        status: RETURN_STATUS.PENDING,
+      },
+    });
+  }
+
+  private static async syncReturnDetails(params: {
+    tx: Prisma.TransactionClient;
+    returnTransactionId: number;
+    details: Array<
+      CreateReturnDetailRequestType & {
+        hargaJual: number;
+      }
+    >;
+  }) {
+    const { tx, returnTransactionId, details } = params;
+
+    // Ambil detail retur yang sudah ada
+    const existingDetails = await tx.returnDetail.findMany({
       where: {
         returnTransactionId,
       },
       select: {
         id: true,
+        transactionDetailId: true,
         quantityGood: true,
         quantityDamaged: true,
         quantityReturn: true,
         totalRefund: true,
-        transactionDetailId: true,
-      },
-      orderBy: {
-        id: "asc",
       },
     });
 
-    return result.map((item) => ({
-      id: item.id,
-      quantityGood: item.quantityGood,
-      quantityDamaged: item.quantityDamaged,
-      quantityReturn: item.quantityReturn,
-      totalRefund: Number(item.totalRefund),
-      transactionDetailId: item.transactionDetailId,
-    }));
+    const existingMap = new Map(
+      existingDetails.map((item) => [item.transactionDetailId, item]),
+    );
+
+    const requestMap = new Map(
+      details.map((item) => [item.transactionDetailId, item]),
+    );
+
+    /*
+     * =========================
+     * UPDATE
+     * =========================
+     */
+    for (const item of details) {
+      const existing = existingMap.get(item.transactionDetailId);
+
+      // Belum ada → nanti dibuat
+      if (!existing) {
+        continue;
+      }
+
+      const quantityReturn = item.quantityGood + item.quantityDamaged;
+
+      const isChanged =
+        existing.quantityGood !== item.quantityGood ||
+        existing.quantityDamaged !== item.quantityDamaged ||
+        existing.quantityReturn !== quantityReturn ||
+        Number(existing.totalRefund) !== quantityReturn * item.hargaJual;
+
+      // Tidak ada perubahan
+      if (!isChanged) {
+        continue;
+      }
+
+      await tx.returnDetail.update({
+        where: {
+          id: existing.id,
+        },
+        data: {
+          quantityGood: item.quantityGood,
+          quantityDamaged: item.quantityDamaged,
+          quantityReturn,
+          totalRefund: quantityReturn * item.hargaJual,
+        },
+      });
+    }
+
+    /*
+     * =========================
+     * CREATE
+     * =========================
+     */
+    const newDetails = details.filter(
+      (item) => !existingMap.has(item.transactionDetailId),
+    );
+
+    if (newDetails.length > 0) {
+      await tx.returnDetail.createMany({
+        data: newDetails.map((item) => {
+          const quantityReturn = item.quantityGood + item.quantityDamaged;
+
+          return {
+            returnTransactionId,
+            transactionDetailId: item.transactionDetailId,
+            quantityGood: item.quantityGood,
+            quantityDamaged: item.quantityDamaged,
+            quantityReturn,
+            totalRefund: quantityReturn * item.hargaJual,
+          };
+        }),
+      });
+    }
+
+    /*
+     * =========================
+     * DELETE
+     * =========================
+     */
+    const deletedDetails = existingDetails.filter(
+      (item) => !requestMap.has(item.transactionDetailId),
+    );
+
+    for (const item of deletedDetails) {
+      await tx.returnDetail.delete({
+        where: {
+          id: item.id,
+        },
+      });
+    }
+  }
+
+  private static async syncReturnInventory(params: {
+    tx: Prisma.TransactionClient;
+    returnTransactionId: number;
+  }) {
+    const { tx, returnTransactionId } = params;
+
+    /**
+     * 1. Ambil return transaction + detail terbaru
+     */
+    const returnTransaction = await tx.returnTransaction.findUnique({
+      where: {
+        id: returnTransactionId,
+      },
+      select: {
+        id: true,
+        kodeReferensi: true,
+
+        details: {
+          select: {
+            id: true,
+            quantityGood: true,
+            quantityDamaged: true,
+
+            transactionDetail: {
+              select: {
+                id: true,
+                produkId: true,
+
+                transactionDetailFifos: {
+                  select: {
+                    id: true,
+                    quantity: true,
+                    hargaBeli: true,
+                    subtotalHpp: true,
+                    detailBarangMasukId: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!returnTransaction) {
+      throw new AppError("Return transaction tidak ditemukan.", 404, [
+        "not_found",
+      ]);
+    }
+
+    /**
+     * 2. Tentukan apakah masih membutuhkan
+     *    BarangMasuk / BarangKeluar
+     */
+    const hasGood = returnTransaction.details.some(
+      (detail) => detail.quantityGood > 0,
+    );
+
+    const hasDamaged = returnTransaction.details.some(
+      (detail) => detail.quantityDamaged > 0,
+    );
+
+    /**
+     * 3. Cari inventory milik retur
+     *
+     * Inventory retur menggunakan kodeReferensi
+     * yang sama dengan ReturnTransaction.
+     */
+    const [barangMasuk, barangKeluar] = await Promise.all([
+      tx.barangMasuk.findFirst({
+        where: {
+          kodeReferensi: returnTransaction.kodeReferensi,
+          status: {
+            in: [
+              STATUS_INVENTORI_TYPE.PENDING,
+              STATUS_INVENTORI_TYPE.REJECTED,
+              STATUS_INVENTORI_TYPE.DRAFT,
+            ],
+          },
+        },
+        select: {
+          id: true,
+        },
+      }),
+
+      tx.barangKeluar.findFirst({
+        where: {
+          kodeReferensi: returnTransaction.kodeReferensi,
+          status: {
+            in: [
+              STATUS_INVENTORI_TYPE.PENDING,
+              STATUS_INVENTORI_TYPE.REJECTED,
+              STATUS_INVENTORI_TYPE.DRAFT,
+            ],
+          },
+        },
+        select: {
+          id: true,
+        },
+      }),
+    ]);
+
+    /**
+     * 4. Hapus detail inventory lama
+     *
+     * Aman karena inventory belum POSTED.
+     */
+    if (barangMasuk) {
+      await tx.detailBarangMasuk.deleteMany({
+        where: {
+          barangMasukId: barangMasuk.id,
+        },
+      });
+
+      await tx.barangMasuk.update({
+        where: {
+          id: barangMasuk.id,
+        },
+        data: {
+          totalNilai: 0,
+          status: STATUS_INVENTORI_TYPE.PENDING,
+        },
+      });
+    }
+
+    if (barangKeluar) {
+      await tx.detailBarangKeluar.deleteMany({
+        where: {
+          barangKeluarId: barangKeluar.id,
+        },
+      });
+
+      await tx.barangKeluar.update({
+        where: {
+          id: barangKeluar.id,
+        },
+        data: {
+          totalNilai: 0,
+          status: STATUS_INVENTORI_TYPE.PENDING,
+        },
+      });
+    }
+
+    /**
+     * 5. Kalau sebelumnya tidak ada header inventory
+     *    dan sekarang membutuhkan inventory,
+     *    buat header baru.
+     */
+    let barangMasukId = barangMasuk?.id ?? null;
+    let barangKeluarId = barangKeluar?.id ?? null;
+
+    if (hasGood && !barangMasukId) {
+      const result = await BarangMasukServices.create(
+        {
+          customKodeReferensi: returnTransaction.kodeReferensi,
+          tanggalMasuk: new Date(),
+          keterangan: `Return Transaksi ${returnTransaction.kodeReferensi}`,
+          status: STATUS_INVENTORI_TYPE.PENDING,
+        },
+        tx,
+      );
+
+      if (!result) {
+        throw new AppError("Gagal membuat barang masuk retur.", 400, [
+          "create_barang_masuk_failed",
+        ]);
+      }
+
+      barangMasukId = result.id;
+    }
+
+    if (hasDamaged && !barangKeluarId) {
+      const result = await BarangKeluarServices.create(
+        {
+          customKodeReferensi: returnTransaction.kodeReferensi,
+          tanggalKeluar: new Date(),
+          keterangan: `Return Transaksi ${returnTransaction.kodeReferensi}`,
+          jenisKeluarId: 1,
+          status: STATUS_INVENTORI_TYPE.PENDING,
+        },
+        tx,
+      );
+
+      if (!result) {
+        throw new AppError("Gagal membuat barang keluar retur.", 400, [
+          "create_barang_keluar_failed",
+        ]);
+      }
+
+      barangKeluarId = result.id;
+    }
+
+    /**
+     * 6. Kalau sekarang sudah tidak membutuhkan
+     *    inventory tertentu, hapus header lamanya.
+     *
+     * Contoh:
+     * sebelumnya ada good,
+     * kemudian user ubah good menjadi 0.
+     */
+    if (!hasGood && barangMasukId) {
+      await tx.barangMasuk.delete({
+        where: {
+          id: barangMasukId,
+        },
+      });
+
+      barangMasukId = null;
+    }
+
+    if (!hasDamaged && barangKeluarId) {
+      await tx.barangKeluar.delete({
+        where: {
+          id: barangKeluarId,
+        },
+      });
+
+      barangKeluarId = null;
+    }
+
+    /**
+     * 7. Rebuild detail inventory berdasarkan
+     *    ReturnDetail terbaru + FIFO transaksi.
+     */
+    let totalBarangMasuk = 0;
+    let totalBarangKeluar = 0;
+
+    for (const detail of returnTransaction.details) {
+      /**
+       * Buat salinan FIFO.
+       * Jangan mengubah FIFO transaksi asli.
+       */
+      const fifos = [...detail.transactionDetail.transactionDetailFifos]
+        .map((fifo) => ({
+          detailBarangMasukId: fifo.detailBarangMasukId,
+          hargaBeli: Number(fifo.hargaBeli),
+          quantity: fifo.quantity,
+        }))
+        .sort((a, b) => b.hargaBeli - a.hargaBeli);
+
+      let remainingGood = detail.quantityGood;
+      let remainingDamaged = detail.quantityDamaged;
+
+      for (const fifo of fifos) {
+        if (remainingGood <= 0 && remainingDamaged <= 0) {
+          break;
+        }
+
+        if (fifo.quantity <= 0) {
+          continue;
+        }
+
+        /**
+         * =========================
+         * BARANG MASUK
+         * =========================
+         */
+        if (barangMasukId && remainingGood > 0) {
+          const quantity = Math.min(remainingGood, fifo.quantity);
+
+          await tx.detailBarangMasuk.create({
+            data: {
+              barangMasukId,
+              produkId: detail.transactionDetail.produkId,
+              hargaBeli: fifo.hargaBeli,
+              isiPerBox: 0,
+              jumlahBox: 0,
+              jumlahStok: quantity,
+              sisaStok: 0,
+            },
+          });
+
+          totalBarangMasuk += fifo.hargaBeli * quantity;
+
+          fifo.quantity -= quantity;
+          remainingGood -= quantity;
+        }
+
+        /**
+         * =========================
+         * BARANG KELUAR
+         * =========================
+         */
+        if (barangKeluarId && remainingDamaged > 0 && fifo.quantity > 0) {
+          const quantity = Math.min(remainingDamaged, fifo.quantity);
+
+          await tx.detailBarangKeluar.create({
+            data: {
+              barangKeluarId,
+              produkId: detail.transactionDetail.produkId,
+              jumlahStok: quantity,
+              hargaModalSatuan: fifo.hargaBeli,
+            },
+          });
+
+          totalBarangKeluar += fifo.hargaBeli * quantity;
+
+          fifo.quantity -= quantity;
+          remainingDamaged -= quantity;
+        }
+      }
+
+      /**
+       * FIFO tidak mencukupi
+       */
+      if (remainingGood > 0 || remainingDamaged > 0) {
+        throw new AppError("Alokasi FIFO return tidak mencukupi.", 400, [
+          "fifo_not_enough",
+        ]);
+      }
+    }
+
+    /**
+     * 8. Set total nilai final.
+     *
+     * Jangan increment karena detail lama
+     * sudah dihapus dan total dihitung ulang.
+     */
+    if (barangMasukId) {
+      await tx.barangMasuk.update({
+        where: {
+          id: barangMasukId,
+        },
+        data: {
+          totalNilai: totalBarangMasuk,
+        },
+      });
+    }
+
+    if (barangKeluarId) {
+      await tx.barangKeluar.update({
+        where: {
+          id: barangKeluarId,
+        },
+        data: {
+          totalNilai: totalBarangKeluar,
+        },
+      });
+    }
+  }
+
+  private static async findResponseById(params: {
+    tx: Prisma.TransactionClient;
+    returnTransactionId: number;
+  }): Promise<ResponseReturnDetailType> {
+    const { tx, returnTransactionId } = params;
+
+    const result = await tx.returnTransaction.findUnique({
+      where: {
+        id: returnTransactionId,
+      },
+      select: {
+        id: true,
+        kodeReferensi: true,
+        status: true,
+        createdAt: true,
+        verifiedById: true,
+        createdById: true,
+        transactionId: true,
+        totalRefundAll: true,
+
+        details: {
+          select: {
+            id: true,
+            quantityGood: true,
+            quantityDamaged: true,
+            quantityReturn: true,
+            totalRefund: true,
+
+            transactionDetail: {
+              select: {
+                id: true,
+                quantity: true,
+                hargaJual: true,
+                subtotal: true,
+
+                produk: {
+                  select: {
+                    id: true,
+                    kode: true,
+                    nama: true,
+                    hargaBeliTerakhir: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!result) {
+      throw new AppError("Return transaction tidak ditemukan.", 404, [
+        "not_found",
+      ]);
+    }
+
+    return {
+      ...result,
+
+      status: result.status as RETURN_STATUS,
+
+      totalRefundAll: Number(result.totalRefundAll),
+
+      details: result.details.map((item) => ({
+        ...item,
+
+        totalRefund: Number(item.totalRefund),
+
+        transactionDetail: {
+          ...item.transactionDetail,
+
+          hargaJual: Number(item.transactionDetail.hargaJual),
+
+          subtotal: Number(item.transactionDetail.subtotal),
+
+          produk: {
+            id: item.transactionDetail.produk.id,
+            nama: item.transactionDetail.produk.nama,
+            kode: item.transactionDetail.produk.kode,
+            hargaBeli: Number(item.transactionDetail.produk.hargaBeliTerakhir),
+          },
+        },
+      })),
+    };
+  }
+
+  // update after verifikasi
+  static async update(params: {
+    returnTransactionId: number;
+    request: UpdateReturnRequestType;
+  }): Promise<ResponseReturnDetailType> {
+    const { request, returnTransactionId } = params;
+    return prisma.$transaction(async (tx) => {
+      // 1. Ambil retur lama
+      const existingReturn = await this.findForUpdate({
+        tx,
+        returnTransactionId,
+      });
+
+      // 2. Validasi
+      if (!existingReturn) {
+        throw new AppError("Return transaction tidak ditemukan.", 404, [
+          "not_found",
+        ]);
+      }
+
+      if (
+        existingReturn.status !== RETURN_STATUS.DRAFT &&
+        existingReturn.status !== RETURN_STATUS.REJECTED
+      ) {
+        throw new AppError("Return tidak dapat diubah.", 400, [
+          "invalid_status",
+        ]);
+      }
+
+      // 3. Update header
+      await this.updateHeader({
+        tx,
+        returnTransactionId,
+        request,
+      });
+
+      // 4. Sinkronisasi return detail
+      await this.syncReturnDetails({
+        tx,
+        returnTransactionId,
+        details: request.details,
+      });
+
+      // 5. Sinkronisasi inventory
+      await this.syncReturnInventory({
+        tx,
+        returnTransactionId,
+      });
+
+      // 6. Ambil response terbaru
+      return this.findResponseById({
+        tx,
+        returnTransactionId,
+      });
+    });
   }
 
   //   private static async verification(params: {
