@@ -86,7 +86,13 @@ export class InvoiceServices {
       return null;
     }
 
-    const payment = transaction.transactionPayments[0];
+    let dibayar: number = 0;
+    let kembalian: number = 0;
+
+    for (const payment of transaction.transactionPayments) {
+      dibayar += Number(payment.dibayar);
+      kembalian += Number(payment.kembalian);
+    }
 
     const items: InvoiceItem[] = transaction.details.map((item, index) => ({
       no: index + 1,
@@ -144,15 +150,15 @@ export class InvoiceServices {
               ? true
               : false
             : undefined,
-        dibayar: payment ? Number(payment.dibayar) : undefined,
+        dibayar: dibayar,
       },
 
       summary: {
         totalQty: summary.totalQty,
         grandTotal: summary.grandTotal,
-        pembayaran: Number(payment.dibayar),
+        pembayaran: dibayar,
         terbilangText: terbilang(summary.grandTotal),
-        kembalian: payment ? Number(payment.kembalian) : undefined,
+        kembalian: kembalian,
       },
     };
   }

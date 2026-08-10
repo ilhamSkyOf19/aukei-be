@@ -178,6 +178,11 @@ export class StatistikServices {
 
       select: {
         totalNilai: true,
+        detailBarangKeluars: {
+          select: {
+            jumlahStok: true,
+          },
+        },
 
         jenisKeluar: {
           select: {
@@ -600,9 +605,13 @@ export class StatistikServices {
       const namaJenis = barang.jenisKeluar.nama.toLowerCase();
 
       if (namaJenis === "rusak") {
-        totalBarangRusak += 1;
+        totalBarangRusak += barang.detailBarangKeluars.reduce((prev, curr) => {
+          return prev + curr.jumlahStok;
+        }, 0);
       } else if (namaJenis === "hilang") {
-        totalBarangHilang += 1;
+        totalBarangHilang += barang.detailBarangKeluars.reduce((prev, curr) => {
+          return prev + curr.jumlahStok;
+        }, 0);
       }
     }
 
@@ -1628,7 +1637,7 @@ export class StatistikServices {
 
     const result = await Promise.all(
       periods.map(async (period) => {
-        const total = await prisma.barangKeluar.count({
+        const barangKeluar = await prisma.barangKeluar.findMany({
           where: {
             createdAt: {
               gte: period.startDate,
@@ -1640,7 +1649,24 @@ export class StatistikServices {
               },
             },
           },
+          select: {
+            detailBarangKeluars: {
+              select: {
+                jumlahStok: true,
+              },
+            },
+          },
         });
+
+        const total = barangKeluar.reduce((total, barang) => {
+          return (
+            total +
+            barang.detailBarangKeluars.reduce(
+              (subtotal, detail) => subtotal + detail.jumlahStok,
+              0,
+            )
+          );
+        }, 0);
 
         return {
           date: period.date,
@@ -1651,7 +1677,6 @@ export class StatistikServices {
 
     return result;
   }
-
   // chart barang hilang
   static async chartBarangHilang(
     startDate: Date,
@@ -1661,7 +1686,7 @@ export class StatistikServices {
 
     const result = await Promise.all(
       periods.map(async (period) => {
-        const total = await prisma.barangKeluar.count({
+        const barangKeluar = await prisma.barangKeluar.findMany({
           where: {
             createdAt: {
               gte: period.startDate,
@@ -1673,7 +1698,24 @@ export class StatistikServices {
               },
             },
           },
+          select: {
+            detailBarangKeluars: {
+              select: {
+                jumlahStok: true,
+              },
+            },
+          },
         });
+
+        const total = barangKeluar.reduce((total, barang) => {
+          return (
+            total +
+            barang.detailBarangKeluars.reduce(
+              (subtotal, detail) => subtotal + detail.jumlahStok,
+              0,
+            )
+          );
+        }, 0);
 
         return {
           date: period.date,

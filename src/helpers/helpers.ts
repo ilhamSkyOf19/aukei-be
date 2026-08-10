@@ -12,6 +12,7 @@ import {
   isAfter,
   startOfDay,
   startOfMonth,
+  startOfWeek,
   startOfYear,
 } from "date-fns";
 import { JENIS_NOTIFIKASI_PRODUK_TYPE } from "../types/constant.types";
@@ -53,7 +54,7 @@ export const getChartGroupBy = (
   const totalDays = differenceInCalendarDays(endDate, startDate) + 1;
 
   // <= 31 hari => per hari
-  if (totalDays <= 31) {
+  if (totalDays <= 32) {
     return "day";
   }
 
@@ -122,10 +123,13 @@ export const getChartPeriods = (
     let current = startOfDay(startDate);
 
     while (!isAfter(current, endDate)) {
+      const dayEnd = endOfDay(current);
+
       periods.push({
         date: format(current, "dd MMM"),
-        startDate: startOfDay(current),
-        endDate: endOfDay(current),
+        startDate:
+          current < startDate ? startOfDay(startDate) : startOfDay(current),
+        endDate: dayEnd > endDate ? endOfDay(endDate) : dayEnd,
       });
 
       current = addDays(current, 1);
@@ -136,15 +140,28 @@ export const getChartPeriods = (
 
   // ================= WEEK =================
   if (groupBy === "week") {
-    let current = startOfDay(startDate);
+    let current = startOfWeek(startDate, {
+      weekStartsOn: 1,
+    });
 
     while (!isAfter(current, endDate)) {
-      const weekEnd = endOfDay(endOfWeek(current, { weekStartsOn: 1 }));
+      const weekEnd = endOfWeek(current, {
+        weekStartsOn: 1,
+      });
+
+      const periodEnd =
+        weekEnd > endDate ? endOfDay(endDate) : endOfDay(weekEnd);
 
       periods.push({
-        date: format(current, "dd MMM"),
-        startDate: startOfDay(current),
-        endDate: weekEnd > endDate ? endOfDay(endDate) : weekEnd,
+        date:
+          periodEnd.getTime() === endOfDay(endDate).getTime()
+            ? format(endDate, "dd MMM")
+            : format(current, "dd MMM"),
+
+        startDate:
+          current < startDate ? startOfDay(startDate) : startOfDay(current),
+
+        endDate: periodEnd,
       });
 
       current = addWeeks(current, 1);
@@ -152,7 +169,6 @@ export const getChartPeriods = (
 
     return periods;
   }
-
   // ================= MONTH =================
   if (groupBy === "month") {
     let current = startOfMonth(startDate);
@@ -162,8 +178,10 @@ export const getChartPeriods = (
 
       periods.push({
         date: format(current, "MMM yyyy"),
+
         startDate:
           current < startDate ? startOfDay(startDate) : startOfMonth(current),
+
         endDate: monthEnd > endDate ? endOfDay(endDate) : endOfDay(monthEnd),
       });
 

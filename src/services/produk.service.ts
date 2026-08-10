@@ -605,11 +605,11 @@ export class ProdukServices {
               tanggalMasuk: "desc",
             },
           },
-          take: 1,
           select: {
             jumlahStok: true,
             barangMasuk: {
               select: {
+                kodeReferensi: true,
                 tanggalMasuk: true,
               },
             },
@@ -637,7 +637,9 @@ export class ProdukServices {
     });
 
     const data = result.map((item) => {
-      const lastRestock = item.detailBarangMasuks[0];
+      const lastRestock = item.detailBarangMasuks.filter((item) =>
+        item.barangMasuk.kodeReferensi.includes("BM"),
+      )[0];
 
       const tanggalRestock: Date | undefined =
         lastRestock?.barangMasuk.tanggalMasuk;

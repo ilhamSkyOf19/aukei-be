@@ -68,6 +68,9 @@ appRoute.use("/api/notifikasi-global", notifikasiGlobalRoute);
 // transaction router
 appRoute.use("/api/transaction", transactionRoute);
 
+// transaction detail router
+appRoute.use("/api/transaction-detail", transactionDetailRoute);
+
 // keranjang router
 appRoute.use("/api/keranjang", keranjangRoute);
 

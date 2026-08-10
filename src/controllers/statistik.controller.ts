@@ -334,6 +334,14 @@ export class StatistikControllers {
             previous.totalBarangHilang,
           ),
         },
+
+        totalRefund: {
+          total: current.totalRefund,
+          ...StatistikControllers.calculateChange(
+            current.totalRefund,
+            previous.totalRefund,
+          ),
+        },
       };
       return ResponseResult.success(result, res);
     } catch (error) {

@@ -36,7 +36,7 @@ export class PengajuanBarangControllers {
       } = req.body;
 
       //   get kasir id
-      const { id: authorId, nama } = req.data as { id: number; nama: string };
+      const authorId = req?.data?.id;
 
       let statusPengajuan: STATUS_INVENTORI_TYPE | null = null;
 
@@ -110,9 +110,9 @@ export class PengajuanBarangControllers {
 
       //   generate keterangan
       const finalKeterangan = barangMasukId
-        ? `${nama} mengajukan barang masuk, harap lakukan verifikasi`
+        ? `mengajukan barang masuk, harap lakukan verifikasi`
         : barangKeluarId
-          ? `${nama} mengajukan barang keluar, harap lakukan verifikasi`
+          ? `mengajukan barang keluar, harap lakukan verifikasi`
           : "";
 
       if (statusPengajuan === null)

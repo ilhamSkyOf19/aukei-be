@@ -175,6 +175,8 @@ export interface ResponseStatistikWithPersentaseType {
 
   /** Total barang hilang */
   totalBarangHilang: StatistikTrendType;
+
+  totalRefund: StatistikTrendType;
 }
 
 export interface ResponseChartType {

@@ -1063,8 +1063,15 @@ export class TransactionServices {
       startDate,
     } = query;
 
-    // get current page
+    // =====================================================
+    // CURRENT PAGE
+    // =====================================================
+
     const currentPage = page < 1 ? 1 : page;
+
+    // =====================================================
+    // DATE
+    // =====================================================
 
     const startDateTime = startDate
       ? new Date(`${startDate}T00:00:00.000`)
@@ -1074,17 +1081,26 @@ export class TransactionServices {
       ? new Date(`${endDate}T23:59:59.999`)
       : undefined;
 
-    // conditional
+    // =====================================================
+    // CONDITIONAL
+    // =====================================================
+
     const andConditions: Prisma.TransactionWhereInput[] = [];
 
-    // Metode pembayaran
+    // =====================================================
+    // METODE PEMBAYARAN
+    // =====================================================
+
     if (metodePembayaran) {
       andConditions.push({
         metodePembayaran,
       });
     }
 
-    // Search
+    // =====================================================
+    // SEARCH
+    // =====================================================
+
     if (search) {
       andConditions.push({
         OR: [
@@ -1104,42 +1120,56 @@ export class TransactionServices {
       });
     }
 
-    // Filter tanggal
+    // =====================================================
+    // FILTER TANGGAL
+    // =====================================================
+
     if (startDateTime || endDateTime) {
-      const bookingDate = {
-        ...(startDateTime && { gte: startDateTime }),
-        ...(endDateTime && { lte: endDateTime }),
+      const completedDate = {
+        ...(startDateTime && {
+          gte: startDateTime,
+        }),
+
+        ...(endDateTime && {
+          lte: endDateTime,
+        }),
       };
 
       andConditions.push({
         status: {
           not: TRANSACTION_STATUS_TYPE.BOOKING,
         },
-        completedAt: bookingDate,
+
+        completedAt: completedDate,
+
         metodePembayaran: {
           not: PAYMENT_METHOD_TYPE.TEMPO,
         },
       });
     }
 
+    // =====================================================
+    // WHERE
+    // =====================================================
+
     const conditional: Prisma.TransactionWhereInput = {
       AND: andConditions,
     };
 
-    // get total data transaction
-    const totalData = await prisma.transaction.count({ where: conditional });
+    // =====================================================
+    // GET TRANSACTIONS
+    // =====================================================
 
-    // get total page
-    const totalPage = Math.ceil(totalData / limit);
-
-    // result
-    const result = await prisma.transaction.findMany({
+    const transactions = await prisma.transaction.findMany({
       where: conditional,
+
       select: {
         id: true,
         nomorTransaksi: true,
         completedAt: true,
         tanggalBooking: true,
+        sortDate: true,
+
         pelanggan: {
           select: {
             id: true,
@@ -1147,6 +1177,7 @@ export class TransactionServices {
             noWa: true,
           },
         },
+
         kasir: {
           select: {
             id: true,
@@ -1154,33 +1185,109 @@ export class TransactionServices {
             username: true,
           },
         },
+
         totalItem: true,
         totalBayar: true,
         metodePembayaran: true,
         status: true,
+
         tempo: {
           select: {
             status: true,
           },
         },
       },
-      take: limit,
-      skip: (currentPage - 1) * limit,
+
+      // Transaksi terbaru berada di depan
       orderBy: {
-        sortDate: sort ? (sort as SORT_ORDER) : "asc",
+        sortDate: sort ? (sort as SORT_ORDER) : "desc",
       },
     });
+
+    // =====================================================
+    // GROUP BY PELANGGAN
+    // =====================================================
+
+    const latestByPelanggan = new Map<number, (typeof transactions)[number]>();
+
+    for (const transaction of transactions) {
+      const pelangganId = transaction.pelanggan?.id;
+
+      if (!pelangganId) {
+        continue;
+      }
+
+      // Karena sudah diurutkan berdasarkan sortDate,
+      // transaksi pertama adalah transaksi yang dipilih
+      // untuk pelanggan tersebut.
+      if (!latestByPelanggan.has(pelangganId)) {
+        latestByPelanggan.set(pelangganId, transaction);
+      }
+    }
+
+    // =====================================================
+    // HASIL GROUP
+    // =====================================================
+
+    const groupedResult = Array.from(latestByPelanggan.values());
+
+    // =====================================================
+    // SORT HASIL AKHIR
+    // =====================================================
+
+    groupedResult.sort((a, b) => {
+      const dateA = a.sortDate?.getTime() ?? 0;
+      const dateB = b.sortDate?.getTime() ?? 0;
+
+      return sort === "asc" ? dateA - dateB : dateB - dateA;
+    });
+
+    // =====================================================
+    // TOTAL DATA
+    // =====================================================
+
+    const totalData = groupedResult.length;
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    // =====================================================
+    // PAGINATION
+    // =====================================================
+
+    const startIndex = (currentPage - 1) * limit;
+
+    const result = groupedResult.slice(startIndex, startIndex + limit);
+
+    // =====================================================
+    // NO DATA
+    // =====================================================
+
+    if (result.length === 0) {
+      return null;
+    }
+
+    // =====================================================
+    // RESPONSE
+    // =====================================================
 
     return {
       data: result.map((item) => ({
         id: item.id,
+
         nomorTransaksi: item.nomorTransaksi,
+
         metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+
         pelanggan: item.pelanggan,
+
         kasir: item.kasir,
+
         totalBayar: Number(item.totalBayar),
+
         totalItem: item.totalItem,
+
         status: item.status as TRANSACTION_STATUS_TYPE,
+
         completedAt: item.completedAt,
       })),
 

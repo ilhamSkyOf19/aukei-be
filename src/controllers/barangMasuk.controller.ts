@@ -160,7 +160,7 @@ export class BarangMasukControllers {
         new Date(
           findBarangMasuk.postedAt ?? findBarangMasuk.updatedAt,
         ).getTime() >
-      2 * 60 * 1000;
+      1 * 60 * 1000;
 
     if (isExpired) {
       return {

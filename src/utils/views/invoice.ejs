@@ -228,17 +228,17 @@
 
             <td></td>
 
-            <td class="right bold">
-              <% payment.method === "CASH" ? "Kembali" : "" %>
-            </td>
+              <td class="right bold">
+                <%= payment.method === "CASH" ? "Kembalian" : "" %>
+              </td>
 
-            <td></td>
+              <td></td>
 
-            <td class="right bold">
-              <%= payment.method === "CASH" ? summary.kembalian != null
-                    ? formatAngka(summary.kembalian)
-                    : "-" : "" %>
-            </td>
+              <td class="right bold">
+                <%= payment.method === "CASH" ? summary.kembalian != null
+                      ? formatAngka(summary.kembalian)
+                      : "-" : "" %>
+              </td>
           </tr>
 
           <% } %>

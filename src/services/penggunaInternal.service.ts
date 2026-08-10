@@ -76,6 +76,7 @@ export class PenggunaInternalServices {
       where: {
         id: data.id,
         role: data.role,
+        isActive: true,
       },
       select: {
         id: true,

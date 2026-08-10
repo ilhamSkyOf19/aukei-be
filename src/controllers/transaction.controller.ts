@@ -208,6 +208,8 @@ export class TransactionControllers {
         hpp,
 
         laba,
+
+        totalRetur: 0,
       });
     }
 

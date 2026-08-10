@@ -141,7 +141,7 @@ export class BarangKeluarControllers {
         new Date(
           findBarangKeluar.postedAt ?? findBarangKeluar.updatedAt,
         ).getTime() >
-      2 * 60 * 1000;
+      1 * 60 * 1000;
 
     if (isExpired) {
       return {

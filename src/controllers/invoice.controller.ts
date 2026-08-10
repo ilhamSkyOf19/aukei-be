@@ -12,47 +12,46 @@ import { paginate, paginateKredit } from "../helpers/paginate";
 import { formatAngka, formatRupiah } from "../helpers/currency";
 import { InvoiceServices } from "../services/invoice.service";
 import { formatPhoneNumber } from "../helpers/helpers";
-import { ResponseResult, ResponseStructure } from "../types/response.type";
 
 const MAX_ROWS_PER_PAGE = 12;
 const MAX_ROWS_LAST_PAGE = 6;
 
-function buatJadwalCicilanDummy(jumlah: number): TempoScheduleItem[] {
-  const data: TempoScheduleItem[] = [];
+// function buatJadwalCicilanDummy(jumlah: number): TempoScheduleItem[] {
+//   const data: TempoScheduleItem[] = [];
 
-  const tanggalAwal = new Date("2026-08-10");
+//   const tanggalAwal = new Date("2026-08-10");
 
-  for (let i = 1; i <= jumlah; i++) {
-    const jatuhTempo = new Date(tanggalAwal);
+//   for (let i = 1; i <= jumlah; i++) {
+//     const jatuhTempo = new Date(tanggalAwal);
 
-    // tambah 7 hari setiap cicilan
-    jatuhTempo.setDate(tanggalAwal.getDate() + (i - 1) * 7);
+//     // tambah 7 hari setiap cicilan
+//     jatuhTempo.setDate(tanggalAwal.getDate() + (i - 1) * 7);
 
-    const status = i <= 2 ? "LUNAS" : "BELUM_LUNAS";
+//     const status = i <= 2 ? "LUNAS" : "BELUM_LUNAS";
 
-    data.push({
-      no: i,
-      cicilanKe: i,
-      jatuhTempo: jatuhTempo.toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      }),
-      nominal: 1_000_000,
-      status,
-      tanggalLunas:
-        status === "LUNAS"
-          ? jatuhTempo.toLocaleDateString("id-ID", {
-              day: "2-digit",
-              month: "long",
-              year: "numeric",
-            })
-          : "-",
-    });
-  }
+//     data.push({
+//       no: i,
+//       cicilanKe: i,
+//       jatuhTempo: jatuhTempo.toLocaleDateString("id-ID", {
+//         day: "2-digit",
+//         month: "long",
+//         year: "numeric",
+//       }),
+//       nominal: 1_000_000,
+//       status,
+//       tanggalLunas:
+//         status === "LUNAS"
+//           ? jatuhTempo.toLocaleDateString("id-ID", {
+//               day: "2-digit",
+//               month: "long",
+//               year: "numeric",
+//             })
+//           : "-",
+//     });
+//   }
 
-  return data;
-}
+//   return data;
+// }
 
 export class InvoiceControllers {
   // render invoice print
