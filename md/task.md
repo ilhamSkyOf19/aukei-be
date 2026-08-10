@@ -96,10 +96,7 @@
   - [✅] Lengkapi validasi
   - [✅] Ada perubahan di custom total refund , sekarang custom nya ada di return transaction bukan di setiap detail nya, bersihkan data di db -> migrate -> generate -> sesuaikan service nya -> testing ulang
   - [✅] Buat service daftar retur barang berdasarkan role nya
-  - [❗] Buat service update
-
-  - [ ] Integrasi FE
-  - [ ] Testing + FE
+  - [✅] Buat service update
 
 - [ ] Struk surat jalan
 
@@ -107,13 +104,10 @@
 
 - [ ] Sesuaikan lagi statistik nya
 
-- [ ] Buat UI booking
+- [✅] Buat UI booking
 
-- [ ] Membuat service retur barang !
+- [✅] Membuat service retur barang
 
-- [ ] Service Delete Produk
+- [ ] Service Delete Many Produk
 
 - [ ] Membuat service find produk non active
-
-- [✅] Keranjang Transaksi
-- [ ] Membuat api service delete produk di dalam details pada keranjang

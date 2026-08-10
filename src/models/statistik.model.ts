@@ -70,6 +70,13 @@ export interface ResponseStatistikType {
   totalBarangRusak: number;
 
   totalBarangHilang: number;
+
+  // ===========================
+  // REFUND
+  // ===========================
+  totalRefund: number;
+
+  totalItemDiretur: number;
 }
 
 export interface ResponseRingkasanStatistikType {
@@ -241,3 +248,10 @@ export interface ResponseStatistikPantauanStokType {
   produkRestock: number;
   totalItemRestock: number;
 }
+
+export type ReturnStatistik = {
+  totalRefund: number;
+  totalItemReturn: number;
+
+  details: Map<number, number>;
+};
