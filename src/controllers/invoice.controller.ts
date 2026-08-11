@@ -15,12 +15,14 @@ import { formatPhoneNumber, formatTanggalPanjang } from "../helpers/helpers";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { ResponseBarangMasukWithDetailType } from "../models/barangMasuk.model";
 import { IBarangMasukDetailType } from "../models/barangMasukDetail.model";
-import { COMPANY_INFO } from "../types/constant.types";
+import { COMPANY_INFO, TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 import { terbilang } from "../helpers/terbilang";
 import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
 import { ResponseBarangKeluarWithDetailType } from "../models/barangKeluar.model";
 import { IBarangKeluarDetailType } from "../models/barangKeluarDetail.model";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
+import { generateInvoicePdf } from "../services/invoicePdf.service";
+import invoiceKreditPdf from "../services/invoiceKreditPdf.service";
 
 const MAX_ROWS_PER_PAGE = 12;
 const MAX_ROWS_LAST_PAGE = 6;
@@ -325,4 +327,166 @@ export class InvoiceControllers {
 
     InvoiceControllers.renderInvoiceBarangKeluar(invoice, res);
   }
+
+  // PDF DOWNLOAD
+  static downloadInvoicePdf = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    try {
+      const id = Number(req.params.id);
+
+      if (!Number.isInteger(id)) {
+        res.status(400).json({
+          message: "ID transaksi tidak valid",
+        });
+        return;
+      }
+
+      const invoice = await InvoiceServices.findInvoiceByTransactionId({
+        transactionId: id,
+      });
+
+      if (!invoice) {
+        res.status(404).json({
+          message: "Invoice tidak ditemukan",
+        });
+        return;
+      }
+
+      const pdfBuffer = await generateInvoicePdf({
+        company: {
+          name: COMPANY_INFO.name,
+          address: COMPANY_INFO.address,
+          phone: COMPANY_INFO.phone,
+        },
+
+        payment: invoice.payment,
+
+        meta: {
+          jenisTransaksi:
+            invoice.meta.jenisTransaksi === TRANSACTION_STATUS_TYPE.COMPLETED
+              ? invoice.payment.method === "TEMPO"
+                ? "TEMPO"
+                : "COMPLETED"
+              : "BOOKING",
+          noTransaksi: invoice.meta.noTransaksi,
+          tglPenjualan: invoice.meta.tglPenjualan,
+        },
+
+        customer: invoice.customer,
+
+        kasir: invoice.kasir,
+
+        items: invoice.items,
+
+        summary: invoice.summary,
+      });
+
+      res.setHeader("Content-Type", "application/pdf");
+
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="invoice-${invoice.meta.noTransaksi}.pdf"`,
+      );
+
+      res.setHeader("Content-Length", pdfBuffer.length);
+
+      res.end(pdfBuffer);
+    } catch (error) {
+      console.error("Error download invoice PDF:", error);
+
+      res.status(500).json({
+        message: "Gagal membuat PDF invoice",
+      });
+    }
+  };
+
+  static downloadInvoiceKreditPdf = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    try {
+      const id = Number(req.params.id);
+
+      if (!Number.isInteger(id)) {
+        res.status(400).json({
+          message: "ID transaksi tidak valid",
+        });
+
+        return;
+      }
+
+      const invoice = await InvoiceServices.findTempoScheduleByTransactionId({
+        transactionId: id,
+      });
+
+      if (!invoice) {
+        res.status(404).json({
+          message: "Invoice kredit tidak ditemukan",
+        });
+
+        return;
+      }
+
+      const pdfBuffer = await invoiceKreditPdf({
+        company: {
+          name: COMPANY_INFO.name,
+          address: COMPANY_INFO.address,
+          phone: COMPANY_INFO.phone,
+        },
+
+        meta: {
+          noTransaksi: invoice.meta.noTransaksi,
+
+          tglPenjualan: invoice.meta.tglPenjualan,
+
+          totalTagihan: Number(invoice.meta.totalTagihan),
+
+          uangMuka: Number(invoice.meta.uangMuka),
+
+          sisaTagihan: Number(invoice.meta.sisaTagihan),
+
+          periodeWeeks: invoice.meta.periodeWeeks,
+
+          periodeDays: invoice.meta.periodeDays,
+
+          jumlahCicilan: invoice.meta.jumlahCicilan,
+
+          tenorWeeks: invoice.meta.tenorWeeks,
+
+          tenorDays: invoice.meta.tenorDays,
+        },
+
+        customer: {
+          nama: invoice.customer.nama,
+
+          noWa: invoice.customer.noWa,
+        },
+
+        kasir: {
+          nama: invoice.kasir.nama,
+        },
+
+        installments: invoice.items,
+      });
+
+      res.setHeader("Content-Type", "application/pdf");
+
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="invoice-kredit-${invoice.meta.noTransaksi}.pdf"`,
+      );
+
+      res.setHeader("Content-Length", pdfBuffer.length);
+
+      res.end(pdfBuffer);
+    } catch (error) {
+      console.error("Error download invoice kredit PDF:", error);
+
+      res.status(500).json({
+        message: "Gagal membuat PDF invoice kredit",
+      });
+    }
+  };
 }

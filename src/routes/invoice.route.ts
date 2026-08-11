@@ -6,11 +6,13 @@ import { GlobalValidation } from "../validations/global.validation";
 import { validation } from "../middlewares/validation.middleware";
 import { InvoiceValidations } from "../validations/invoice.validation";
 import { validationQuery } from "../middlewares/validationQuery.model";
+import { authMiddleware } from "../middlewares/auth.middleware";
 
 const invoiceRoute: Router = Router();
 
 invoiceRoute.get(
   "/print/:id",
+  [authMiddleware],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.print,
 );
@@ -18,6 +20,7 @@ invoiceRoute.get(
 // print kredit
 invoiceRoute.get(
   "/print-kredit/:id",
+  [authMiddleware],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.printInvoiceKredit,
 );
@@ -25,6 +28,7 @@ invoiceRoute.get(
 // print payment kredit
 invoiceRoute.get(
   "/print-kredit-payment",
+  [authMiddleware],
   validationQuery<{ installmentId: number; tempoPaymentIds?: number[] }>(
     InvoiceValidations.INVOICE_PAYMENT_KREDIT,
   ),
@@ -34,6 +38,7 @@ invoiceRoute.get(
 // print invoice barang masuk
 invoiceRoute.get(
   "/print-barang-masuk/:id",
+  [authMiddleware],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.printInvoiceBarangMasuk,
 );
@@ -41,8 +46,22 @@ invoiceRoute.get(
 // print invoice barang keluar
 invoiceRoute.get(
   "/print-barang-keluar/:id",
+  [authMiddleware],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.printInvoiceBarangKeluar,
+);
+
+// download pdf
+invoiceRoute.get(
+  "/:id/transaksi-pdf",
+  [authMiddleware],
+  InvoiceControllers.downloadInvoicePdf,
+);
+
+invoiceRoute.get(
+  "/kredit/:id/pdf",
+  [authMiddleware],
+  InvoiceControllers.downloadInvoiceKreditPdf,
 );
 
 export default invoiceRoute;
