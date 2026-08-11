@@ -98,7 +98,9 @@
   - [✅] Buat service daftar retur barang berdasarkan role nya
   - [✅] Buat service update
 
-- [ ] Struk surat jalan
+- [ ] Struk Booking
+
+- [ ] Struk Inventori
 
 - [ ] Sesuaikan throw new Error di service agar menggunakan custom error -> AppError -> contoh di service barang keluar
 

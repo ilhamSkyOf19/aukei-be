@@ -91,10 +91,10 @@ transactionRoute.get(
       startDate?: string;
       endDate?: string;
       status?: Lowercase<TRANSACTION_STATUS_TYPE>;
-      metodePembayaran?: Lowercase<Exclude<PAYMENT_METHOD_TYPE, "TEMPO">>;
+      metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
     }
   >(TransactionValidation.QUERY_COMPLETED),
-  TransactionControllers.findAllCompletedNotTempoByPelanggan,
+  TransactionControllers.findAllByPelanggan,
 );
 
 //  find for retur barang

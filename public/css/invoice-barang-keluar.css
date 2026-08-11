@@ -1,0 +1,428 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-size: 12px;
+}
+
+@page {
+  size: 9.5in 5.5in;
+  margin: 0;
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #000;
+  font-size: 12px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 2.5rem;
+
+  padding-bottom: 10px;
+}
+
+/* =========================================================
+   INVOICE
+========================================================= */
+
+.invoice {
+  position: relative;
+
+  width: 9.5in;
+  height: 5.5in;
+
+  padding: 1.5rem;
+
+  border: 1px dashed #000;
+
+  overflow: hidden;
+}
+
+/* =========================================================
+   PAGE NUMBER
+========================================================= */
+
+.page {
+  position: absolute;
+
+  top: 10px;
+  right: 10px;
+}
+
+.page p {
+  font-size: 10px;
+}
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.header {
+  display: flex;
+
+  justify-content: space-between;
+  align-items: flex-start;
+
+  margin-bottom: 10px;
+}
+
+.left-header {
+  width: 55%;
+}
+
+.right-header {
+  width: 40%;
+
+  display: flex;
+  justify-content: center;
+}
+
+/* =========================================================
+   COMPANY
+========================================================= */
+
+.brand {
+  font-size: 28px;
+
+  font-weight: bold;
+
+  letter-spacing: 0.5px;
+
+  line-height: 1;
+}
+
+.address {
+  margin-top: 5px;
+
+  font-size: 10px;
+
+  line-height: 1.35;
+}
+
+.phone {
+  margin-top: 1px;
+
+  font-size: 10px;
+}
+
+/* =========================================================
+   DOCUMENT TITLE
+========================================================= */
+
+.document-title {
+  margin-top: 1px;
+
+  font-size: 18px;
+
+  font-weight: bold;
+
+  text-align: right;
+}
+
+/* =========================================================
+   DOCUMENT INFORMATION
+========================================================= */
+
+.document-info {
+  display: flex;
+
+  flex-direction: row;
+
+  gap: 8rem;
+
+  margin-top: 15px;
+}
+
+.info-row {
+  display: grid;
+
+  grid-template-columns: 120px 10px 1fr;
+
+  align-items: start;
+}
+
+.info-row p {
+  margin: 0;
+
+  line-height: 1.35;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.colon {
+  text-align: center;
+}
+
+.value {
+  font-weight: 400;
+
+  word-break: break-word;
+}
+
+/* =========================================================
+   TABLE
+========================================================= */
+
+.items-table {
+  width: 100%;
+
+  border-collapse: collapse;
+
+  table-layout: fixed;
+
+  margin-top: 8px;
+}
+
+/* =========================================================
+   TABLE HEADER
+========================================================= */
+
+.items-table thead tr {
+  border-bottom: 1.5px solid #000;
+}
+
+.items-table th {
+  padding: 6px 4px;
+
+  font-weight: bold;
+
+  text-align: left;
+
+  line-height: 1.15;
+
+  vertical-align: middle;
+}
+
+/* =========================================================
+   TABLE BODY
+========================================================= */
+
+.items-table
+  tbody
+  tr:not(.summary-separator):not(.summary-row):not(.grand-total-row) {
+  border-bottom: 1px dashed #999;
+}
+
+.items-table td {
+  padding: 5px 4px;
+
+  line-height: 1.2;
+
+  vertical-align: middle;
+}
+
+/* =========================================================
+   COLUMN WIDTH
+========================================================= */
+.col-no {
+  width: 5%;
+}
+
+.col-kode {
+  width: 16%;
+}
+
+.col-nama {
+  width: 29%;
+}
+
+.col-harga {
+  width: 17%;
+}
+
+.col-item {
+  width: 11%;
+}
+
+.col-nilai {
+  width: 22%;
+}
+
+/* =========================================================
+   ALIGNMENT
+========================================================= */
+
+.center {
+  text-align: center !important;
+}
+
+.right {
+  text-align: right !important;
+}
+
+/* =========================================================
+   SUMMARY
+========================================================= */
+
+.summary-separator {
+  height: 4px;
+
+  border-top: 1.5px solid #000;
+}
+
+.summary-separator td {
+  padding: 0;
+}
+
+.summary-row {
+  border: none !important;
+}
+
+.summary-row td {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.summary-label {
+  text-align: right;
+
+  font-weight: 600;
+
+  padding-right: 10px !important;
+}
+
+.summary-value {
+  text-align: right;
+
+  font-weight: 600;
+}
+
+/* =========================================================
+   GRAND TOTAL
+========================================================= */
+
+.grand-total-row {
+  border: none !important;
+}
+
+.grand-total-row td {
+  padding-top: 6px;
+
+  padding-bottom: 3px;
+}
+
+.grand-total-label {
+  text-align: right;
+
+  font-size: 14px;
+
+  font-weight: bold;
+
+  padding-right: 10px !important;
+}
+
+.grand-total-value {
+  text-align: right;
+
+  font-size: 14px;
+
+  font-weight: bold;
+}
+
+/* =========================================================
+   BOTTOM SECTION
+========================================================= */
+
+.bottom-section {
+  width: 100%;
+  display: flex;
+
+  justify-content: space-between;
+
+  margin-top: 10px;
+}
+
+/* =========================================================
+   NOTES
+========================================================= */
+
+.notes {
+  width: 52%;
+}
+
+.notes-title {
+  margin-bottom: 5px;
+
+  font-weight: bold;
+}
+
+.notes-text {
+  font-size: 12px;
+
+  line-height: 1.35;
+}
+
+.terbilang {
+  font-size: 12px;
+
+  font-style: italic;
+
+  line-height: 1.35;
+}
+
+/* ================= SIGN ================= */
+
+.signature {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+
+.sign-box {
+  width: 200px;
+  text-align: center;
+}
+
+.sign-space {
+  height: 65px;
+}
+
+.line {
+  border-top: 1px solid #000;
+  margin-top: 3px;
+}
+
+.notes {
+  font-size: 10pt;
+}
+
+.notes .title {
+  font-weight: bold;
+}
+
+.notes ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.notes li {
+  margin-bottom: 4px;
+  line-height: 1.4;
+}
+/* =========================================================
+   PRINT
+========================================================= */
+
+@media print {
+  body {
+    display: block;
+
+    margin: 0;
+
+    padding: 0;
+  }
+
+  .invoice {
+    page-break-after: always;
+  }
+
+  .invoice:last-child {
+    page-break-after: auto;
+  }
+}

@@ -225,6 +225,7 @@ export interface ResponseRiwayatTransaksiPelangganType {
     > & {
       pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
       status: TRANSACTION_STATUS_TYPE;
+      statusTempo?: TEMPO_STATUS_TYPE;
     })[];
   };
   meta?: MetaType;

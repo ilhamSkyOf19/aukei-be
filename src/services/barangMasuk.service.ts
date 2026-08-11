@@ -1226,4 +1226,122 @@ export class BarangMasukServices {
 
     return result.id;
   }
+
+  // find by id for invoice
+  static async findByIdForInvoice(
+    id: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<ResponseBarangMasukWithDetailType | null> {
+    // call db
+    const result = await (tx ?? prisma).barangMasuk.findUnique({
+      where: {
+        id,
+      },
+      select: {
+        ...this.select,
+        riwayatPengajuanBarangs: {
+          where: {
+            status: {
+              in: [STATUS_INVENTORI_TYPE.PENDING, STATUS_INVENTORI_TYPE.DRAFT],
+            },
+          },
+          select: {
+            createdAt: true,
+            status: true,
+            author: {
+              select: {
+                id: true,
+                nama: true,
+                username: true,
+                isActive: true,
+                role: true,
+              },
+            },
+          },
+          orderBy: {
+            createdAt: "asc",
+          },
+          take: 1,
+        },
+        detailBarangMasuks: {
+          select: {
+            id: true,
+            jumlahBox: true,
+            createdAt: true,
+            updatedAt: true,
+            hargaBeli: true,
+            isiPerBox: true,
+            jumlahStok: true,
+            sisaStok: true,
+            produk: {
+              select: {
+                id: true,
+                nama: true,
+                kategori: {
+                  select: {
+                    id: true,
+                    nama: true,
+                    keterangan: true,
+                  },
+                },
+                img: true,
+                kode: true,
+                isActive: true,
+                stok: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // check result
+    if (!result) return null;
+
+    // get author
+    const author = result.riwayatPengajuanBarangs.find(
+      (item) => item.author.role === ROLE_INTERNAL_TYPE.KASIR,
+    )?.author;
+
+    // get tanggal di ajukan
+    const tanggalDiajukan = result.riwayatPengajuanBarangs.find(
+      (item) => item.status === STATUS_INVENTORI_TYPE.PENDING,
+    )?.createdAt;
+
+    // generate img urls
+    result.detailBarangMasuks.forEach((item) => {
+      if (item.produk.img) {
+        item.produk.img = generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    return toResponseBarangMasukWithDetail({
+      ...result,
+      tanggalDiajukan,
+      author: author
+        ? {
+            id: author.id,
+            nama: author.nama,
+            username: author.username,
+            isActive: author.isActive,
+          }
+        : undefined,
+      status: result.status as STATUS_INVENTORI_TYPE,
+      totalNilai: Number(result.totalNilai),
+      detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
+        ...item,
+        produk: {
+          ...item.produk,
+          hargaBeli: item.hargaBeli,
+          isiPerBox: item.isiPerBox,
+          kategori: {
+            ...item.produk.kategori,
+          },
+        },
+      })),
+    });
+  }
 }

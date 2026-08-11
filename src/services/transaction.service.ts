@@ -815,12 +815,12 @@ export class TransactionServices {
   // }
 
   // find transaksi by pelanggan id
-  static async findAllCompletedNotTempoByPelanggan(params: {
+  static async findAllByPelanggan(params: {
     pelangganId: number;
     query: PaginationType & {
       startDate?: string | Date;
       endDate?: string | Date;
-      metodePembayaran?: Exclude<PAYMENT_METHOD_TYPE, "TEMPO">;
+      metodePembayaran?: PAYMENT_METHOD_TYPE;
     };
   }): Promise<ResponseRiwayatTransaksiPelangganType | null> {
     const {
@@ -844,11 +844,6 @@ export class TransactionServices {
       },
       {
         status: TRANSACTION_STATUS_TYPE.COMPLETED,
-      },
-      {
-        metodePembayaran: {
-          not: PAYMENT_METHOD_TYPE.TEMPO,
-        },
       },
     ];
 
@@ -931,6 +926,11 @@ export class TransactionServices {
 
         status: true,
 
+        tempo: {
+          select: {
+            status: true,
+          },
+        },
         details: {
           select: {
             produkId: true,
@@ -979,6 +979,7 @@ export class TransactionServices {
           totalItem: item.totalItem,
           completedAt: item.completedAt,
           status: item.status as TRANSACTION_STATUS_TYPE,
+          statusTempo: item.tempo?.status as TEMPO_STATUS_TYPE,
         })),
       },
 
@@ -1141,10 +1142,6 @@ export class TransactionServices {
         },
 
         completedAt: completedDate,
-
-        metodePembayaran: {
-          not: PAYMENT_METHOD_TYPE.TEMPO,
-        },
       });
     }
 

@@ -7,6 +7,7 @@ import {
   InvoiceTempoPaymentDataType,
 } from "../models/invoice.model";
 import {
+  COMPANY_INFO,
   PAYMENT_METHOD_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
@@ -14,13 +15,6 @@ import { formatTanggalPanjang } from "../helpers/helpers";
 import { terbilang } from "../helpers/terbilang";
 import { AppError } from "../types/response.type";
 import { Prisma } from "../../generated/prisma/client";
-
-const COMPANY_INFO = {
-  name: "AUKEI",
-  address:
-    "Jl. Contoh Alamat No. 123, Kel. Dummy, Kec. Contoh, Kota Dummy 12345",
-  phone: "0812-0000-0000",
-};
 
 export class InvoiceServices {
   static async findInvoiceByTransactionId(params: {

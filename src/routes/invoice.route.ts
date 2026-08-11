@@ -31,4 +31,18 @@ invoiceRoute.get(
   InvoiceControllers.printInvoiceKreditPayment,
 );
 
+// print invoice barang masuk
+invoiceRoute.get(
+  "/print-barang-masuk/:id",
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  InvoiceControllers.printInvoiceBarangMasuk,
+);
+
+// print invoice barang keluar
+invoiceRoute.get(
+  "/print-barang-keluar/:id",
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  InvoiceControllers.printInvoiceBarangKeluar,
+);
+
 export default invoiceRoute;

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Barang Masuk</title>
+
+    <link rel="stylesheet" href="/css/invoice-barang-masuk.css" />
+  </head>
+
+  <body>
+
+    <% pages.forEach(function(pageItems, pageIndex) { %>
+
+      <%
+        const isLastPage =
+          pageIndex === totalPages - 1;
+
+        const rowOffset = pages
+          .slice(0, pageIndex)
+          .reduce(
+            (total, page) => total + page.length,
+            0
+          );
+      %>
+
+      <div class="invoice">
+
+        <!-- =========================
+             HEADER
+        ========================== -->
+
+        <div class="header">
+
+          <div class="left-header">
+
+            <h1 class="brand">
+              <%= company.name %>
+            </h1>
+
+            <p class="address">
+              <%= company.address %>
+            </p>
+
+            <p class="phone">
+              Telp : <%= company.phone %>
+            </p>
+
+
+            <div class="document-info">
+
+              <div class="info-row">
+                <p class="label">
+                  Kode Referensi
+                </p>
+
+                <p class="colon">
+                  :
+                </p>
+
+                <p class="value" style="font-weight: bold;">
+                  <%= meta.kodeReferensi %>
+                </p>
+              </div>
+
+
+              <div class="info-row">
+                <p class="label">
+                  Tanggal
+                </p>
+
+                <p class="colon">
+                  :
+                </p>
+
+                <p class="value">
+                  <%= formatTanggalPanjang(meta.tanggal) %>
+                </p>
+              </div>
+
+
+              <div class="info-row">
+                <p class="label">
+                  Dibuat Oleh
+                </p>
+
+                <p class="colon">
+                  :
+                </p>
+
+                <p class="value">
+                  <%= meta.author || "-" %>
+                </p>
+              </div>
+
+            </div>
+
+          </div>
+
+
+          <div class="right-header">
+
+            <div class="document-title">
+              Barang Masuk
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <!-- =========================
+             TABLE
+        ========================== -->
+
+        <table class="items-table">
+
+          <thead>
+
+            <tr>
+
+              <th class="col-no">
+                No
+              </th>
+
+              <th class="col-kode">
+                Kode Barang
+              </th>
+
+              <th class="col-nama">
+                Nama Barang
+              </th>
+
+              <th class="col-harga right">
+                Harga Beli
+              </th>
+
+              <th class="col-box center">
+                Jumlah Box
+              </th>
+
+              <th class="col-isi center">
+                Isi Per Box
+              </th>
+
+              <th class="col-item center">
+                Total Item
+              </th>
+
+              <th class="col-nilai right">
+                Total Nilai
+              </th>
+
+            </tr>
+
+          </thead>
+
+
+          <tbody>
+
+            <% pageItems.forEach(function(item, i) { %>
+
+              <tr>
+
+                <td class="center">
+                  <%= rowOffset + i + 1 %>
+                </td>
+
+
+                <td>
+                  <%= item.produk.kode %>
+                </td>
+
+
+                <td>
+                  <%= item.produk.nama %>
+                </td>
+
+
+                <td class="right">
+                  <%= formatRupiah(item.produk.hargaBeli) %>
+                </td>
+
+
+                <td class="center">
+                  <%= formatAngka(item.jumlahBox) %>
+                </td>
+
+
+                <td class="center">
+                  <%= formatAngka(item.produk.isiPerBox) %>
+                </td>
+
+
+                <td class="center">
+                  <%= formatAngka(item.jumlahStok) %>
+                </td>
+
+
+                <td class="right">
+                  <%= formatRupiah(
+                    Number(item.produk.hargaBeli) *
+                    Number(item.jumlahStok)
+                  ) %>
+                </td>
+
+              </tr>
+
+            <% }) %>
+
+
+            <% if (isLastPage) { %>
+
+              <!-- =========================
+                   SUMMARY SEPARATOR
+              ========================== -->
+
+              <tr class="summary-separator">
+
+                <td colspan="8"></td>
+
+              </tr>
+
+
+              <!-- TOTAL ITEM -->
+
+              <tr class="summary-row">
+
+                <td colspan="6">
+                    <div style="display: flex; flex-direction: row; gap: 2.5px">
+                        <p class="notes-title">
+                   Keterangan : 
+                 </p>
+
+                   <p class="notes-text">
+                <%= sumary.keterangan || "-" %>
+              </p>
+                    </div>
+                </td>
+
+                <td class="summary-label">
+                  Total Item
+                </td>
+
+                <td class="summary-value">
+                  <%= sumary.totalItem %>
+                </td>
+
+              </tr>
+
+
+              <!-- TOTAL NILAI -->
+
+              <tr class="summary-row">
+
+                <td colspan="6">
+                       <% if (sumary.terbilang) { %>
+
+                <p class="terbilang">
+                  Terbilang :
+                  <%= sumary.terbilang %>
+                </p>
+
+              <% } %>
+                </td>
+
+                <td class="summary-label">
+                  Total Nilai
+                </td>
+
+                <td class="summary-value">
+                  <%= formatRupiah(sumary.totalNilai) %>
+                </td>
+
+              </tr>
+
+
+              <!-- GRAND TOTAL -->
+
+              <tr class="grand-total-row">
+
+                <td colspan="5"></td>
+
+                <td colspan="2" class="grand-total-label">
+                  GRAND TOTAL
+                </td>
+
+                <td class="grand-total-value">
+                  <%= formatRupiah(sumary.totalNilai) %>
+                </td>
+
+              </tr>
+
+            <% } %>
+
+          </tbody>
+
+        </table>
+
+
+        <% if (isLastPage) { %>
+
+          <!-- =========================
+               BOTTOM SECTION
+          ========================== -->
+
+          <div class="bottom-section">
+
+
+
+
+            <!-- ASSIGNMENT -->
+
+             <div class="signature">
+        <div class="sign-box">
+          Diketahui oleh
+
+          <div class="sign-space"></div>
+
+          <div class="line"></div>
+        </div>
+
+        <div class="sign-box">
+          Diterima oleh
+
+          <div class="sign-space"></div>
+
+          <div class="line"></div>
+        </div>
+      </div>
+
+          </div>
+
+        <% } %>
+
+
+        <!-- =========================
+             PAGE NUMBER
+        ========================== -->
+
+        <div class="page">
+
+          <p>
+            Halaman
+            <%= pageIndex + 1 %>/<%= totalPages %>
+          </p>
+
+        </div>
+
+      </div>
+
+    <% }) %>
+
+  </body>
+</html>

@@ -529,7 +529,7 @@ export class TransactionControllers {
   // }
 
   // find all
-  static async findAllCompletedNotTempoByPelanggan(
+  static async findAllByPelanggan(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseRiwayatTransaksiPelangganType | null>,
@@ -538,7 +538,7 @@ export class TransactionControllers {
         validatedQuery: PaginationType & {
           startDate?: string;
           endDate?: string;
-          metodePembayaran?: Lowercase<Exclude<PAYMENT_METHOD_TYPE, "TEMPO">>;
+          metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
         };
       }
     >,
@@ -594,22 +594,19 @@ export class TransactionControllers {
       const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
 
       // call service
-      const service =
-        await TransactionServices.findAllCompletedNotTempoByPelanggan({
-          pelangganId,
-          query: {
-            limit,
-            page,
-            search,
-            sort,
-            startDate: startDateTime,
-            endDate: endDateTime,
-            metodePembayaran: metodePembayaran?.toUpperCase() as Exclude<
-              PAYMENT_METHOD_TYPE,
-              "TEMPO"
-            >,
-          },
-        });
+      const service = await TransactionServices.findAllByPelanggan({
+        pelangganId,
+        query: {
+          limit,
+          page,
+          search,
+          sort,
+          startDate: startDateTime,
+          endDate: endDateTime,
+          metodePembayaran:
+            metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
+        },
+      });
 
       // check service
       if (!service) {

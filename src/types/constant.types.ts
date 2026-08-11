@@ -131,3 +131,10 @@ export enum RETURN_STATUS {
   REJECTED = "REJECTED",
   CANCELLED = "CANCELLED",
 }
+
+export const COMPANY_INFO = {
+  name: "AUKEI",
+  address:
+    "Jl. Contoh Alamat No. 123, Kel. Dummy, Kec. Contoh, Kota Dummy 12345",
+  phone: "0812-0000-0000",
+};

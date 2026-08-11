@@ -11,7 +11,16 @@ import {
 import { paginate, paginateKredit } from "../helpers/paginate";
 import { formatAngka, formatRupiah } from "../helpers/currency";
 import { InvoiceServices } from "../services/invoice.service";
-import { formatPhoneNumber } from "../helpers/helpers";
+import { formatPhoneNumber, formatTanggalPanjang } from "../helpers/helpers";
+import { BarangMasukServices } from "../services/barangMasuk.service";
+import { ResponseBarangMasukWithDetailType } from "../models/barangMasuk.model";
+import { IBarangMasukDetailType } from "../models/barangMasukDetail.model";
+import { COMPANY_INFO } from "../types/constant.types";
+import { terbilang } from "../helpers/terbilang";
+import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
+import { ResponseBarangKeluarWithDetailType } from "../models/barangKeluar.model";
+import { IBarangKeluarDetailType } from "../models/barangKeluarDetail.model";
+import { BarangKeluarServices } from "../services/barangKeluar.service";
 
 const MAX_ROWS_PER_PAGE = 12;
 const MAX_ROWS_LAST_PAGE = 6;
@@ -131,6 +140,92 @@ export class InvoiceControllers {
     });
   }
 
+  // render invoice barang masuk
+  static renderInvoiceBarangMasuk(
+    invoice: ResponseBarangMasukWithDetailType,
+    res: Response,
+  ): void {
+    const pages = paginate<
+      Omit<IBarangMasukDetailType, "barangMasukId"> & {
+        stokMinimum?: number;
+      }
+    >(invoice.detailBarangMasuks, 12, 5);
+
+    const totalPages = pages.length;
+
+    res.render("invoice-barang-masuk", {
+      meta: {
+        kodeReferensi: invoice.kodeReferensi,
+        tanggal: invoice.tanggalMasuk,
+        author: invoice.author?.nama,
+      },
+      company: {
+        name: COMPANY_INFO.name,
+        address: COMPANY_INFO.address,
+        phone: COMPANY_INFO.phone,
+      },
+      items: invoice.detailBarangMasuks,
+      sumary: {
+        totalItem: invoice.detailBarangMasuks.reduce(
+          (total, item) => total + item.jumlahStok,
+          0,
+        ),
+        totalNilai: invoice.totalNilai,
+        terbilang: terbilang(invoice.totalNilai),
+        keterangan: invoice.keterangan,
+      },
+      pages,
+      totalPages,
+      formatRupiah,
+      formatPhoneNumber,
+      formatTanggalPanjang,
+      formatAngka,
+    });
+  }
+
+  static renderInvoiceBarangKeluar(
+    invoice: ResponseBarangKeluarWithDetailType,
+    res: Response,
+  ): void {
+    const pages = paginate<
+      Omit<IBarangKeluarDetailType, "barangKeluarId"> & {
+        stokMinimum?: number;
+      }
+    >(invoice.detailBarangKeluars, 12, 5);
+
+    const totalPages = pages.length;
+
+    res.render("invoice-barang-keluar", {
+      meta: {
+        kodeReferensi: invoice.kodeReferensi,
+        tanggal: invoice.tanggalKeluar,
+        author: invoice.author?.nama,
+        jenisKeluar: invoice.jenisKeluar.nama,
+      },
+      company: {
+        name: COMPANY_INFO.name,
+        address: COMPANY_INFO.address,
+        phone: COMPANY_INFO.phone,
+      },
+      items: invoice.detailBarangKeluars,
+      sumary: {
+        totalItem: invoice.detailBarangKeluars.reduce(
+          (total, item) => total + item.jumlahStok,
+          0,
+        ),
+        totalNilai: invoice.totalNilai,
+        terbilang: terbilang(invoice.totalNilai),
+        keterangan: invoice.keterangan,
+      },
+      pages,
+      totalPages,
+      formatRupiah,
+      formatPhoneNumber,
+      formatTanggalPanjang,
+      formatAngka,
+    });
+  }
+
   // print invoice
   static async print(
     _req: Request,
@@ -193,5 +288,41 @@ export class InvoiceControllers {
     }
 
     InvoiceControllers.renderInvoicePrintKreditPayment(invoice, res);
+  }
+
+  // print invoice barang masuk
+  static async printInvoiceBarangMasuk(
+    _req: Request,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+  ) {
+    // get id
+    const { id } = res.locals.validatedParams;
+
+    // service
+    const invoice = await BarangMasukServices.findDetail(id);
+
+    if (!invoice) {
+      return res.status(404).json({ message: "Data tidak ditemukan" });
+    }
+
+    InvoiceControllers.renderInvoiceBarangMasuk(invoice, res);
+  }
+
+  // print invoice barang keluar
+  static async printInvoiceBarangKeluar(
+    _req: Request,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+  ) {
+    // get id
+    const { id } = res.locals.validatedParams;
+
+    // service
+    const invoice = await BarangKeluarServices.findDetail(id);
+
+    if (!invoice) {
+      return res.status(404).json({ message: "Data tidak ditemukan" });
+    }
+
+    InvoiceControllers.renderInvoiceBarangKeluar(invoice, res);
   }
 }

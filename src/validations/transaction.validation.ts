@@ -215,7 +215,7 @@ export class TransactionValidation {
       endDate: z.iso.date().optional(),
 
       metodePembayaran: z
-        .enum(["cash", "transfer", "qris"])
+        .enum(["cash", "transfer", "qris", "tempo"])
         .refine((val) => val === val.toLowerCase(), {
           message: "metodePembayaran harus lowercase",
         })
@@ -225,7 +225,7 @@ export class TransactionValidation {
     PaginationType & {
       startDate?: string;
       endDate?: string;
-      metodePembayaran?: Lowercase<Exclude<PAYMENT_METHOD_TYPE, "TEMPO">>;
+      metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
     }
   >;
 
