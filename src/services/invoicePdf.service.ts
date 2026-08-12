@@ -8,6 +8,7 @@
  */
 
 import PDFDocument from "pdfkit";
+import { paginate } from "../helpers/paginate";
 
 /* ==========================================================
  * TYPES
@@ -94,7 +95,6 @@ const FONT_BOLD = "Helvetica-Bold";
 const FONT_ITALIC = "Helvetica-Oblique";
 
 const COLOR_BLACK = "#000000";
-const COLOR_DASH_GRAY = "#999999";
 
 // Ukuran font mengikuti CSS (elemen tanpa class spesifik = 12px via selector *)
 const FS_BASE = px(12);
@@ -132,6 +132,8 @@ const THEAD_HEIGHT = px(30);
 const TABLE_ROW_HEIGHT = px(24);
 const CELL_PAD_X = px(4);
 
+const SUMMARY_SEPARATOR_HEIGHT = px(4);
+
 // Ringkasan & tanda tangan (hanya di halaman terakhir)
 const SUMMARY_ROW_HEIGHT = px(24);
 const SIGNATURE_MARGIN_TOP = px(20);
@@ -165,6 +167,19 @@ function jenisTransaksiLabelOf(jenis: JenisTransaksi): string {
     COMPLETED: "Selesai",
   };
   return map[jenis] || jenis;
+}
+
+function drawSummarySeparator(doc: PDFKit.PDFDocument, y: number): number {
+  doc
+    .save()
+    .lineWidth(1.125) // 1.5px * 0.75 = garis solid, sama seperti thead
+    .strokeColor(COLOR_BLACK)
+    .moveTo(PADDING, y)
+    .lineTo(PADDING + CONTENT_WIDTH, y)
+    .stroke()
+    .restore();
+
+  return y + SUMMARY_SEPARATOR_HEIGHT; // px(4), lalu geser cursor Y ke bawah
 }
 
 /* ==========================================================
@@ -213,37 +228,9 @@ function hitungTinggiHeader(
  * dipakai apa adanya agar jumlah baris per halaman identik
  * dengan hasil EJS/print selama ini.
  * ========================================================== */
-export function paginate<T>(
-  items: T[],
-  maxRows: number,
-  lastPageMaxRows: number,
-): T[][] {
-  if (maxRows <= 0 || lastPageMaxRows <= 0) {
-    throw new Error("Jumlah baris harus lebih dari 0");
-  }
-
-  if (items.length === 0) {
-    return [[]];
-  }
-
-  const pages: T[][] = [];
-
-  for (let i = 0; i < items.length; i += maxRows) {
-    pages.push(items.slice(i, i + maxRows));
-  }
-
-  const last = pages[pages.length - 1];
-
-  if (last.length > lastPageMaxRows) {
-    pages[pages.length - 1] = last.slice(0, lastPageMaxRows);
-    pages.push(last.slice(lastPageMaxRows));
-  }
-
-  return pages;
-}
 
 const ROWS_PER_PAGE = 12;
-const ROWS_LAST_PAGE = 5;
+const ROWS_LAST_PAGE = 6;
 
 function paginateItems(items: InvoiceItem[]): InvoiceItem[][] {
   return paginate(items, ROWS_PER_PAGE, ROWS_LAST_PAGE);
@@ -490,7 +477,7 @@ function drawTableRow(
     .save()
     .dash(2, { space: 1.5 })
     .lineWidth(0.75)
-    .strokeColor(COLOR_DASH_GRAY)
+    .strokeColor(COLOR_BLACK)
     .moveTo(PADDING, lineY)
     .lineTo(PADDING + CONTENT_WIDTH, lineY)
     .stroke()
@@ -703,6 +690,8 @@ export function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
         });
 
         if (isLastPage) {
+          y = drawSummarySeparator(doc, y);
+
           y = drawSummaryRows(doc, y, data);
           drawSignature(doc, y + SIGNATURE_MARGIN_TOP);
         }

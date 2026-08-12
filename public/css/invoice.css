@@ -150,8 +150,12 @@ thead tr {
   border-bottom: 1.5px solid #000;
 }
 
-tbody tr {
-  border-bottom: 1px dashed #999;
+tbody tr:not(.summary-tr):not(.summary-top) {
+  border-bottom: 1px dashed #000;
+}
+
+.summary-top {
+  border-top: 1.5px solid #000;
 }
 
 th {

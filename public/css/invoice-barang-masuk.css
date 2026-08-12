@@ -205,7 +205,7 @@ body {
 .items-table
   tbody
   tr:not(.summary-separator):not(.summary-row):not(.grand-total-row) {
-  border-bottom: 1px dashed #999;
+  border-bottom: 1px dashed #000;
 }
 
 .items-table td {

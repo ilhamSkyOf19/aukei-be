@@ -226,8 +226,12 @@ body {
 
 /* TABLE BODY */
 
-.installment-table tbody tr {
-  border-bottom: 1px dashed #999;
+.installment-table tbody tr:not(:last-child) {
+  border-bottom: 1px dashed #000;
+}
+
+.installment-table tbody tr:last-child {
+  border-bottom: 1px solid #000;
 }
 
 .installment-table td {

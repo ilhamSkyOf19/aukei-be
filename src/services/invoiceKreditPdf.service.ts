@@ -764,18 +764,14 @@ function drawTableRow(
   item: TempoScheduleItem,
   rowOffset: number,
   index: number,
+  isLastRow: boolean = false, // <-- baru
 ): number {
   const values = [
     String(rowOffset + index + 1),
-
     `Ke-${item.cicilanKe}`,
-
     item.jatuhTempo,
-
     formatRupiah(item.nominal),
-
     item.status === "LUNAS" ? "Lunas" : "Belum Lunas",
-
     item.tanggalLunas ?? "-",
   ];
 
@@ -783,43 +779,43 @@ function drawTableRow(
 
   values.forEach((value, index) => {
     const column = TABLE_COLUMNS[index];
-
     const x = getTableColumnX(index);
-
     const width = getTableColumnWidth(index);
 
     doc.text(value, x + TABLE_CELL_PADDING_X, y + px(5), {
       width: width - TABLE_CELL_PADDING_X * 2,
-
       align: column.align,
-
       lineBreak: false,
     });
   });
 
-  /*
-   * CSS:
-   *
-   * tbody tr {
-   *   border-bottom:
-   *     1px dashed #999;
-   * }
-   */
-
   const lineY = y + TABLE_ROW_HEIGHT;
 
-  doc
-    .save()
-    .dash(2, {
-      space: 1.5,
-    })
-    .lineWidth(0.75)
-    .strokeColor("#999999")
-    .moveTo(INVOICE_PADDING, lineY)
-    .lineTo(INVOICE_PADDING + CONTENT_WIDTH, lineY)
-    .stroke()
-    .undash()
-    .restore();
+  if (isLastRow) {
+    /*
+     * Baris terakhir: border solid (bukan dashed),
+     * meniru penutup tabel seperti border-bottom thead.
+     */
+    doc
+      .save()
+      .lineWidth(1.125) // 1.5px solid, senada dengan garis thead
+      .strokeColor("#000000")
+      .moveTo(INVOICE_PADDING, lineY)
+      .lineTo(INVOICE_PADDING + CONTENT_WIDTH, lineY)
+      .stroke()
+      .restore();
+  } else {
+    doc
+      .save()
+      .dash(2, { space: 1.5 })
+      .lineWidth(0.75)
+      .strokeColor("#000000")
+      .moveTo(INVOICE_PADDING, lineY)
+      .lineTo(INVOICE_PADDING + CONTENT_WIDTH, lineY)
+      .stroke()
+      .undash()
+      .restore();
+  }
 
   return lineY;
 }
@@ -1106,7 +1102,8 @@ export function invoiceKreditPdf(data: InvoiceKreditData): Promise<Buffer> {
          */
 
         pageItems.forEach((item, index) => {
-          y = drawTableRow(doc, y, item, rowOffset, index);
+          const isVeryLastRow = isLastPage && index === pageItems.length - 1;
+          y = drawTableRow(doc, y, item, rowOffset, index, isVeryLastRow);
         });
 
         /*

@@ -98,9 +98,11 @@
   - [✅] Buat service daftar retur barang berdasarkan role nya
   - [✅] Buat service update
 
-- [ ] Struk Booking
+- [✅] Struk Booking
 
-- [ ] Struk Inventori
+- [ ] service download struk payment kredit
+
+- [✅] Struk Inventori
 
 - [ ] Sesuaikan throw new Error di service agar menggunakan custom error -> AppError -> contoh di service barang keluar
 

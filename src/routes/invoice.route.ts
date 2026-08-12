@@ -55,13 +55,31 @@ invoiceRoute.get(
 invoiceRoute.get(
   "/:id/transaksi-pdf",
   [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.downloadInvoicePdf,
 );
 
 invoiceRoute.get(
   "/kredit/:id/pdf",
   [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.downloadInvoiceKreditPdf,
+);
+
+// barang masuk
+invoiceRoute.get(
+  "/barang-masuk/:id/pdf",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  InvoiceControllers.downloadInvoiceBarangMasukPdf,
+);
+
+// barang keluar
+invoiceRoute.get(
+  "/barang-keluar/:id/pdf",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  InvoiceControllers.downloadInvoiceBarangKeluarPdf,
 );
 
 export default invoiceRoute;

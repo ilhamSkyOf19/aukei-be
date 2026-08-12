@@ -23,9 +23,8 @@ import { IBarangKeluarDetailType } from "../models/barangKeluarDetail.model";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
 import { generateInvoicePdf } from "../services/invoicePdf.service";
 import invoiceKreditPdf from "../services/invoiceKreditPdf.service";
-
-const MAX_ROWS_PER_PAGE = 12;
-const MAX_ROWS_LAST_PAGE = 6;
+import { invoiceBarangMasukPdf } from "../services/invoiceBarangMasukPdf.service";
+import { invoiceBarangKeluarPdf } from "../services/invoiceBarangKeluarPdf.service";
 
 // function buatJadwalCicilanDummy(jumlah: number): TempoScheduleItem[] {
 //   const data: TempoScheduleItem[] = [];
@@ -67,11 +66,7 @@ const MAX_ROWS_LAST_PAGE = 6;
 export class InvoiceControllers {
   // render invoice print
   static renderInvoicePrint(invoice: InvoiceDataType, res: Response): void {
-    const pages = paginate<InvoiceItem>(
-      invoice.items,
-      MAX_ROWS_PER_PAGE,
-      MAX_ROWS_LAST_PAGE,
-    );
+    const pages = paginate<InvoiceItem>(invoice.items, 12, 6);
     const totalPages = pages.length;
 
     res.render("invoice", {
@@ -330,11 +325,11 @@ export class InvoiceControllers {
 
   // PDF DOWNLOAD
   static downloadInvoicePdf = async (
-    req: Request,
-    res: Response,
+    _req: Request,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ): Promise<void> => {
     try {
-      const id = Number(req.params.id);
+      const id = res.locals.validatedParams.id;
 
       if (!Number.isInteger(id)) {
         res.status(400).json({
@@ -402,20 +397,13 @@ export class InvoiceControllers {
     }
   };
 
+  // download invoice kredit
   static downloadInvoiceKreditPdf = async (
-    req: Request,
-    res: Response,
+    _req: Request,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ): Promise<void> => {
     try {
-      const id = Number(req.params.id);
-
-      if (!Number.isInteger(id)) {
-        res.status(400).json({
-          message: "ID transaksi tidak valid",
-        });
-
-        return;
-      }
+      const id = res.locals.validatedParams.id;
 
       const invoice = await InvoiceServices.findTempoScheduleByTransactionId({
         transactionId: id,
@@ -486,6 +474,131 @@ export class InvoiceControllers {
 
       res.status(500).json({
         message: "Gagal membuat PDF invoice kredit",
+      });
+    }
+  };
+
+  // download invoice barang masuk
+  static downloadInvoiceBarangMasukPdf = async (
+    _req: Request,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+  ): Promise<void> => {
+    try {
+      const id = res.locals.validatedParams.id;
+
+      // service
+      const invoice = await BarangMasukServices.findDetail(id);
+
+      if (!invoice) {
+        res.status(404).json({
+          message: "Invoice barang masuk tidak ditemukan",
+        });
+
+        return;
+      }
+
+      const pdfBuffer = await invoiceBarangMasukPdf({
+        company: {
+          name: COMPANY_INFO.name,
+          address: COMPANY_INFO.address,
+          phone: COMPANY_INFO.phone,
+        },
+
+        meta: {
+          kodeReferensi: invoice.kodeReferensi,
+          tanggal: invoice.tanggalMasuk,
+          author: invoice.author?.nama,
+        },
+        items: invoice.detailBarangMasuks,
+        sumary: {
+          totalItem: invoice.detailBarangMasuks.reduce(
+            (total, item) => total + item.jumlahStok,
+            0,
+          ),
+          totalNilai: invoice.totalNilai,
+          terbilang: terbilang(invoice.totalNilai),
+          keterangan: invoice.keterangan,
+        },
+      });
+
+      res.setHeader("Content-Type", "application/pdf");
+
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="invoice-barang-masuk-${invoice.kodeReferensi}.pdf"`,
+      );
+
+      res.setHeader("Content-Length", pdfBuffer.length);
+
+      res.end(pdfBuffer);
+    } catch (error) {
+      console.error("Error download invoice barang masuk PDF:", error);
+
+      res.status(500).json({
+        message: "Gagal membuat PDF invoice barang masuk",
+      });
+    }
+  };
+
+  // download invoice barang keluar
+  static downloadInvoiceBarangKeluarPdf = async (
+    _req: Request,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+  ): Promise<void> => {
+    try {
+      const id = res.locals.validatedParams.id;
+
+      // service
+      const invoice = await BarangKeluarServices.findDetail(id);
+
+      if (!invoice) {
+        res.status(404).json({
+          message: "Invoice kredit tidak ditemukan",
+        });
+
+        return;
+      }
+
+      const pdfBuffer = await invoiceBarangKeluarPdf({
+        company: {
+          name: COMPANY_INFO.name,
+          address: COMPANY_INFO.address,
+          phone: COMPANY_INFO.phone,
+        },
+
+        meta: {
+          kodeReferensi: invoice.kodeReferensi,
+          tanggal: formatTanggalPanjang(invoice.tanggalKeluar),
+          author: invoice.author?.nama,
+          jenisKeluar: invoice.jenisKeluar.nama,
+        },
+        items: invoice.detailBarangKeluars,
+        summary: {
+          totalItem: invoice.detailBarangKeluars.reduce(
+            (total, item) => total + item.jumlahStok,
+            0,
+          ),
+          totalNilai: invoice.totalNilai,
+          terbilang: terbilang(invoice.totalNilai),
+          keterangan: invoice.keterangan,
+        },
+      });
+
+      res.setHeader("Content-Type", "application/pdf");
+
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="invoice-barang-masuk-${invoice.kodeReferensi}.pdf"`,
+      );
+
+      res.setHeader("Content-Length", pdfBuffer.length);
+
+      res.end(pdfBuffer);
+    } catch (error) {
+      console.error("Error download invoice barang masuk PDF:", error);
+
+      res.status(500).json({
+        message: "Gagal membuat PDF invoice barang masuk",
       });
     }
   };
