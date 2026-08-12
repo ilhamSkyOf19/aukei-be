@@ -88,17 +88,15 @@ export class InvoiceServices {
       kembalian += Number(payment.kembalian);
     }
 
-    const items: InvoiceItem[] = transaction.details.flatMap((item, index) =>
-      Array.from({ length: 30 }, (_, duplicateIndex) => ({
-        no: index * 2 + duplicateIndex + 1,
-        kodeBarang: item.kodeProduk,
-        namaBarang: item.namaProduk,
-        qty: item.quantity,
-        harga: Number(item.hargaJual),
-        diskon: Number(item.diskon),
-        jumlah: Number(item.totalHarga),
-      })),
-    );
+    const items: InvoiceItem[] = transaction.details.flatMap((item, index) => ({
+      no: index + 1,
+      kodeBarang: item.kodeProduk,
+      namaBarang: item.namaProduk,
+      qty: item.quantity,
+      harga: Number(item.hargaJual),
+      diskon: Number(item.diskon),
+      jumlah: Number(item.totalHarga),
+    }));
 
     const summary = transaction.details.reduce(
       (acc, item) => {
@@ -291,17 +289,10 @@ export class InvoiceServices {
 
   static async findInvoiceTempoPayment(params: {
     installmentId: number;
-    tempoPaymentIds?: number[];
   }): Promise<InvoiceTempoPaymentDataType | null> {
     const where: Prisma.TempoPaymentWhereInput = {
       tempoInstallmentId: params.installmentId,
     };
-
-    if (params.tempoPaymentIds && params.tempoPaymentIds.length > 0) {
-      where.id = {
-        in: params.tempoPaymentIds,
-      };
-    }
 
     const payments = await prisma.tempoPayment.findMany({
       where,

@@ -748,8 +748,9 @@ export class TempoServices {
   static async updateStatusTempo(params: {
     id: number;
     status: TEMPO_STATUS_TYPE;
+    tx?: Prisma.TransactionClient;
   }): Promise<{ id: number; status: TEMPO_STATUS_TYPE } | null> {
-    const result = await prisma.tempo.update({
+    const result = await (params.tx ?? prisma).tempo.update({
       where: {
         id: params.id,
       },
@@ -819,8 +820,11 @@ export class TempoServices {
   }
 
   // check status overdue in isntallmenst by tempo id
-  static async checkOverdueByTempoId(params: { id: number }): Promise<number> {
-    return prisma.tempoInstallment.count({
+  static async checkOverdueByTempoId(params: {
+    id: number;
+    tx?: Prisma.TransactionClient;
+  }): Promise<number> {
+    return await (params.tx ?? prisma).tempoInstallment.count({
       where: {
         tempoId: params.id,
         status: INSTALLMENT_STATUS_TYPE.OVERDUE,
@@ -829,19 +833,19 @@ export class TempoServices {
   }
 
   // check all payment paid
-  static async checkAllPaymentPaid(params: { id: number }): Promise<boolean> {
-    return (
-      (await prisma.tempoInstallment.count({
-        where: {
-          tempoId: params.id,
-          status: {
-            in: [
-              INSTALLMENT_STATUS_TYPE.UNPAID,
-              INSTALLMENT_STATUS_TYPE.OVERDUE,
-            ],
-          },
+  static async checkAllPaymentPaid(params: {
+    id: number;
+    tx?: Prisma.TransactionClient;
+  }): Promise<boolean> {
+    const result = await (params.tx ?? prisma).tempoInstallment.count({
+      where: {
+        tempoId: params.id,
+        status: {
+          in: [INSTALLMENT_STATUS_TYPE.UNPAID, INSTALLMENT_STATUS_TYPE.OVERDUE],
         },
-      })) === 0
-    );
+      },
+    });
+
+    return result === 0;
   }
 }

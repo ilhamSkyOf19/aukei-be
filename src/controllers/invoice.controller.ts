@@ -25,6 +25,7 @@ import { generateInvoicePdf } from "../services/invoicePdf.service";
 import invoiceKreditPdf from "../services/invoiceKreditPdf.service";
 import { invoiceBarangMasukPdf } from "../services/invoiceBarangMasukPdf.service";
 import { invoiceBarangKeluarPdf } from "../services/invoiceBarangKeluarPdf.service";
+import invoiceKreditPaymentPdf from "../services/invoiceKreditPaymentPdf.service";
 
 // function buatJadwalCicilanDummy(jumlah: number): TempoScheduleItem[] {
 //   const data: TempoScheduleItem[] = [];
@@ -72,7 +73,10 @@ export class InvoiceControllers {
     res.render("invoice", {
       company: invoice.company,
       meta: invoice.meta,
-      customer: invoice.customer,
+      customer: {
+        ...invoice.customer,
+        noWa: formatPhoneNumber(invoice.customer.noWa),
+      },
       payment: invoice.payment,
       kasir: invoice.kasir,
       summary: invoice.summary,
@@ -93,7 +97,10 @@ export class InvoiceControllers {
 
     res.render("invoice-kredit", {
       meta: invoice.meta,
-      customer: invoice.customer,
+      customer: {
+        ...invoice.customer,
+        noWa: formatPhoneNumber(invoice.customer.noWa),
+      },
       kasir: invoice.kasir,
       installments: invoice.items,
       company: {
@@ -105,7 +112,6 @@ export class InvoiceControllers {
       pages,
       totalPages,
       formatRupiah,
-      formatPhoneNumber,
     });
   }
 
@@ -120,9 +126,16 @@ export class InvoiceControllers {
 
     res.render("invoice-payment", {
       meta: invoice.meta,
-      customer: invoice.customer,
+      customer: {
+        ...invoice.customer,
+        noWa: formatPhoneNumber(invoice.customer.noWa),
+      },
       kasir: invoice.kasir,
-      installment: invoice.installment,
+      installment: {
+        ...invoice.installment,
+        status:
+          invoice.installment.status === "LUNAS" ? "LUNAS" : "BELUM LUNAS",
+      },
       payments: invoice.payments,
       company: {
         name: "AUKEI",
@@ -133,7 +146,6 @@ export class InvoiceControllers {
       pages,
       totalPages,
       formatRupiah,
-      formatPhoneNumber,
     });
   }
 
@@ -174,7 +186,6 @@ export class InvoiceControllers {
       pages,
       totalPages,
       formatRupiah,
-      formatPhoneNumber,
       formatTanggalPanjang,
       formatAngka,
     });
@@ -217,7 +228,6 @@ export class InvoiceControllers {
       pages,
       totalPages,
       formatRupiah,
-      formatPhoneNumber,
       formatTanggalPanjang,
       formatAngka,
     });
@@ -266,18 +276,14 @@ export class InvoiceControllers {
   // print kredit payment
   static async printInvoiceKreditPayment(
     _req: Request,
-    res: Response<
-      { message: string },
-      { validatedQuery: { installmentId: number; tempoPaymentIds?: number[] } }
-    >,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ) {
     // get id
-    const { installmentId, tempoPaymentIds } = res.locals.validatedQuery;
+    const { id: installmentId } = res.locals.validatedParams;
 
     // service
     const invoice = await InvoiceServices.findInvoiceTempoPayment({
       installmentId,
-      tempoPaymentIds,
     });
 
     if (!invoice) {
@@ -369,7 +375,10 @@ export class InvoiceControllers {
           tglPenjualan: invoice.meta.tglPenjualan,
         },
 
-        customer: invoice.customer,
+        customer: {
+          ...invoice.customer,
+          noWa: formatPhoneNumber(invoice.customer.noWa),
+        },
 
         kasir: invoice.kasir,
 
@@ -449,7 +458,7 @@ export class InvoiceControllers {
         customer: {
           nama: invoice.customer.nama,
 
-          noWa: invoice.customer.noWa,
+          noWa: formatPhoneNumber(invoice.customer.noWa),
         },
 
         kasir: {
@@ -553,7 +562,7 @@ export class InvoiceControllers {
 
       if (!invoice) {
         res.status(404).json({
-          message: "Invoice kredit tidak ditemukan",
+          message: "Invoice barang keluar tidak ditemukan",
         });
 
         return;
@@ -599,6 +608,63 @@ export class InvoiceControllers {
 
       res.status(500).json({
         message: "Gagal membuat PDF invoice barang masuk",
+      });
+    }
+  };
+
+  // download invoice payment
+  static downloadInvoiceKreditPaymentPdf = async (
+    _req: Request,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+  ): Promise<void> => {
+    try {
+      const { id: installmentId } = res.locals.validatedParams;
+
+      // service
+      const invoice = await InvoiceServices.findInvoiceTempoPayment({
+        installmentId,
+      });
+
+      if (!invoice) {
+        res.status(404).json({
+          message: "Invoice kredit payment tidak ditemukan",
+        });
+
+        return;
+      }
+
+      const pdfBuffer = await invoiceKreditPaymentPdf({
+        company: {
+          name: COMPANY_INFO.name,
+          address: COMPANY_INFO.address,
+          phone: COMPANY_INFO.phone,
+        },
+
+        meta: invoice.meta,
+        items: invoice.payments,
+        customer: {
+          ...invoice.customer,
+          noWa: formatPhoneNumber(invoice.customer.noWa),
+        },
+        installment: invoice.installment,
+        kasir: invoice.kasir,
+      });
+
+      res.setHeader("Content-Type", "application/pdf");
+
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="invoice-kredit-payment-${invoice.customer.nama}.pdf"`,
+      );
+
+      res.setHeader("Content-Length", pdfBuffer.length);
+
+      res.end(pdfBuffer);
+    } catch (error) {
+      console.error("Error download invoice kredit payment PDF:", error);
+
+      res.status(500).json({
+        message: "Gagal membuat PDF invoice kredit payment",
       });
     }
   };

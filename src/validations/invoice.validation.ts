@@ -18,6 +18,6 @@ export class InvoiceValidations {
     })
     .strict() satisfies z.ZodType<{
     installmentId: number;
-    tempoPaymentIds?: number[];
+    tempoPaymentIds: number[];
   }>;
 }

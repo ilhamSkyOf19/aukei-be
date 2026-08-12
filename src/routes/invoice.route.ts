@@ -27,11 +27,9 @@ invoiceRoute.get(
 
 // print payment kredit
 invoiceRoute.get(
-  "/print-kredit-payment",
+  "/print-kredit-payment/:id",
   [authMiddleware],
-  validationQuery<{ installmentId: number; tempoPaymentIds?: number[] }>(
-    InvoiceValidations.INVOICE_PAYMENT_KREDIT,
-  ),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.printInvoiceKreditPayment,
 );
 
@@ -80,6 +78,13 @@ invoiceRoute.get(
   [authMiddleware],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.downloadInvoiceBarangKeluarPdf,
+);
+
+invoiceRoute.get(
+  "/kredit-payment/:id/pdf",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  InvoiceControllers.downloadInvoiceKreditPaymentPdf,
 );
 
 export default invoiceRoute;

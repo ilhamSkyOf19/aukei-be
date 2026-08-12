@@ -197,8 +197,11 @@ export class NotifikasiTempoServices {
     };
   }
   // delete notifikasi by installment id
-  static async deleteByInstallmentId(installmentId: number): Promise<void> {
-    await prisma.notifikasiTempo.deleteMany({
+  static async deleteByInstallmentId(
+    installmentId: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    await (tx ?? prisma).notifikasiTempo.deleteMany({
       where: {
         installmentId: installmentId,
       },

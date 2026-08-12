@@ -49,6 +49,7 @@ enum InstallmentStatus {
   UNPAID
   PAID
   OVERDUE
+  PARTIAL
 }
 
 // status transaction 

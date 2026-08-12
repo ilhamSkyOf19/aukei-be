@@ -68,8 +68,9 @@ export class InstallmentServices {
   static async updateStatus(params: {
     id: number;
     status: INSTALLMENT_STATUS_TYPE;
+    tx?: Prisma.TransactionClient;
   }): Promise<ResponseInstallmentType | null> {
-    const result = await prisma.tempoInstallment.update({
+    const result = await (params.tx ?? prisma).tempoInstallment.update({
       where: {
         id: params.id,
       },

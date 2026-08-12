@@ -52,6 +52,7 @@ export enum INSTALLMENT_STATUS_TYPE {
   UNPAID = "UNPAID",
   PAID = "PAID",
   OVERDUE = "OVERDUE",
+  PARTIAL = "PARTIAL",
 }
 
 // status transaction
