@@ -101,4 +101,15 @@ export class GlobalValidation {
       kategori: z.coerce.number().int().positive().max(2147483647).optional(),
     })
     .strict() satisfies z.ZodType<{ kategori?: number }>;
+
+  static readonly QUERY_ONLY_RANGE_DATE = z
+    .object({
+      startDate: z.iso.date().optional(),
+
+      endDate: z.iso.date().optional(),
+    })
+    .strict() satisfies z.ZodType<{
+    startDate?: string;
+    endDate?: string;
+  }>;
 }

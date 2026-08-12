@@ -1986,4 +1986,129 @@ export class TransactionServices {
       details: responseDetails,
     };
   }
+
+  // find transaksi by pelanggan id
+  static async findAllByPelangganForExport(params: {
+    pelangganId: number;
+    query: {
+      startDate?: string | Date;
+      endDate?: string | Date;
+    };
+  }): Promise<Pick<ResponseRiwayatTransaksiPelangganType, "data"> | null> {
+    const {
+      pelangganId,
+      query: { startDate, endDate },
+    } = params;
+
+    const andConditions: Prisma.TransactionWhereInput[] = [
+      {
+        pelangganId,
+      },
+      {
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+      },
+    ];
+
+    if (startDate || endDate) {
+      andConditions.push({
+        completedAt: {
+          ...(startDate && { gte: startDate }),
+          ...(endDate && { lte: endDate }),
+        },
+      });
+    }
+
+    const where: Prisma.TransactionWhereInput = {
+      AND: andConditions,
+    };
+
+    const totalData = await prisma.transaction.count({
+      where,
+    });
+
+    const result = await prisma.transaction.findMany({
+      where,
+
+      select: {
+        id: true,
+
+        nomorTransaksi: true,
+
+        pelanggan: {
+          select: {
+            id: true,
+            nama: true,
+            noWa: true,
+            isActive: true,
+          },
+        },
+
+        completedAt: true,
+
+        totalItem: true,
+
+        totalBayar: true,
+
+        metodePembayaran: true,
+
+        status: true,
+
+        tempo: {
+          select: {
+            status: true,
+          },
+        },
+        details: {
+          select: {
+            produkId: true,
+          },
+        },
+      },
+    });
+
+    const totalTransaksi = result.length;
+
+    const totalOmzet = result.reduce(
+      (acc, trx) => acc + Number(trx.totalBayar),
+      0,
+    );
+
+    const totalRataRataTransaksi =
+      totalTransaksi === 0 ? 0 : totalOmzet / totalTransaksi;
+
+    const totalItemTerjual = result.reduce(
+      (acc, trx) => acc + trx.totalItem,
+      0,
+    );
+
+    const totalProdukTerjual = new Set(
+      result.flatMap((trx) => trx.details.map((detail) => detail.produkId)),
+    ).size;
+
+    return {
+      data: {
+        pelanggan: result[0].pelanggan,
+
+        statistik: {
+          totalTransaksi,
+          totalOmzet,
+          totalRataRataTransaksi,
+          totalProdukTerjual,
+          totalItemTerjual,
+        },
+
+        transaksi: result.map((item) => ({
+          id: item.id,
+          nomorTransaksi: item.nomorTransaksi,
+          pelanggan: item.pelanggan,
+          metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+          totalBayar: Number(item.totalBayar),
+          totalItem: item.totalItem,
+          completedAt: item.completedAt,
+          status: item.status as TRANSACTION_STATUS_TYPE,
+          statusTempo: item.tempo?.status as TEMPO_STATUS_TYPE,
+        })),
+      },
+    };
+  }
 }
