@@ -100,7 +100,7 @@
 
 - [✅] Struk Booking
 
-- [ ] service download struk payment kredit
+- [✅] service download struk payment kredit
 
 - [✅] Struk Inventori
 

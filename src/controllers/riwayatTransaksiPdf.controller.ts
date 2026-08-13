@@ -2,6 +2,7 @@ import { endOfDay, format, startOfDay } from "date-fns";
 import { Request, Response } from "express";
 import { TransactionServices } from "../services/transaction.service";
 import { generateRiwayatTransaksiPelangganPDF } from "../services/riwayatTransaksiPdf.service";
+import { formatRangeDate } from "../helpers/helpers";
 
 export class RiwayatTransaksiPdfControllers {
   static downloadInvoiceBarangKeluarPdf = async (
@@ -17,27 +18,19 @@ export class RiwayatTransaksiPdfControllers {
     try {
       const pelangganId = res.locals.validatedParams.id;
 
-      const { endDate, startDate } = res.locals.validatedQuery;
+      const { endDate: rawEndDate, startDate: rawStartDate } =
+        res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate, endDate } = formatRangeDate({
+        startDate: rawStartDate,
+        endDate: rawEndDate,
+      });
 
       const service = await TransactionServices.findAllByPelangganForExport({
         pelangganId,
         query: {
-          startDate: startDateTime,
-          endDate: endDateTime,
+          startDate,
+          endDate,
         },
       });
 

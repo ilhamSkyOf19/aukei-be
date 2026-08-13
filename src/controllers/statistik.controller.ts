@@ -65,6 +65,184 @@ export class StatistikControllers {
     };
   }
 
+  // get statistik with persentase
+  static async getStatistikWithPersentase(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseStatistikWithPersentaseType | null> {
+    const { previousStartDate, previousEndDate } =
+      StatistikControllers.getPreviousPeriod(startDate, endDate);
+
+    const [current, previous] = await Promise.all([
+      StatistikServices.statistik({
+        startDate,
+        endDate,
+      }),
+      StatistikServices.statistik({
+        startDate: previousStartDate,
+        endDate: previousEndDate,
+      }),
+    ]);
+
+    if (!current || !previous) {
+      return null;
+    }
+
+    return {
+      totalKasMasuk: {
+        total: current.totalKasMasuk,
+        ...StatistikControllers.calculateChange(
+          current.totalKasMasuk,
+          previous.totalKasMasuk,
+        ),
+      },
+
+      totalTransaksiSelesai: {
+        total: current.totalTransaksiSelesai,
+        ...StatistikControllers.calculateChange(
+          current.totalTransaksiSelesai,
+          previous.totalTransaksiSelesai,
+        ),
+      },
+
+      totalOmzetSelesai: {
+        total: current.totalOmzetSelesai,
+        ...StatistikControllers.calculateChange(
+          current.totalOmzetSelesai,
+          previous.totalOmzetSelesai,
+        ),
+      },
+
+      rataRataTransaksiSelesai: {
+        total: current.rataRataTransaksiSelesai,
+        ...StatistikControllers.calculateChange(
+          current.rataRataTransaksiSelesai,
+          previous.rataRataTransaksiSelesai,
+        ),
+      },
+
+      totalModalSelesai: {
+        total: current.totalModalSelesai,
+        ...StatistikControllers.calculateChange(
+          current.totalModalSelesai,
+          previous.totalModalSelesai,
+        ),
+      },
+
+      totalLabaSelesai: {
+        total: current.totalLabaSelesai,
+        ...StatistikControllers.calculateChange(
+          current.totalLabaSelesai,
+          previous.totalLabaSelesai,
+        ),
+      },
+
+      totalPiutang: {
+        total: current.totalPiutang,
+        ...StatistikControllers.calculateChange(
+          current.totalPiutang,
+          previous.totalPiutang,
+        ),
+      },
+
+      totalProdukTerjual: {
+        total: current.totalProdukTerjual,
+        ...StatistikControllers.calculateChange(
+          current.totalProdukTerjual,
+          previous.totalProdukTerjual,
+        ),
+      },
+
+      totalItemTerjual: {
+        total: current.totalItemTerjual,
+        ...StatistikControllers.calculateChange(
+          current.totalItemTerjual,
+          previous.totalItemTerjual,
+        ),
+      },
+
+      totalBookingAktif: {
+        total: current.totalBookingAktif,
+        ...StatistikControllers.calculateChange(
+          current.totalBookingAktif,
+          previous.totalBookingAktif,
+        ),
+      },
+
+      totalPotensiOmzetBooking: {
+        total: current.totalPotensiOmzetBooking,
+        ...StatistikControllers.calculateChange(
+          current.totalPotensiOmzetBooking,
+          previous.totalPotensiOmzetBooking,
+        ),
+      },
+
+      totalDpBooking: {
+        total: current.totalDpBooking,
+        ...StatistikControllers.calculateChange(
+          current.totalDpBooking,
+          previous.totalDpBooking,
+        ),
+      },
+
+      totalSisaTagihanBooking: {
+        total: current.totalSisaTagihanBooking,
+        ...StatistikControllers.calculateChange(
+          current.totalSisaTagihanBooking,
+          previous.totalSisaTagihanBooking,
+        ),
+      },
+
+      totalProdukBooking: {
+        total: current.totalProdukBooking,
+        ...StatistikControllers.calculateChange(
+          current.totalProdukBooking,
+          previous.totalProdukBooking,
+        ),
+      },
+
+      totalItemBooking: {
+        total: current.totalItemBooking,
+        ...StatistikControllers.calculateChange(
+          current.totalItemBooking,
+          previous.totalItemBooking,
+        ),
+      },
+
+      totalKerugian: {
+        total: current.totalKerugian,
+        ...StatistikControllers.calculateChange(
+          current.totalKerugian,
+          previous.totalKerugian,
+        ),
+      },
+
+      totalBarangRusak: {
+        total: current.totalBarangRusak,
+        ...StatistikControllers.calculateChange(
+          current.totalBarangRusak,
+          previous.totalBarangRusak,
+        ),
+      },
+
+      totalBarangHilang: {
+        total: current.totalBarangHilang,
+        ...StatistikControllers.calculateChange(
+          current.totalBarangHilang,
+          previous.totalBarangHilang,
+        ),
+      },
+
+      totalRefund: {
+        total: current.totalRefund,
+        ...StatistikControllers.calculateChange(
+          current.totalRefund,
+          previous.totalRefund,
+        ),
+      },
+    };
+  }
+
   // ringkasan transaksis
   static async ringkasanTransaction(
     _req: Request,
@@ -174,175 +352,11 @@ export class StatistikControllers {
         return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
       }
 
-      const result: ResponseStatistikWithPersentaseType = {
-        // ===========================
-        // KEUANGAN
-        // ===========================
+      const result = await StatistikControllers.getStatistikWithPersentase(
+        startDateTime,
+        endDateTime,
+      );
 
-        totalKasMasuk: {
-          total: current.totalKasMasuk,
-          ...StatistikControllers.calculateChange(
-            current.totalKasMasuk,
-            previous.totalKasMasuk,
-          ),
-        },
-
-        totalTransaksiSelesai: {
-          total: current.totalTransaksiSelesai,
-          ...StatistikControllers.calculateChange(
-            current.totalTransaksiSelesai,
-            previous.totalTransaksiSelesai,
-          ),
-        },
-
-        totalOmzetSelesai: {
-          total: current.totalOmzetSelesai,
-          ...StatistikControllers.calculateChange(
-            current.totalOmzetSelesai,
-            previous.totalOmzetSelesai,
-          ),
-        },
-
-        rataRataTransaksiSelesai: {
-          total: current.rataRataTransaksiSelesai,
-          ...StatistikControllers.calculateChange(
-            current.rataRataTransaksiSelesai,
-            previous.rataRataTransaksiSelesai,
-          ),
-        },
-
-        totalModalSelesai: {
-          total: current.totalModalSelesai,
-          ...StatistikControllers.calculateChange(
-            current.totalModalSelesai,
-            previous.totalModalSelesai,
-          ),
-        },
-
-        totalLabaSelesai: {
-          total: current.totalLabaSelesai,
-          ...StatistikControllers.calculateChange(
-            current.totalLabaSelesai,
-            previous.totalLabaSelesai,
-          ),
-        },
-
-        totalPiutang: {
-          total: current.totalPiutang,
-          ...StatistikControllers.calculateChange(
-            current.totalPiutang,
-            previous.totalPiutang,
-          ),
-        },
-
-        // ===========================
-        // PENJUALAN
-        // ===========================
-
-        totalProdukTerjual: {
-          total: current.totalProdukTerjual,
-          ...StatistikControllers.calculateChange(
-            current.totalProdukTerjual,
-            previous.totalProdukTerjual,
-          ),
-        },
-
-        totalItemTerjual: {
-          total: current.totalItemTerjual,
-          ...StatistikControllers.calculateChange(
-            current.totalItemTerjual,
-            previous.totalItemTerjual,
-          ),
-        },
-
-        // ===========================
-        // BOOKING
-        // ===========================
-
-        totalBookingAktif: {
-          total: current.totalBookingAktif,
-          ...StatistikControllers.calculateChange(
-            current.totalBookingAktif,
-            previous.totalBookingAktif,
-          ),
-        },
-
-        totalPotensiOmzetBooking: {
-          total: current.totalPotensiOmzetBooking,
-          ...StatistikControllers.calculateChange(
-            current.totalPotensiOmzetBooking,
-            previous.totalPotensiOmzetBooking,
-          ),
-        },
-
-        totalDpBooking: {
-          total: current.totalDpBooking,
-          ...StatistikControllers.calculateChange(
-            current.totalDpBooking,
-            previous.totalDpBooking,
-          ),
-        },
-
-        totalSisaTagihanBooking: {
-          total: current.totalSisaTagihanBooking,
-          ...StatistikControllers.calculateChange(
-            current.totalSisaTagihanBooking,
-            previous.totalSisaTagihanBooking,
-          ),
-        },
-
-        totalProdukBooking: {
-          total: current.totalProdukBooking,
-          ...StatistikControllers.calculateChange(
-            current.totalProdukBooking,
-            previous.totalProdukBooking,
-          ),
-        },
-
-        totalItemBooking: {
-          total: current.totalItemBooking,
-          ...StatistikControllers.calculateChange(
-            current.totalItemBooking,
-            previous.totalItemBooking,
-          ),
-        },
-
-        // ===========================
-        // INVENTORI
-        // ===========================
-
-        totalKerugian: {
-          total: current.totalKerugian,
-          ...StatistikControllers.calculateChange(
-            current.totalKerugian,
-            previous.totalKerugian,
-          ),
-        },
-
-        totalBarangRusak: {
-          total: current.totalBarangRusak,
-          ...StatistikControllers.calculateChange(
-            current.totalBarangRusak,
-            previous.totalBarangRusak,
-          ),
-        },
-
-        totalBarangHilang: {
-          total: current.totalBarangHilang,
-          ...StatistikControllers.calculateChange(
-            current.totalBarangHilang,
-            previous.totalBarangHilang,
-          ),
-        },
-
-        totalRefund: {
-          total: current.totalRefund,
-          ...StatistikControllers.calculateChange(
-            current.totalRefund,
-            previous.totalRefund,
-          ),
-        },
-      };
       return ResponseResult.success(result, res);
     } catch (error) {
       next(error);

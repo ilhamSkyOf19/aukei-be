@@ -79,11 +79,13 @@ export enum STATUS_PERGERAKAN {
 
 export interface ResponsePantauStokWithMetaType {
   meta: MetaType;
-  data: (ProdukResponseType & {
-    restockTerakhir: Date | null;
+  data: Array<
+    ProdukResponseType & {
+      restockTerakhir: Date | null;
 
-    statusPergerakan: STATUS_PERGERAKAN | null;
-  })[];
+      statusPergerakan: STATUS_PERGERAKAN | null;
+    }
+  >;
 }
 
 export interface ResponseGetModalType {

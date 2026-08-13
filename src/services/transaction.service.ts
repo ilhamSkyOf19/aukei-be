@@ -1759,6 +1759,7 @@ export class TransactionServices {
     query: PaginationType & {
       kategori?: number;
     },
+    noLimit?: boolean,
   ): Promise<ResponseStatistikKebutuhanBarangWithMetaType> {
     const { kategori, search, sort = "desc", page = 1, limit = 10 } = query;
 
@@ -1786,6 +1787,13 @@ export class TransactionServices {
         ? Prisma.sql`ORDER BY totalKebutuhanStok ASC`
         : Prisma.sql`ORDER BY totalKebutuhanStok DESC`;
 
+    const pagination = noLimit
+      ? Prisma.empty
+      : Prisma.sql`
+        LIMIT ${limit}
+        OFFSET ${offset}
+      `;
+
     const data = await prisma.$queryRaw<
       {
         id: number;
@@ -1800,36 +1808,54 @@ export class TransactionServices {
         isActive: boolean;
       }[]
     >(Prisma.sql`
-    SELECT
-      p.id,
-      p.nama,
-      p.kode,
-      SUM(td.quantity) AS stokBooking,
-      p.stok AS stokTersedia,
-      GREATEST(SUM(td.quantity) - p.stok, 0) AS totalKebutuhanStok,
-      p.img,
-      p.stokMinimum,
-      p.isActive,
-      k.nama AS kategori
-    FROM transaction_details td
-    INNER JOIN produk p
-      ON p.id = td.produkId
-    LEFT JOIN kategori_produk k
-      ON k.id = p.kategoriId
-    ${where}
-    GROUP BY
-      p.id,
-      p.nama,
-      p.kode,
-      p.stok,
-      p.img,
-      p.stokMinimum,
-      p.isActive,
-      k.nama
-    ${orderBy}
-    LIMIT ${limit}
-    OFFSET ${offset}
-  `);
+  SELECT
+    p.id,
+    p.nama,
+    p.kode,
+
+    SUM(td.quantity) AS stokBooking,
+
+    p.stok AS stokTersedia,
+
+    GREATEST(
+      SUM(td.quantity) - p.stok,
+      0
+    ) AS totalKebutuhanStok,
+
+    p.img,
+    p.stokMinimum,
+    p.isActive,
+    k.nama AS kategori
+
+  FROM transaction_details td
+
+  INNER JOIN transactions t
+    ON t.id = td.transactionId
+
+  INNER JOIN produk p
+    ON p.id = td.produkId
+
+  LEFT JOIN kategori_produk k
+    ON k.id = p.kategoriId
+
+  ${where}
+
+  AND t.status = ${TRANSACTION_STATUS_TYPE.BOOKING}
+
+  GROUP BY
+    p.id,
+    p.nama,
+    p.kode,
+    p.stok,
+    p.img,
+    p.stokMinimum,
+    p.isActive,
+    k.nama
+
+  ${orderBy}
+
+  ${pagination}
+`);
 
     const [{ total }] = await prisma.$queryRaw<{ total: bigint }[]>(
       Prisma.sql`
@@ -1841,14 +1867,16 @@ export class TransactionServices {
           ON p.id = td.produkId
         LEFT JOIN kategori_produk k
           ON k.id = p.kategoriId
+
         ${where}
+
         GROUP BY p.id
       ) t
     `,
     );
 
     const totalData = Number(total);
-    const totalPage = Math.ceil(totalData / limit);
+    const totalPage = noLimit ? 1 : Math.ceil(totalData / limit);
 
     return {
       data: data.map((item) => ({
@@ -1862,9 +1890,10 @@ export class TransactionServices {
         stokTersedia: Number(item.stokTersedia),
         totalKebutuhanStok: Number(item.totalKebutuhanStok),
       })),
+
       meta: {
-        currentPage,
-        limit,
+        currentPage: noLimit ? 1 : currentPage,
+        limit: noLimit ? totalData : limit,
         totalData,
         totalPage,
       },

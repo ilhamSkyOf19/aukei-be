@@ -24,6 +24,7 @@ import returnRoute from "./return.route";
 import riwayatPengajuanReturnRoute from "./riwayatPengajuanReturn.route";
 import riwayatTransaksiPdfRoute from "./riwayatTransaksiPdf.route";
 import riwayatTransaksiExportRoute from "./riwayatTransaksiPdf.route";
+import statistikPdfRoute from "./statistikPdf.route";
 
 const appRoute: Router = Router();
 
@@ -103,7 +104,10 @@ appRoute.use("/api/return", returnRoute);
 // invoice riwayat pengajuan return
 appRoute.use("/api/riwayat-pengajuan-return", riwayatPengajuanReturnRoute);
 
-// download pdf riwayat
+// export  riwayat
 appRoute.use("/api/export-riwayat-transaksi", riwayatTransaksiExportRoute);
+
+// export statistik
+appRoute.use("/api/export-statistik", statistikPdfRoute);
 
 export default appRoute;

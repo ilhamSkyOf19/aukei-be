@@ -552,13 +552,15 @@ export class ProdukServices {
     query: PaginationType & {
       kategori?: number;
     },
+    noLimit?: boolean,
   ): Promise<ResponsePantauStokWithMetaType | null> {
     const { page = 1, limit = 8, search, sort, kategori } = query;
 
-    const currentPage = page < 1 ? 1 : page;
+    const currentPage = Math.max(page, 1);
 
     const conditional: Prisma.ProdukWhereInput = {
       ...(kategori && { kategoriId: kategori }),
+
       ...(search && {
         OR: [
           {
@@ -566,13 +568,11 @@ export class ProdukServices {
               contains: search,
             },
           },
-
           {
             kode: {
               contains: search,
             },
           },
-
           {
             kategori: {
               nama: {
@@ -588,25 +588,31 @@ export class ProdukServices {
       where: conditional,
     });
 
-    const totalPage = Math.ceil(totalData / limit);
+    const totalPage = noLimit ? 1 : Math.ceil(totalData / limit);
 
     const result = await prisma.produk.findMany({
       where: conditional,
 
-      skip: (currentPage - 1) * limit,
-
-      take: limit,
+      ...(noLimit
+        ? {}
+        : {
+            skip: (currentPage - 1) * limit,
+            take: limit,
+          }),
 
       select: {
         ...this.select,
+
         detailBarangMasuks: {
           orderBy: {
             barangMasuk: {
               tanggalMasuk: "desc",
             },
           },
+
           select: {
             jumlahStok: true,
+
             barangMasuk: {
               select: {
                 kodeReferensi: true,
@@ -626,7 +632,7 @@ export class ProdukServices {
       return null;
     }
 
-    // generate img urls
+    // Generate image URLs
     result.forEach((item) => {
       if (item.img) {
         item.img = generateImgUrl({
@@ -637,9 +643,9 @@ export class ProdukServices {
     });
 
     const data = result.map((item) => {
-      const lastRestock = item.detailBarangMasuks.filter((item) =>
+      const lastRestock = item.detailBarangMasuks.find((item) =>
         item.barangMasuk.kodeReferensi.includes("BM"),
-      )[0];
+      );
 
       const tanggalRestock: Date | undefined =
         lastRestock?.barangMasuk.tanggalMasuk;
@@ -693,11 +699,12 @@ export class ProdukServices {
 
     return {
       data,
+
       meta: {
         totalData,
         totalPage,
-        currentPage,
-        limit,
+        currentPage: noLimit ? 1 : currentPage,
+        limit: noLimit ? totalData : limit,
       },
     };
   }

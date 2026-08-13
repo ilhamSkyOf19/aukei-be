@@ -225,3 +225,28 @@ export const formatPhoneNumber = (phone?: string | null): string => {
 
   return cleaned.replace(/(\d{4})(\d{4})(\d+)/, "$1-$2-$3");
 };
+
+export const formatRangeDate = (params: {
+  startDate?: string;
+  endDate?: string;
+}): { startDate: Date; endDate: Date } => {
+  const { endDate, startDate } = params;
+  const startDateTime = startOfDay(
+    startDate ||
+      format(
+        new Date(
+          new Date().getFullYear(),
+          new Date().getMonth() - 1,
+          new Date().getDate(),
+        ),
+        "yyyy-MM-dd",
+      ),
+  );
+
+  const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+
+  return {
+    startDate: startDateTime,
+    endDate: endDateTime,
+  };
+};
