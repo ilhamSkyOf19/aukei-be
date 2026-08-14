@@ -31,6 +31,14 @@ notifikasiGlobalRoute.get(
   NotifikasiGlobalControllers.findAllNotifikasiPengajuanBarang,
 );
 
+// find all notifikasi return
+notifikasiGlobalRoute.get(
+  "/notifikasi-return",
+  authMiddleware,
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  NotifikasiGlobalControllers.findAllNotifikasiReturn,
+);
+
 // find all
 notifikasiGlobalRoute.get(
   "/",

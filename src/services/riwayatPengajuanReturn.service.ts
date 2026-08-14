@@ -4,6 +4,7 @@ import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
   CreateRiwayatPengajuanReturnType,
   ResponseRiwayatPengajuanReturnForHighlightType,
+  ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType,
   ResponseRiwayatPengajuanReturnType,
   ResponseRiwayatPengajuanReturnWithMetaType,
 } from "../models/riwayatPengajuanReturn.model";
@@ -275,5 +276,128 @@ export class RiwayatPengajuanReturnServices {
         role: item.author.role as ROLE_INTERNAL_TYPE,
       },
     }));
+  }
+
+  // find all for notifikasi
+  static async findAllForNotifikasi(params: {
+    query: PaginationType;
+    role: ROLE_INTERNAL_TYPE;
+  }): Promise<ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType | null> {
+    // role
+    const {
+      role,
+      query: { limit = 8, page = 1, search, sort },
+    } = params;
+
+    // get current page
+    const currentPage = page < 1 ? 1 : page;
+
+    // conditional
+    const conditional: Prisma.RiwayatPengajuanReturnWhereInput = {
+      returnTransaction: {
+        createdBy: {
+          role: {
+            notIn: [ROLE_INTERNAL_TYPE.OWNER],
+          },
+        },
+      },
+
+      ...(search && {
+        author: {
+          nama: {
+            contains: search,
+          },
+        },
+      }),
+    };
+
+    // get total data
+    const totalData = await prisma.riwayatPengajuanReturn.count({
+      where: conditional,
+    });
+
+    // get total page
+    const totalPage = Math.ceil(totalData / limit);
+
+    const result = await prisma.riwayatPengajuanReturn.findMany({
+      where: conditional,
+      orderBy: {
+        createdAt: sort ? (sort as SORT_ORDER) : "desc",
+      },
+      select: {
+        id: true,
+        keterangan: true,
+        author: {
+          select: {
+            id: true,
+            nama: true,
+            role: true,
+          },
+        },
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        returnTransaction: {
+          select: {
+            id: true,
+            transaction: {
+              select: {
+                id: true,
+                pelangganId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // Ambil hanya riwayat TERBARU untuk setiap returnTransaction
+    const latestByReturnTransaction = new Map<
+      number,
+      (typeof result)[number]
+    >();
+
+    for (const item of result) {
+      if (!latestByReturnTransaction.has(item.returnTransaction.id)) {
+        latestByReturnTransaction.set(item.returnTransaction.id, item);
+      }
+    }
+
+    const filtered = [...latestByReturnTransaction.values()]
+      .filter((item) => {
+        if (role === ROLE_INTERNAL_TYPE.OWNER) {
+          return item.status === RETURN_STATUS.PENDING;
+        }
+
+        return (
+          item.status === RETURN_STATUS.APPROVED ||
+          item.status === RETURN_STATUS.REJECTED ||
+          item.status === RETURN_STATUS.PENDING
+        );
+      })
+      .slice(0, limit ?? 4);
+
+    return {
+      data: filtered.map((item) => ({
+        id: item.id,
+        createdAt: item.createdAt,
+        keterangan: item.keterangan,
+        pelangganId: item.returnTransaction.transaction.pelangganId,
+        transactionId: item.returnTransaction.transaction.id,
+        updatedAt: item.updatedAt,
+        returnTransactionId: item.returnTransaction.id,
+        status: item.status as RETURN_STATUS,
+        author: {
+          ...item.author,
+          role: item.author.role as ROLE_INTERNAL_TYPE,
+        },
+      })),
+      meta: {
+        currentPage,
+        limit,
+        totalData,
+        totalPage,
+      },
+    };
   }
 }

@@ -106,12 +106,10 @@
 
 - [ ] Sesuaikan throw new Error di service agar menggunakan custom error -> AppError -> contoh di service barang keluar
 
-- [ ] Sesuaikan lagi statistik nya
+- [✅] Sesuaikan lagi statistik nya
 
 - [✅] Buat UI booking
 
 - [✅] Membuat service retur barang
 
 - [ ] Service Delete Many Produk
-
-- [ ] Membuat service find produk non active

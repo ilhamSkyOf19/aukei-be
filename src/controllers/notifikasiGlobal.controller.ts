@@ -10,6 +10,10 @@ import { AuthRequest } from "../types/request.type";
 import { ResponseNotifikasiPengajuanBarangWithMetaType } from "../models/notifikasiPengajuanBarang.model";
 import { NotifikasiPengajuanBarangServices } from "../services/notifikasiPengajuanBarang.service";
 import { RiwayatPengajuanReturnServices } from "../services/riwayatPengajuanReturn.service";
+import {
+  ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType,
+  ResponseRiwayatPengajuanReturnWithMetaType,
+} from "../models/riwayatPengajuanReturn.model";
 
 export class NotifikasiGlobalControllers {
   // find all
@@ -153,6 +157,40 @@ export class NotifikasiGlobalControllers {
 
       // return
       return ResponseResult.success<ResponseNotifikasiPengajuanBarangWithMetaType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  //  find all riwayat pengajuan return
+  static async findAllNotifikasiReturn(
+    req: AuthRequest,
+    res: Response<
+      ResponseStructure<ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType | null>,
+      { validatedQuery: PaginationType }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // query
+      const { limit, page, search, sort } = res.locals.validatedQuery;
+
+      // get role
+      const role = req.data?.role;
+
+      // call service
+      const service = await RiwayatPengajuanReturnServices.findAllForNotifikasi(
+        {
+          query: { limit, page, search, sort },
+          role: role!,
+        },
+      );
+
+      // return
+      return ResponseResult.success<ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType | null>(
         service,
         res,
       );
