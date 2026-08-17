@@ -5,38 +5,38 @@ import { paginate } from "../helpers/paginate";
  * TYPES
  * ========================================================= */
 
-export interface InvoiceBarangKeluarCompany {
+interface InvoiceBarangKeluarCompany {
   name: string;
   address: string;
   phone: string;
 }
 
-export interface InvoiceBarangKeluarMeta {
+interface InvoiceBarangKeluarMeta {
   kodeReferensi: string;
   tanggal: string;
   author?: string | null;
   jenisKeluar?: string | null;
 }
 
-export interface InvoiceBarangKeluarProduk {
+interface InvoiceBarangKeluarProduk {
   kode: string;
   nama: string;
 }
 
-export interface InvoiceBarangKeluarItem {
+interface InvoiceBarangKeluarItem {
   produk: InvoiceBarangKeluarProduk;
   hargaModalSatuan: number;
   jumlahStok: number;
 }
 
-export interface InvoiceBarangKeluarSummary {
+interface InvoiceBarangKeluarSummary {
   totalItem: number;
   totalNilai: number;
   terbilang?: string | null;
   keterangan?: string | null;
 }
 
-export interface InvoiceBarangKeluarData {
+interface InvoiceBarangKeluarData {
   company: InvoiceBarangKeluarCompany;
   meta: InvoiceBarangKeluarMeta;
   items: InvoiceBarangKeluarItem[];
@@ -1054,7 +1054,7 @@ function drawPageNumber(
  * Ukuran:
  * 9.5 × 5.5 inch
  */
-export function invoiceBarangKeluarPdf(
+function invoiceBarangKeluarPdf(
   data: InvoiceBarangKeluarData,
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {

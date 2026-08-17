@@ -1,11 +1,10 @@
 // services/pdf/statistikBookingDashboard.service.ts
 
 import PDFDocument from "pdfkit";
-import { formatAngka, formatRupiah } from "../helpers/currency";
 
 // ==================== TYPES ====================
 
-export interface BookingStatistikData {
+interface BookingStatistikData {
   totalBookingAktif: number;
   totalPotensiOmzetBooking: number;
   totalSisaTagihanBooking: number;
@@ -16,7 +15,7 @@ export interface BookingStatistikData {
   totalProdukPerluRestock: number;
 }
 
-export interface ProdukBookingItem {
+interface ProdukBookingItem {
   id: number;
   nama: string;
   kode: string;
@@ -29,7 +28,7 @@ export interface ProdukBookingItem {
   kategori: string;
 }
 
-export interface StatistikBookingDashboardPayload {
+interface StatistikBookingDashboardPayload {
   statistik: BookingStatistikData;
   produkBooking: ProdukBookingItem[];
   startDate?: string; // format ISO atau string tanggal apa pun yang bisa di-parse Date

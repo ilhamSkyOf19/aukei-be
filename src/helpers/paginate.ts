@@ -1,9 +1,3 @@
-/**
- * Membagi array item menjadi beberapa "halaman" (array of array) berdasarkan
- * jumlah baris maksimum per halaman. Dipakai supaya saat item barang banyak,
- * struk otomatis lanjut ke halaman berikutnya (dengan header brand yang tetap
- * dicetak ulang di tiap halaman).
- */
 export function paginate<T>(
   items: T[],
   maxRows: number,

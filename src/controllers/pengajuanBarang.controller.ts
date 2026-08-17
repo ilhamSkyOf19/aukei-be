@@ -14,7 +14,6 @@ import { BarangKeluarControllers } from "./barangKeluar.controller";
 import { PaginationType } from "../models/pagination.model";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { NotifikasiPengajuanBarangServices } from "../services/notifikasiPengajuanBarang.service";
-import { PushNotifikasiPengajuanBarangType } from "../models/notifikasiPengajuanBarang.model";
 
 export class PengajuanBarangControllers {
   // pengajuan

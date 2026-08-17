@@ -1,7 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import {
   CreatePelangganType,
-  ResponsePelangganForKeranjangType,
   ResponsePelangganForKeranjangWithMetaType,
   ResponsePelangganType,
   ResponsePelangganWithMetaType,

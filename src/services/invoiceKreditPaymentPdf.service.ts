@@ -9,46 +9,46 @@
 
 import PDFDocument from "pdfkit";
 import { paginate } from "../helpers/paginate";
+import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
+import { formatPhoneNumber } from "../helpers/helpers";
 
 /* ==========================================================
  * TYPES
  * ========================================================== */
-export interface InvoicePaymentCompany {
+interface InvoicePaymentCompany {
   name: string;
   address: string;
   phone: string;
 }
 
-export interface InvoicePaymentMeta {
+interface InvoicePaymentMeta {
   noTransaksi: string;
   tglPenjualan: string;
 }
 
-export interface InvoicePaymentCustomer {
+interface InvoicePaymentCustomer {
   nama: string;
   noWa?: string | null;
 }
 
-export interface InvoicePaymentKasir {
+interface InvoicePaymentKasir {
   nama: string;
 }
 
-export interface InvoicePaymentInstallment {
+interface InvoicePaymentInstallment {
   cicilanKe: number;
   tagihan: number;
   jatuhTempo: string;
   status: string;
 }
 
-export type MetodePembayaran = "CASH" | "TRANSFER" | "QRIS" | string;
-
-export interface InvoicePaymentItem {
+interface InvoicePaymentItem {
   dibayar: number;
-  metodePembayaran: MetodePembayaran;
+  metodePembayaran: PAYMENT_METHOD_TYPE;
   tanggal: string;
 }
 
-export interface InvoicePaymentData {
+interface InvoicePaymentData {
   company: InvoicePaymentCompany;
   meta: InvoicePaymentMeta;
   customer: InvoicePaymentCustomer;
@@ -156,17 +156,8 @@ const ROWS_LAST_PAGE = 10;
 /* ==========================================================
  * HELPER FORMAT
  * ========================================================== */
-export function formatRupiah(num: number | null | undefined): string {
-  if (num === null || num === undefined || Number.isNaN(Number(num)))
-    return "-";
-  return `Rp${Number(num).toLocaleString("id-ID")}`;
-}
 
-export function formatPhoneNumber(noWa: string | null | undefined): string {
-  return noWa || "-";
-}
-
-function metodePembayaranLabelOf(metode: MetodePembayaran): string {
+function metodePembayaranLabelOf(metode: PAYMENT_METHOD_TYPE): string {
   if (metode === "CASH") return "Tunai";
   if (metode === "TRANSFER") return "Transfer";
   if (metode === "QRIS") return "QRIS";
@@ -551,9 +542,7 @@ function drawPageNumber(
 /* ==========================================================
  * FUNGSI UTAMA SERVICE
  * ========================================================== */
-export function invoiceKreditPaymentPdf(
-  data: InvoicePaymentData,
-): Promise<Buffer> {
+function invoiceKreditPaymentPdf(data: InvoicePaymentData): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({

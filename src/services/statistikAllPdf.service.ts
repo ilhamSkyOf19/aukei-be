@@ -1,7 +1,6 @@
 // services/pdf/statistikDashboard.service.ts
 
 import PDFDocument from "pdfkit";
-import { formatAngka, formatRupiah } from "../helpers/currency";
 import {
   ResponseChartType,
   ResponseStatistikTopPelangganWithMetaType,
@@ -14,18 +13,18 @@ import { formatPhoneNumber } from "../helpers/helpers";
 // ==================== TYPES ====================
 // Struktur longgar & generic supaya mudah dipakai ulang untuk chart/section lain.
 
-export interface ChartPoint {
+interface ChartPoint {
   date: string;
   value: number;
 }
 
-export interface MetodePembayaranItem {
+interface MetodePembayaranItem {
   label: string;
   value: number;
   persentase: number;
 }
 
-export interface TopProdukItem {
+interface TopProdukItem {
   id: number;
   nama: string;
   kode: string;
@@ -35,7 +34,7 @@ export interface TopProdukItem {
   value: number; // persentase kontribusi
 }
 
-export interface TopPelangganItem {
+interface TopPelangganItem {
   id: number;
   nama: string;
   noWa: string;
@@ -44,7 +43,7 @@ export interface TopPelangganItem {
   totalNilaiTransaksi: number;
 }
 
-export interface StatistikDashboardPayload {
+interface StatistikDashboardPayload {
   statistik: ResponseStatistikWithPersentaseType;
   chartOmzet?: ResponseChartType[];
   chartModal?: ResponseChartType[];

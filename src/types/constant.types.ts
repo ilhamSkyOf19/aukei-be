@@ -4,23 +4,11 @@ export enum ROLE_INTERNAL_TYPE {
   KASIR = "KASIR",
 }
 
-// role eksternal
-export enum ROLE_EKSTERNAL_TYPE {
-  PELANGGAN = "pelanggan",
-}
-
 // jenis notifikasi produk
 export enum JENIS_NOTIFIKASI_PRODUK_TYPE {
   STOK_MINUS = "STOK_MINUS",
   STOK_EMPTY = "STOK_EMPTY",
   STOK_MINIMUM = "STOK_MINIMUM",
-}
-
-// notifikasi global
-export enum JENIS_NOTIFIKASI_GLOBAL_TYPE {
-  STOK_MINIMUM = "STOK_MINIMUM",
-  STOK_EMPTY = "STOK_EMPTY",
-  STOK_MINUS = "STOK_MINUS",
 }
 
 // payment method
@@ -104,21 +92,6 @@ export enum ALLOWED_COMMANDS {
 }
 
 // constants/whatsapp-message.ts
-
-export const HELP_MESSAGE = `
-👋 Selamat datang di layanan WhatsApp AUKEI.
-
-Silakan kirim salah satu kata kunci berikut:
-
-📄 invoice
-   Untuk melihat invoice transaksi.
-
-🧾 struk
-   Untuk mendapatkan struk transaksi.
-
-Contoh:
-invoice
-`;
 
 export enum HPP_STATUS {
   ESTIMATED = "ESTIMATED",

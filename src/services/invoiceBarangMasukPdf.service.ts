@@ -8,44 +8,45 @@
  */
 
 import PDFDocument from "pdfkit";
-import { paginate } from "./invoicePdf.service";
+import { paginate } from "../helpers/paginate";
+import { formatTanggalPanjang } from "../helpers/helpers";
 
 /* ==========================================================
  * TYPES
  * ========================================================== */
-export interface InvoiceCompany {
+interface InvoiceCompany {
   name: string;
   address: string;
   phone: string;
 }
 
-export interface BarangMasukMeta {
+interface BarangMasukMeta {
   kodeReferensi: string;
   tanggal: string | Date;
   author?: string | null;
 }
 
-export interface ProdukInfo {
+interface ProdukInfo {
   kode: string;
   nama: string;
   hargaBeli: number;
   isiPerBox: number;
 }
 
-export interface BarangMasukItem {
+interface BarangMasukItem {
   produk: ProdukInfo;
   jumlahBox: number;
   jumlahStok: number;
 }
 
-export interface BarangMasukSummary {
+interface BarangMasukSummary {
   keterangan?: string | null;
   totalItem: number;
   totalNilai: number;
   terbilang?: string | null;
 }
 
-export interface InvoiceBarangMasukData {
+interface InvoiceBarangMasukData {
   company: InvoiceCompany;
   meta: BarangMasukMeta;
   items: BarangMasukItem[];
@@ -155,26 +156,6 @@ const ROWS_LAST_PAGE = 5;
 /* ==========================================================
  * HELPER FORMAT
  * ========================================================== */
-export function formatRupiah(num: number | null | undefined): string {
-  if (num === null || num === undefined || Number.isNaN(Number(num)))
-    return "-";
-  return `Rp${Number(num).toLocaleString("id-ID")}`;
-}
-
-export function formatAngka(num: number | null | undefined): string {
-  if (num === null || num === undefined || Number.isNaN(Number(num)))
-    return "-";
-  return Number(num).toLocaleString("id-ID");
-}
-
-export function formatTanggalPanjang(date: string | Date): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  return d.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
 
 function paginateItems(items: BarangMasukItem[]): BarangMasukItem[][] {
   return paginate(items, ROWS_PER_PAGE, ROWS_LAST_PAGE);

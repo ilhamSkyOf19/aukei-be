@@ -1,77 +1,125 @@
 import { Request, Response } from "express";
-import { WebhookWhatsappType } from "../models/whatsapp.model";
-import { validation } from "../middlewares/validation.middleware";
-import { WhatappValidations } from "../validations/whatsapp.validation";
-import { PelangganServices } from "../services/pelanggan.service";
-import { ALLOWED_COMMANDS, HELP_MESSAGE } from "../types/constant.types";
-import { TransactionServices } from "../services/transaction.service";
+import {
+  sendButtonMenu,
+  sendTextMessage,
+  markAsRead,
+} from "../services/whatsapp.service";
+import { ENV } from "../utils/env/env";
+import { WhatsAppWebhookPayload } from "../models/whatsapp.model";
 
-export class WhatsAppControllers {
-  // web hook
-  static async webhook(
-    req: Request<{}, {}, WebhookWhatsappType>,
-    res: Response,
-  ) {
-    try {
-      const { message, phone } = req.body;
+// ID tombol menu utama — dipakai untuk kirim & untuk mencocokkan balasan
+const MENU_ALAMAT = "menu_alamat_toko";
+const MENU_SEJARAH = "menu_sejarah_toko";
 
-      //   check phone
-      const pelanggan = await PelangganServices.findByNoWa(phone);
+/**
+ * GET /webhook
+ * Dipanggil sekali oleh Meta saat kamu klik "Verifikasi dan simpan" di dashboard.
+ */
+export function verifyWebhook(req: Request, res: Response): void {
+  const mode = req.query["hub.mode"];
+  const token = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
 
-      if (!pelanggan)
-        return res
-          .status(200)
-          .json({ message: "Nomor whatsapp anda tidak terdaftar" });
-
-      // validasi command
-      const command = WhatappValidations.ALLOWED_COMMANDS.safeParse(
-        message.trim().toLowerCase(),
-      );
-
-      // check
-      switch (command.data) {
-        case ALLOWED_COMMANDS.INVOICE:
-          return res.status(200).json({
-            reply: "📄 Silakan kirim nomor invoice.\n\nContoh:\nINV-2026001",
-          });
-
-        case ALLOWED_COMMANDS.STRUK: {
-          const transaksi = await TransactionServices.findTodayByPelanggan({
-            pelangganId: pelanggan.id,
-          });
-
-          if (!transaksi) {
-            return res.status(200).json({
-              reply:
-                "🧾 Informasi Transaksi\n\nMaaf, Anda tidak memiliki transaksi pada hari ini.",
-            });
-          }
-
-          const pesan =
-            "🧾 Transaksi Hari Ini\n\n" +
-            transaksi
-              .map(
-                (item, index) =>
-                  `${index + 1}. ${item.kode}\n` +
-                  `   Total : Rp${item.total.toLocaleString("id-ID")}`,
-              )
-              .join("\n\n");
-
-          return res.status(200).json({
-            reply: pesan,
-          });
-        }
-
-        default:
-          return res.status(200).json({
-            reply: HELP_MESSAGE,
-          });
-      }
-    } catch (error) {
-      return res.status(200).json({
-        reply:
-          "Maaf, terjadi kesalahan pada sistem. Silakan coba beberapa saat lagi.",
-      });
-    }
+  if (mode === "subscribe" && token === ENV.WHATSAPP_VERIFY_TOKEN) {
+    console.log("[Webhook] Verifikasi berhasil");
+    res.status(200).send(challenge);
+  } else {
+    console.warn("[Webhook] Verifikasi gagal - token tidak cocok");
+    res.sendStatus(403);
   }
+}
+
+/**
+ * POST /webhook
+ * Dipanggil setiap kali ada pesan masuk / update status dari pelanggan.
+ */
+export async function handleIncomingMessage(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  // Wajib balas 200 duluan secepatnya, biar Meta tidak retry berkali-kali.
+  res.sendStatus(200);
+
+  const body = req.body as WhatsAppWebhookPayload;
+
+  try {
+    const value = body?.entry?.[0]?.changes?.[0]?.value;
+    const message = value?.messages?.[0];
+
+    if (!message) return; // bukan pesan masuk (misal cuma update status), abaikan
+
+    const from = message.from; // nomor pelanggan
+    await markAsRead(message.id).catch(() => {});
+
+    // Kasus 1: pelanggan kirim teks bebas -> anggap sebagai "mulai chat", kirim welcome + menu
+    if (message.type === "text") {
+      await sendWelcomeMenu(from);
+      return;
+    }
+
+    // Kasus 2: pelanggan menekan tombol interactive
+    if (
+      message.type === "interactive" &&
+      message.interactive?.type === "button_reply"
+    ) {
+      const buttonId = message.interactive.button_reply?.id;
+      await handleMenuSelection(from, buttonId);
+      return;
+    }
+
+    // Kasus lain (gambar, dokumen, dll) -> balasan default
+    await sendTextMessage(
+      from,
+      "Maaf, saya hanya bisa membalas pesan teks atau pilihan menu 🙏",
+    );
+  } catch (error) {
+    console.error("[Webhook] Gagal memproses pesan:", error);
+  }
+}
+
+/**
+ * Kirim pesan selamat datang + menu pilihan (Alamat Toko / Sejarah Toko)
+ */
+async function sendWelcomeMenu(to: string): Promise<void> {
+  await sendButtonMenu(
+    to,
+    "Selamat datang di Toko Kami! 👋\nSilakan pilih menu di bawah ini untuk informasi lebih lanjut:",
+    [
+      { id: MENU_ALAMAT, title: "📍 Alamat Toko" },
+      { id: MENU_SEJARAH, title: "📖 Sejarah Toko" },
+    ],
+  );
+}
+
+/**
+ * Logic balasan berdasarkan tombol yang dipilih pelanggan
+ */
+async function handleMenuSelection(
+  to: string,
+  buttonId?: string,
+): Promise<void> {
+  switch (buttonId) {
+    case MENU_ALAMAT:
+      await sendTextMessage(
+        to,
+        "📍 *Alamat Toko Kami*\n\nJl. Contoh Raya No. 123, Palembang, Sumatera Selatan\n\nJam operasional: Senin - Sabtu, 09.00 - 20.00 WIB",
+      );
+      break;
+
+    case MENU_SEJARAH:
+      await sendTextMessage(
+        to,
+        "📖 *Sejarah Toko Kami*\n\nToko kami berdiri sejak tahun 2015, bermula dari usaha kecil rumahan yang terus berkembang berkat kepercayaan pelanggan setia. Kini kami hadir untuk melayani kebutuhan kamu dengan lebih baik.",
+      );
+      break;
+
+    default:
+      await sendTextMessage(
+        to,
+        "Maaf, pilihan tidak dikenali. Silakan coba lagi ya 🙏",
+      );
+  }
+
+  // Setelah menjawab, tawarkan menu lagi supaya pelanggan bisa lanjut eksplorasi
+  await sendWelcomeMenu(to);
 }

@@ -11,20 +11,14 @@ import {
   ResponseUpdateStatusReturnTransactionType,
   UpdateReturnRequestType,
 } from "../models/return.model";
-import { TransactionServices } from "../services/transaction.service";
 import { TransactionDetailServices } from "../services/transactionDetail.service";
 import { ReturnServices } from "../services/return.service";
 import { AuthRequest } from "../types/request.type";
 import { RETURN_STATUS, STATUS_INVENTORI_TYPE } from "../types/constant.types";
-import { ResponsePengajuanBarangType } from "../models/pengajuanBarang.model";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
-import { BarangMasukControllers } from "./barangMasuk.controller";
-import { BarangKeluarControllers } from "./barangKeluar.controller";
-import { check } from "zod/mini";
 import { RiwayatPengajuanReturnServices } from "../services/riwayatPengajuanReturn.service";
 import { PaginationType } from "../models/pagination.model";
-import { endOfDay, startOfDay } from "date-fns";
 
 export class ReturnControllers {
   static async create(

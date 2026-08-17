@@ -1,11 +1,3 @@
-/**
- * Konversi angka menjadi teks Bahasa Indonesia, dipakai untuk baris
- * "Terbilang: ..." pada struk (mengikuti contoh di invoice referensi).
- *
- * Implementasi rekursif standar. Hanya menangani bilangan bulat non-negatif,
- * karena nominal transaksi pada struk selalu berupa rupiah bulat.
- */
-
 const SATUAN = [
   "",
   "Satu",

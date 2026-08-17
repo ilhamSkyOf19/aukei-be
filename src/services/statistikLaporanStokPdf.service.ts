@@ -1,26 +1,17 @@
 // services/pdf/pantauanStok.service.ts
 
 import PDFDocument from "pdfkit";
-import { formatAngka, formatRupiah } from "../helpers/currency";
 import { ProdukResponseType, STATUS_PERGERAKAN } from "../models/produk.model";
-import { formatTanggalPanjang } from "./invoiceBarangMasukPdf.service";
+import { formatTanggalPanjang } from "../helpers/helpers";
 
 // ==================== TYPES ====================
 
-export interface DetailBarangMasukItem {
-  jumlahStok: number;
-  barangMasuk: {
-    kodeReferensi: string;
-    tanggalMasuk: string;
-  };
-}
-
-export interface PantauanStokSummary {
+interface PantauanStokSummary {
   produkRestock: number;
   totalItemRestock: number;
 }
 
-export interface PantauanStokPayload {
+interface PantauanStokPayload {
   summary: PantauanStokSummary;
   produk: Array<
     ProdukResponseType & {
@@ -58,15 +49,6 @@ const A4_HEIGHT = 841.89;
 const CONTENT_WIDTH = A4_WIDTH - PAGE_MARGIN_LEFT - PAGE_MARGIN_RIGHT;
 
 // ==================== HELPER FORMAT & UTIL ====================
-
-function formatTanggal(iso: string | null): string {
-  if (!iso) return "-";
-  return new Date(iso).toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 function getStatusPergerakanStyle(status: STATUS_PERGERAKAN | null): {
   label: string;

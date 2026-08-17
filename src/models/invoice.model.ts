@@ -17,26 +17,26 @@ export interface InvoiceItem {
 }
 
 // Informasi identitas transaksi (bagian kiri header invoice).
-export interface InvoiceMeta {
+interface InvoiceMeta {
   noTransaksi: string;
   tglPenjualan: string;
   jenisTransaksi: TRANSACTION_STATUS_TYPE;
 }
 
-export interface PaymentInfo {
+interface PaymentInfo {
   method: PAYMENT_METHOD_TYPE;
   lunas?: boolean;
   dibayar?: number;
 }
 
 // Identitas perusahaan/brand yang tampil di header setiap halaman.
-export interface CompanyInfo {
+interface CompanyInfo {
   name: string;
   address: string;
   phone: string;
 }
 
-export interface InvoiceSummary {
+interface InvoiceSummary {
   totalQty: number;
   grandTotal: number;
   terbilangText: string;
@@ -56,7 +56,7 @@ export interface InvoiceDataType {
 }
 
 // invoice meta kredit
-export interface InvoiceMetaKredit extends Pick<
+interface InvoiceMetaKredit extends Pick<
   InvoiceMeta,
   "noTransaksi" | "tglPenjualan"
 > {

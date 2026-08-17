@@ -7,7 +7,6 @@ import {
   UpdatePegawaiForRequestType,
 } from "../models/pegawai.model";
 import { PaginationType } from "../models/pagination.model";
-import { validateHeaderName } from "node:http";
 import { PegawaiServices } from "../services/pegawai.service";
 import bcrypt from "bcryptjs";
 

@@ -19,6 +19,7 @@ import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { AuthRequest } from "../types/request.type";
 import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
 import { Prisma } from "../../generated/prisma/client";
+import { formatRangeDate } from "../helpers/helpers";
 
 export class BarangMasukControllers {
   // utils posted
@@ -318,14 +319,18 @@ export class BarangMasukControllers {
       const { limit, page, search, sort, endDate, startDate } =
         res.locals.validatedQuery;
 
+      // format date
+      const { endDate: endDateValidated, startDate: startDateValidated } =
+        formatRangeDate({ endDate, startDate });
+
       // call service
       const service = await BarangMasukServices.findAll({
         limit,
         page,
         search,
         sort,
-        endDate,
-        startDate,
+        endDate: endDateValidated,
+        startDate: startDateValidated,
       });
 
       return ResponseResult.success(
@@ -358,14 +363,18 @@ export class BarangMasukControllers {
       const { limit, page, search, sort, endDate, startDate } =
         res.locals.validatedQuery;
 
+      // format date
+      const { endDate: endDateValidated, startDate: startDateValidated } =
+        formatRangeDate({ endDate, startDate });
+
       // call service
       const service = await BarangMasukServices.findAllWithAuthor({
         limit,
         page,
         search,
         sort,
-        endDate,
-        startDate,
+        endDate: endDateValidated,
+        startDate: startDateValidated,
       });
 
       return ResponseResult.success(
@@ -602,6 +611,10 @@ export class BarangMasukControllers {
       const { limit, page, search, sort, endDate, startDate } =
         res.locals.validatedQuery;
 
+      // format date
+      const { startDate: startDateValidated, endDate: endDateValidated } =
+        formatRangeDate({ startDate, endDate });
+
       // call service
       const service = await BarangMasukServices.findAllByAuthor({
         authorId: id!,
@@ -610,8 +623,8 @@ export class BarangMasukControllers {
           page,
           search,
           sort,
-          endDate,
-          startDate,
+          endDate: endDateValidated,
+          startDate: startDateValidated,
         },
       });
 

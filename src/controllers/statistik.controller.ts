@@ -4,14 +4,12 @@ import {
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
 } from "../types/constant.types";
-import { endOfDay, format, startOfDay } from "date-fns";
+import { endOfDay, startOfDay } from "date-fns";
 import {
   ResponseChartMetodePembayaranType,
   ResponseChartType,
   ResponseRingkasanStatistikType,
-  ResponseStatistikKebutuhanBarangBookingType,
   ResponseStatistikPantauanStokType,
-  ResponseStatistikTopPelangganType,
   ResponseStatistikTopPelangganWithMetaType,
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikWithPersentaseType,
@@ -20,6 +18,7 @@ import { StatistikServices } from "../services/statistik.service";
 import { ResponseStatistikKebutuhanBarangWithMetaType } from "../models/transaction.model";
 import { PaginationType } from "../models/pagination.model";
 import { TransactionServices } from "../services/transaction.service";
+import { formatRangeDate } from "../helpers/helpers";
 
 export class StatistikControllers {
   private static calculateChange(
@@ -264,19 +263,8 @@ export class StatistikControllers {
       const { startDate, endDate, metodePembayaran, statusTempo } =
         res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       // call service
       const service = await StatistikServices.ringkasanStatistikTransaction({
@@ -320,19 +308,8 @@ export class StatistikControllers {
       // get query
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const { previousStartDate, previousEndDate } =
         StatistikControllers.getPreviousPeriod(startDateTime, endDateTime);
@@ -380,19 +357,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartOmzet(
         startDateTime,
@@ -422,19 +388,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartModal(
         startDateTime,
@@ -464,19 +419,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartKasMasuk(
         startDateTime,
@@ -506,19 +450,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartKerugian(
         startDateTime,
@@ -547,19 +480,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartLaba(
         startDateTime,
@@ -588,19 +510,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartProduk(
         startDateTime,
@@ -630,19 +541,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartBarangRusak(
         startDateTime,
@@ -672,19 +572,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartBarangHilang(
         startDateTime,
@@ -713,19 +602,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartItem(
         startDateTime,
@@ -755,19 +633,8 @@ export class StatistikControllers {
     try {
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.chartMetodePembayaran(
         startDateTime,
@@ -810,19 +677,8 @@ export class StatistikControllers {
         sortTotalTransaksi,
       } = res.locals.validatedQuery;
 
-      const startDateTime = startOfDay(
-        startDate ??
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate ?? format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       const result = await StatistikServices.statistikTopPelanggan({
         page,
@@ -872,6 +728,9 @@ export class StatistikControllers {
         endDate,
       } = res.locals.validatedQuery;
 
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
+
       const query = {
         page,
         limit,
@@ -880,19 +739,8 @@ export class StatistikControllers {
         sortOmzet,
         sortQty,
 
-        startDate: startOfDay(
-          startDate ??
-            format(
-              new Date(
-                new Date().getFullYear(),
-                new Date().getMonth() - 1,
-                new Date().getDate(),
-              ),
-              "yyyy-MM-dd",
-            ),
-        ),
-
-        endDate: endOfDay(endDate ?? format(new Date(), "yyyy-MM-dd")),
+        startDate: startDateTime,
+        endDate: endDateTime,
       };
 
       const result = await StatistikServices.statistikTopProduk(query);

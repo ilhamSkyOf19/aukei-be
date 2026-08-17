@@ -6,7 +6,6 @@ import {
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { TransactionDetailServices } from "../services/transactionDetail.service";
 import { TransactionServices } from "../services/transaction.service";
-import { FifoServices } from "../services/fifo.service";
 
 export class TransactionDetailControllers {
   // update

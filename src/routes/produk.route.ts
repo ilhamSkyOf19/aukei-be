@@ -4,11 +4,7 @@ import { ProdukControllers } from "../controllers/produk.controller";
 import { validationParams } from "../middlewares/validationParams.middleware";
 import { ProdukValidation } from "../validations/produk.validation";
 import { aclMiddleware } from "../middlewares/acl.middleware";
-import {
-  CreateProdukType,
-  UpdateProdukType,
-  UpdateStatusType,
-} from "../models/produk.model";
+import { UpdateStatusType } from "../models/produk.model";
 import { validation } from "../middlewares/validation.middleware";
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { validationQuery } from "../middlewares/validationQuery.model";

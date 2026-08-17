@@ -1,4 +1,3 @@
-import { HPP_STATUS } from "../types/constant.types";
 import { IProduk } from "./produk.model";
 
 export interface ITransactionDetailType {

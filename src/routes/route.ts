@@ -25,18 +25,15 @@ import riwayatPengajuanReturnRoute from "./riwayatPengajuanReturn.route";
 import riwayatTransaksiPdfRoute from "./riwayatTransaksiPdf.route";
 import riwayatTransaksiExportRoute from "./riwayatTransaksiPdf.route";
 import statistikPdfRoute from "./statistikPdf.route";
+import webhookRoute from "./whatsapp.route";
 
 const appRoute: Router = Router();
 
-// global route
-// appRoute.use("/", (_req, res) => {
-//   res.json({
-//     message: "Hello World",
-//   });
-// });
-
 // middleate limiter
 appRoute.use(LimiterMiddleware.apiRegular());
+
+// export webhook whatsapp
+appRoute.use("/webhook", webhookRoute);
 
 // auth router
 appRoute.use("/api/auth", authRoute);
@@ -109,5 +106,12 @@ appRoute.use("/api/export-riwayat-transaksi", riwayatTransaksiExportRoute);
 
 // export statistik
 appRoute.use("/api/export-statistik", statistikPdfRoute);
+
+// global route
+appRoute.use("/", (_req, res) => {
+  res.json({
+    message: "Success",
+  });
+});
 
 export default appRoute;

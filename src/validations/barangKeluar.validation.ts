@@ -3,7 +3,6 @@ import {
   CreateBarangKeluarForRequestType,
   UpdateBarangKeluarForRequestType,
 } from "../models/barangKeluar.model";
-import { CreateBarangKeluarDetailType } from "../models/barangKeluarDetail.model";
 
 export class BarangKeluarValidation {
   static readonly CREATE = z

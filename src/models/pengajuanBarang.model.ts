@@ -1,4 +1,3 @@
-import { StatusInventori } from "../../generated/prisma/enums";
 import { MetaType, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 

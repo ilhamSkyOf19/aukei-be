@@ -3,7 +3,7 @@ import { IBarangKeluarDetailType } from "./barangKeluarDetail.model";
 import { IJenisKeluarType } from "./jenisKeluar.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 
-export interface IBarangKeluarType {
+interface IBarangKeluarType {
   id: number;
   kodeReferensi: string;
   tanggalKeluar: Date;

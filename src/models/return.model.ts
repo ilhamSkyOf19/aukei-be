@@ -6,7 +6,7 @@ import { IProduk } from "./produk.model";
 import { ITransactionType } from "./transaction.model";
 import { ITransactionDetailType } from "./transactionDetail.model";
 
-export interface IReturnDetailType {
+interface IReturnDetailType {
   id: number;
 
   transactionDetailId: number;

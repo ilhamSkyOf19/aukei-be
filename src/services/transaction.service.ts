@@ -698,128 +698,11 @@ export class TransactionServices {
     });
   }
 
-  // find all with pagination
-  // static async findAll(
-  //   query: PaginationType & {
-  //     startDate?: string;
-  //     endDate?: string;
-  //     status?: TRANSACTION_STATUS_TYPE;
-  //   },
-  // ): Promise<ResponseTransactionWithMetaType | null> {
-  //   // get query
-  //   const {
-  //     limit = 8,
-  //     page = 1,
-  //     search,
-  //     sort,
-  //     endDate,
-  //     startDate,
-  //     status,
-  //   } = query;
-
-  //   // get current page
-  //   const currentPage = page < 1 ? 1 : page;
-
-  //   const startDateTime = startDate
-  //     ? new Date(`${startDate}T00:00:00.000`)
-  //     : undefined;
-
-  //   const endDateTime = endDate
-  //     ? new Date(`${endDate}T23:59:59.999`)
-  //     : undefined;
-
-  //   // conditional
-  //   const conditional: Prisma.TransactionWhereInput = {
-  //     ...(search && {
-  //       nomorTransaksi: {
-  //         startsWith: search,
-  //       },
-  //     }),
-  //     ...(status && {
-  //       status,
-  //     }),
-  //     ...((startDateTime || endDateTime) && {
-  //       createdAt: {
-  //         ...(startDateTime && {
-  //           gte: startDateTime,
-  //         }),
-  //         ...(endDateTime && {
-  //           lte: endDateTime,
-  //         }),
-  //       },
-  //     }),
-  //   };
-
-  //   // get total data
-  //   const totalData = await prisma.transaction.count({
-  //     where: conditional,
-  //   });
-
-  //   // total page
-  //   const totalPage = Math.ceil(totalData / limit);
-
-  //   // result
-  //   const result = await prisma.transaction.findMany({
-  //     where: conditional,
-
-  //     skip: (currentPage - 1) * limit,
-
-  //     take: limit,
-
-  //     select: this.select,
-
-  //     orderBy: {
-  //       createdAt: (sort ?? "desc") as SORT_ORDER,
-  //     },
-  //   });
-
-  //   return {
-  //     data: result.map((item) => ({
-  //       ...item,
-  //       totalDiskon: Number(item.totalDiskon),
-  //       totalBayar: Number(item.totalBayar),
-  //       metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
-  //       details: item.details.map((detail) => ({
-  //         ...detail,
-  //         produk: {
-  //           ...detail.produk,
-  //           img: generateImgUrl({
-  //             filename: detail.produk.img,
-  //             folderPath: "produk",
-  //           }),
-  //           nama: detail.namaProduk,
-  //           kode: detail.kodeProduk,
-  //         },
-  //         quantity: detail.quantity,
-  //         harga: Number(detail.hargaJual),
-  //         hargaJual: Number(detail.hargaJual),
-  //         totalHarga: Number(detail.totalHarga),
-  //         diskon: Number(detail.diskon),
-  //         subtotal: Number(detail.subtotal),
-  //       })),
-  //       pelanggan: {
-  //         ...item.pelanggan,
-  //         noWa: item.pelanggan.noWa,
-  //       },
-  //       tempo: item.tempo?.id ?? null,
-  //       status: item.status as TRANSACTION_STATUS_TYPE,
-  //       diBayar: Number(item.diBayar),
-  //     })),
-  //     meta: {
-  //       totalData,
-  //       totalPage,
-  //       currentPage,
-  //       limit,
-  //     },
-  //   };
-  // }
-
-  // find transaksi by pelanggan id
   static async findAllByPelanggan(params: {
     pelangganId: number;
     query: PaginationType & {
-      startDate?: string | Date;
-      endDate?: string | Date;
+      startDate?: Date;
+      endDate?: Date;
       metodePembayaran?: PAYMENT_METHOD_TYPE;
     };
   }): Promise<ResponseRiwayatTransaksiPelangganType | null> {
@@ -1049,8 +932,8 @@ export class TransactionServices {
   // riwayat transaksi
   static async findRiwayatTransaction(
     query: PaginationType & {
-      startDate?: string;
-      endDate?: string;
+      startDate?: Date;
+      endDate?: Date;
       metodePembayaran?: PAYMENT_METHOD_TYPE;
     },
   ): Promise<ResponseRiwayatTransactionType | null> {
@@ -1073,14 +956,6 @@ export class TransactionServices {
     // =====================================================
     // DATE
     // =====================================================
-
-    const startDateTime = startDate
-      ? new Date(`${startDate}T00:00:00.000`)
-      : undefined;
-
-    const endDateTime = endDate
-      ? new Date(`${endDate}T23:59:59.999`)
-      : undefined;
 
     // =====================================================
     // CONDITIONAL
@@ -1125,14 +1000,14 @@ export class TransactionServices {
     // FILTER TANGGAL
     // =====================================================
 
-    if (startDateTime || endDateTime) {
+    if (startDate || endDate) {
       const completedDate = {
-        ...(startDateTime && {
-          gte: startDateTime,
+        ...(startDate && {
+          gte: startDate,
         }),
 
-        ...(endDateTime && {
-          lte: endDateTime,
+        ...(endDate && {
+          lte: endDate,
         }),
       };
 
@@ -1483,8 +1358,8 @@ export class TransactionServices {
   static async findRiwayatTransaksiBookingByPelanggan(params: {
     pelangganId: number;
     query: PaginationType & {
-      startDate?: string;
-      endDate?: string;
+      startDate?: Date;
+      endDate?: Date;
       metodePembayaran?: PAYMENT_METHOD_TYPE;
       statusTempo?: TEMPO_STATUS_TYPE;
     };
@@ -1504,14 +1379,6 @@ export class TransactionServices {
     } = params;
 
     const currentPage = page < 1 ? 1 : page;
-
-    const startDateTime = startDate
-      ? new Date(`${startDate}T00:00:00.000`)
-      : undefined;
-
-    const endDateTime = endDate
-      ? new Date(`${endDate}T23:59:59.999`)
-      : undefined;
 
     const andConditions: Prisma.TransactionWhereInput[] = [
       {
@@ -1559,14 +1426,14 @@ export class TransactionServices {
     }
 
     // Filter tanggal booking
-    if (startDateTime || endDateTime) {
+    if (startDate || endDate) {
       andConditions.push({
         tanggalBooking: {
-          ...(startDateTime && {
-            gte: startDateTime,
+          ...(startDate && {
+            gte: startDate,
           }),
-          ...(endDateTime && {
-            lte: endDateTime,
+          ...(endDate && {
+            lte: endDate,
           }),
         },
       });
@@ -2020,8 +1887,8 @@ export class TransactionServices {
   static async findAllByPelangganForExport(params: {
     pelangganId: number;
     query: {
-      startDate?: string | Date;
-      endDate?: string | Date;
+      startDate?: Date;
+      endDate?: Date;
     };
   }): Promise<Pick<ResponseRiwayatTransaksiPelangganType, "data"> | null> {
     const {

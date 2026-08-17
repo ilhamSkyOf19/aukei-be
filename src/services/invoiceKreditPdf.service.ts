@@ -38,8 +38,6 @@ export interface InvoiceKreditKasir {
   nama: string;
 }
 
-export type InvoiceKreditStatus = "LUNAS" | "BELUM_LUNAS" | string;
-
 export interface InvoiceKreditData {
   company: InvoiceKreditCompany;
 

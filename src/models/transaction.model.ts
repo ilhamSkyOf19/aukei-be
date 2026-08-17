@@ -1,6 +1,4 @@
 import {
-  BOOKING_MODE,
-  HPP_STATUS,
   MetaType,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
@@ -47,13 +45,6 @@ export interface ITransactionType {
     | "diBayar"
     | "kembalian"
   >[];
-}
-
-// query
-export interface QueryRiwayatTransactionType extends PaginationType {
-  startDate?: string;
-  endDate?: string;
-  metodePembayaran?: PAYMENT_METHOD_TYPE;
 }
 
 export interface DetailsForCreate extends Pick<
@@ -131,13 +122,6 @@ export interface CreateTransactionForServiceType extends Omit<
   };
 }
 
-// update transaction for service
-export interface UpdateTransactionForServiceType extends Partial<
-  Omit<CreateTransactionForServiceType, "details" | "nomorTransaksi">
-> {
-  details?: (CreateTransactionDetailForServiceType & { id?: number })[];
-}
-
 // response tempo
 export interface ResponseFieldTempo extends Pick<
   ITempo,
@@ -172,11 +156,6 @@ export interface ResponseTransactionWithMetaType {
   meta: MetaType;
   data: (Omit<ResponseTransactionType, "tempo"> & { tempo: number | null })[];
 }
-
-// to response
-export const toResponseTransactionWithMeta = (
-  transaction: ResponseTransactionWithMetaType,
-): ResponseTransactionWithMetaType => transaction;
 
 export interface ResponseRiwayatTransactionType {
   data: Array<

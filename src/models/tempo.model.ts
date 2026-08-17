@@ -2,7 +2,6 @@ import {
   MetaType,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
-  TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { ResponseTransactionPaymentType } from "./paymentTransaction.model";
 import { IPelangganType } from "./pelanggan.model";
@@ -11,7 +10,6 @@ import {
   ITempoInstallmentType,
   ResponseInstallmentType,
 } from "./tempoInstallment.model";
-import { ITempoPaymentType } from "./tempoPayment.model";
 
 export interface ITempo {
   id: number;
@@ -27,7 +25,7 @@ export interface ITempo {
 }
 
 // create
-export interface CreateTempoType extends Pick<
+interface CreateTempoType extends Pick<
   ITempo,
   "uangMuka" | "periode" | "jumlahCicilan"
 > {}

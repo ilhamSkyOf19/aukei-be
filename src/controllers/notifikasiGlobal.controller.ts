@@ -10,10 +10,7 @@ import { AuthRequest } from "../types/request.type";
 import { ResponseNotifikasiPengajuanBarangWithMetaType } from "../models/notifikasiPengajuanBarang.model";
 import { NotifikasiPengajuanBarangServices } from "../services/notifikasiPengajuanBarang.service";
 import { RiwayatPengajuanReturnServices } from "../services/riwayatPengajuanReturn.service";
-import {
-  ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType,
-  ResponseRiwayatPengajuanReturnWithMetaType,
-} from "../models/riwayatPengajuanReturn.model";
+import { ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType } from "../models/riwayatPengajuanReturn.model";
 
 export class NotifikasiGlobalControllers {
   // find all

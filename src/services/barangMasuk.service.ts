@@ -141,21 +141,13 @@ export class BarangMasukServices {
   // find all
   static async findAll(
     query: PaginationType & {
-      startDate?: string;
-      endDate?: string;
+      startDate?: Date;
+      endDate?: Date;
     },
   ): Promise<ResponseBarangMasukWithMetaType | null> {
     const { page = 1, limit = 8, search, sort, endDate, startDate } = query;
 
     const currentPage = page < 1 ? 1 : page;
-
-    const startDateTime = startDate
-      ? new Date(`${startDate}T00:00:00.000`)
-      : undefined;
-
-    const endDateTime = endDate
-      ? new Date(`${endDate}T23:59:59.999`)
-      : undefined;
 
     const conditional: Prisma.BarangMasukWhereInput = {
       ...(search && {
@@ -163,13 +155,13 @@ export class BarangMasukServices {
           startsWith: search,
         },
       }),
-      ...((startDateTime || endDateTime) && {
+      ...((startDate || endDate) && {
         tanggalMasuk: {
-          ...(startDateTime && {
-            gte: startDateTime,
+          ...(startDate && {
+            gte: startDate,
           }),
-          ...(endDateTime && {
-            lte: endDateTime,
+          ...(endDate && {
+            lte: endDate,
           }),
         },
       }),
@@ -224,21 +216,13 @@ export class BarangMasukServices {
   // find all by
   static async findAllWithAuthor(
     query: PaginationType & {
-      startDate?: string;
-      endDate?: string;
+      startDate?: Date;
+      endDate?: Date;
     },
   ): Promise<ResponseBarangMasukWithMetaType | null> {
     const { page = 1, limit = 8, search, sort, endDate, startDate } = query;
 
     const currentPage = page < 1 ? 1 : page;
-
-    const startDateTime = startDate
-      ? new Date(`${startDate}T00:00:00.000`)
-      : undefined;
-
-    const endDateTime = endDate
-      ? new Date(`${endDate}T23:59:59.999`)
-      : undefined;
 
     const conditional: Prisma.BarangMasukWhereInput = {
       ...(search && {
@@ -246,13 +230,13 @@ export class BarangMasukServices {
           startsWith: search,
         },
       }),
-      ...((startDateTime || endDateTime) && {
+      ...((startDate || endDate) && {
         tanggalMasuk: {
-          ...(startDateTime && {
-            gte: startDateTime,
+          ...(startDate && {
+            gte: startDate,
           }),
-          ...(endDateTime && {
-            lte: endDateTime,
+          ...(endDate && {
+            lte: endDate,
           }),
         },
       }),
@@ -343,8 +327,8 @@ export class BarangMasukServices {
   static async findAllByAuthor(params: {
     authorId: number;
     query: PaginationType & {
-      startDate?: string;
-      endDate?: string;
+      startDate?: Date;
+      endDate?: Date;
     };
   }): Promise<ResponseBarangMasukWithMetaType | null> {
     const {
@@ -354,27 +338,19 @@ export class BarangMasukServices {
 
     const currentPage = page < 1 ? 1 : page;
 
-    const startDateTime = startDate
-      ? new Date(`${startDate}T00:00:00.000`)
-      : undefined;
-
-    const endDateTime = endDate
-      ? new Date(`${endDate}T23:59:59.999`)
-      : undefined;
-
     const conditional: Prisma.BarangMasukWhereInput = {
       ...(search && {
         kodeReferensi: {
           startsWith: search,
         },
       }),
-      ...((startDateTime || endDateTime) && {
+      ...((startDate || endDate) && {
         tanggalMasuk: {
-          ...(startDateTime && {
-            gte: startDateTime,
+          ...(startDate && {
+            gte: startDate,
           }),
-          ...(endDateTime && {
-            lte: endDateTime,
+          ...(endDate && {
+            lte: endDate,
           }),
         },
       }),

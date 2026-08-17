@@ -1,9 +1,8 @@
 import { MetaType, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { IBarangMasukDetailType } from "./barangMasukDetail.model";
-import { ResponsePengajuanBarangType } from "./pengajuanBarang.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 
-export interface IBarangMasukType {
+interface IBarangMasukType {
   id: number;
   kodeReferensi: string;
   tanggalMasuk: Date;

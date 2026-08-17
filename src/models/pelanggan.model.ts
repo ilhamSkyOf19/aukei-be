@@ -33,7 +33,7 @@ export interface ResponsePelangganWithMetaType {
 }
 
 // response for keranjang
-export interface ResponsePelangganForKeranjangType extends Pick<
+interface ResponsePelangganForKeranjangType extends Pick<
   IPelangganType,
   "id" | "nama" | "noWa"
 > {
@@ -42,7 +42,7 @@ export interface ResponsePelangganForKeranjangType extends Pick<
 }
 
 // response for keranjang with meta
-export interface ResponsePelangganForKeranjangWithMetaType {
+export interface ResponsePResponsePelangganForKeranjangTypeelangganForKeranjangWithMetaType {
   data: ResponsePelangganForKeranjangType[];
   meta: MetaType;
 }

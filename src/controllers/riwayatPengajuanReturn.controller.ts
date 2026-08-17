@@ -2,7 +2,6 @@ import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   ResponseRiwayatPengajuanReturnForHighlightType,
-  ResponseRiwayatPengajuanReturnType,
   ResponseRiwayatPengajuanReturnWithMetaType,
 } from "../models/riwayatPengajuanReturn.model";
 import { PaginationType } from "../models/pagination.model";

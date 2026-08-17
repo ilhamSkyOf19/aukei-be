@@ -4,6 +4,12 @@ export const ENV = {
   PATH_TO_UPLOAD: process.env.UPLOAD_PATH || "uploads",
   BASE_URL: process.env.BASE_URL || "http://localhost:3000",
   SECRET_KEY_CRON: process.env.SECRET_KEY_CRON || "secret_key_cron",
+  WHATSAPP_VERIFY_TOKEN:
+    process.env.WHATSAPP_VERIFY_TOKEN || "whatsapp_verify_token",
+  WHATSAPP_ACCESS_TOKEN:
+    process.env.WHATSAPP_ACCESS_TOKEN || "whatsapp_access_token",
+  WHATSAPP_API_VERSION: process.env.WHATSAPP_API_VERSION || "v25.0",
+  WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID || "",
   //   CLIENT_ID: process.env.CLIENT_ID!,
   //   CLIENT_SECRET: process.env.CLIENT_SECRET!,
   //   REDIRECT_URI: process.env.REDIRECT_URI!,

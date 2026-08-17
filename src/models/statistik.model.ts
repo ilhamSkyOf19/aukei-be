@@ -1,5 +1,4 @@
 import { MetaType, PAYMENT_METHOD_TYPE } from "../types/constant.types";
-import { IProduk } from "./produk.model";
 
 // response riwayat transaksi
 export interface ResponseStatistikType {

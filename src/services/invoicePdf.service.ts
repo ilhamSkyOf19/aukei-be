@@ -9,27 +9,27 @@
 
 import PDFDocument from "pdfkit";
 import { paginate } from "../helpers/paginate";
+import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
 
 /* ==========================================================
  * TYPES
  * ========================================================== */
-export type PaymentMethod = "CASH" | "QRIS" | "TRANSFER" | "TEMPO";
-export type JenisTransaksi = "TEMPO" | "BOOKING" | "COMPLETED";
+type JenisTransaksi = "TEMPO" | "BOOKING" | "COMPLETED";
 
-export interface InvoiceCompany {
+interface InvoiceCompany {
   name: string;
   address: string;
   phone: string;
 }
 
-export interface InvoicePayment {
-  method: PaymentMethod;
+interface InvoicePayment {
+  method: PAYMENT_METHOD_TYPE;
   /** undefined = tidak relevan (mis. transaksi tempo/booking belum ada status lunas) */
   lunas?: boolean;
   dibayar?: number;
 }
 
-export interface InvoiceMeta {
+interface InvoiceMeta {
   noTransaksi: string;
   tglPenjualan: string;
   /** boleh diisi "-" atau kosong, akan otomatis disembunyikan */
@@ -37,16 +37,16 @@ export interface InvoiceMeta {
   jenisTransaksi: JenisTransaksi;
 }
 
-export interface InvoiceCustomer {
+interface InvoiceCustomer {
   nama: string;
   noWa?: string;
 }
 
-export interface InvoiceKasir {
+interface InvoiceKasir {
   nama: string;
 }
 
-export interface InvoiceItem {
+interface InvoiceItem {
   kodeBarang: string;
   namaBarang: string;
   qty: number;
@@ -55,14 +55,14 @@ export interface InvoiceItem {
   jumlah: number;
 }
 
-export interface InvoiceSummary {
+interface InvoiceSummary {
   totalQty: number;
   grandTotal: number;
   terbilangText: string;
   kembalian?: number | null;
 }
 
-export interface InvoiceData {
+interface InvoiceData {
   company: InvoiceCompany;
   payment: InvoicePayment;
   meta: InvoiceMeta;
@@ -144,14 +144,9 @@ const SIGNATURE_LABEL_HEIGHT = px(14);
 /* ==========================================================
  * HELPER FORMAT
  * ========================================================== */
-export function formatAngka(num: number | null | undefined): string {
-  if (num === null || num === undefined || Number.isNaN(Number(num)))
-    return "-";
-  return Number(num).toLocaleString("id-ID");
-}
 
-function paymentLabelOf(method: PaymentMethod): string {
-  const map: Record<PaymentMethod, string> = {
+function paymentLabelOf(method: PAYMENT_METHOD_TYPE): string {
+  const map: Record<PAYMENT_METHOD_TYPE, string> = {
     CASH: "Tunai",
     QRIS: "QRIS",
     TRANSFER: "Transfer",

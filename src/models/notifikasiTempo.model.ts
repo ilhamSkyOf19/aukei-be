@@ -1,6 +1,5 @@
-import { INSTALLMENT_STATUS_TYPE, MetaType } from "../types/constant.types";
+import { MetaType } from "../types/constant.types";
 import { IPelangganType } from "./pelanggan.model";
-import { ITempo } from "./tempo.model";
 import { ITempoInstallmentType } from "./tempoInstallment.model";
 
 // response notifikasi overdue

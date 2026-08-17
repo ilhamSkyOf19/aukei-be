@@ -45,12 +45,9 @@ export const PRIORITY_NOTIFIKASI_PRODUK: Record<
   STOK_MINIMUM: 3,
 };
 
-export type ChartGroupByType = "day" | "week" | "month" | "year";
+type ChartGroupByType = "day" | "week" | "month" | "year";
 
-export const getChartGroupBy = (
-  startDate: Date,
-  endDate: Date,
-): ChartGroupByType => {
+const getChartGroupBy = (startDate: Date, endDate: Date): ChartGroupByType => {
   const totalDays = differenceInCalendarDays(endDate, startDate) + 1;
 
   // <= 31 hari => per hari
@@ -71,40 +68,7 @@ export const getChartGroupBy = (
   // > 3 tahun => per tahun
   return "year";
 };
-
-// export const getComparisonPeriod = (startDate: Date, endDate: Date) => {
-//   const MS_PER_DAY = 1000 * 60 * 60 * 24;
-
-//   const totalDays =
-//     Math.floor((endDate.getTime() - startDate.getTime()) / MS_PER_DAY) + 1;
-
-//   const previousEnd = new Date(startDate);
-//   previousEnd.setDate(previousEnd.getDate() - 1);
-
-//   const previousStart = new Date(previousEnd);
-//   previousStart.setDate(previousStart.getDate() - totalDays + 1);
-
-//   return {
-//     totalDays,
-//     current: {
-//       startDate,
-//       endDate,
-//     },
-//     previous: {
-//       startDate: previousStart,
-//       endDate: previousEnd,
-//     },
-//   };
-// };
-
-// export const calculatePercentage = (current: number, previous: number) => {
-//   if (previous === 0) {
-//     return current > 0 ? 100 : 0;
-//   }
-
-//   return ((current - previous) / previous) * 100;
-// };
-export interface ChartPeriodType {
+interface ChartPeriodType {
   date: string;
   startDate: Date;
   endDate: Date;

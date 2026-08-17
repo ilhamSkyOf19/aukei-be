@@ -8,7 +8,6 @@ import {
   TEMPO_STATUS_TYPE,
 } from "../types/constant.types";
 import { PaginationType } from "../models/pagination.model";
-import { GlobalValidation } from "../validations/global.validation";
 import { ProdukValidation } from "../validations/produk.validation";
 import { StatistikValidations } from "../validations/statistik.validation";
 

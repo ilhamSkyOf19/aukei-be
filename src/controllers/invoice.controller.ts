@@ -9,7 +9,6 @@ import {
   TempoScheduleItem,
 } from "../models/invoice.model";
 import { paginate, paginateKredit } from "../helpers/paginate";
-import { formatAngka, formatRupiah } from "../helpers/currency";
 import { InvoiceServices } from "../services/invoice.service";
 import { formatPhoneNumber, formatTanggalPanjang } from "../helpers/helpers";
 import { BarangMasukServices } from "../services/barangMasuk.service";
@@ -17,7 +16,6 @@ import { ResponseBarangMasukWithDetailType } from "../models/barangMasuk.model";
 import { IBarangMasukDetailType } from "../models/barangMasukDetail.model";
 import { COMPANY_INFO, TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 import { terbilang } from "../helpers/terbilang";
-import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
 import { ResponseBarangKeluarWithDetailType } from "../models/barangKeluar.model";
 import { IBarangKeluarDetailType } from "../models/barangKeluarDetail.model";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
@@ -26,43 +24,6 @@ import invoiceKreditPdf from "../services/invoiceKreditPdf.service";
 import { invoiceBarangMasukPdf } from "../services/invoiceBarangMasukPdf.service";
 import { invoiceBarangKeluarPdf } from "../services/invoiceBarangKeluarPdf.service";
 import invoiceKreditPaymentPdf from "../services/invoiceKreditPaymentPdf.service";
-
-// function buatJadwalCicilanDummy(jumlah: number): TempoScheduleItem[] {
-//   const data: TempoScheduleItem[] = [];
-
-//   const tanggalAwal = new Date("2026-08-10");
-
-//   for (let i = 1; i <= jumlah; i++) {
-//     const jatuhTempo = new Date(tanggalAwal);
-
-//     // tambah 7 hari setiap cicilan
-//     jatuhTempo.setDate(tanggalAwal.getDate() + (i - 1) * 7);
-
-//     const status = i <= 2 ? "LUNAS" : "BELUM_LUNAS";
-
-//     data.push({
-//       no: i,
-//       cicilanKe: i,
-//       jatuhTempo: jatuhTempo.toLocaleDateString("id-ID", {
-//         day: "2-digit",
-//         month: "long",
-//         year: "numeric",
-//       }),
-//       nominal: 1_000_000,
-//       status,
-//       tanggalLunas:
-//         status === "LUNAS"
-//           ? jatuhTempo.toLocaleDateString("id-ID", {
-//               day: "2-digit",
-//               month: "long",
-//               year: "numeric",
-//             })
-//           : "-",
-//     });
-//   }
-
-//   return data;
-// }
 
 export class InvoiceControllers {
   // render invoice print
@@ -80,9 +41,9 @@ export class InvoiceControllers {
       payment: invoice.payment,
       kasir: invoice.kasir,
       summary: invoice.summary,
-      pages, // array of array item, satu entri = satu halaman cetak
+      pages,
       totalPages,
-      formatAngka, // dikirim sebagai local function, hindari require() di dalam template EJS
+      formatAngka,
     });
   }
 

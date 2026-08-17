@@ -6,7 +6,7 @@ import {
   STATUS_INVENTORI_TYPE,
 } from "../types/constant.types";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
-import { Prisma, StatusInventori } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
 import {
   CreateBarangKeluarForServiceType,
@@ -163,21 +163,13 @@ export class BarangKeluarServices {
   // find all
   static async findAll(
     query: PaginationType & {
-      startDate?: string;
-      endDate?: string;
+      startDate?: Date;
+      endDate?: Date;
     },
   ): Promise<ResponseBarangKeluarWithMetaType | null> {
     const { page = 1, limit = 8, search, sort, endDate, startDate } = query;
 
     const currentPage = page < 1 ? 1 : page;
-
-    const startDateTime = startDate
-      ? new Date(`${startDate}T00:00:00.000`)
-      : undefined;
-
-    const endDateTime = endDate
-      ? new Date(`${endDate}T23:59:59.999`)
-      : undefined;
 
     const conditional: Prisma.BarangKeluarWhereInput = {
       ...(search && {
@@ -186,13 +178,13 @@ export class BarangKeluarServices {
         },
       }),
 
-      ...((startDateTime || endDateTime) && {
+      ...((startDate || endDate) && {
         tanggalKeluar: {
-          ...(startDateTime && {
-            gte: startDateTime,
+          ...(startDate && {
+            gte: startDate,
           }),
-          ...(endDateTime && {
-            lte: endDateTime,
+          ...(endDate && {
+            lte: endDate,
           }),
         },
       }),

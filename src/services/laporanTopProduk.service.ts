@@ -1,11 +1,10 @@
 // services/pdf/topProduk.service.ts
 
 import PDFDocument from "pdfkit";
-import { formatAngka, formatRupiah } from "../helpers/currency";
 
 // ==================== TYPES ====================
 
-export interface TopProdukItem {
+interface TopProdukItem {
   id: number;
   nama: string;
   kode: string;
@@ -19,7 +18,7 @@ export interface TopProdukItem {
   rankKategori: number | null;
 }
 
-export interface TopProdukPayload {
+interface TopProdukPayload {
   produk: TopProdukItem[];
   startDate: string;
   endDate: string;

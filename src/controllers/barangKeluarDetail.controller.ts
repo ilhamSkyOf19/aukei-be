@@ -9,7 +9,6 @@ import {
 import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
-import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 
 export class BarangKeluarDetailControllers {
   // add produk Keluar

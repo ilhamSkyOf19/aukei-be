@@ -21,22 +21,22 @@ import {
 import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
-import { generateJenisNotifikasiProduk } from "../helpers/helpers";
 import {
-  BOOKING_MODE,
-  HPP_STATUS,
+  formatRangeDate,
+  generateJenisNotifikasiProduk,
+} from "../helpers/helpers";
+import {
   INSTALLMENT_STATUS_TYPE,
   JENIS_NOTIFIKASI_PRODUK_TYPE,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
-  TRANSACTION_PAYMENT_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { PaginationType } from "../models/pagination.model";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
 import { TempoServices } from "../services/tempo.service";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
-import { endOfDay, format, isToday, startOfDay } from "date-fns";
+import { format, isToday } from "date-fns";
 import { NotifikasiTempoServices } from "../services/notifikasiTempo.service";
 import { PushNotifikasiTempoType } from "../models/notifikasiTempo.model";
 
@@ -483,52 +483,6 @@ export class TransactionControllers {
   }
 
   // find all
-  // static async findAll(
-  //   _req: Request,
-  //   res: Response<
-  //     ResponseStructure<ResponseTransactionWithMetaType | null>,
-  //     {
-  //       validatedQuery: PaginationType & {
-  //         startDate?: string;
-  //         endDate?: string;
-  //         status?: TRANSACTION_STATUS_TYPE;
-  //       };
-  //     }
-  //   >,
-  //   next: NextFunction,
-  // ) {
-  //   try {
-  //     // get query
-  //     const { limit, page, search, sort, startDate, endDate, status } =
-  //       res.locals.validatedQuery;
-
-  //     // call service
-  //     const service = await TransactionServices.findAll({
-  //       limit,
-  //       page,
-  //       search,
-  //       sort,
-  //       startDate,
-  //       endDate,
-  //       status,
-  //     });
-
-  //     // check service
-  //     if (!service) {
-  //       return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
-  //     }
-
-  //     // response
-  //     return ResponseResult.success<ResponseTransactionWithMetaType | null>(
-  //       service,
-  //       res,
-  //     );
-  //   } catch (error) {
-  //     next(error);
-  //   }
-  // }
-
-  // find all
   static async findAllByPelanggan(
     _req: Request,
     res: Response<
@@ -579,19 +533,8 @@ export class TransactionControllers {
       }
 
       // start date time
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
-      );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       // call service
       const service = await TransactionServices.findAllByPelanggan({
@@ -682,10 +625,13 @@ export class TransactionControllers {
         sort,
       } = res.locals.validatedQuery;
 
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
+
       // call service
       const service = await TransactionServices.findRiwayatTransaction({
-        startDate,
-        endDate,
+        startDate: startDateTime,
+        endDate: endDateTime,
         limit,
         page,
         search,
@@ -836,20 +782,8 @@ export class TransactionControllers {
       // get id
       const { pelangganId } = res.locals.validatedParams;
 
-      // // start date time
-      // const startDateTime = startOfDay(
-      //   startDate ||
-      //     format(
-      //       new Date(
-      //         new Date().getFullYear(),
-      //         new Date().getMonth() - 1,
-      //         new Date().getDate(),
-      //       ),
-      //       "yyyy-MM-dd",
-      //     ),
-      // );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
 
       // call service
       const service =
@@ -860,8 +794,8 @@ export class TransactionControllers {
             page,
             search,
             sort,
-            startDate,
-            endDate,
+            startDate: startDateTime,
+            endDate: endDateTime,
             metodePembayaran:
               metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
             statusTempo: statusTempo?.toUpperCase() as TEMPO_STATUS_TYPE,
