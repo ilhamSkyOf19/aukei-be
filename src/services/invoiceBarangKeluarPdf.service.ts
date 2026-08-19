@@ -459,7 +459,7 @@ function drawHeader(
   doc.text("Barang Keluar", titleX, titleY, {
     width: RIGHT_HEADER_WIDTH,
 
-    align: "right",
+    align: "left",
 
     lineBreak: false,
   });

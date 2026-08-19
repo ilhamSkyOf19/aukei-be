@@ -19,6 +19,7 @@ import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { AuthRequest } from "../types/request.type";
 import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
 import { Prisma } from "../../generated/prisma/client";
+import { formatRangeDate } from "../helpers/helpers";
 
 export class BarangKeluarControllers {
   // utils posted
@@ -193,6 +194,7 @@ export class BarangKeluarControllers {
 
       // create barang Keluar
       const service = await BarangKeluarServices.create({
+        ownerAuthorId: role === ROLE_INTERNAL_TYPE.OWNER ? id : undefined,
         jenisKeluarId,
         keterangan,
         tanggalKeluar,
@@ -281,14 +283,17 @@ export class BarangKeluarControllers {
       const { limit, page, search, sort, endDate, startDate } =
         res.locals.validatedQuery;
 
+      const { startDate: startDateValidated, endDate: endDateValidated } =
+        formatRangeDate({ startDate, endDate });
+
       // call service
       const service = await BarangKeluarServices.findAll({
         limit,
         page,
         search,
         sort,
-        endDate,
-        startDate,
+        endDate: endDateValidated,
+        startDate: startDateValidated,
       });
 
       return ResponseResult.success(

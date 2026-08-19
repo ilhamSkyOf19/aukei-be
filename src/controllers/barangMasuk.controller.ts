@@ -233,6 +233,7 @@ export class BarangMasukControllers {
 
       // create barang masuk
       const service = await BarangMasukServices.create({
+        ownerAuthorId: role === ROLE_INTERNAL_TYPE.OWNER ? id : undefined,
         keterangan,
         tanggalMasuk,
         kodeReferensi,

@@ -73,6 +73,10 @@ export interface ResponseBarangMasukWithDetailType extends ResponseBarangMasukTy
       stokMinimum?: number;
     }
   >;
+  ownerAuthor?: Pick<
+    IPenggunaInternalType,
+    "id" | "nama" | "username" | "role"
+  > | null;
   tanggalDiajukan?: Date | null;
 }
 

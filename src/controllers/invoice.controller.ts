@@ -1,5 +1,4 @@
-import { NextFunction, Request, Response } from "express";
-import PDFDocument from "pdfkit";
+import { Request, Response } from "express";
 import {
   InvoiceDataType,
   InvoiceItem,
@@ -22,8 +21,10 @@ import { BarangKeluarServices } from "../services/barangKeluar.service";
 import { generateInvoicePdf } from "../services/invoicePdf.service";
 import invoiceKreditPdf from "../services/invoiceKreditPdf.service";
 import { invoiceBarangMasukPdf } from "../services/invoiceBarangMasukPdf.service";
-import { invoiceBarangKeluarPdf } from "../services/invoiceBarangKeluarPdf.service";
 import invoiceKreditPaymentPdf from "../services/invoiceKreditPaymentPdf.service";
+import invoiceBarangKeluarPdf from "../services/invoiceBarangKeluarPdf.service";
+import { formatAngka, formatRupiah } from "../helpers/currency";
+import { ResponseResult, ResponseStructure } from "../types/response.type";
 
 export class InvoiceControllers {
   // render invoice print
@@ -127,7 +128,7 @@ export class InvoiceControllers {
       meta: {
         kodeReferensi: invoice.kodeReferensi,
         tanggal: invoice.tanggalMasuk,
-        author: invoice.author?.nama,
+        author: invoice.author?.nama ?? invoice.ownerAuthor?.nama,
       },
       company: {
         name: COMPANY_INFO.name,
@@ -146,9 +147,9 @@ export class InvoiceControllers {
       },
       pages,
       totalPages,
-      formatRupiah,
       formatTanggalPanjang,
       formatAngka,
+      formatRupiah,
     });
   }
 
@@ -168,7 +169,7 @@ export class InvoiceControllers {
       meta: {
         kodeReferensi: invoice.kodeReferensi,
         tanggal: invoice.tanggalKeluar,
-        author: invoice.author?.nama,
+        author: invoice.author?.nama ?? invoice.ownerAuthor?.nama,
         jenisKeluar: invoice.jenisKeluar.nama,
       },
       company: {
@@ -257,7 +258,7 @@ export class InvoiceControllers {
   // print invoice barang masuk
   static async printInvoiceBarangMasuk(
     _req: Request,
-    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+    res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
   ) {
     // get id
     const { id } = res.locals.validatedParams;
@@ -266,10 +267,11 @@ export class InvoiceControllers {
     const invoice = await BarangMasukServices.findDetail(id);
 
     if (!invoice) {
-      return res.status(404).json({ message: "Data tidak ditemukan" });
+      return ResponseResult.error(res, 404, "Data tidak ditemukan");
     }
 
-    InvoiceControllers.renderInvoiceBarangMasuk(invoice, res);
+    // result
+    return InvoiceControllers.renderInvoiceBarangMasuk(invoice, res);
   }
 
   // print invoice barang keluar
@@ -477,7 +479,7 @@ export class InvoiceControllers {
         meta: {
           kodeReferensi: invoice.kodeReferensi,
           tanggal: invoice.tanggalMasuk,
-          author: invoice.author?.nama,
+          author: invoice.author?.nama ?? invoice.ownerAuthor?.nama,
         },
         items: invoice.detailBarangMasuks,
         sumary: {
@@ -539,7 +541,7 @@ export class InvoiceControllers {
         meta: {
           kodeReferensi: invoice.kodeReferensi,
           tanggal: formatTanggalPanjang(invoice.tanggalKeluar),
-          author: invoice.author?.nama,
+          author: invoice.author?.nama ?? invoice.ownerAuthor?.nama,
           jenisKeluar: invoice.jenisKeluar.nama,
         },
         items: invoice.detailBarangKeluars,

@@ -108,10 +108,10 @@ appRoute.use("/api/export-riwayat-transaksi", riwayatTransaksiExportRoute);
 appRoute.use("/api/export-statistik", statistikPdfRoute);
 
 // global route
-appRoute.use("/", (_req, res) => {
-  res.json({
-    message: "Success",
-  });
-});
+// appRoute.use("/", (_req, res) => {
+//   res.json({
+//     message: "Success",
+//   });
+// });
 
 export default appRoute;

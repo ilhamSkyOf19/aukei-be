@@ -111,16 +111,18 @@ export class BarangKeluarServices {
     req: CreateBarangKeluarForServiceType & {
       customKodeReferensi?: string;
       status?: STATUS_INVENTORI_TYPE;
+      ownerAuthorId?: number;
     },
     tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangKeluarType | null> {
-    const { customKodeReferensi, ...data } = req;
+    const { customKodeReferensi, ownerAuthorId, ...data } = req;
     // today
     const today = dayjs().format("YYYYMMDD");
 
     const result = await (tx ?? prisma).barangKeluar.create({
       data: {
         ...data,
+        ownerAuthorId: ownerAuthorId ?? null,
         kodeReferensi:
           customKodeReferensi ??
           `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.BARANG_KELUAR}-${today}-${req.kodeReferensi}`,
@@ -455,6 +457,14 @@ export class BarangKeluarServices {
       },
       select: {
         ...this.select,
+        ownerAuthor: {
+          select: {
+            id: true,
+            nama: true,
+            username: true,
+            role: true,
+          },
+        },
         riwayatPengajuanBarangs: {
           where: {
             status: {
@@ -536,6 +546,12 @@ export class BarangKeluarServices {
 
     return toResponseBarangKeluarWithDetail({
       ...data,
+      ownerAuthor: result.ownerAuthor
+        ? {
+            ...result.ownerAuthor,
+            role: result.ownerAuthor.role as ROLE_INTERNAL_TYPE,
+          }
+        : null,
       tanggalDiajukan,
       author: author
         ? {

@@ -1,6 +1,7 @@
 // services/pdf/topProduk.service.ts
 
 import PDFDocument from "pdfkit";
+import { formatAngka, formatRupiah } from "../helpers/currency";
 
 // ==================== TYPES ====================
 

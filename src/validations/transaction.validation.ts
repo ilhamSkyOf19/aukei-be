@@ -4,13 +4,11 @@ import {
   DetailsForCreate,
 } from "../models/transaction.model";
 import {
-  BOOKING_MODE,
   INSTALLMENT_STATUS_TYPE,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
-import { ITransactionDetailType } from "../models/transactionDetail.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { DataTempoType } from "../models/tempo.model";
 import { CreateInstallmentType } from "../models/tempoInstallment.model";

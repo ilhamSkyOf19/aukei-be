@@ -11,6 +11,7 @@ import PDFDocument from "pdfkit";
 import { paginate } from "../helpers/paginate";
 import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
 import { formatPhoneNumber } from "../helpers/helpers";
+import { formatRupiah } from "../helpers/currency";
 
 /* ==========================================================
  * TYPES

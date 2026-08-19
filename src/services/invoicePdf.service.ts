@@ -10,6 +10,7 @@
 import PDFDocument from "pdfkit";
 import { paginate } from "../helpers/paginate";
 import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
+import { formatAngka } from "../helpers/currency";
 
 /* ==========================================================
  * TYPES

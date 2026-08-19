@@ -100,6 +100,8 @@ model PenggunaInternal {
 
   returnTransactionsVerified ReturnTransaction[]      @relation("ReturnVerifiedBy")
   riwayatPengajuanReturns    RiwayatPengajuanReturn[]
+  barangMasuks               BarangMasuk[]
+  barangKeluars              BarangKeluar[]
 
   @@map("pengguna_internal")
 }
@@ -173,6 +175,9 @@ model BarangMasuk {
 
   postedAt DateTime?
 
+  ownerAuthorId Int?
+  ownerAuthor   PenggunaInternal? @relation(fields: [ownerAuthorId], references: [id], onDelete: Cascade)
+
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt
   totalNilai                BigInt                     @default(0)
@@ -236,6 +241,9 @@ model BarangKeluar {
 
   keterangan String?   @db.VarChar(300)
   postedAt   DateTime?
+
+  ownerAuthorId Int?
+  ownerAuthor   PenggunaInternal? @relation(fields: [ownerAuthorId], references: [id], onDelete: Cascade)
 
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt

@@ -88,6 +88,7 @@ export class BarangMasukServices {
   static async create(
     req: CreateBarangMasukType & {
       customKodeReferensi?: string;
+      ownerAuthorId?: number;
       status?: STATUS_INVENTORI_TYPE;
     },
     tx?: Prisma.TransactionClient,
@@ -99,6 +100,7 @@ export class BarangMasukServices {
     const result = await (tx ?? prisma).barangMasuk.create({
       data: {
         ...data,
+        ownerAuthorId: req.ownerAuthorId ?? null,
         kodeReferensi:
           customKodeReferensi ??
           `${KODE_REFERENSI_PREFIX.BRAND}-${KODE_REFERENSI_PREFIX.BARANG_MASUK}-${today}-${req.kodeReferensi}`,
@@ -416,6 +418,14 @@ export class BarangMasukServices {
       },
       select: {
         ...this.select,
+        ownerAuthor: {
+          select: {
+            id: true,
+            nama: true,
+            username: true,
+            role: true,
+          },
+        },
         riwayatPengajuanBarangs: {
           where: {
             status: {
@@ -497,6 +507,12 @@ export class BarangMasukServices {
 
     return toResponseBarangMasukWithDetail({
       ...result,
+      ownerAuthor: result.ownerAuthor
+        ? {
+            ...result.ownerAuthor,
+            role: result.ownerAuthor.role as ROLE_INTERNAL_TYPE,
+          }
+        : null,
       tanggalDiajukan,
       author: author
         ? {

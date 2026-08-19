@@ -1,5 +1,5 @@
 import { ZodType } from "zod";
-import { ResponseResult, ResponseStructure } from "../types/response.type";
+import { ResponseStructure } from "../types/response.type";
 
 // cek validasi
 export const validationFormData = <T>(

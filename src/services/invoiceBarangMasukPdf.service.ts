@@ -10,6 +10,7 @@
 import PDFDocument from "pdfkit";
 import { paginate } from "../helpers/paginate";
 import { formatTanggalPanjang } from "../helpers/helpers";
+import { formatAngka, formatRupiah } from "../helpers/currency";
 
 /* ==========================================================
  * TYPES
@@ -287,7 +288,7 @@ function drawHeader(
   doc.font(FONT_BOLD).fontSize(FS_DOC_TITLE).fillColor(COLOR_BLACK);
   doc.text("Barang Masuk", xRight, titleY, {
     width: RIGHT_HEADER_WIDTH,
-    align: "center",
+    align: "left",
   });
   const rightBottomY = doc.y;
 

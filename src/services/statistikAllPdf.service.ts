@@ -9,6 +9,7 @@ import {
   StatistikTrendType,
 } from "../models/statistik.model";
 import { formatPhoneNumber } from "../helpers/helpers";
+import { formatAngka, formatRupiah } from "../helpers/currency";
 
 // ==================== TYPES ====================
 // Struktur longgar & generic supaya mudah dipakai ulang untuk chart/section lain.

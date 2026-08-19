@@ -1,6 +1,7 @@
 import PDFDocument from "pdfkit";
 import { TempoScheduleItem } from "../models/invoice.model";
 import { paginateKredit } from "../helpers/paginate";
+import { formatRupiah } from "../helpers/currency";
 
 /* =========================================================
  * TYPES
@@ -299,18 +300,6 @@ const SIGNATURE_LABEL_HEIGHT = px(14);
 const PAGE_NUMBER_TOP = px(10);
 
 const PAGE_NUMBER_WIDTH = px(80);
-
-/* =========================================================
- * HELPER
- * ========================================================= */
-
-function formatRupiah(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return "-";
-  }
-
-  return Number(value).toLocaleString("id-ID");
-}
 
 /* =========================================================
  * PAGINATION

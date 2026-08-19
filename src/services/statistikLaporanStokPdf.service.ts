@@ -3,6 +3,7 @@
 import PDFDocument from "pdfkit";
 import { ProdukResponseType, STATUS_PERGERAKAN } from "../models/produk.model";
 import { formatTanggalPanjang } from "../helpers/helpers";
+import { formatAngka } from "../helpers/currency";
 
 // ==================== TYPES ====================
 
