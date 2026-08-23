@@ -2,8 +2,10 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <title>Invoice</title>
-    <link rel="stylesheet" href="/css/invoice.css" />
+    <title>Invoice</title>\
+
+
+    <link rel="stylesheet" href="http://localhost:3000/css/invoice.css" />
   </head>
 
   <body>
@@ -39,10 +41,19 @@
       <!-- HEADER -->
       <div class="header">
         <div class="left-header">
-          <h1 class="brand"><%= company.name %></h1>
+         <h1 class="brand">
+            <span class="brand-name"><%= company.name %></span>
+            <span class="brand-divider"></span>
+            <span class="brand-javafon">JAVAFON</span>
+          </h1>
+
+          <p class="ket">
+            Aukei distributor JAVAFON Tulang Bawang
+          </p>
 
           <p class="address">
             <%= company.address %>
+     
           </p>
 
           <p class="tlp">
@@ -133,8 +144,8 @@
         <thead>
           <tr>
             <th width="6%">No</th>
-            <th>Kode Barang</th>
             <th>Nama Barang</th>
+            <th>Kode Barang</th>
             <th width="12%" class="center">Qty</th>
             <th width="12%" class="right">Harga</th>
             <th width="12%" class="right">Diskon</th>
@@ -150,13 +161,16 @@
               <%= rowOffset + i + 1 %>
             </td>
 
-            <td>
-              <%= item.kodeBarang %>
-            </td>
 
-            <td>
+             <td>
               <%= item.namaBarang %>
             </td>
+
+            <td >
+              <%= item.kodeBarang ?? "-"%>
+            </td>
+
+           
 
             <td class="center">
               <%= item.qty %>
@@ -214,7 +228,7 @@
 
             <td></td>
 
-            <td class="right bold">
+       <td class="right font-grand-total">
               <%= payment.lunas === undefined || payment.lunas === false ? payment.dibayar
                     ? formatAngka(payment.dibayar)
                     : "-" : "" %>
@@ -234,7 +248,7 @@
 
               <td></td>
 
-              <td class="right bold">
+              <td class="right bold ">
                 <%= payment.method === "CASH" ? summary.kembalian != null
                       ? formatAngka(summary.kembalian)
                       : "-" : "" %>

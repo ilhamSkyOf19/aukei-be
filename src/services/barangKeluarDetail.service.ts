@@ -18,9 +18,7 @@ export class BarangKeluarDetailServices {
     const { barangKeluarId, produkId, jumlahStok, hargaModalSatuan } =
       params.req;
 
-    const { tx } = params;
-
-    const result = await (tx ?? prisma).$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       //
       // create barang keluar
       //
@@ -95,12 +93,10 @@ export class BarangKeluarDetailServices {
 
   static async addManyBarangKeluar(params: {
     req: CreateBarangKeluarDetailType[];
-    tx?: Prisma.TransactionClient;
   }): Promise<ResponseBarangKeluarDetailType[]> {
     const { req } = params;
-    const { tx } = params;
 
-    const results = await (tx ?? prisma).$transaction(async (tx) => {
+    const results = await prisma.$transaction(async (tx) => {
       const response: ResponseBarangKeluarDetailType[] = [];
 
       for (const item of req) {

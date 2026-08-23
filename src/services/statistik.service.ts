@@ -13,17 +13,15 @@ import {
   ResponseChartMetodePembayaranType,
   ResponseChartType,
   ResponseRingkasanStatistikType,
-  ResponseStatistikKebutuhanBarangBookingType,
   ResponseStatistikPantauanStokType,
-  ResponseStatistikTopPelangganType,
   ResponseStatistikTopPelangganWithMetaType,
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikType,
   ReturnStatistik,
 } from "../models/statistik.model";
-import { Decimal } from "../../generated/prisma/internal/prismaNamespace";
-import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+import { PaginationType } from "../models/pagination.model";
 import { generateImgUrl } from "../utils/utils";
+import { Decimal } from "@prisma/client/runtime/client";
 export class StatistikServices {
   // statistik
   static async statistik(query: {

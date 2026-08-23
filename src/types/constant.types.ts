@@ -49,6 +49,7 @@ export enum TRANSACTION_STATUS_TYPE {
   BOOKING = "BOOKING",
   COMPLETED = "COMPLETED",
   CANCELLED = "CANCELLED",
+  DRAFT = "DRAFT",
 }
 
 // booking mode
@@ -109,6 +110,6 @@ export enum RETURN_STATUS {
 export const COMPANY_INFO = {
   name: "AUKEI",
   address:
-    "Jl. Contoh Alamat No. 123, Kel. Dummy, Kec. Contoh, Kota Dummy 12345",
-  phone: "0812-0000-0000",
+    "Jl. Ethanol, Tunggal Warga, Kec. Banjar Agung, Kab. Tulang Bawang, Lampung 34684",
+  phone: "0821-8409-0302",
 };

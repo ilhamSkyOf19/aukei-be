@@ -35,10 +35,30 @@ export interface DataTempoType extends CreateTempoType {
 }
 
 // // create for service
+
 export interface CreateTempoForServiceType extends Pick<
   ITempo,
   "periode" | "totalTagihan" | "transactionId" | "uangMuka" | "jumlahCicilan"
 > {
+  paymentUangMuka?: {
+    metodePaymentUangMuka: PAYMENT_METHOD_TYPE;
+    dibayar: number;
+    kembalian: number;
+  };
+  installments: CreateInstallmentType[];
+  kasirId: number;
+}
+
+// create for service
+export interface CreateTempoForRequestType extends Pick<
+  ITempo,
+  "periode" | "transactionId" | "uangMuka" | "jumlahCicilan"
+> {
+  paymentUangMuka?: {
+    metodePaymentUangMuka: PAYMENT_METHOD_TYPE;
+    dibayar: number;
+    kembalian: number;
+  };
   installments: CreateInstallmentType[];
 }
 
@@ -100,6 +120,7 @@ export interface ResponseTempoWithPelangganDetailType {
   jatuhTempoTerdekat?: Date;
   status: TEMPO_STATUS_TYPE;
 }
+
 // tempo detail
 export interface ResponseTempoWithPelangganDetailWithMetaType {
   data: ResponseTempoWithPelangganDetailType[];
@@ -123,14 +144,6 @@ export interface ResponseTempoWithInstallment extends Pick<
   installments: ResponseInstallmentType[];
   paymentTransactions?: Pick<
     ResponseTransactionPaymentType,
-    | "id"
-    | "jenis"
-    | "kasir"
-    | "keterangan"
-    | "metodePembayaran"
-    | "nominal"
-    | "createdAt"
-    | "diBayar"
-    | "kembalian"
+    "metodePembayaran" | "nominal" | "diBayar" | "kembalian"
   >[];
 }

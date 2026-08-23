@@ -19,7 +19,7 @@ interface InvoiceBarangKeluarMeta {
 }
 
 interface InvoiceBarangKeluarProduk {
-  kode: string;
+  kode?: string | null;
   nama: string;
 }
 
@@ -657,7 +657,7 @@ function drawTableRow(
     const width = getTableColumnWidth(index);
 
     doc.text(
-      value,
+      value ?? "-",
 
       x + TABLE_CELL_PADDING_X,
 

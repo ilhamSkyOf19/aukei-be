@@ -1,0 +1,275 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-size: 12px;
+}
+
+@page {
+  size: 9.5in 5.5in;
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #000;
+  font-size: 13px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5rem;
+  padding-bottom: 10px;
+}
+
+.invoice {
+  padding: 1.5rem;
+  width: 9.5in;
+  height: 5.5in;
+
+  border: 1px dashed #000;
+  overflow: hidden;
+
+  position: relative;
+}
+
+.page {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+
+.page p {
+  font-size: 10px;
+}
+
+/* ================= HEADER ================= */
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.left-header {
+  width: 45%;
+}
+
+.address {
+  font-size: 10px;
+  margin-bottom: 1px;
+}
+
+.tlp {
+  font-size: 10px;
+}
+
+.invoice-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 15px;
+}
+
+.info-row {
+  display: grid;
+  grid-template-columns: 120px 10px 1fr;
+  align-items: start;
+}
+
+.info-row p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.colon {
+  text-align: center;
+}
+
+.value {
+  font-weight: 400;
+  word-break: break-word;
+}
+
+.info-row-kasir {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: 60px 10px 1fr;
+  align-items: start;
+}
+
+.bold {
+  font-weight: bold;
+}
+
+.right-header {
+  width: 30%;
+  text-align: left;
+}
+
+.brand {
+  font-size: 28px;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+}
+
+.customer-name {
+  font-size: 12px;
+  font-weight: bold;
+  margin-bottom: 18px;
+}
+
+.address {
+  line-height: 1.35;
+}
+
+.tipe-invoice {
+  font-weight: bold;
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+
+.right-header p {
+  margin-bottom: 2px;
+}
+
+/* ================= TABLE ================= */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+thead tr {
+  border-bottom: 1.5px solid #000;
+}
+
+tbody tr:not(.summary-tr):not(.summary-top) {
+  border-bottom: 1px dashed #000;
+}
+
+.summary-top {
+  border-top: 1.5px solid #000;
+}
+
+th {
+  text-align: left;
+  padding: 6px 4px;
+}
+
+td {
+  padding: 5px 4px;
+}
+
+.center {
+  text-align: center;
+}
+
+.right {
+  text-align: right;
+}
+
+.summary-tr {
+  border: none !important;
+}
+
+.font-small {
+  font-size: 10px;
+}
+
+.font-italic {
+  font-style: italic;
+}
+
+.font-grand-total {
+  font-weight: bold;
+  font-size: 14px;
+}
+
+/* ================= TOTAL ================= */
+
+.summary table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.summary table,
+.summary tr,
+.summary td {
+  border: none !important;
+}
+
+.summary td {
+  padding: 3px 0;
+}
+
+.summary td:first-child {
+  text-align: right;
+  padding-right: 20px;
+}
+
+.summary td:last-child {
+  text-align: right;
+  width: 120px;
+}
+
+.summary .grand td {
+  font-weight: bold;
+  font-size: 14px;
+}
+
+/* ================= SIGN ================= */
+
+.signature {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+
+.sign-box {
+  width: 200px;
+  text-align: center;
+}
+
+.sign-space {
+  height: 65px;
+}
+
+.line {
+  border-top: 1px solid #000;
+  margin-top: 3px;
+}
+
+.notes {
+  margin-top: 14px;
+  font-size: 10pt;
+}
+
+.notes .title {
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+.notes ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.notes li {
+  margin-bottom: 4px;
+  line-height: 1.4;
+}
+
+@media print {
+  body {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+}

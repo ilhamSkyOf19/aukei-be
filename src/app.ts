@@ -13,13 +13,16 @@ import path from "path";
 // initialize express app
 const app = express();
 
+// trust proxy (perlu untuk express-rate-limit di belakang reverse proxy)
+app.set("trust proxy", 1);
+
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "utils", "views"));
 
 // global origin
 app.use(
   cors({
-    origin: true,
+    origin: ["https://aukei.my.id", "http://localhost:5173"],
     credentials: true,
     exposedHeaders: ["Content-Disposition"],
   }),
@@ -29,19 +32,8 @@ app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// static
-app.use(express.static("public"));
-
-// cek waktu sudah deploy
-// app.use((req, res, next) => {
-//   console.log({
-//     ip: req.ip,
-//     forwarded: req.headers["x-forwarded-for"],
-//     remote: req.socket.remoteAddress,
-//   });
-
-//   next();
-// });
+// static (pakai __dirname biar nggak bergantung ke process.cwd())
+app.use(express.static(path.join(__dirname, "..", "public")));
 
 // routes
 app.use("/", appRoute);

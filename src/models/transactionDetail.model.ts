@@ -22,7 +22,7 @@ export interface CreateTransactionDetailForServiceType extends Omit<
 > {
   produkId: number;
   namaProduk: string;
-  kodeProduk: string;
+  kodeProduk?: string | null;
   quantity: number;
   totalHarga: number;
 }

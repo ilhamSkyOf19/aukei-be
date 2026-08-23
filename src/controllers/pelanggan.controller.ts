@@ -199,7 +199,7 @@ export class PelangganControllers {
       // get query from validated query
       const { page, search } = res.locals.validatedQuery;
 
-      const service = await PelangganServices.findAllForKerangan({
+      const service = await PelangganServices.findAllForKeranjang({
         page,
         search,
       });

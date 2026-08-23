@@ -92,6 +92,7 @@ export interface PostedBarangMasukForServiceType {
   produks: {
     id: number;
     stok: number;
+    hargaBeliTerakhir: number;
   }[];
   status: STATUS_INVENTORI_TYPE;
 }

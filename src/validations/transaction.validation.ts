@@ -2,6 +2,7 @@ import z from "zod";
 import {
   CreateTransactionForRequestType,
   DetailsForCreate,
+  UpdateProdukDetail,
 } from "../models/transaction.model";
 import {
   INSTALLMENT_STATUS_TYPE,
@@ -25,7 +26,7 @@ export class TransactionValidation {
     .strict() satisfies z.ZodType<DetailsForCreate>;
 
   // schema installments
-  private static readonly installmentsSchema = z
+  static readonly installmentsSchema = z
     .object({
       cicilanKe: z.number().int().max(2147483647),
       jatuhTempo: z
@@ -72,10 +73,9 @@ export class TransactionValidation {
           PAYMENT_METHOD_TYPE.QRIS,
         ])
         .optional(),
-      tempo: this.tempoSchema.optional(),
     })
     .superRefine((data, ctx) => {
-      const { details, metodePembayaran, status, tempo } = data;
+      const { details, metodePembayaran, status } = data;
 
       const isBooking = status === TRANSACTION_STATUS_TYPE.BOOKING;
       const isTempo = metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO;
@@ -92,45 +92,6 @@ export class TransactionValidation {
           message: "Produk tidak boleh duplikat",
           path: ["details"],
         });
-      }
-
-      // ==========================
-      // Tempo
-      // ==========================
-
-      if (isTempo) {
-        if (!tempo) {
-          ctx.addIssue({
-            code: "custom",
-            message: "Tempo harus diisi",
-            path: ["tempo"],
-          });
-
-          return;
-        }
-
-        const hasDirectPayment = data.diBayar > 0;
-        const hasDownPayment = (tempo.uangMuka ?? 0) > 0;
-        const hasPaymentMethod = data.metodePembayaranUangDp !== undefined;
-
-        if (
-          (isBooking || hasDirectPayment || hasDownPayment) &&
-          !hasPaymentMethod
-        ) {
-          ctx.addIssue({
-            code: "custom",
-            message: "Metode pembayaran uang DP harus diisi",
-            path: ["metodePembayaranUangDp"],
-          });
-        }
-
-        if (!isBooking && !tempo.installments) {
-          ctx.addIssue({
-            code: "custom",
-            message: "Installments harus diisi",
-            path: ["tempo", "installments"],
-          });
-        }
       }
 
       // ==========================
@@ -308,4 +269,70 @@ export class TransactionValidation {
     .strict() satisfies z.ZodType<{
     transactionId?: number;
   }>;
+
+  static readonly PILIH_PELANGGAN = z
+    .object({
+      pelangganId: z.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{
+    pelangganId: number;
+  }>;
+
+  // update pilih pelanggan
+  static readonly UPDATE_PILIH_PELANGGAN = z
+    .object({
+      pelangganId: z.number().int().positive().max(2147483647),
+    })
+    .strict();
+
+  // tambah produk detail
+  static readonly TAMBAH_PRODUK_DETAIL = z
+    .object({
+      detail: this.detailsSchema.omit({
+        quantityDelivered: true,
+      }),
+    })
+    .strict() satisfies z.ZodType<{
+    detail: DetailsForCreate;
+  }>;
+
+  // update produk detail
+  static readonly UPDATE_PRODUK_DETAIL = z
+    .object({
+      hargaJual: z.number().int().min(0).max(2147483647).optional(),
+
+      diskon: z.number().int().min(0).max(2147483647).optional(),
+
+      qty: z.number().int().positive().max(2147483647).optional(),
+    })
+    .strict()
+    .refine(
+      (data) =>
+        data.hargaJual !== undefined ||
+        data.diskon !== undefined ||
+        data.qty !== undefined,
+      {
+        message: "Minimal satu data harus diisi",
+      },
+    ) satisfies z.ZodType<UpdateProdukDetail>;
+
+  // params detail id
+  static readonly PARAMS_DETAIL_ID = z
+    .object({
+      detailId: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{ detailId: number }>;
+
+  // metode pembayaran
+  static readonly UPDATE_METODE_PEMBAYARAN = z
+    .object({
+      metodePembayaran: z.enum(PAYMENT_METHOD_TYPE),
+    })
+    .strict() satisfies z.ZodType<{ metodePembayaran: PAYMENT_METHOD_TYPE }>;
+
+  static readonly UPDATE_ONGKIR = z
+    .object({
+      ongkir: z.number().nonnegative(),
+    })
+    .strict() satisfies z.ZodType<{ ongkir: number }>;
 }

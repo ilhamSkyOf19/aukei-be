@@ -2,7 +2,7 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-size: 12px;
+  font-size: 16px;
 }
 
 @page {
@@ -12,35 +12,36 @@
 body {
   font-family: Arial, Helvetica, sans-serif;
   color: #000;
-  font-size: 13px;
 
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  align-items: start;
+  justify-content: start;
   gap: 2.5rem;
-  padding-bottom: 10px;
 }
 
 .invoice {
-  padding: 1.5rem;
+  padding: 2rem;
   width: 9.5in;
   height: 5.5in;
 
-  border: 1px dashed #000;
+  margin-top: -19px;
+
   overflow: hidden;
 
   position: relative;
+
+  border: 1px dashed #000;
 }
 
 .page {
   position: absolute;
-  right: 10px;
-  top: 10px;
+  right: 40px;
+  top: 20px;
 }
 
 .page p {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 /* ================= HEADER ================= */
@@ -50,10 +51,11 @@ body {
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 10px;
+  margin-top: -20px;
 }
 
 .left-header {
-  width: 45%;
+  width: 60%;
 }
 
 .address {
@@ -62,7 +64,7 @@ body {
 }
 
 .tlp {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .invoice-info {
@@ -108,24 +110,51 @@ body {
 }
 
 .right-header {
-  width: 30%;
+  width: 40%;
   text-align: left;
 }
 
 .brand {
-  font-size: 28px;
+  font-size: 24px;
   font-weight: bold;
   letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-divider {
+  display: inline-block;
+  width: 0;
+  height: 20px;
+  border-left: 2px solid #000;
+}
+
+.brand-name {
+  font-size: 24px;
+}
+
+.brand-javafon {
+  font-size: 24px;
 }
 
 .customer-name {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: bold;
   margin-bottom: 18px;
 }
 
+.ket {
+  font-weight: 500;
+  line-height: 1.35;
+  font-size: 15px; /* sebelumnya 12px */
+}
+
 .address {
   line-height: 1.35;
+  font-size: 12px; /* sebelumnya 12px */
+  margin-bottom: 1px;
+  margin-top: 1px;
 }
 
 .tipe-invoice {
@@ -180,7 +209,7 @@ td {
 }
 
 .font-small {
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .font-italic {
@@ -189,7 +218,7 @@ td {
 
 .font-grand-total {
   font-weight: bold;
-  font-size: 14px;
+  font-size: 18px;
 }
 
 /* ================= TOTAL ================= */
@@ -228,7 +257,7 @@ td {
 
 .signature {
   display: flex;
-  justify-content: space-between;
+  justify-content: space-around;
   margin-top: 20px;
 }
 

@@ -38,7 +38,6 @@ export class TempoServices {
   static async create(
     data: CreateTempoForServiceType,
   ): Promise<ResponseTempoType | null> {
-    // get data
     const {
       installments,
       periode,
@@ -46,6 +45,8 @@ export class TempoServices {
       uangMuka,
       transactionId,
       totalTagihan,
+      paymentUangMuka,
+      kasirId,
     } = data;
 
     const status: TEMPO_STATUS_TYPE = installments.some(
@@ -54,82 +55,219 @@ export class TempoServices {
       ? TEMPO_STATUS_TYPE.OVERDUE
       : TEMPO_STATUS_TYPE.UNPAID;
 
-    // call api
-    const result = await prisma.tempo.create({
-      data: {
-        transactionId,
-        periode,
-        totalTagihan,
-        jumlahCicilan,
-        status,
-        uangMuka: uangMuka || 0,
-        installments: {
-          create: installments.map((item) => ({
-            cicilanKe: item.cicilanKe,
-            jatuhTempo: endOfDay(item.jatuhTempo),
-            nominal: item.nominal,
-            status: item.status,
-          })),
+    const result = await prisma.$transaction(async (tx) => {
+      // ==========================================
+      // CARI TEMPO LAMA
+      // ==========================================
+
+      const existingTempo = await tx.tempo.findUnique({
+        where: {
+          transactionId,
         },
-      },
-      select: {
-        id: true,
-        transactionId: true,
-        totalTagihan: true,
-        periode: true,
-        jumlahCicilan: true,
-        uangMuka: true,
-        status: true,
-        installments: {
-          select: {
-            id: true,
-            cicilanKe: true,
-            jatuhTempo: true,
-            nominal: true,
-            status: true,
-            tanggalLunas: true,
-            createdAt: true,
-            updatedAt: true,
-            tempoPayments: {
-              select: {
-                id: true,
-                nominal: true,
-                tanggalBayar: true,
-                keterangan: true,
-                createdAt: true,
-                updatedAt: true,
-                kasir: {
-                  select: {
-                    id: true,
-                    nama: true,
+        select: {
+          id: true,
+
+          installments: {
+            select: {
+              id: true,
+            },
+          },
+        },
+      });
+
+      // ==========================================
+      // HAPUS TEMPO LAMA
+      // ==========================================
+
+      if (existingTempo) {
+        const installmentIds = existingTempo.installments.map(
+          (item) => item.id,
+        );
+
+        // Hapus semua payment dari installment lama
+        if (installmentIds.length > 0) {
+          await tx.tempoPayment.deleteMany({
+            where: {
+              tempoInstallmentId: {
+                in: installmentIds,
+              },
+            },
+          });
+        }
+
+        // Hapus semua installment lama
+        await tx.tempoInstallment.deleteMany({
+          where: {
+            tempoId: existingTempo.id,
+          },
+        });
+
+        // Hapus tempo lama
+        await tx.tempo.delete({
+          where: {
+            id: existingTempo.id,
+          },
+        });
+      }
+
+      // ==========================================
+      // BUAT TEMPO BARU
+      // ==========================================
+
+      const result = await tx.tempo.create({
+        data: {
+          transactionId,
+          periode,
+          totalTagihan,
+          jumlahCicilan,
+          status,
+          uangMuka: uangMuka || 0,
+
+          installments: {
+            create: installments.map((item) => ({
+              cicilanKe: item.cicilanKe,
+              jatuhTempo: endOfDay(item.jatuhTempo),
+              nominal: item.nominal,
+              status: item.status,
+            })),
+          },
+        },
+
+        // ========================================
+        // SELECT RESPONSE
+        // ========================================
+
+        select: {
+          id: true,
+          transactionId: true,
+          totalTagihan: true,
+          periode: true,
+          jumlahCicilan: true,
+          uangMuka: true,
+          status: true,
+
+          installments: {
+            select: {
+              id: true,
+              cicilanKe: true,
+              jatuhTempo: true,
+              nominal: true,
+              status: true,
+              tanggalLunas: true,
+              createdAt: true,
+              updatedAt: true,
+
+              tempoPayments: {
+                select: {
+                  id: true,
+                  nominal: true,
+                  tanggalBayar: true,
+                  keterangan: true,
+                  createdAt: true,
+                  updatedAt: true,
+
+                  kasir: {
+                    select: {
+                      id: true,
+                      nama: true,
+                    },
                   },
                 },
               },
             },
           },
-        },
 
-        createdAt: true,
-        updatedAt: true,
-      },
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+
+      // create payment
+      if (paymentUangMuka) {
+        const nominal = paymentUangMuka.dibayar - paymentUangMuka.kembalian;
+        await tx.transactionPayment.create({
+          data: {
+            transactionId,
+
+            kasirId: kasirId ?? 0,
+
+            metodePembayaran: paymentUangMuka.metodePaymentUangMuka,
+
+            dibayar: paymentUangMuka.dibayar,
+
+            kembalian: paymentUangMuka.kembalian,
+
+            nominal,
+
+            jenis: TRANSACTION_PAYMENT_STATUS_TYPE.TEMPO_DP,
+
+            keterangan: "Uang Muka",
+          },
+        });
+      }
+
+      return result;
     });
 
-    // return
-    return toResponseTempo({
-      ...result,
+    // ==========================================
+    // MAPPING RESPONSE
+    // ==========================================
+
+    return {
+      id: result.id,
+      transactionId: result.transactionId,
+
       totalTagihan: Number(result.totalTagihan),
-      uangMuka: Number(result.uangMuka || 0),
+
+      periode: result.periode,
+
+      jumlahCicilan: result.jumlahCicilan,
+
+      uangMuka: result.uangMuka !== null ? Number(result.uangMuka) : null,
+
       status: result.status as TEMPO_STATUS_TYPE,
+
       installments: result.installments.map((item) => ({
-        ...item,
-        status: item.status as INSTALLMENT_STATUS_TYPE,
+        id: item.id,
+
+        cicilanKe: item.cicilanKe,
+
+        jatuhTempo: item.jatuhTempo,
+
         nominal: Number(item.nominal),
-        payments: item.tempoPayments.map((item) => ({
-          ...item,
-          nominal: Number(item.nominal),
+
+        status: item.status as INSTALLMENT_STATUS_TYPE,
+
+        tanggalLunas: item.tanggalLunas,
+
+        createdAt: item.createdAt,
+
+        updatedAt: item.updatedAt,
+
+        payments: item.tempoPayments.map((payment) => ({
+          id: payment.id,
+
+          nominal: Number(payment.nominal),
+
+          tanggalBayar: payment.tanggalBayar,
+
+          keterangan: payment.keterangan,
+
+          createdAt: payment.createdAt,
+
+          updatedAt: payment.updatedAt,
+
+          kasir: {
+            id: payment.kasir.id,
+            nama: payment.kasir.nama,
+          },
         })),
       })),
-    });
+
+      createdAt: result.createdAt,
+
+      updatedAt: result.updatedAt,
+    };
   }
 
   // create non with installment
@@ -259,48 +397,54 @@ export class TempoServices {
       status: TEMPO_STATUS_TYPE;
     },
   ): Promise<ResponseTempoWithPelangganWithMetaType | null> {
-    // get query
     const { limit = 8, page = 1, search, sort, status } = query;
 
-    // get current page
     const currentPage = page < 1 ? 1 : page;
 
-    //  conditional
-    const conditional: Prisma.PelangganWhereInput = {
-      transactions: {
-        some: {
-          metodePembayaran: PAYMENT_METHOD_TYPE.TEMPO,
-          tempo: {
-            ...(status && {
-              status,
-            }),
-          },
-        },
+    // ============================================================
+    // CONDITIONAL TRANSACTION
+    // 1 ROW = 1 TRANSAKSI TEMPO
+    // ============================================================
+    const conditional: Prisma.TransactionWhereInput = {
+      metodePembayaran: PAYMENT_METHOD_TYPE.TEMPO,
+
+      tempo: {
+        ...(status && {
+          status,
+        }),
       },
 
       ...(search && {
-        OR: [
-          {
-            nama: {
-              contains: search,
+        pelanggan: {
+          OR: [
+            {
+              nama: {
+                contains: search,
+              },
             },
-          },
-          {
-            noWa: {
-              contains: search,
+            {
+              noWa: {
+                contains: search,
+              },
             },
-          },
-        ],
+          ],
+        },
       }),
     };
 
-    const totalData = await prisma.pelanggan.count({
+    // ============================================================
+    // TOTAL DATA
+    // ============================================================
+    const totalData = await prisma.transaction.count({
       where: conditional,
     });
 
     const totalPage = Math.ceil(totalData / limit);
 
-    const result = await prisma.pelanggan.findMany({
+    // ============================================================
+    // GET TRANSACTIONS
+    // ============================================================
+    const result = await prisma.transaction.findMany({
       where: conditional,
 
       skip: (currentPage - 1) * limit,
@@ -310,31 +454,32 @@ export class TempoServices {
       orderBy: {
         createdAt: (sort ?? "desc") as SORT_ORDER,
       },
+
       select: {
-        id: true,
-        nama: true,
-        noWa: true,
-        transactions: {
-          where: {
-            metodePembayaran: PAYMENT_METHOD_TYPE.TEMPO,
-            tempo: {
-              ...(status && {
-                status,
-              }),
-            },
-          },
+        pelanggan: {
           select: {
-            tempo: {
+            id: true,
+            nama: true,
+            noWa: true,
+          },
+        },
+
+        tempo: {
+          select: {
+            id: true,
+            status: true,
+
+            totalTagihan: true,
+
+            installments: {
               select: {
                 status: true,
-                totalTagihan: true,
-                installments: {
-                  select: {
-                    status: true,
-                    nominal: true,
-                    jatuhTempo: true,
-                  },
-                },
+                nominal: true,
+                jatuhTempo: true,
+              },
+
+              orderBy: {
+                jatuhTempo: "asc",
               },
             },
           },
@@ -342,31 +487,34 @@ export class TempoServices {
       },
     });
 
-    // check result
+    // ============================================================
+    // CHECK RESULT
+    // ============================================================
     if (!result) return null;
 
-    const data: DataTempoForResponseType[] = result.map((pelanggan) => {
-      const tempos = pelanggan.transactions
-        .map((transaction) => transaction.tempo)
-        .filter((tempo): tempo is NonNullable<typeof tempo> => tempo !== null);
+    // ============================================================
+    // MAPPING
+    // 1 TRANSACTION = 1 DATA
+    // ============================================================
+    const data: DataTempoForResponseType[] = result
+      .filter(
+        (
+          transaction,
+        ): transaction is typeof transaction & {
+          tempo: NonNullable<typeof transaction.tempo>;
+        } => transaction.tempo !== null,
+      )
+      .map((transaction) => {
+        const tempo = transaction.tempo;
 
-      const totalTransaksiTempo = tempos.length;
+        let tagihanBelumLunas = 0;
+        let tagihanLunas = 0;
 
-      let tagihanBelumLunas = 0;
-      let tagihanLunas = 0;
+        let jatuhTempoTerdekat: Date | undefined;
 
-      let jatuhTempoTerdekat: Date | undefined;
-
-      const priority: Record<TEMPO_STATUS_TYPE, number> = {
-        PAID: 0,
-        UNPAID: 1,
-        PARTIAL: 2,
-        OVERDUE: 3,
-      };
-
-      let status: TEMPO_STATUS_TYPE = TEMPO_STATUS_TYPE.PAID;
-
-      for (const tempo of tempos) {
+        // ========================================================
+        // HITUNG TAGIHAN BERDASARKAN INSTALLMENT
+        // ========================================================
         for (const installment of tempo.installments) {
           const nominal = Number(installment.nominal);
 
@@ -378,48 +526,53 @@ export class TempoServices {
           ) {
             tagihanBelumLunas += nominal;
           }
+
+          // Ambil jatuh tempo terdekat yang belum lunas
+          if (
+            installment.status !== "PAID" &&
+            (!jatuhTempoTerdekat || installment.jatuhTempo < jatuhTempoTerdekat)
+          ) {
+            jatuhTempoTerdekat = installment.jatuhTempo;
+          }
         }
 
-        const nearestInstallment = tempo.installments.find(
-          (item) => item.status !== "PAID",
-        );
+        // ========================================================
+        // STATUS TRANSAKSI INI
+        // ========================================================
+        const transactionStatus = tempo.status;
 
-        if (
-          nearestInstallment &&
-          (!jatuhTempoTerdekat ||
-            nearestInstallment.jatuhTempo < jatuhTempoTerdekat)
-        ) {
-          jatuhTempoTerdekat = nearestInstallment.jatuhTempo;
-        }
+        // ========================================================
+        // RESPONSE
+        // ========================================================
+        return {
+          id: transaction.tempo.id,
 
-        if (priority[tempo.status] > priority[status]) {
-          status = tempo.status as TEMPO_STATUS_TYPE;
-        }
-      }
+          pelanggan: {
+            id: transaction.pelanggan.id,
+            nama: transaction.pelanggan.nama,
+            noWa: transaction.pelanggan.noWa,
+          },
 
-      return {
-        id: pelanggan.id,
+          totalTransaksiTempo: 1,
 
-        pelanggan: {
-          id: pelanggan.id,
-          nama: pelanggan.nama,
-          noWa: pelanggan.noWa,
-        },
+          tagihanBelumLunas,
 
-        totalTransaksiTempo,
+          tagihanLunas,
 
-        tagihanBelumLunas,
+          jatuhTempoTerdekat,
 
-        tagihanLunas,
+          // Prisma's TempoStatus and the response model use equivalent values
+          // but are distinct TypeScript enum types.
+          status: transactionStatus as TEMPO_STATUS_TYPE,
+        };
+      });
 
-        jatuhTempoTerdekat,
-
-        status,
-      };
-    });
-
+    // ============================================================
+    // RETURN
+    // ============================================================
     return {
-      data: data,
+      data,
+
       meta: {
         currentPage,
         limit,

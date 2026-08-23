@@ -28,7 +28,7 @@ interface BarangMasukMeta {
 }
 
 interface ProdukInfo {
-  kode: string;
+  kode?: string | null;
   nama: string;
   hargaBeli: number;
   isiPerBox: number;
@@ -349,7 +349,7 @@ function drawTableRow(
 
   const cells: string[] = [
     String(rowOffset + index + 1),
-    item.produk.kode,
+    item.produk.kode ?? "",
     item.produk.nama,
     formatRupiah(item.produk.hargaBeli),
     formatAngka(item.jumlahBox),

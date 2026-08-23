@@ -9,7 +9,11 @@ import { ResponseTransactionPaymentType } from "./paymentTransaction.model";
 import { IPelangganType } from "./pelanggan.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 import { ResponseRingkasanStatistikType } from "./statistik.model";
-import { DataTempoType, ITempo } from "./tempo.model";
+import {
+  DataTempoType,
+  ITempo,
+  ResponseTempoWithInstallment,
+} from "./tempo.model";
 import { ITempoInstallmentType } from "./tempoInstallment.model";
 import {
   CreateTransactionDetailForServiceType,
@@ -33,6 +37,7 @@ export interface ITransactionType {
   completedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  ongkir: number;
   paymentTransactions?: Pick<
     ResponseTransactionPaymentType,
     | "id"
@@ -66,7 +71,6 @@ export interface CreateTransactionForRequestType extends Pick<
   kembalian: number;
   kasirId: number;
   details: DetailsForCreate[];
-  tempo?: DataTempoType;
 }
 
 // update transaction for request
@@ -96,6 +100,7 @@ export interface CreateTransactionForServiceType extends Omit<
   | "tanggalBooking"
   | "paymentTransactions"
   | "totalDiBayar"
+  | "ongkir"
 > {
   id?: number;
   details: CreateTransactionDetailForServiceType[];
@@ -174,6 +179,15 @@ export interface ResponseRiwayatTransactionType {
     }
   >;
   meta: MetaType;
+  statistik: {
+    totalTransaksi: number;
+    totalProdukTerjual: number;
+    totalItemTerjual: number;
+    totalOmzet: number;
+    totalModal: number;
+    totalLaba: number;
+    totalKasMasuk: number;
+  };
 }
 
 // response riwayat transaksi pelanggan
@@ -290,4 +304,51 @@ export interface ResponseForReturBarang extends Pick<
 > {
   kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username" | "isActive">;
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
+}
+
+// response pilih pelanggan
+export interface ResponsePilihPelangganType extends Pick<
+  ITransactionType,
+  "id" | "status"
+> {
+  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
+}
+
+// tambah produk detail
+export interface TambahProdukDetailForReqeustType {
+  detail: DetailsForCreate;
+}
+
+// tambah produk detail for service
+export interface TambahProdukDetailForServiceType {
+  transactionId: number;
+  detail: CreateTransactionDetailForServiceType;
+}
+
+// response tambah produk detail
+export interface ResponseProdukDetailType {
+  detail: Omit<ITransactionDetailType, "createdAt" | "updatedAt">;
+}
+
+// update produk details
+export interface UpdateProdukDetail {
+  hargaJual?: number;
+  diskon?: number;
+  qty?: number;
+}
+
+export interface ResponseTransaksiDraftType extends Pick<
+  ITransactionType,
+  "id" | "status" | "totalBayar" | "totalDiskon" | "totalItem" | "ongkir"
+> {
+  metodePembayaran: PAYMENT_METHOD_TYPE;
+  details: Array<
+    Omit<ITransactionDetailType, "createdAt" | "updatedAt" | "hpp" | "laba"> & {
+      hargaJualTerakhir: number;
+      stokTersisa: number;
+    }
+  >;
+  pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa"> | null;
+  kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username">;
+  tempo?: ResponseTempoWithInstallment | null;
 }

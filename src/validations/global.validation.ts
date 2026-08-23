@@ -89,6 +89,13 @@ export class GlobalValidation {
     })
     .strict() satisfies z.ZodType<{ pelangganId: number }>;
 
+  // params keranjnag id
+  static readonly PARAMS_KERANJANG_ID = z
+    .object({
+      keranjangId: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{ keranjangId: number }>;
+
   // params ids
   static readonly PARAMS_IDS = z
     .object({

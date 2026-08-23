@@ -272,76 +272,68 @@ export class PelangganServices {
   }
 
   // find all for keranjang
-  static async findAllForKerangan(
+  static async findAllForKeranjang(
     query: Pick<PaginationType, "page" | "search">,
   ): Promise<ResponsePelangganForKeranjangWithMetaType | null> {
     const { page = 1, search } = query;
 
     const currentPage = page < 1 ? 1 : page;
 
-    console.log(search);
+    const conditional: Prisma.TransactionWhereInput = {
+      status: TRANSACTION_STATUS_TYPE.CART,
 
-    const conditional: Prisma.PelangganWhereInput = {
-      AND: [
-        {
-          transactions: {
-            some: {
-              status: TRANSACTION_STATUS_TYPE.CART,
-            },
-          },
-        },
-        ...(search
-          ? [
-              {
-                OR: [
-                  {
-                    nama: {
-                      contains: search,
-                    },
-                  },
-                  {
-                    noWa: {
-                      contains: search,
-                    },
-                  },
-                ],
+      ...(search && {
+        pelanggan: {
+          OR: [
+            {
+              nama: {
+                contains: search,
               },
-            ]
-          : []),
-      ],
+            },
+            {
+              noWa: {
+                contains: search,
+              },
+            },
+          ],
+        },
+      }),
     };
 
-    const totalData = await prisma.pelanggan.count({
+    const limit = 8;
+
+    const totalData = await prisma.transaction.count({
       where: conditional,
     });
 
-    const totalPage = Math.ceil(totalData / 8);
+    const totalPage = Math.ceil(totalData / limit);
 
-    const result = await prisma.pelanggan.findMany({
+    const result = await prisma.transaction.findMany({
       where: conditional,
 
-      skip: (currentPage - 1) * 8,
+      skip: (currentPage - 1) * limit,
 
-      take: 8,
+      take: limit,
 
       orderBy: {
-        createdAt: "desc",
+        updatedAt: "desc",
       },
+
       select: {
         id: true,
-        nama: true,
-        noWa: true,
-        transactions: {
-          where: {
-            status: TRANSACTION_STATUS_TYPE.CART,
-          },
+        updatedAt: true,
+
+        pelanggan: {
           select: {
-            updatedAt: true,
-            _count: {
-              select: {
-                details: true,
-              },
-            },
+            id: true,
+            nama: true,
+            noWa: true,
+          },
+        },
+
+        _count: {
+          select: {
+            details: true,
           },
         },
       },
@@ -350,16 +342,18 @@ export class PelangganServices {
     return {
       data: result.map((item) =>
         toResponsePelangganForKeranjang({
-          id: item.id,
-          nama: item.nama,
-          updatedAtCart: item.transactions[0].updatedAt,
-          noWa: item.noWa,
-          totalItem: item.transactions[0]._count.details,
+          id: item.pelanggan.id,
+          keranjangId: item.id,
+          nama: item.pelanggan.nama,
+          updatedAtCart: item.updatedAt,
+          noWa: item.pelanggan.noWa,
+          totalItem: item._count.details,
         }),
       ),
+
       meta: {
         currentPage,
-        limit: 8,
+        limit,
         totalPage,
         totalData,
       },

@@ -21,7 +21,7 @@ export class BarangMasukDetailServices {
   }): Promise<number> {
     const { req, tx } = params;
 
-    const result = await (tx ?? prisma).$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       // create detail
       const create = await tx.detailBarangMasuk.createMany({
         data: req.map((item) => ({

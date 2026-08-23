@@ -1,0 +1,217 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-size: 12px;
+}
+
+@page {
+  size: 9.5in 5.5in;
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #000;
+  font-size: 13px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 2.5rem;
+  padding-bottom: 10px;
+}
+
+/* ================= INVOICE ================= */
+
+.invoice {
+  position: relative;
+
+  width: 9.5in;
+  height: 5.5in;
+
+  padding: 1.5rem;
+
+  border: 1px dashed #000;
+  overflow: hidden;
+}
+
+/* ================= PAGE ================= */
+
+.page {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+
+.page p {
+  font-size: 10px;
+}
+
+/* ================= HEADER ================= */
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+
+  margin-bottom: 10px;
+}
+
+.left-header {
+  width: 60%;
+}
+
+.right-header {
+  width: 40%;
+  text-align: left;
+}
+
+.brand {
+  font-size: 28px;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+}
+
+.address {
+  font-size: 10px;
+  line-height: 1.35;
+  margin-bottom: 1px;
+}
+
+.tlp {
+  font-size: 10px;
+}
+
+.tipe-invoice {
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+
+/* ================= INVOICE INFO ================= */
+
+.invoice-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  margin-top: 15px;
+}
+
+.info-row {
+  display: grid;
+  grid-template-columns: 120px 10px 1fr;
+  align-items: start;
+}
+
+.info-row p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.colon {
+  text-align: center;
+}
+
+.value {
+  font-weight: 400;
+  word-break: break-word;
+}
+
+.bold {
+  font-weight: bold;
+}
+
+/* ================= TABLE ================= */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+thead tr {
+  border-bottom: 1.5px solid #000;
+}
+
+tbody tr {
+  border-bottom: 1px dashed #000;
+}
+
+th {
+  text-align: left;
+  padding: 6px 4px;
+}
+
+td {
+  padding: 5px 4px;
+}
+
+.center {
+  text-align: center;
+}
+
+.right {
+  text-align: right;
+}
+
+/* ================= NOTES ================= */
+
+.notes {
+  margin-top: 14px;
+  font-size: 10pt;
+}
+
+.notes .title {
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+.notes ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.notes li {
+  margin-bottom: 4px;
+  line-height: 1.4;
+}
+
+/* ================= SIGNATURE ================= */
+
+.signature {
+  display: flex;
+  justify-content: space-between;
+
+  margin-top: 20px;
+}
+
+.sign-box {
+  width: 200px;
+  text-align: center;
+}
+
+.sign-space {
+  height: 65px;
+}
+
+.line {
+  border-top: 1px solid #000;
+  margin-top: 3px;
+}
+
+/* ================= PRINT ================= */
+
+@media print {
+  body {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+}

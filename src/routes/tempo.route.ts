@@ -7,8 +7,18 @@ import { TempoValidations } from "../validations/tempo.validation";
 import { TempoControllers } from "../controllers/tempo.controller";
 import { GlobalValidation } from "../validations/global.validation";
 import { validationParams } from "../middlewares/validationParams.middleware";
+import { validation } from "../middlewares/validation.middleware";
+import { CreateTempoForRequestType } from "../models/tempo.model";
 
 const tempoRoute: Router = Router();
+
+// create
+tempoRoute.post(
+  "/",
+  authMiddleware,
+  validation<CreateTempoForRequestType>(TempoValidations.CREATE_TEMPO),
+  TempoControllers.createTempo,
+);
 
 // statistik
 tempoRoute.get(
@@ -24,20 +34,20 @@ tempoRoute.get(
 tempoRoute.get("/statistik", authMiddleware, TempoControllers.statistik);
 
 // find all by pelanggan
-tempoRoute.get(
-  "/pelanggan/:pelangganId",
-  authMiddleware,
+// tempoRoute.get(
+//   "/pelanggan/:pelangganId",
+//   authMiddleware,
 
-  validationParams<{ pelangganId: number }>(
-    GlobalValidation.PARAMS_PELANGGAN_ID,
-  ),
-  validationQuery<
-    PaginationType & {
-      status?: Lowercase<Exclude<TEMPO_STATUS_TYPE, "PARTIAL" | "OVERDUE">>;
-    }
-  >(TempoValidations.QUERY_SHORT),
-  TempoControllers.findAllByPelanggan,
-);
+//   validationParams<{ pelangganId: number }>(
+//     GlobalValidation.PARAMS_PELANGGAN_ID,
+//   ),
+//   validationQuery<
+//     PaginationType & {
+//       status?: Lowercase<Exclude<TEMPO_STATUS_TYPE, "PARTIAL" | "OVERDUE">>;
+//     }
+//   >(TempoValidations.QUERY_SHORT),
+//   TempoControllers.findAllByPelanggan,
+// );
 
 // history payment installment
 tempoRoute.get(

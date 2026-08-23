@@ -1,12 +1,12 @@
 generator client {
-  provider      = "prisma-client"
+  provider      = "prisma-client-js"
   output        = "../generated/prisma"
   binaryTargets = ["native", "debian-openssl-1.1.x"]
-  engineType    = "binary"
 }
 
 datasource db {
   provider = "mysql"
+  url      = env("DATABASE_URL")
 }
 
 // role internal 
@@ -58,6 +58,7 @@ enum TransactionStatus {
   BOOKING
   COMPLETED
   CANCELLED
+  DRAFT
 }
 
 enum TransactionPaymentStatus {
@@ -137,11 +138,14 @@ model Produk {
   kategoriId Int
   kategori   KategoriProduk @relation(fields: [kategoriId], references: [id])
 
-  kode String @unique
+  kode String? @unique
   nama String
 
   hargaBeliTerakhir Int @default(0)
   hargaJual         Int
+
+  // harga modal rata rata 
+  hargaModalRataRata Decimal @default(0) @db.Decimal(15, 2)
 
   stok      Int @default(0)
   isiPerBox Int
@@ -344,6 +348,8 @@ model Transaction {
 
   totalItem Int
 
+  ongkir Decimal? @db.Decimal(15, 2)
+
   totalDiskon Decimal @default(0) @db.Decimal(15, 2)
   totalBayar  Decimal @db.Decimal(15, 2)
 
@@ -355,7 +361,7 @@ model Transaction {
 
   tempo Tempo?
 
-  status TransactionStatus @default(CART)
+  status TransactionStatus @default(DRAFT)
 
   completedAt DateTime?
 
@@ -416,7 +422,7 @@ model TransactionDetail {
 
   namaProduk String
 
-  kodeProduk String
+  kodeProduk String?
 
   quantity Int
 
@@ -641,12 +647,13 @@ model ReturnDetail {
 
   transactionDetail TransactionDetail @relation(fields: [transactionDetailId], references: [id])
 
+  // harga beli retur
+  hargaBeliRetur Decimal @db.Decimal(15, 2)
+
   // Jumlah yang diajukan customer
   quantityReturn Int
 
   quantityGood Int
-
-  quantityDamaged Int
 
   totalRefund BigInt @default(0)
 

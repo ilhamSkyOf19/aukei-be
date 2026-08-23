@@ -7,10 +7,8 @@ import {
 } from "./transactionDetail.model";
 
 // create keranjang
-export interface CreateKeranjangType extends Pick<
-  ITransactionType,
-  "pelangganId"
-> {
+export interface CreateKeranjangType {
+  pelangganId: number;
   details: DetailsForCreate[];
 }
 

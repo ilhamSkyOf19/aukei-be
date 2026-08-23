@@ -1,0 +1,355 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-size: 12px;
+}
+
+@page {
+  size: 9.5in 5.5in;
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #000;
+  font-size: 13px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 2.5rem;
+
+  padding-bottom: 10px;
+}
+
+/* =========================================================
+   INVOICE
+========================================================= */
+
+.invoice {
+  position: relative;
+
+  width: 9.5in;
+  height: 5.5in;
+
+  padding: 1.5rem;
+
+  border: 1px dashed #000;
+
+  overflow: hidden;
+}
+
+/* =========================================================
+   PAGE
+========================================================= */
+
+.page {
+  position: absolute;
+
+  top: 10px;
+  right: 10px;
+}
+
+.page p {
+  font-size: 10px;
+}
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.header {
+  display: flex;
+
+  justify-content: space-between;
+  align-items: flex-start;
+
+  margin-bottom: 10px;
+}
+
+.left-header {
+  width: 80%;
+}
+
+.right-header {
+  width: 20%;
+
+  text-align: left;
+}
+
+/* =========================================================
+   COMPANY
+========================================================= */
+
+.brand {
+  font-size: 28px;
+
+  font-weight: bold;
+
+  letter-spacing: 0.5px;
+}
+
+.address {
+  margin-bottom: 1px;
+
+  font-size: 10px;
+
+  line-height: 1.35;
+}
+
+.tlp {
+  font-size: 10px;
+}
+
+/* =========================================================
+   INVOICE INFO
+========================================================= */
+
+.invoice-info {
+  margin-top: 15px;
+}
+
+.header-info-grid {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  align-items: start;
+}
+
+.info-column {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 2.5px;
+}
+
+.info-row {
+  display: grid;
+
+  grid-template-columns: 120px 10px 1fr;
+
+  align-items: start;
+}
+
+.info-row p {
+  margin: 0;
+
+  line-height: 1.4;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.colon {
+  text-align: center;
+}
+
+.value {
+  font-weight: 400;
+
+  word-break: break-word;
+}
+
+.bold {
+  font-weight: bold;
+}
+
+/* =========================================================
+   INVOICE TYPE
+========================================================= */
+
+.tipe-invoice {
+  font-size: 18px;
+
+  font-weight: bold;
+
+  margin-bottom: 12px;
+}
+
+/* =========================================================
+   DIVIDER
+========================================================= */
+
+.section-divider {
+  margin-top: 4px;
+  margin-bottom: 8px;
+
+  border: 0;
+
+  border-top: 1px solid #000;
+}
+
+/* =========================================================
+   CREDIT INFORMATION
+========================================================= */
+
+.credit-info {
+  width: 80%;
+
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  align-items: start;
+
+  margin-top: 4px;
+}
+
+/* =========================================================
+   INSTALLMENT TABLE
+========================================================= */
+
+.installment-table {
+  width: 100%;
+
+  border-collapse: collapse;
+
+  margin-top: 8px;
+}
+
+/* TABLE HEADER */
+
+.installment-table thead tr {
+  border-bottom: 1.5px solid #000;
+}
+
+.installment-table th {
+  padding: 6px 4px;
+
+  text-align: left;
+}
+
+/* TABLE BODY */
+
+.installment-table tbody tr:not(:last-child) {
+  border-bottom: 1px dashed #000;
+}
+
+.installment-table tbody tr:last-child {
+  border-bottom: 1px solid #000;
+}
+
+.installment-table td {
+  padding: 5px 4px;
+}
+
+/* =========================================================
+   TABLE COLUMNS
+========================================================= */
+
+.col-no {
+  width: 6%;
+}
+
+.col-cicilan {
+  width: 12%;
+}
+
+.col-jatuh-tempo {
+  width: 22%;
+}
+
+.col-nominal {
+  width: 22%;
+}
+
+.col-status {
+  width: 18%;
+}
+
+.col-tgl-lunas {
+  width: 20%;
+}
+
+/* =========================================================
+   TABLE ALIGNMENT
+========================================================= */
+
+.center {
+  text-align: center !important;
+}
+
+.right {
+  text-align: right !important;
+}
+
+/* =========================================================
+   NOTES
+========================================================= */
+
+.notes {
+  margin-top: 14px;
+
+  font-size: 10pt;
+}
+
+.notes-title {
+  margin-bottom: 6px;
+
+  font-weight: bold;
+}
+
+.notes ol {
+  margin: 0;
+
+  padding-left: 18px;
+}
+
+.notes li {
+  margin-bottom: 4px;
+
+  font-size: 11px;
+
+  line-height: 1.4;
+}
+
+/* =========================================================
+   SIGNATURE
+========================================================= */
+
+.signature {
+  display: flex;
+
+  justify-content: space-between;
+
+  margin-top: 20px;
+}
+
+.sign-box {
+  width: 200px;
+
+  text-align: center;
+}
+
+.sign-title {
+  font-size: 12px;
+}
+
+.sign-space {
+  height: 65px;
+}
+
+.line {
+  margin-top: 3px;
+
+  border-top: 1px solid #000;
+}
+
+/* =========================================================
+   PRINT
+========================================================= */
+
+@media print {
+  body {
+    display: block;
+
+    margin: 0;
+
+    padding: 0;
+  }
+}

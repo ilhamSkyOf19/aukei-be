@@ -8,7 +8,7 @@ import { IPenggunaInternalType } from "./penggunaInternal.model";
 // Satu baris barang di dalam struk.
 export interface InvoiceItem {
   no: number;
-  kodeBarang: string;
+  kodeBarang?: string | null;
   namaBarang: string;
   qty: number;
   harga: number;

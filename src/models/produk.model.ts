@@ -5,13 +5,14 @@ export interface IProduk {
   id: number;
   nama: string;
   kategori: Pick<IKategoriProdukType, "id" | "nama" | "keterangan">;
-  kode: string;
+  kode?: string | null;
   hargaBeli: number;
   hargaJual: number;
   stok: number;
   isiPerBox: number;
   stokMinimum: number;
   isActive: boolean;
+  hargaModalRataRata: number;
   img: string;
   createdAt: Date;
   updatedAt: Date;
@@ -51,7 +52,7 @@ export interface UpdateStatusType {
 export interface ResponseProdukForChooseType {
   id: number;
   nama: string;
-  kode: string;
+  kode?: string | null;
   img: string;
   stok: number;
   hargaBeliTerakhir: number;

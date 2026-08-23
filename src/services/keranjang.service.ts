@@ -1,7 +1,6 @@
 import prisma from "../libs/prisma";
 import {
   CreateKeranjangForServiceType,
-  CreateKeranjangType,
   ResponseKeranjangType,
   toResponseKeranjang,
   UpdateKeranjangForServiceType,
@@ -147,6 +146,7 @@ export class KeranjangServices {
         quantity: item.quantity,
         subtotal: item.subtotal,
         totalHarga: item.totalHarga,
+        totalRetur: 0,
       })),
       pelanggan,
       status: result.status as TRANSACTION_STATUS_TYPE,
@@ -221,6 +221,7 @@ export class KeranjangServices {
       totalHarga: Number(item.totalHarga),
       diskon: Number(item.diskon),
       subtotal: Number(item.subtotal),
+      totalRetur: 0,
     }));
 
     const pelanggan = {
@@ -240,16 +241,16 @@ export class KeranjangServices {
   }
 
   // find for keranjang by pelanggan id
-  static async findForKeranjangByPelangganId(params: {
-    pelangganId: number;
+  static async findForKeranjangById(params: {
+    keranjangId: number;
   }): Promise<ResponseKeranjangType | null> {
     // get params
-    const { pelangganId } = params;
+    const { keranjangId } = params;
 
     // call db
     const result = await prisma.transaction.findFirst({
       where: {
-        pelangganId,
+        id: keranjangId,
         status: TRANSACTION_STATUS_TYPE.CART,
       },
       select: this.selectForKeranjang,
@@ -282,6 +283,7 @@ export class KeranjangServices {
       totalHarga: Number(item.totalHarga),
       diskon: Number(item.diskon),
       subtotal: Number(item.subtotal),
+      totalRetur: 0,
     }));
 
     const pelanggan = {

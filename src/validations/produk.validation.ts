@@ -19,9 +19,9 @@ export class ProdukValidation {
     .object({
       kategoriId: z.coerce.number().int().positive().max(2147483647),
 
-      nama: this.stringSchema(3, 150),
+      nama: this.stringSchema(1, 150),
 
-      kode: this.stringSchema(3, 50),
+      kode: this.stringSchema(1, 50).optional(),
 
       hargaBeli: this.numberSchema(),
 
@@ -37,9 +37,9 @@ export class ProdukValidation {
     .object({
       kategoriId: z.coerce.number().int().positive().optional(),
 
-      nama: this.stringSchema(3, 150).optional(),
+      nama: this.stringSchema(1, 150).optional(),
 
-      kode: this.stringSchema(3, 50).optional(),
+      kode: this.stringSchema(1, 50).optional(),
 
       hargaBeli: this.numberSchema().optional(),
 

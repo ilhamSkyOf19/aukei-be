@@ -33,17 +33,17 @@ keranjangRoute.patch(
 
 // find for keranjang by id pelanggan
 keranjangRoute.get(
-  "/pelanggan/:pelangganId",
+  "/pelanggan/:keranjangId",
   [authMiddleware],
-  validationParams<{ pelangganId: number }>(
-    GlobalValidation.PARAMS_PELANGGAN_ID,
+  validationParams<{ keranjangId: number }>(
+    GlobalValidation.PARAMS_KERANJANG_ID,
   ),
-  KeranjangControllers.findByPelangganId,
+  KeranjangControllers.findById,
 );
 
 // delete by id and pelanggan id
 keranjangRoute.delete(
-  "/:id/pelanggan/:pelangganId",
+  "/:id/pelanggan/:pelangganId", // revisi pelanggan id
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number; pelangganId: number }>(
     KeranjangValidations.PARAMS_ID_AND_PELANGGAN_ID,

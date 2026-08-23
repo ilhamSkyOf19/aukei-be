@@ -1,18 +1,26 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
+  CreateTempoForRequestType,
+  CreateTempoForServiceType,
   ResponseStatistikTempo,
+  ResponseTempoType,
   ResponseTempoWithInstallment,
   ResponseTempoWithPelangganDetailType,
   ResponseTempoWithPelangganDetailWithMetaType,
   ResponseTempoWithPelangganWithMetaType,
 } from "../models/tempo.model";
 import { PaginationType } from "../models/pagination.model";
-import { TEMPO_STATUS_TYPE } from "../types/constant.types";
+import {
+  PAYMENT_METHOD_TYPE,
+  TEMPO_STATUS_TYPE,
+} from "../types/constant.types";
 import { TempoServices } from "../services/tempo.service";
 import { PelangganServices } from "../services/pelanggan.service";
 import { ResponseHistoryPaymentWithMetaType } from "../models/tempoInstallment.model";
 import { InstallmentServices } from "../services/installment.service";
+import { TransactionServices } from "../services/transaction.service";
+import { AuthRequest } from "../types/request.type";
 
 export class TempoControllers {
   // find tempo with pelanggan
@@ -45,6 +53,71 @@ export class TempoControllers {
       return ResponseResult.success<ResponseTempoWithPelangganWithMetaType | null>(
         service,
         res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async createTempo(
+    req: AuthRequest<{}, {}, CreateTempoForRequestType>,
+    res: Response<ResponseStructure<ResponseTempoType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      const {
+        installments,
+        jumlahCicilan,
+        periode,
+        transactionId,
+        uangMuka,
+        paymentUangMuka,
+      } = req.body;
+
+      const kasirId = req.data?.id;
+
+      // chekc
+      if (!kasirId) {
+        return ResponseResult.error(res, 400, "Kasir tidak ditemukan");
+      }
+
+      // check transaction
+      const transaction = await TransactionServices.findById(transactionId);
+
+      if (!transaction) {
+        return ResponseResult.error(res, 404, "Data transaksi tidak tersedia", [
+          "not_existing_transaction",
+        ]);
+      }
+
+      // create / overwrite tempo
+      const result = await TempoServices.create({
+        kasirId,
+
+        paymentUangMuka,
+
+        transactionId: transactionId,
+
+        periode: periode,
+
+        jumlahCicilan: jumlahCicilan,
+
+        totalTagihan: Number(transaction.totalBayar) - Number(uangMuka ?? 0),
+
+        uangMuka: uangMuka ?? 0,
+
+        installments: installments ?? [],
+      });
+
+      if (!result) {
+        return ResponseResult.error(res, 400, "Gagal membuat tempo");
+      }
+
+      return ResponseResult.success<ResponseTempoType | null>(
+        result,
+        res,
+        201,
+        "success create tempo",
       );
     } catch (error) {
       next(error);

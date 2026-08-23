@@ -18,6 +18,7 @@ import {
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma, StatusInventori } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
+import { AppError } from "../types/response.type";
 
 export class BarangMasukServices {
   private static select = {
@@ -31,6 +32,44 @@ export class BarangMasukServices {
     updatedAt: true,
     totalNilai: true,
   };
+
+  // recalculate harga modal rata rata
+  private static async recalculateHargaModalRataRataTx(
+    produkId: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const batches = await tx.detailBarangMasuk.findMany({
+      where: {
+        produkId,
+        sisaStok: {
+          gt: 0,
+        },
+      },
+      select: {
+        hargaBeli: true,
+        sisaStok: true,
+      },
+    });
+
+    if (!batches.length) {
+      return 0;
+    }
+
+    let totalModal = 0;
+    let totalStok = 0;
+
+    for (const batch of batches) {
+      totalModal += Number(batch.hargaBeli) * batch.sisaStok;
+
+      totalStok += batch.sisaStok;
+    }
+
+    if (totalStok <= 0) {
+      return 0;
+    }
+
+    return totalModal / totalStok;
+  }
 
   // find barang masuk last
   static async findLastTodayBarangMasuk(): Promise<{
@@ -594,28 +633,32 @@ export class BarangMasukServices {
   static async posted(
     req: PostedBarangMasukForServiceType,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
-    // get request
     const { barangMasukId, produks, status, barangMasukDetails } = req;
 
-    // call transaction
     const result = await prisma.$transaction(async (tx) => {
-      // update status barang masuk
+      // ========================================================
+      // 1. UPDATE STATUS BARANG MASUK
+      // ========================================================
       await tx.barangMasuk.update({
         where: {
           id: barangMasukId,
         },
+
         data: {
           status,
           postedAt: new Date(),
         },
       });
 
-      // update sisa stok di batch
+      // ========================================================
+      // 2. UPDATE SISA STOK BATCH
+      // ========================================================
       for (const batch of barangMasukDetails) {
         await tx.detailBarangMasuk.update({
           where: {
             id: batch.id,
           },
+
           data: {
             sisaStok: {
               increment: batch.jumlahStok,
@@ -624,27 +667,47 @@ export class BarangMasukServices {
         });
       }
 
-      // update stok produk
-      await Promise.all(
-        produks.map((item) =>
-          tx.produk.update({
-            where: {
-              id: item.id,
-            },
-            data: {
-              stok: item.stok,
-            },
-          }),
-        ),
-      );
+      // ========================================================
+      // 3. UPDATE PRODUK
+      // ========================================================
+      for (const item of produks) {
+        // ------------------------------------------------------
+        // Hitung ulang harga modal rata-rata
+        // ------------------------------------------------------
+        const hargaModalRataRata = await this.recalculateHargaModalRataRataTx(
+          item.id,
+          tx,
+        );
 
-      // find barang masuk with detail
+        // ------------------------------------------------------
+        // Update produk
+        // ------------------------------------------------------
+        await tx.produk.update({
+          where: {
+            id: item.id,
+          },
+
+          data: {
+            stok: item.stok,
+
+            hargaBeliTerakhir: item.hargaBeliTerakhir,
+
+            hargaModalRataRata,
+          },
+        });
+      }
+
+      // ========================================================
+      // 4. FIND BARANG MASUK TERBARU
+      // ========================================================
       const findBarangMasuk = await tx.barangMasuk.findUnique({
         where: {
           id: barangMasukId,
         },
+
         select: {
           ...this.select,
+
           detailBarangMasuks: {
             select: {
               id: true,
@@ -653,10 +716,12 @@ export class BarangMasukServices {
               updatedAt: true,
               jumlahStok: true,
               sisaStok: true,
+
               produk: {
                 select: {
                   id: true,
                   nama: true,
+
                   kategori: {
                     select: {
                       id: true,
@@ -664,9 +729,11 @@ export class BarangMasukServices {
                       keterangan: true,
                     },
                   },
+
                   img: true,
                   kode: true,
                   hargaBeliTerakhir: true,
+                  hargaModalRataRata: true,
                   stok: true,
                   stokMinimum: true,
                   isiPerBox: true,
@@ -678,16 +745,26 @@ export class BarangMasukServices {
         },
       });
 
-      // check result
-      if (!findBarangMasuk) return null;
+      // ========================================================
+      // 5. CHECK RESULT
+      // ========================================================
+      if (!findBarangMasuk) {
+        return null;
+      }
 
       return findBarangMasuk;
     });
 
-    // check result
-    if (!result) return null;
+    // ============================================================
+    // 6. CHECK RESULT
+    // ============================================================
+    if (!result) {
+      return null;
+    }
 
-    // generate img urls
+    // ============================================================
+    // 7. GENERATE IMAGE URL
+    // ============================================================
     result.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -697,16 +774,26 @@ export class BarangMasukServices {
       }
     });
 
+    // ============================================================
+    // 8. RETURN
+    // ============================================================
     return toResponseBarangMasukWithDetail({
       ...result,
+
       status: result.status as STATUS_INVENTORI_TYPE,
+
       totalNilai: Number(result.totalNilai),
+
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
+
         stokMinimum: item.produk.stokMinimum,
+
         produk: {
           ...item.produk,
+
           hargaBeli: item.produk.hargaBeliTerakhir,
+
           kategori: {
             ...item.produk.kategori,
           },
@@ -719,11 +806,11 @@ export class BarangMasukServices {
     req: PostedBarangMasukForServiceType,
     tx: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
-    // get request
     const { barangMasukId, produks, status, barangMasukDetails } = req;
 
-    // call transaction
-    // update status barang masuk
+    // ============================================================
+    // 1. UPDATE STATUS BARANG MASUK
+    // ============================================================
     await tx.barangMasuk.update({
       where: {
         id: barangMasukId,
@@ -734,7 +821,9 @@ export class BarangMasukServices {
       },
     });
 
-    // update sisa stok di batch
+    // ============================================================
+    // 2. UPDATE SISA STOK BATCH
+    // ============================================================
     for (const batch of barangMasukDetails) {
       await tx.detailBarangMasuk.update({
         where: {
@@ -748,27 +837,37 @@ export class BarangMasukServices {
       });
     }
 
-    // update stok produk
-    await Promise.all(
-      produks.map((item) =>
-        tx.produk.update({
-          where: {
-            id: item.id,
-          },
-          data: {
-            stok: item.stok,
-          },
-        }),
-      ),
-    );
+    // ============================================================
+    // 3. UPDATE STOK PRODUK + HARGA MODAL RATA-RATA
+    // ============================================================
+    for (const item of produks) {
+      const hargaModalRataRata = await this.recalculateHargaModalRataRataTx(
+        item.id,
+        tx,
+      );
 
-    // find barang masuk with detail
+      await tx.produk.update({
+        where: {
+          id: item.id,
+        },
+        data: {
+          stok: item.stok,
+          hargaBeliTerakhir: item.hargaBeliTerakhir,
+          hargaModalRataRata,
+        },
+      });
+    }
+
+    // ============================================================
+    // 4. AMBIL BARANG MASUK TERBARU
+    // ============================================================
     const findBarangMasuk = await tx.barangMasuk.findUnique({
       where: {
         id: barangMasukId,
       },
       select: {
         ...this.select,
+
         detailBarangMasuks: {
           select: {
             id: true,
@@ -777,10 +876,12 @@ export class BarangMasukServices {
             updatedAt: true,
             jumlahStok: true,
             sisaStok: true,
+
             produk: {
               select: {
                 id: true,
                 nama: true,
+
                 kategori: {
                   select: {
                     id: true,
@@ -788,9 +889,11 @@ export class BarangMasukServices {
                     keterangan: true,
                   },
                 },
+
                 img: true,
                 kode: true,
                 hargaBeliTerakhir: true,
+                hargaModalRataRata: true,
                 stok: true,
                 stokMinimum: true,
                 isiPerBox: true,
@@ -802,10 +905,16 @@ export class BarangMasukServices {
       },
     });
 
-    // check result
-    if (!findBarangMasuk) return null;
+    // ============================================================
+    // 5. CHECK RESULT
+    // ============================================================
+    if (!findBarangMasuk) {
+      return null;
+    }
 
-    // generate img urls
+    // ============================================================
+    // 6. GENERATE IMAGE URL
+    // ============================================================
     findBarangMasuk.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -815,16 +924,26 @@ export class BarangMasukServices {
       }
     });
 
+    // ============================================================
+    // 7. RETURN RESPONSE
+    // ============================================================
     return toResponseBarangMasukWithDetail({
       ...findBarangMasuk,
+
       status: findBarangMasuk.status as STATUS_INVENTORI_TYPE,
+
       totalNilai: Number(findBarangMasuk.totalNilai),
+
       detailBarangMasuks: findBarangMasuk.detailBarangMasuks.map((item) => ({
         ...item,
+
         stokMinimum: item.produk.stokMinimum,
+
         produk: {
           ...item.produk,
+
           hargaBeli: item.produk.hargaBeliTerakhir,
+
           kategori: {
             ...item.produk.kategori,
           },
@@ -836,108 +955,215 @@ export class BarangMasukServices {
   // cancel posted
   static async cancelPosted(
     barangMasukId: number,
+    tx: Prisma.TransactionClient,
     status?: STATUS_INVENTORI_TYPE.PENDING,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
-    const result = await prisma.$transaction(async (tx) => {
-      const details = await tx.detailBarangMasuk.findMany({
-        where: {
-          barangMasukId,
-        },
+    // ============================================================
+    // 1. AMBIL DETAIL BARANG MASUK
+    // ============================================================
+    const details = await tx.detailBarangMasuk.findMany({
+      where: {
+        barangMasukId,
+      },
 
-        select: {
-          id: true,
-          jumlahStok: true,
-          produk: {
-            select: {
-              id: true,
-              stok: true,
-            },
+      select: {
+        id: true,
+        jumlahStok: true,
+        sisaStok: true,
+
+        produk: {
+          select: {
+            id: true,
+            stok: true,
           },
         },
-      });
+      },
+    });
 
-      //
-      // restore batch
-      //
-      for (const detail of details) {
-        await tx.detailBarangMasuk.update({
-          where: {
-            id: detail.id,
-          },
+    // ============================================================
+    // 2. CHECK DETAIL
+    // ============================================================
+    if (!details.length) {
+      return null;
+    }
 
-          data: {
-            sisaStok: 0,
-          },
-        });
+    // ============================================================
+    // 3. GROUP PRODUK
+    // ============================================================
+    const produkMap = new Map<
+      number,
+      {
+        produkId: number;
+        totalStok: number;
+        stokSekarang: number;
+      }
+    >();
 
-        //
-        // restore stok
-        //
-        await tx.produk.update({
-          where: {
-            id: detail.produk.id,
-          },
+    for (const detail of details) {
+      const produkId = detail.produk.id;
 
-          data: {
-            stok: {
-              decrement: detail.jumlahStok,
-            },
-          },
+      const existing = produkMap.get(produkId);
+
+      if (existing) {
+        existing.totalStok += detail.jumlahStok;
+      } else {
+        produkMap.set(produkId, {
+          produkId,
+          totalStok: detail.jumlahStok,
+          stokSekarang: detail.produk.stok,
         });
       }
+    }
 
-      return await tx.barangMasuk.update({
+    // ============================================================
+    // 4. RESTORE BATCH
+    // ============================================================
+    for (const detail of details) {
+      await tx.detailBarangMasuk.update({
         where: {
-          id: barangMasukId,
+          id: detail.id,
         },
 
         data: {
-          status: status
-            ? STATUS_INVENTORI_TYPE.PENDING
-            : STATUS_INVENTORI_TYPE.DRAFT,
-          postedAt: null,
+          sisaStok: 0,
+        },
+      });
+    }
+
+    // ============================================================
+    // 5. RESTORE STOK + HITUNG ULANG MODAL
+    // ============================================================
+    for (const item of produkMap.values()) {
+      // ----------------------------------------------------------
+      // Hitung stok produk setelah barang masuk dibatalkan
+      // ----------------------------------------------------------
+      const stokBaru = item.stokSekarang - item.totalStok;
+
+      if (stokBaru < 0) {
+        throw new AppError(
+          "Stok produk tidak mencukupi untuk membatalkan barang masuk.",
+          400,
+          ["stok_tidak_mencukupi"],
+        );
+      }
+
+      // ----------------------------------------------------------
+      // Ambil batch aktif setelah batch barang masuk
+      // sudah dihapus dari sisa stok
+      // ----------------------------------------------------------
+      const batches = await tx.detailBarangMasuk.findMany({
+        where: {
+          produkId: item.produkId,
+
+          sisaStok: {
+            gt: 0,
+          },
         },
 
         select: {
-          ...this.select,
-          detailBarangMasuks: {
-            select: {
-              id: true,
-              jumlahBox: true,
-              createdAt: true,
-              updatedAt: true,
-              jumlahStok: true,
-              sisaStok: true,
-              produk: {
-                select: {
-                  id: true,
-                  nama: true,
-                  kategori: {
-                    select: {
-                      id: true,
-                      nama: true,
-                      keterangan: true,
-                    },
+          hargaBeli: true,
+          sisaStok: true,
+        },
+      });
+
+      // ----------------------------------------------------------
+      // Hitung ulang total modal
+      // ----------------------------------------------------------
+      let totalModal = 0;
+      let totalStok = 0;
+
+      for (const batch of batches) {
+        totalModal += Number(batch.hargaBeli) * batch.sisaStok;
+
+        totalStok += batch.sisaStok;
+      }
+
+      // ----------------------------------------------------------
+      // Hitung harga modal rata-rata baru
+      // ----------------------------------------------------------
+      const hargaModalRataRata = totalStok > 0 ? totalModal / totalStok : 0;
+
+      // ----------------------------------------------------------
+      // Update produk
+      // ----------------------------------------------------------
+      await tx.produk.update({
+        where: {
+          id: item.produkId,
+        },
+
+        data: {
+          stok: stokBaru,
+          hargaModalRataRata,
+        },
+      });
+    }
+
+    // ============================================================
+    // 6. UPDATE BARANG MASUK
+    // ============================================================
+    const result = await tx.barangMasuk.update({
+      where: {
+        id: barangMasukId,
+      },
+
+      data: {
+        status: status
+          ? STATUS_INVENTORI_TYPE.PENDING
+          : STATUS_INVENTORI_TYPE.DRAFT,
+
+        postedAt: null,
+      },
+
+      select: {
+        ...this.select,
+
+        detailBarangMasuks: {
+          select: {
+            id: true,
+            jumlahBox: true,
+            createdAt: true,
+            updatedAt: true,
+            jumlahStok: true,
+            sisaStok: true,
+
+            produk: {
+              select: {
+                id: true,
+                nama: true,
+
+                kategori: {
+                  select: {
+                    id: true,
+                    nama: true,
+                    keterangan: true,
                   },
-                  img: true,
-                  kode: true,
-                  hargaBeliTerakhir: true,
-                  stok: true,
-                  stokMinimum: true,
-                  isiPerBox: true,
-                  isActive: true,
                 },
+
+                img: true,
+                kode: true,
+                hargaBeliTerakhir: true,
+                hargaModalRataRata: true,
+                stok: true,
+                stokMinimum: true,
+                isiPerBox: true,
+                isActive: true,
               },
             },
           },
         },
-      });
+      },
     });
 
-    // check result
-    if (!result) return null;
+    // ============================================================
+    // 7. CHECK RESULT
+    // ============================================================
+    if (!result) {
+      return null;
+    }
 
-    // generate img urls
+    // ============================================================
+    // 8. GENERATE IMAGE URL
+    // ============================================================
     result.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -947,16 +1173,26 @@ export class BarangMasukServices {
       }
     });
 
+    // ============================================================
+    // 9. RESPONSE
+    // ============================================================
     return toResponseBarangMasukWithDetail({
       ...result,
+
       status: result.status as STATUS_INVENTORI_TYPE,
+
       totalNilai: Number(result.totalNilai),
+
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
+
         stokMinimum: item.produk.stokMinimum,
+
         produk: {
           ...item.produk,
+
           hargaBeli: item.produk.hargaBeliTerakhir,
+
           kategori: {
             ...item.produk.kategori,
           },

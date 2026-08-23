@@ -29,7 +29,7 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 export class InvoiceControllers {
   // render invoice print
   static renderInvoicePrint(invoice: InvoiceDataType, res: Response): void {
-    const pages = paginate<InvoiceItem>(invoice.items, 12, 6);
+    const pages = paginate<InvoiceItem>(invoice.items, 8, 3);
     const totalPages = pages.length;
 
     res.render("invoice", {
@@ -68,8 +68,8 @@ export class InvoiceControllers {
       company: {
         name: "AUKEI",
         address:
-          "Jl. Contoh Alamat No. 123, Kel. Dummy, Kec. Contoh, Kota Dummy 12345",
-        phone: "0812-0000-0000",
+          "Jl. Ethanol, Tunggal Warga, Kec. Banjar Agung, Kab. Tulang Bawang, Lampung 34684",
+        phone: "0821-8409-0302",
       },
       pages,
       totalPages,
@@ -102,8 +102,8 @@ export class InvoiceControllers {
       company: {
         name: "AUKEI",
         address:
-          "Jl. Contoh Alamat No. 123, Kel. Dummy, Kec. Contoh, Kota Dummy 12345",
-        phone: "0812-0000-0000",
+          "Jl. Ethanol, Tunggal Warga, Kec. Banjar Agung, Kab. Tulang Bawang, Lampung 34684",
+        phone: "0821-8409-0302",
       },
       pages,
       totalPages,

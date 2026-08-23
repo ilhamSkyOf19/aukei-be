@@ -42,6 +42,7 @@ export const errorMiddleware = (
         );
 
       default:
+        console.log(err);
         return ResponseResult.error(res, 500, "Internal server error", [
           "prisma",
         ]);

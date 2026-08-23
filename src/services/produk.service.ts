@@ -31,6 +31,7 @@ export class ProdukServices {
     isActive: true,
     createdAt: true,
     updatedAt: true,
+    hargaModalRataRata: true,
     img: true,
 
     kategori: {
@@ -70,6 +71,7 @@ export class ProdukServices {
     return toProdukResponse({
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
+      hargaModalRataRata: Number(result.hargaModalRataRata),
     });
   }
 
@@ -107,6 +109,7 @@ export class ProdukServices {
     return toProdukResponse({
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
+      hargaModalRataRata: Number(result.hargaModalRataRata),
     });
   }
 
@@ -181,6 +184,7 @@ export class ProdukServices {
         toProdukResponse({
           ...item,
           hargaBeli: item.hargaBeliTerakhir,
+          hargaModalRataRata: Number(item.hargaModalRataRata),
         }),
       ),
       meta: {
@@ -275,6 +279,7 @@ export class ProdukServices {
     return toProdukResponse({
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
+      hargaModalRataRata: Number(result.hargaModalRataRata),
     });
   }
 
@@ -295,6 +300,7 @@ export class ProdukServices {
       toProdukResponse({
         ...item,
         hargaBeli: item.hargaBeliTerakhir,
+        hargaModalRataRata: Number(item.hargaModalRataRata),
       }),
     );
   }
@@ -326,6 +332,7 @@ export class ProdukServices {
     return toProdukResponse({
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
+      hargaModalRataRata: Number(result.hargaModalRataRata),
     });
   }
 
@@ -369,6 +376,7 @@ export class ProdukServices {
     return toProdukResponse({
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
+      hargaModalRataRata: Number(result.hargaModalRataRata),
     });
   }
 
@@ -401,6 +409,7 @@ export class ProdukServices {
     return toProdukResponse({
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
+      hargaModalRataRata: Number(result.hargaModalRataRata),
     });
   }
 
@@ -689,6 +698,7 @@ export class ProdukServices {
         ...toProdukResponse({
           ...item,
           hargaBeli: item.hargaBeliTerakhir,
+          hargaModalRataRata: Number(item.hargaModalRataRata),
         }),
 
         restockTerakhir: tanggalRestock ?? null,
@@ -769,6 +779,7 @@ export class ProdukServices {
     return toProdukResponse({
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
+      hargaModalRataRata: Number(result.hargaModalRataRata),
     });
   }
 }

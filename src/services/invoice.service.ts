@@ -134,7 +134,22 @@ export class InvoiceServices {
         nama: transaction.kasir.nama ?? "-",
       },
 
-      items,
+      items: [
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+      ],
 
       payment: {
         method: transaction.metodePembayaran as PAYMENT_METHOD_TYPE,

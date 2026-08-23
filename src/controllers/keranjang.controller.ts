@@ -162,23 +162,23 @@ export class KeranjangControllers {
   }
 
   // find all
-  static async findByPelangganId(
+  static async findById(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseKeranjangType | null>,
       {
-        validatedParams: { pelangganId: number };
+        validatedParams: { keranjangId: number };
       }
     >,
     next: NextFunction,
   ) {
     try {
       // get id
-      const { pelangganId } = res.locals.validatedParams;
+      const { keranjangId } = res.locals.validatedParams;
 
       // call service
-      const service = await KeranjangServices.findForKeranjangByPelangganId({
-        pelangganId,
+      const service = await KeranjangServices.findForKeranjangById({
+        keranjangId,
       });
 
       // check service

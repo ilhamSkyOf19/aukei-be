@@ -5,6 +5,29 @@
  *
  * Ukuran halaman: 9.5in x 5.5in (sama seperti @page di CSS)
  * Konversi satuan: 1 css px = 0.75 pt (96px/inch -> 72pt/inch)
+ *
+ * CATATAN PERBAIKAN (lihat penjelasan lengkap di chat):
+ * - PADDING .invoice: 2rem (32px), BUKAN 1.5rem (24px)
+ * - Base font-size CSS adalah 16px (dari selector `*`), BUKAN 12px.
+ *   Ini memengaruhi hampir semua teks tanpa class font-size spesifik:
+ *   label/value info-row, isi tabel (td/th), "Kepada Yth.", teks kasir,
+ *   "Terbilang", label "Grand Total"/"Uang Muka"/"Kembalian", tanda tangan.
+ * - .brand = 24px (bukan 28px), .address/.tlp = 12px (bukan 10px),
+ *   .customer-name = 15px (bukan 12px), .font-small = 14px (bukan 10px),
+ *   .font-grand-total = 18px (bukan 14px), .page p = 12px (bukan 10px)
+ * - .left-header = 60%, .right-header = 40% (bukan 45%/30%)
+ * - Urutan kolom tabel EJS: No, Nama Barang, Kode Barang, Qty, Harga,
+ *   Diskon, Jumlah (sebelumnya Kode & Nama tertukar)
+ * - Ditambahkan: teks ".ket" (distributor line), brand divider + label
+ *   "JAVAFON", dan ukuran font-grand-total untuk nilai "dibayar"
+ * - Margin negatif `.header { margin-top: -20px }` & collapse margin
+ *   header/table (10px) direplikasi pada posisi awal tabel
+ *
+ * Catatan jujur: PDFKit menggambar teks secara manual (bukan lewat mesin
+ * layout browser), jadi tinggi baris/line-height tetap pendekatan terbaik,
+ * bukan replikasi pixel-perfect literal dari rendering browser. Semua
+ * nilai ukuran & posisi eksplisit (font-size, padding, width, margin)
+ * sudah disamakan persis dengan CSS.
  */
 
 import PDFDocument from "pdfkit";
@@ -48,7 +71,7 @@ interface InvoiceKasir {
 }
 
 interface InvoiceItem {
-  kodeBarang: string;
+  kodeBarang?: string | null;
   namaBarang: string;
   qty: number;
   harga: number;
@@ -88,7 +111,9 @@ const px = (v: number): number => v * PX_TO_PT;
 
 const PAGE_WIDTH = 9.5 * 72; // 684 pt
 const PAGE_HEIGHT = 5.5 * 72; // 396 pt
-const PADDING = px(24); // .invoice padding: 1.5rem
+
+// .invoice { padding: 2rem } -> 1rem = 16px (root font-size dari `*`) -> 32px
+const PADDING = px(32);
 const CONTENT_WIDTH = PAGE_WIDTH - PADDING * 2;
 
 const FONT_REGULAR = "Helvetica";
@@ -97,32 +122,44 @@ const FONT_ITALIC = "Helvetica-Oblique";
 
 const COLOR_BLACK = "#000000";
 
-// Ukuran font mengikuti CSS (elemen tanpa class spesifik = 12px via selector *)
-const FS_BASE = px(12);
-const FS_BRAND = px(28);
-const FS_ADDR = px(10);
-const FS_TIPE_INVOICE = px(18);
-const FS_CUSTOMER = px(12);
-const FS_SMALL = px(10);
-const FS_GRAND_TOTAL = px(14);
-const FS_PAGE_NO = px(10);
+// Ukuran font mengikuti CSS.
+// FS_BASE = default dari selector `* { font-size:16px }`, dipakai untuk
+// semua elemen yang TIDAK punya class font-size sendiri (label/value
+// info-row, isi tabel, "Kepada Yth.", info kasir, terbilang, dll).
+const FS_BASE = px(16);
+const FS_BRAND = px(20); // sebelumnya px(24), dikecilkan sesuai permintaan
+const FS_KET = px(15); // .ket (baris "Aukei distributor JAVAFON...")
+const FS_ADDR = px(12); // .address & .tlp (keduanya 12px)
+const FS_TIPE_INVOICE = px(18); // .tipe-invoice
+const FS_CUSTOMER = px(15); // .customer-name
+const FS_SMALL = px(14); // .font-small
+const FS_GRAND_TOTAL = px(18); // .font-grand-total
+const FS_PAGE_NO = px(12); // .page p
 
-// Layout header
-const LEFT_HEADER_WIDTH = CONTENT_WIDTH * 0.45;
-const RIGHT_HEADER_WIDTH = CONTENT_WIDTH * 0.3;
+// Layout header: .left-header { width:60% } .right-header { width:40% }
+const LEFT_HEADER_WIDTH = CONTENT_WIDTH * 0.6;
+const RIGHT_HEADER_WIDTH = CONTENT_WIDTH * 0.4;
 const INFO_LABEL_WIDTH = px(120);
 const INFO_COLON_WIDTH = px(10);
 const KASIR_LABEL_WIDTH = px(60);
 const INFO_ROW_GAP = px(2);
 const INFO_ROW_LINE_HEIGHT = FS_BASE * 1.4;
 
+// .header { margin-top: -20px; margin-bottom: 10px }
+// table { margin-top: 10px } -> margin collapse dgn header (sama 10px -> 10px)
+// Ubah HEADER_TABLE_GAP di bawah ini untuk memperbesar/memperkecil jarak
+// antara header dan tabel.
+const HEADER_MARGIN_TOP = px(-20);
+const HEADER_TABLE_GAP = px(4); // sebelumnya px(10), dikurangi
+
 // Layout tabel (persentase kolom, total harus 100)
-// Catatan: "Kode Barang" & "Nama Barang" tidak punya width eksplisit di CSS asli,
-// nilai di bawah adalah asumsi -- sesuaikan bila perlu.
+// Urutan sesuai EJS: No, Nama Barang, Kode Barang, Qty, Harga, Diskon, Jumlah
+// Nama Barang & Kode Barang tidak punya width eksplisit di CSS asli,
+// nilai di bawah adalah asumsi proporsi -- sesuaikan bila perlu.
 const TABLE_COLUMNS: TableColumn[] = [
   { key: "no", label: "No", pct: 6, align: "left" },
-  { key: "kodeBarang", label: "Kode Barang", pct: 12, align: "left" },
-  { key: "namaBarang", label: "Nama Barang", pct: 28, align: "left" },
+  { key: "namaBarang", label: "Nama Barang", pct: 22, align: "left" },
+  { key: "kodeBarang", label: "Kode Barang", pct: 18, align: "left" },
   { key: "qty", label: "Qty", pct: 12, align: "center" },
   { key: "harga", label: "Harga", pct: 12, align: "right" },
   { key: "diskon", label: "Diskon", pct: 12, align: "right" },
@@ -130,17 +167,22 @@ const TABLE_COLUMNS: TableColumn[] = [
 ];
 
 const THEAD_HEIGHT = px(30);
-const TABLE_ROW_HEIGHT = px(24);
+const TABLE_ROW_HEIGHT = px(28);
 const CELL_PAD_X = px(4);
 
 const SUMMARY_SEPARATOR_HEIGHT = px(4);
 
 // Ringkasan & tanda tangan (hanya di halaman terakhir)
-const SUMMARY_ROW_HEIGHT = px(24);
+const SUMMARY_ROW_HEIGHT = px(28);
 const SIGNATURE_MARGIN_TOP = px(20);
 const SIGNATURE_BOX_WIDTH = px(200);
 const SIGNATURE_SPACE_HEIGHT = px(65);
-const SIGNATURE_LABEL_HEIGHT = px(14);
+const SIGNATURE_LABEL_HEIGHT = FS_BASE * 1.2;
+const SIGNATURE_LINE_MARGIN_TOP = px(3);
+
+// .page { right:40px; top:20px } .page p { font-size:12px }
+const PAGE_NO_RIGHT = px(40);
+const PAGE_NO_TOP = px(20);
 
 /* ==========================================================
  * HELPER FORMAT
@@ -179,54 +221,14 @@ function drawSummarySeparator(doc: PDFKit.PDFDocument, y: number): number {
 }
 
 /* ==========================================================
- * HITUNG TINGGI HEADER (dinamis, tergantung baris opsional)
- * Dipakai untuk menentukan posisi Y awal tabel, BUKAN untuk
- * menentukan jumlah baris per halaman (itu tugas paginate()).
- * ========================================================== */
-function hitungJumlahBarisInfo(
-  meta: InvoiceMeta,
-  payment: InvoicePayment,
-): number {
-  let rows = 2; // No Transaksi, Tgl Penjualan (selalu ada)
-  if (meta.tglJatuhTempo && meta.tglJatuhTempo !== "-") rows++;
-  rows++; // Pembayaran (selalu ada)
-  if (meta.jenisTransaksi === "BOOKING") rows++;
-  if (payment.lunas !== undefined) rows++;
-  return rows;
-}
-
-function hitungTinggiHeader(
-  meta: InvoiceMeta,
-  payment: InvoicePayment,
-): number {
-  const jumlahBaris = hitungJumlahBarisInfo(meta, payment);
-  const infoRowsHeight =
-    jumlahBaris * INFO_ROW_LINE_HEIGHT + (jumlahBaris - 1) * INFO_ROW_GAP;
-
-  const brandHeight = FS_BRAND * 1.2;
-  const addressHeight = FS_ADDR * 1.35 * 2; // asumsi maks 2 baris alamat
-  const tlpHeight = FS_ADDR * 1.3;
-  const invoiceInfoMarginTop = px(15);
-
-  const leftHeight =
-    brandHeight +
-    addressHeight +
-    tlpHeight +
-    invoiceInfoMarginTop +
-    infoRowsHeight;
-
-  return Math.ceil(leftHeight);
-}
-
-/* ==========================================================
  * PAGINASI ITEM
- * Fungsi generic milik Anda (maxRows=12, lastPageMaxRows=5),
+ * Fungsi generic milik Anda (maxRows=12, lastPageMaxRows=6),
  * dipakai apa adanya agar jumlah baris per halaman identik
  * dengan hasil EJS/print selama ini.
  * ========================================================== */
 
-const ROWS_PER_PAGE = 12;
-const ROWS_LAST_PAGE = 6;
+const ROWS_PER_PAGE = 8;
+const ROWS_LAST_PAGE = 3;
 
 function paginateItems(items: InvoiceItem[]): InvoiceItem[][] {
   return paginate(items, ROWS_PER_PAGE, ROWS_LAST_PAGE);
@@ -235,16 +237,25 @@ function paginateItems(items: InvoiceItem[]): InvoiceItem[][] {
 /* ==========================================================
  * GAMBAR: BORDER LUAR INVOICE (dashed, seperti .invoice)
  * ========================================================== */
+/**
+ * Digambar sebagai 4 garis terpisah (bukan satu rect dash menyambung),
+ * supaya pola dash di tiap sisi mulai fresh dari sudutnya masing-masing
+ * dan terlihat simetris/rata di keempat sisi.
+ */
 function drawOuterBorder(doc: PDFKit.PDFDocument): void {
-  doc
-    .save()
-    .dash(3, { space: 2 })
-    .lineWidth(0.75)
-    .strokeColor(COLOR_BLACK)
-    .rect(0.5, 0.5, PAGE_WIDTH - 1, PAGE_HEIGHT - 1)
-    .stroke()
-    .undash()
-    .restore();
+  const x0 = 0.5;
+  const y0 = 0.5;
+  const x1 = PAGE_WIDTH - 0.5;
+  const y1 = PAGE_HEIGHT - 0.5;
+
+  doc.save().dash(3, { space: 2 }).lineWidth(0.75).strokeColor(COLOR_BLACK);
+
+  doc.moveTo(x0, y0).lineTo(x1, y0).stroke(); // atas
+  doc.moveTo(x1, y0).lineTo(x1, y1).stroke(); // kanan
+  doc.moveTo(x1, y1).lineTo(x0, y1).stroke(); // bawah
+  doc.moveTo(x0, y1).lineTo(x0, y0).stroke(); // kiri
+
+  doc.undash().restore();
 }
 
 /* ==========================================================
@@ -275,34 +286,110 @@ function drawInfoRow(
 }
 
 /* ==========================================================
+ * GAMBAR: BRAND (nama toko | divider | "JAVAFON")
+ * <h1 class="brand"> display:flex, gap:10px, align-items:center </h1>
+ * ========================================================== */
+function drawBrandHeader(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  companyName: string,
+): number {
+  const gap = px(10);
+
+  doc.font(FONT_BOLD).fontSize(FS_BRAND).fillColor(COLOR_BLACK);
+
+  // =========================
+  // AUKEI
+  // =========================
+
+  const nameWidth = doc.widthOfString(companyName);
+  const textHeight = doc.currentLineHeight();
+
+  doc.text(companyName, x, y, {
+    lineBreak: false,
+  });
+
+  // =========================
+  // DIVIDER
+  // =========================
+
+  const dividerHeight = px(20);
+  const dividerWidth = px(2);
+
+  const dividerX = x + nameWidth + gap;
+
+  // Posisi divider agar tepat di tengah tinggi teks
+  const dividerY = y + (textHeight - dividerHeight) / 2;
+
+  doc
+    .save()
+    .lineWidth(dividerWidth)
+    .strokeColor(COLOR_BLACK)
+    .moveTo(dividerX, dividerY)
+    .lineTo(dividerX, dividerY + dividerHeight)
+    .stroke()
+    .restore();
+
+  // =========================
+  // JAVAFON
+  // =========================
+
+  const javafonX = dividerX + gap;
+
+  doc.font(FONT_BOLD).fontSize(FS_BRAND).fillColor(COLOR_BLACK);
+
+  doc.text("JAVAFON", javafonX, y, {
+    lineBreak: false,
+  });
+
+  return textHeight;
+}
+
+/* ==========================================================
  * GAMBAR: HEADER (kiri: identitas toko + info transaksi,
  * kanan: judul invoice + data customer + kasir)
  * ========================================================== */
+/**
+ * Menggambar header dan mengembalikan posisi Y AKTUAL paling bawah dari
+ * konten header (kiri atau kanan, mana yang lebih panjang). Ini dipakai
+ * langsung untuk menentukan posisi awal tabel, sehingga jarak antara
+ * info header dan tabel mengikuti tinggi konten sesungguhnya -- bukan
+ * estimasi/asumsi (mis. asumsi alamat toko 2 baris padahal cuma 1 baris).
+ */
 function drawHeader(doc: PDFKit.PDFDocument, data: InvoiceData): number {
   const { company, payment, meta, customer, kasir } = data;
   const paymentLabel = paymentLabelOf(payment.method);
   const jenisTransaksiLabel = jenisTransaksiLabelOf(meta.jenisTransaksi);
 
   const x0 = PADDING;
-  const y0 = PADDING;
+  // .header { margin-top: -20px } relatif terhadap padding .invoice
+  const y0 = PADDING + HEADER_MARGIN_TOP;
 
   /* ---------- KIRI ---------- */
   let cursorY = y0;
 
-  doc.font(FONT_BOLD).fontSize(FS_BRAND).fillColor(COLOR_BLACK);
-  doc.text(company.name, x0, cursorY, { width: LEFT_HEADER_WIDTH });
-  cursorY += FS_BRAND * 1.2;
+  const brandHeight = drawBrandHeader(doc, x0, cursorY, company.name);
+  cursorY += brandHeight;
+
+  // .ket { font-weight:500; font-size:15px; line-height:1.35 }
+  doc.font(FONT_REGULAR).fontSize(FS_KET).fillColor(COLOR_BLACK);
+  const marginTop = px(10);
+
+  cursorY += marginTop;
+
+  doc.text("Aukei distributor JAVAFON Tulang Bawang", x0, cursorY, {
+    width: LEFT_HEADER_WIDTH,
+  });
+  cursorY = doc.y + px(3); // sedikit jarak sebelum alamat
 
   doc.font(FONT_REGULAR).fontSize(FS_ADDR);
   doc.text(company.address, x0, cursorY, { width: LEFT_HEADER_WIDTH });
-  cursorY = doc.y + px(2);
-
-  doc.text(`Telp : ${company.phone}`, x0, cursorY, {
-    width: LEFT_HEADER_WIDTH,
-  });
-  cursorY = doc.y + px(15); // margin-top .invoice-info
+  cursorY = doc.y + px(15); // margin-top .invoice-info (nomor telepon dihapus)
 
   const infoLabelWidth = INFO_LABEL_WIDTH;
+
+  cursorY += px(20);
 
   drawInfoRow(
     doc,
@@ -373,18 +460,18 @@ function drawHeader(doc: PDFKit.PDFDocument, data: InvoiceData): number {
 
   doc.font(FONT_BOLD).fontSize(FS_BASE);
   doc.text("Kepada Yth.", xRight, cursorYRight, { width: RIGHT_HEADER_WIDTH });
-  cursorYRight = doc.y + px(2);
+  cursorYRight = doc.y + px(2); // .right-header p margin-bottom:2px
 
   doc.font(FONT_BOLD).fontSize(FS_CUSTOMER);
   doc.text(customer.nama, xRight, cursorYRight, { width: RIGHT_HEADER_WIDTH });
-  cursorYRight = doc.y + px(18); // margin-bottom .customer-name
+  cursorYRight = doc.y + px(18); // .customer-name margin-bottom:18px
 
   if (customer.noWa) {
     doc.font(FONT_REGULAR).fontSize(FS_BASE);
     doc.text(`Tlp. ${customer.noWa}`, xRight, cursorYRight, {
       width: RIGHT_HEADER_WIDTH,
     });
-    cursorYRight = doc.y + px(8);
+    cursorYRight = doc.y + px(2);
   }
 
   cursorYRight += px(24); // margin-top .info-row-kasir
@@ -396,8 +483,14 @@ function drawHeader(doc: PDFKit.PDFDocument, data: InvoiceData): number {
     kasir.nama,
     KASIR_LABEL_WIDTH,
   );
+  const bottomRight = cursorYRight + INFO_ROW_LINE_HEIGHT;
 
-  return hitungTinggiHeader(meta, payment);
+  const bottomLeft = cursorY; // cursorY kiri sudah di posisi setelah baris info terakhir
+
+  // Ambil sisi yang paling bawah (kiri biasanya lebih panjang karena
+  // banyak baris info transaksi), lalu kembalikan sebagai posisi Y
+  // aktual -- bukan estimasi.
+  return Math.max(bottomLeft, bottomRight);
 }
 
 /* ==========================================================
@@ -449,10 +542,11 @@ function drawTableRow(
 ): number {
   doc.font(FONT_REGULAR).fontSize(FS_BASE).fillColor(COLOR_BLACK);
 
+  // Urutan sesuai EJS: No, Nama Barang, Kode Barang, Qty, Harga, Diskon, Jumlah
   const cells: string[] = [
     String(rowOffset + index + 1),
-    rowValues.kodeBarang,
     rowValues.namaBarang,
+    rowValues?.kodeBarang ?? "-",
     String(rowValues.qty),
     formatAngka(rowValues.harga),
     formatAngka(rowValues.diskon),
@@ -505,7 +599,7 @@ function drawSummaryRows(
 
   let rowY = y;
 
-  // Baris 1: Total Qty | "Grand Total" | Grand Total
+  // Baris 1: Total Qty | "Grand Total" | Grand Total (.font-grand-total: 18px bold)
   doc.font(FONT_REGULAR).fontSize(FS_BASE).fillColor(COLOR_BLACK);
   doc.text(String(summary.totalQty), colQtyX + CELL_PAD_X, rowY + px(5), {
     width: colQtyW - CELL_PAD_X * 2,
@@ -531,7 +625,7 @@ function drawSummaryRows(
 
   rowY += SUMMARY_ROW_HEIGHT;
 
-  // Baris 2: Terbilang | label (Uang Muka/Tunai/dll) | nominal dibayar
+  // Baris 2: Terbilang (16px) | label bold (16px) | nominal dibayar (.font-grand-total: 18px bold)
   const showBayarInfo = payment.lunas === undefined || payment.lunas === false;
   const labelBayar = showBayarInfo
     ? meta.jenisTransaksi !== "COMPLETED" || payment.method === "TEMPO"
@@ -554,19 +648,22 @@ function drawSummaryRows(
     },
   );
 
-  doc.font(FONT_BOLD);
+  doc.font(FONT_BOLD).fontSize(FS_BASE);
   doc.text(labelBayar, colHargaX + CELL_PAD_X, rowY + px(5), {
     width: colHargaW - CELL_PAD_X * 2,
     align: "right",
   });
-  doc.text(nilaiBayar, colJumlahX + CELL_PAD_X, rowY + px(5), {
+
+  // nilaiBayar juga class "font-grand-total" -> 18px bold, BUKAN ukuran default
+  doc.font(FONT_BOLD).fontSize(FS_GRAND_TOTAL);
+  doc.text(nilaiBayar, colJumlahX + CELL_PAD_X, rowY + px(4), {
     width: colJumlahW - CELL_PAD_X * 2,
     align: "right",
   });
 
   rowY += SUMMARY_ROW_HEIGHT;
 
-  // Baris 3: catatan kecil | "Kembalian" (jika CASH) | nilai kembalian
+  // Baris 3: catatan kecil (.font-small .font-italic: 14px italic) | "Kembalian" (jika CASH, 16px bold) | nilai kembalian
   doc.font(FONT_ITALIC).fontSize(FS_SMALL);
   doc.text(
     "*Barang yang sudah diterima tidak dapat dikembalikan",
@@ -610,7 +707,12 @@ function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
     doc.font(FONT_REGULAR).fontSize(FS_BASE).fillColor(COLOR_BLACK);
     doc.text(label, x, y, { width: SIGNATURE_BOX_WIDTH, align: "center" });
 
-    const lineY = y + SIGNATURE_LABEL_HEIGHT + SIGNATURE_SPACE_HEIGHT;
+    // label height + sign-space (65px) + .line margin-top (3px)
+    const lineY =
+      y +
+      SIGNATURE_LABEL_HEIGHT +
+      SIGNATURE_SPACE_HEIGHT +
+      SIGNATURE_LINE_MARGIN_TOP;
     doc
       .save()
       .lineWidth(0.75)
@@ -623,7 +725,8 @@ function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
 }
 
 /* ==========================================================
- * GAMBAR: NOMOR HALAMAN (top-right, seperti .page di CSS)
+ * GAMBAR: NOMOR HALAMAN
+ * .page { position:absolute; right:40px; top:20px } .page p { font-size:12px }
  * ========================================================== */
 function drawPageNumber(
   doc: PDFKit.PDFDocument,
@@ -631,15 +734,12 @@ function drawPageNumber(
   totalPages: number,
 ): void {
   doc.font(FONT_REGULAR).fontSize(FS_PAGE_NO).fillColor(COLOR_BLACK);
-  doc.text(
-    `Halaman ${pageIndex + 1}/${totalPages}`,
-    PAGE_WIDTH - PADDING - px(80),
-    px(10),
-    {
-      width: px(80),
-      align: "right",
-    },
-  );
+  const text = `Halaman ${pageIndex + 1}/${totalPages}`;
+  const boxWidth = px(100);
+  doc.text(text, PAGE_WIDTH - PAGE_NO_RIGHT - boxWidth, PAGE_NO_TOP, {
+    width: boxWidth,
+    align: "right",
+  });
 }
 
 /* ==========================================================
@@ -662,7 +762,6 @@ export function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
       doc.on("end", () => resolve(Buffer.concat(chunks)));
       doc.on("error", reject);
 
-      const headerHeight = hitungTinggiHeader(data.meta, data.payment);
       const pages = paginateItems(data.items);
       const totalPages = pages.length;
 
@@ -676,9 +775,12 @@ export function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
           .reduce((n, p) => n + p.length, 0);
 
         drawOuterBorder(doc);
-        drawHeader(doc, data);
+        const headerBottomY = drawHeader(doc, data);
 
-        const tableStartY = PADDING + headerHeight;
+        // Posisi awal tabel = posisi Y aktual paling bawah dari header,
+        // ditambah jarak header-ke-tabel (margin-bottom header 10px
+        // collapse dengan table margin-top 10px -> HEADER_TABLE_GAP).
+        const tableStartY = headerBottomY + HEADER_TABLE_GAP;
         let y = drawTableHeader(doc, tableStartY);
 
         pageItems.forEach((item, i) => {
