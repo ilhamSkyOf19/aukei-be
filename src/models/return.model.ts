@@ -1,34 +1,50 @@
 import { MetaType, RETURN_STATUS } from "../types/constant.types";
-import { ResponseFifoDetailType } from "./fifo.model";
 import { IPelangganType } from "./pelanggan.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 import { IProduk } from "./produk.model";
 import { ITransactionType } from "./transaction.model";
 import { ITransactionDetailType } from "./transactionDetail.model";
 
-interface IReturnDetailType {
+/**
+ * ============================================================
+ * RETURN DETAIL
+ * ============================================================
+ */
+
+export interface IReturnDetailType {
   id: number;
 
   transactionDetailId: number;
 
   transactionDetail?: Pick<
     ITransactionDetailType,
-    "id" | "quantity" | "hargaJual" | "subtotal" | "diskon"
+    "id" | "quantity" | "hargaJual" | "subtotal" | "diskon" | "hpp"
   > & {
     produkId: number;
   };
 
+  /**
+   * Snapshot HPP/modal barang pada saat retur.
+   *
+   * Pada sistem non-FIFO, nilai ini berasal dari
+   * TransactionDetail.hpp.
+   */
+  hargaBeliRetur: number;
+
   quantityReturn: number;
-
-  quantityGood: number;
-
-  quantityDamaged: number;
 
   totalRefund: number;
 
   createdAt: Date;
+
   updatedAt: Date;
 }
+
+/**
+ * ============================================================
+ * RETURN TRANSACTION
+ * ============================================================
+ */
 
 export interface IReturnTransactionType {
   id: number;
@@ -68,21 +84,19 @@ export interface IReturnTransactionType {
 
   verifiedAt?: Date | null;
 
-  details?: Pick<
-    IReturnDetailType,
-    | "id"
-    | "createdAt"
-    | "quantityDamaged"
-    | "quantityGood"
-    | "quantityReturn"
-    | "totalRefund"
-    | "updatedAt"
-  >[];
+  details?: IReturnDetailType[];
 
   createdAt: Date;
 
   updatedAt: Date;
 }
+
+/**
+ * ============================================================
+ * RESPONSE FIND BY ID
+ * ============================================================
+ */
+
 export type ResponseReturnForByIdType = Pick<
   IReturnTransactionType,
   | "id"
@@ -96,6 +110,7 @@ export type ResponseReturnForByIdType = Pick<
   | "totalRefundAll"
 > & {
   returDetails: Omit<IReturnDetailType, "transactionDetail">[];
+
   transaction: Pick<
     ITransactionType,
     "id" | "nomorTransaksi" | "status" | "completedAt"
@@ -111,11 +126,19 @@ export type ResponseReturnForByIdType = Pick<
         | "quantity"
         | "subtotal"
         | "totalHarga"
+        | "hpp"
       >
     >;
+
     pelanggan: Pick<IPelangganType, "id" | "noWa" | "nama" | "isActive">;
   };
 };
+
+/**
+ * ============================================================
+ * RESPONSE RETURN DETAIL
+ * ============================================================
+ */
 
 export type ResponseReturnDetailType = Pick<
   IReturnTransactionType,
@@ -128,24 +151,27 @@ export type ResponseReturnDetailType = Pick<
   | "createdAt"
 > & {
   totalRefundAll: number;
+
   details: Array<
     Pick<
       IReturnDetailType,
-      | "id"
-      | "quantityGood"
-      | "quantityDamaged"
-      | "quantityReturn"
-      | "totalRefund"
+      "id" | "quantityReturn" | "totalRefund" | "hargaBeliRetur"
     > & {
       transactionDetail: Pick<
         ITransactionDetailType,
-        "id" | "quantity" | "hargaJual" | "subtotal"
+        "id" | "quantity" | "hargaJual" | "subtotal" | "hpp"
       > & {
         produk: Pick<IProduk, "id" | "kode" | "nama" | "hargaBeli">;
       };
     }
   >;
 };
+
+/**
+ * ============================================================
+ * CREATE RETURN
+ * ============================================================
+ */
 
 export interface CreateReturnRequestType {
   transactionId: number;
@@ -165,10 +191,37 @@ export interface CreateReturnDetailRequestType {
   quantityDamaged: number;
 }
 
-// update
-export interface UpdateReturnRequestType extends CreateReturnRequestType {}
+/**
+ * ============================================================
+ * UPDATE RETURN
+ * ============================================================
+ */
 
-export type ReturnTransactionWithDetailFifoType = Pick<
+export interface UpdateReturnRequestType {
+  keterangan?: string;
+
+  customTotalRefund?: number;
+
+  details: Array<
+    CreateReturnDetailRequestType & {
+      hargaJual: number;
+    }
+  >;
+}
+
+export interface UpdateReturnDetailParamsType {
+  returnTransactionId: number;
+
+  returnDetailId: number;
+}
+
+/**
+ * ============================================================
+ * RETURN TRANSACTION WITH DETAIL
+ * ============================================================
+ */
+
+export type ReturnTransactionWithDetailType = Pick<
   IReturnTransactionType,
   | "id"
   | "kodeReferensi"
@@ -180,45 +233,50 @@ export type ReturnTransactionWithDetailFifoType = Pick<
   details: Array<
     Pick<
       IReturnDetailType,
-      | "id"
-      | "transactionDetailId"
-      | "quantityReturn"
-      | "quantityGood"
-      | "quantityDamaged"
+      "id" | "transactionDetailId" | "quantityReturn" | "hargaBeliRetur"
     > & {
       transactionDetail: Pick<
         ITransactionDetailType,
-        "id" | "quantity" | "hargaJual"
+        "id" | "quantity" | "hargaJual" | "hpp"
       > & {
         produkId: number;
-        fifos: (Pick<
-          ResponseFifoDetailType,
-          "id" | "quantity" | "hargaBeli" | "subTotalHpp"
-        > & {
-          detailBarangMasukId: number;
-        })[];
       };
     }
   >;
 };
 
-// response update status
+/**
+ * ============================================================
+ * RESPONSE UPDATE STATUS
+ * ============================================================
+ */
+
 export interface ResponseRegularReturnTransactionType {
   id: number;
+
   kodeReferensi: string;
+
   transactionId: number;
+
   createdBy: Pick<IPenggunaInternalType, "id" | "nama" | "role">;
+
   tanggalReturn: Date;
+
   status: RETURN_STATUS;
+
   keterangan?: string | null;
+
   totalRefundAll: number;
+
   verifiedBy?: Pick<IPenggunaInternalType, "id" | "nama" | "role"> | null;
+
   verifiedAt?: Date | null;
+
   createdAt: Date;
+
   updatedAt: Date;
 }
 
-// response update status
 export interface ResponseUpdateStatusReturnTransactionType extends Pick<
   IReturnTransactionType,
   "id" | "status" | "kodeReferensi"
@@ -226,41 +284,185 @@ export interface ResponseUpdateStatusReturnTransactionType extends Pick<
   tanggalDiAjukan: Date;
 }
 
-// response with meta
 export interface ResponseRegularReturnTransactionWithMetaType {
-  data: Array<ResponseRegularReturnTransactionType>;
+  data: ResponseRegularReturnTransactionType[];
+
   meta: MetaType;
 }
 
+/**
+ * ============================================================
+ * RETURN DRAFT
+ * ============================================================
+ */
+
 export interface ResponseDataReturBarangDetailType {
+  id: number;
+
   customTotalRefund: number;
+
   keterangan: string | null;
+
   details: Array<
     Pick<
       IReturnDetailType,
       | "id"
-      | "quantityDamaged"
-      | "quantityGood"
       | "quantityReturn"
       | "totalRefund"
       | "transactionDetailId"
+      | "hargaBeliRetur"
     >
   >;
 }
 
-export type UpdateReturnDetailRequestType = {
+/**
+ * ============================================================
+ * ADD RETURN DETAIL
+ * ============================================================
+ */
+
+export interface AddReturnDetailRequestType {
+  transactionId: number;
+
   transactionDetailId: number;
-  quantityGood: number;
-  quantityDamaged: number;
+}
+
+export interface AddReturnDetailResponseType {
+  returnTransactionId: number;
+
+  returnDetailId: number;
+
+  kodeReferensi: string;
+
+  transactionDetail: {
+    id: number;
+
+    produkId: number;
+
+    namaProduk: string;
+
+    kodeProduk?: string | null;
+
+    quantity: number;
+
+    quantityAlreadyReturned: number;
+
+    quantityAvailableToReturn: number;
+
+    quantityReturn: number;
+
+    hargaJual: number;
+
+    totalRefund: number;
+  };
+}
+
+/**
+ * ============================================================
+ * DELETE RETURN DETAIL
+ * ============================================================
+ */
+
+export interface DeleteReturnDetailParamsType {
+  returnTransactionId: number;
+
+  returnDetailId: number;
+}
+
+/**
+ * ============================================================
+ * UPDATE RETURN DETAIL
+ * ============================================================
+ */
+
+export interface UpdateReturnDetailRequestType {
+  hargaBeliRetur: number;
+
+  quantityReturn: number;
+
+  totalRefund: number;
+}
+
+export interface UpdateReturnDetailResponseType {
+  returnTransactionId: number;
+
+  returnDetailId: number;
+
+  hargaBeliRetur: number;
+
+  quantityReturn: number;
+
+  totalRefund: number;
+
   hargaJual: number;
+
+  quantityTransaction: number;
+
+  quantityAlreadyReturned: number;
+
+  quantityAvailableToReturn: number;
+}
+
+/**
+ * ============================================================
+ * PENGAJUAN RETURN
+ * ============================================================
+ */
+
+export interface ResponsePengajuanReturnType {
+  id: number;
+
+  kodeReferensi: string;
+
+  status: RETURN_STATUS;
+}
+
+/**
+ * ============================================================
+ * FIND ALL RETURN
+ * ============================================================
+ */
+
+export interface ResponseFindAllReturnType {
+  data: ResponseDataFindAllReturnType[];
+
+  meta: MetaType;
+}
+
+export type ResponseDataFindAllReturnType = Pick<
+  IReturnTransactionType,
+  | "id"
+  | "kodeReferensi"
+  | "transactionId"
+  | "status"
+  | "totalRefundAll"
+  | "tanggalReturn"
+  | "createdAt"
+  | "updatedAt"
+> & {
+  createdBy: Pick<IPenggunaInternalType, "id" | "nama" | "role">;
+
+  verifiedBy?: Pick<IPenggunaInternalType, "id" | "nama" | "role"> | null;
+
+  verifiedAt: Date | null;
+
+  transaction: Pick<ITransactionType, "id" | "nomorTransaksi">;
+
+  details: ResponseDataFindAllReturnDetailType[];
 };
 
-export interface UpdateReturnRequestType {
-  keterangan?: string;
-  customTotalRefund?: number;
-  details: Array<
-    CreateReturnDetailRequestType & {
-      hargaJual: number;
-    }
-  >;
-}
+export type ResponseDataFindAllReturnDetailType = Pick<
+  IReturnDetailType,
+  | "id"
+  | "transactionDetailId"
+  | "quantityReturn"
+  | "hargaBeliRetur"
+  | "totalRefund"
+> & {
+  transactionDetail: Pick<
+    ITransactionDetailType,
+    "id" | "quantity" | "hargaJual"
+  > & {
+    produk: Pick<IProduk, "id" | "kode" | "nama">;
+  };
+};

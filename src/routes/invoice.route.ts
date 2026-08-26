@@ -13,6 +13,13 @@ invoiceRoute.get(
   InvoiceControllers.print,
 );
 
+invoiceRoute.get(
+  "/print-kirim-barang/:id",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  InvoiceControllers.printInvoiceKirimBarang,
+);
+
 // print kredit
 invoiceRoute.get(
   "/print-kredit/:id",

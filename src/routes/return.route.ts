@@ -1,105 +1,142 @@
 import { Router } from "express";
+
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { aclMiddleware } from "../middlewares/acl.middleware";
-import {
-  RETURN_STATUS,
-  ROLE_INTERNAL_TYPE,
-  STATUS_INVENTORI_TYPE,
-} from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
-import { CreateReturnRequestType } from "../models/return.model";
+import { validationParams } from "../middlewares/validationParams.middleware";
+
+import { RETURN_STATUS, ROLE_INTERNAL_TYPE } from "../types/constant.types";
+
 import { ReturnValidations } from "../validations/return.validation";
 import { ReturnControllers } from "../controllers/return.controller";
+import {
+  AddReturnDetailRequestType,
+  DeleteReturnDetailParamsType,
+  UpdateReturnDetailParamsType,
+  UpdateReturnDetailRequestType,
+} from "../models/return.model";
+import { GlobalValidation } from "../validations/global.validation";
 import { validationQuery } from "../middlewares/validationQuery.model";
 import { PaginationType } from "../models/pagination.model";
-import { GlobalValidation } from "../validations/global.validation";
-import { validationParams } from "../middlewares/validationParams.middleware";
 
 const returnRoute: Router = Router();
 
-// pengajuan
+/**
+ * ============================================================
+ * ADD RETURN DETAIL
+ * ============================================================
+ *
+ * POST /return/detail
+ *
+ * Menambahkan produk ke ReturnTransaction.
+ *
+ * Jika ReturnTransaction belum ada:
+ * → create container
+ *
+ * Jika sudah ada:
+ * → gunakan container yang sudah ada
+ *
+ * Kemudian:
+ * → create ReturnDetail
+ */
 returnRoute.post(
+  "/detail",
+  authMiddleware,
+  validation<AddReturnDetailRequestType>(ReturnValidations.ADD_RETURN_DETAIL),
+  ReturnControllers.addReturnDetail,
+);
+
+/**
+ * ============================================================
+ * DELETE RETURN DETAIL
+ * ============================================================
+ *
+ * DELETE /return/:returnTransactionId/detail/:returnDetailId
+ *
+ * Hanya menghapus ReturnDetail.
+ *
+ * ReturnTransaction tidak dihapus.
+ */
+returnRoute.delete(
+  "/:returnTransactionId/detail/:returnDetailId",
+  authMiddleware,
+  validationParams<DeleteReturnDetailParamsType>(
+    ReturnValidations.DELETE_RETURN_DETAIL,
+  ),
+  ReturnControllers.deleteReturnDetail,
+);
+
+returnRoute.put(
+  "/:returnTransactionId/detail/:returnDetailId",
+  authMiddleware,
+  validationParams<UpdateReturnDetailParamsType>(
+    ReturnValidations.UPDATE_RETURN_DETAIL_PARAMS,
+  ),
+  validation<UpdateReturnDetailRequestType>(
+    ReturnValidations.UPDATE_RETURN_DETAIL,
+  ),
+  ReturnControllers.updateReturnDetail,
+);
+
+returnRoute.get(
+  "/draft/transaction/:id",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  ReturnControllers.findStatusDraftByTransactionId,
+);
+
+returnRoute.get(
+  "/:id/details",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  ReturnControllers.findReturnDetails,
+);
+
+// Ajukan return dari DRAFT → PENDING
+returnRoute.patch(
   "/pengajuan",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
-  validation<{
-    id: number;
-    keterangan?: string;
-  }>(ReturnValidations.PENGAJUAN),
+  validation<{ id: number; keterangan?: string }>(ReturnValidations.PENGAJUAN),
   ReturnControllers.pengajuan,
 );
 
 // verifikasi
-returnRoute.post(
+returnRoute.patch(
   "/verifikasi",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validation<{
     kodeReferensi: string;
-    status: Exclude<STATUS_INVENTORI_TYPE, "DRAFT" | "PENDING">;
+    status: Extract<RETURN_STATUS, "APPROVED" | "REJECTED">;
+    keterangan?: string;
   }>(ReturnValidations.VERIFIKASI),
   ReturnControllers.verifikasi,
 );
 
-returnRoute.post(
-  "/cancel-verifikasi",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validation<{
-    kodeReferensi: string;
-  }>(ReturnValidations.KODE_REFERENSI),
-  ReturnControllers.cancelVerifikasi,
-);
-
-// find all by transaction id
+// find all
 returnRoute.get(
   "/transaction/:id",
-  [authMiddleware],
+  authMiddleware,
+  validationQuery<PaginationType & { status?: Lowercase<RETURN_STATUS> }>(
+    ReturnValidations.QUERY,
+  ),
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validationQuery<
-    PaginationType & {
-      status?: Lowercase<RETURN_STATUS>;
-    }
-  >(ReturnValidations.QUERY_WITH_STATUS),
   ReturnControllers.findAll,
 );
 
-// find by id
-returnRoute.get(
-  "/:id/return-details",
-  [authMiddleware],
-  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  ReturnControllers.findAllByReturnTransactionId,
-);
-
-// find by id
+// find all
 returnRoute.get(
   "/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   ReturnControllers.findById,
 );
 
-// delete by id
+// delete
 returnRoute.delete(
   "/:id",
-  [authMiddleware],
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  ReturnControllers.delete,
-);
-
-// update
-returnRoute.put(
-  "/:id",
-  [authMiddleware],
-  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation<CreateReturnRequestType>(ReturnValidations.CREATE),
-  ReturnControllers.update,
-);
-
-// create
-returnRoute.post(
-  "/",
-  authMiddleware,
-  validation<CreateReturnRequestType>(ReturnValidations.CREATE),
-  ReturnControllers.create,
+  ReturnControllers.deleteReturnTransaction,
 );
 
 export default returnRoute;

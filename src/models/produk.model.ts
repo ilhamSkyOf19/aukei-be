@@ -56,12 +56,20 @@ export interface ResponseProdukForChooseType {
   img: string;
   stok: number;
   hargaBeliTerakhir: number;
+  hargaModalRataRata: number;
 }
 
 // response produk for kasir
 interface ResponseProdukForKasirType extends Pick<
   IProduk,
-  "id" | "nama" | "kode" | "hargaJual" | "stok" | "img" | "kategori"
+  | "id"
+  | "nama"
+  | "kode"
+  | "hargaJual"
+  | "stok"
+  | "img"
+  | "kategori"
+  | "hargaModalRataRata"
 > {
   hargaJualTerakhirTransaksi?: number;
 }

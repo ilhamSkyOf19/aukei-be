@@ -10,6 +10,8 @@ import {
   ResponseChartType,
   ResponseRingkasanStatistikType,
   ResponseStatistikPantauanStokType,
+  ResponseStatistikStokDetailKategoriType,
+  ResponseStatistikStokModalType,
   ResponseStatistikTopPelangganWithMetaType,
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikWithPersentaseType,
@@ -806,6 +808,51 @@ export class StatistikControllers {
 
       return ResponseResult.success<ResponseStatistikPantauanStokType | null>(
         service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async statistikStokModal(
+    _req: Request,
+    res: Response<ResponseStructure<ResponseStatistikStokModalType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      const result = await StatistikServices.statistikStokModal();
+
+      return ResponseResult.success<ResponseStatistikStokModalType | null>(
+        result,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // statistik stok modal
+  static async statistikStokModalDetailKategori(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseStatistikStokDetailKategoriType | null>,
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { id: kategori } = res.locals.validatedParams;
+
+      const result =
+        await StatistikServices.statistikStokModalDetailKategori(kategori);
+
+      return ResponseResult.success<ResponseStatistikStokDetailKategoriType | null>(
+        result,
         res,
       );
     } catch (error) {

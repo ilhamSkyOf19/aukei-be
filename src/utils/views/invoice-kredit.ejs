@@ -36,11 +36,31 @@
 
         <div class="header">
 
+
+          <!-- =========================
+               COMPANY
+          ========================== -->
+
           <div class="left-header">
 
             <h1 class="brand">
-              <%= company.name %>
+
+              <span class="brand-name">
+                <%= company.name %>
+              </span>
+
+              <span class="brand-divider"></span>
+
+              <span class="brand-javafon">
+                JAVAFON
+              </span>
+
             </h1>
+
+
+            <p class="ket">
+              Aukei distributor JAVAFON Tulang Bawang
+            </p>
 
 
             <p class="address">
@@ -48,101 +68,22 @@
             </p>
 
 
-            <p class="tlp">
-              Telp : <%= company.phone %>
-            </p>
+            <!-- =========================
+                 DOCUMENT INFORMATION
+            ========================== -->
 
+            <div class="document-info">
 
-            <div class="invoice-info">
+              <div class="info-row">
+                <p class="label">No. Transaksi</p>
+                <p class="colon">:</p>
+                <p class="value"><%= meta.noTransaksi %></p>
+              </div>
 
-              <div class="header-info-grid">
-
-                <!-- LEFT INFO -->
-
-                <div class="info-column">
-
-                  <div class="info-row">
-                    <p class="label">
-                      No. Transaksi
-                    </p>
-
-                    <p class="colon">
-                      :
-                    </p>
-
-                    <p class="value">
-                      <%= meta.noTransaksi %>
-                    </p>
-                  </div>
-
-
-                  <div class="info-row">
-                    <p class="label">
-                      Tgl. Transaksi
-                    </p>
-
-                    <p class="colon">
-                      :
-                    </p>
-
-                    <p class="value">
-                      <%= meta.tglPenjualan %>
-                    </p>
-                  </div>
-
-
-                  <div class="info-row">
-                    <p class="label">
-                      Kasir
-                    </p>
-
-                    <p class="colon">
-                      :
-                    </p>
-
-                    <p class="value">
-                      <%= kasir.nama %>
-                    </p>
-                  </div>
-
-                </div>
-
-
-                <!-- RIGHT INFO -->
-
-                <div class="info-column">
-
-                  <div class="info-row">
-                    <p class="label">
-                      Pelanggan
-                    </p>
-
-                    <p class="colon">
-                      :
-                    </p>
-
-                    <p class="value bold">
-                      <%= customer.nama %>
-                    </p>
-                  </div>
-
-
-                  <div class="info-row">
-                    <p class="label">
-                      Tlp.
-                    </p>
-
-                    <p class="colon">
-                      :
-                    </p>
-
-                    <p class="value">
-                      <%= customer.noWa %>
-                    </p>
-                  </div>
-
-                </div>
-
+              <div class="info-row">
+                <p class="label">Tgl. Transaksi</p>
+                <p class="colon">:</p>
+                <p class="value"><%= meta.tglPenjualan %></p>
               </div>
 
             </div>
@@ -150,10 +91,36 @@
           </div>
 
 
+          <!-- =========================
+               DOCUMENT TITLE + CUSTOMER INFO
+          ========================== -->
+
           <div class="right-header">
 
-            <div class="tipe-invoice">
+            <div class="document-title">
               Kredit
+            </div>
+
+            <div class="customer-info">
+
+              <p class="kepada-title">
+                Kepada Yth.
+              </p>
+
+              <p class="customer-name">
+                <%= customer.nama %>
+              </p>
+
+              <p class="customer-phone">
+                Tlp. <%= customer.noWa %>
+              </p>
+
+              <div class="info-row kasir-row">
+                <p class="label">Kasir</p>
+                <p class="colon">:</p>
+                <p class="value"><%= kasir.nama %></p>
+              </div>
+
             </div>
 
           </div>
@@ -175,47 +142,21 @@
           <div class="info-column">
 
             <div class="info-row">
-              <p class="label">
-                Total Tagihan
-              </p>
-
-              <p class="colon">
-                :
-              </p>
-
-              <p class="value">
-                <%= formatRupiah(meta.totalTagihan) %>
-              </p>
+              <p class="label">Total Tagihan</p>
+              <p class="colon">:</p>
+              <p class="value"><%= formatRupiah(meta.totalTagihan) %></p>
             </div>
 
-
             <div class="info-row">
-              <p class="label">
-                Uang Muka
-              </p>
-
-              <p class="colon">
-                :
-              </p>
-
-              <p class="value">
-                <%= formatRupiah(meta.uangMuka) %>
-              </p>
+              <p class="label">Uang Muka</p>
+              <p class="colon">:</p>
+              <p class="value"><%= formatRupiah(meta.uangMuka) %></p>
             </div>
 
-
             <div class="info-row">
-              <p class="label">
-                Sisa Tagihan
-              </p>
-
-              <p class="colon">
-                :
-              </p>
-
-              <p class="value">
-                <%= formatRupiah(meta.sisaTagihan) %>
-              </p>
+              <p class="label">Sisa Tagihan</p>
+              <p class="colon">:</p>
+              <p class="value"><%= formatRupiah(meta.sisaTagihan) %></p>
             </div>
 
           </div>
@@ -226,45 +167,23 @@
           <div class="info-column">
 
             <div class="info-row">
-              <p class="label">
-                Periode
-              </p>
-
-              <p class="colon">
-                :
-              </p>
-
+              <p class="label">Periode</p>
+              <p class="colon">:</p>
               <p class="value">
                 <%= meta.periodeWeeks %> Minggu /
                 <%= meta.periodeDays %> Hari
               </p>
             </div>
 
-
             <div class="info-row">
-              <p class="label">
-                Jumlah Cicilan
-              </p>
-
-              <p class="colon">
-                :
-              </p>
-
-              <p class="value">
-                <%= meta.jumlahCicilan %> Kali
-              </p>
+              <p class="label">Jumlah Cicilan</p>
+              <p class="colon">:</p>
+              <p class="value"><%= meta.jumlahCicilan %> Kali</p>
             </div>
 
-
             <div class="info-row">
-              <p class="label">
-                Tenor
-              </p>
-
-              <p class="colon">
-                :
-              </p>
-
+              <p class="label">Tenor</p>
+              <p class="colon">:</p>
               <p class="value">
                 <%= meta.tenorWeeks %> Minggu /
                 <%= meta.tenorDays %> Hari
@@ -285,48 +204,12 @@
           <thead>
 
             <tr>
-
-              <th
-                class="col-no center"
-              >
-                No
-              </th>
-
-
-              <th
-                class="col-cicilan center"
-              >
-                Cicilan
-              </th>
-
-
-              <th
-                class="col-jatuh-tempo"
-              >
-                Jatuh Tempo
-              </th>
-
-
-              <th
-                class="col-nominal right"
-              >
-                Nominal
-              </th>
-
-
-              <th
-                class="col-status center"
-              >
-                Status
-              </th>
-
-
-              <th
-                class="col-tgl-lunas center"
-              >
-                Tgl. Lunas
-              </th>
-
+              <th class="col-no center">No</th>
+              <th class="col-cicilan center">Cicilan</th>
+              <th class="col-jatuh-tempo">Jatuh Tempo</th>
+              <th class="col-nominal right">Nominal</th>
+              <th class="col-status center">Status</th>
+              <th class="col-tgl-lunas center">Tgl. Lunas</th>
             </tr>
 
           </thead>
@@ -342,28 +225,23 @@
                   <%= rowOffset + index + 1 %>
                 </td>
 
-
                 <td class="center">
                   Ke-<%= item.cicilanKe %>
                 </td>
-
 
                 <td>
                   <%= item.jatuhTempo %>
                 </td>
 
-
                 <td class="right">
                   <%= formatRupiah(item.nominal) %>
                 </td>
-
 
                 <td class="center">
                   <%= item.status === "LUNAS"
                     ? "Lunas"
                     : "Belum Lunas" %>
                 </td>
-
 
                 <td class="center">
                   <%= item.tanggalLunas ?? "-" %>
@@ -380,31 +258,15 @@
 
         <% if (isLastPage) { %>
 
-
           <!-- ==================================================
                NOTES
           =================================================== -->
 
-          <div class="notes">
 
-            <p class="notes-title">
-              Catatan
-            </p>
-
-
-            <ol>
-
-              <li>
+              <span class="notes">
                 Simpan dokumen ini sebagai jadwal pembayaran cicilan.
-              </li>
+              </span>
 
-              <li>
-                Pembayaran cicilan dapat dilakukan sebelum atau pada tanggal jatuh tempo.
-              </li>
-
-            </ol>
-
-          </div>
 
 
           <!-- ==================================================
@@ -415,9 +277,7 @@
 
             <div class="sign-box">
 
-              <p class="sign-title">
-                Diketahui oleh
-              </p>
+              Diketahui oleh
 
               <div class="sign-space"></div>
 
@@ -428,9 +288,7 @@
 
             <div class="sign-box">
 
-              <p class="sign-title">
-                Diterima oleh
-              </p>
+              Diterima oleh
 
               <div class="sign-space"></div>
 

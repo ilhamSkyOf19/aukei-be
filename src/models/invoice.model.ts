@@ -42,6 +42,8 @@ interface InvoiceSummary {
   terbilangText: string;
   pembayaran: number;
   kembalian?: number;
+  sisaTagihan?: number;
+  ongkir: number;
 }
 
 // Struktur lengkap satu invoice/struk.
@@ -119,5 +121,31 @@ export interface InvoiceTempoPaymentDataType {
   summary: {
     totalPembayaran: number;
     sisaTagihan: number;
+  };
+}
+
+export interface InvoiceKirimItem {
+  no: number;
+  kodeBarang: string | null;
+  namaBarang: string;
+  qty: number;
+}
+
+export interface InvoiceKirimDataType {
+  company: {
+    name: string;
+    address: string;
+  };
+  meta: {
+    tglKirim: string;
+    ongkir: number;
+  };
+  customer: {
+    nama: string;
+    noWa: string;
+  };
+  items: InvoiceKirimItem[];
+  summary: {
+    totalQty: number;
   };
 }

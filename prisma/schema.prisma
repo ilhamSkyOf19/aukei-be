@@ -9,13 +9,15 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// role internal 
+// ==================================================
+// ENUM
+// ==================================================
+
 enum RoleInternal {
   OWNER
   KASIR
 }
 
-// status inventori 
 enum StatusInventori {
   DRAFT
   PENDING
@@ -24,7 +26,6 @@ enum StatusInventori {
   POSTED
 }
 
-// jenis notifikasi 
 enum JenisNotifikasiProduk {
   STOK_MINIMUM
   STOK_EMPTY
@@ -52,7 +53,6 @@ enum InstallmentStatus {
   PARTIAL
 }
 
-// status transaction 
 enum TransactionStatus {
   CART
   BOOKING
@@ -81,58 +81,76 @@ enum ReturnStatus {
   CANCELLED
 }
 
-// model user internal 
+// ==================================================
+// PENGGUNA INTERNAL
+// ==================================================
+
 model PenggunaInternal {
-  id                        Int                        @id @default(autoincrement())
-  nama                      String
-  username                  String                     @unique
-  password                  String
-  role                      RoleInternal
-  isActive                  Boolean                    @default(true)
-  createdAt                 DateTime                   @default(now())
-  updatedAt                 DateTime                   @updatedAt
+  id       Int          @id @default(autoincrement())
+  nama     String
+  username String       @unique
+  password String
+  role     RoleInternal
+  isActive Boolean      @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   transactions              Transaction[]
   riwayatPengajuanBarangs   RiwayatPengajuanBarang[]
   transactionPayments       TransactionPayment[]
   tempoPayments             TempoPayment[]
   notifkasiPengajuanBarangs NotifkasiPengajuanBarang[]
 
-  returnTransactionsCreated ReturnTransaction[] @relation("ReturnCreatedBy")
-
+  returnTransactionsCreated  ReturnTransaction[]      @relation("ReturnCreatedBy")
   returnTransactionsVerified ReturnTransaction[]      @relation("ReturnVerifiedBy")
   riwayatPengajuanReturns    RiwayatPengajuanReturn[]
-  barangMasuks               BarangMasuk[]
-  barangKeluars              BarangKeluar[]
+
+  barangMasuks  BarangMasuk[]
+  barangKeluars BarangKeluar[]
 
   @@map("pengguna_internal")
 }
 
-// pelanggan 
+// ==================================================
+// PELANGGAN
+// ==================================================
+
 model Pelanggan {
-  id           Int           @id @default(autoincrement())
-  nama         String
-  noWa         String        @unique @db.VarChar(15)
-  isActive     Boolean       @default(true)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id       Int     @id @default(autoincrement())
+  nama     String
+  noWa     String  @unique @db.VarChar(15)
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   transactions Transaction[]
 
   @@map("pelanggan")
 }
 
-// kategori produk
+// ==================================================
+// KATEGORI PRODUK
+// ==================================================
+
 model KategoriProduk {
-  id         Int      @id @default(autoincrement())
-  nama       String   @unique
-  keterangan String?  @db.VarChar(100)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  produks    Produk[]
+  id         Int     @id @default(autoincrement())
+  nama       String  @unique
+  keterangan String? @db.VarChar(100)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  produks Produk[]
 
   @@map("kategori_produk")
 }
 
-// produk 
+// ==================================================
+// PRODUK
+// ==================================================
+
 model Produk {
   id         Int            @id @default(autoincrement())
   kategoriId Int
@@ -141,19 +159,22 @@ model Produk {
   kode String? @unique
   nama String
 
+  // Harga beli supplier terakhir
   hargaBeliTerakhir Int @default(0)
-  hargaJual         Int
 
-  // harga modal rata rata 
+  // Harga jual saat ini
+  hargaJual Int
+
+  // Weighted Average Cost
   hargaModalRataRata Decimal @default(0) @db.Decimal(15, 2)
 
-  stok      Int @default(0)
-  isiPerBox Int
+  // Stok aktual produk
+  stok Int @default(0)
 
-  stokMinimum Int @default(0)
-
-  isActive Boolean @default(true)
-  img      String
+  isiPerBox   Int
+  stokMinimum Int     @default(0)
+  isActive    Boolean @default(true)
+  img         String
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -167,25 +188,25 @@ model Produk {
   @@map("produk")
 }
 
-// barang masuk 
-
-// Perbaiki agar bisa di ajukan oleh kasir 
+// ==================================================
+// BARANG MASUK
+// ==================================================
 
 model BarangMasuk {
-  id            Int      @id @default(autoincrement())
-  kodeReferensi String   @unique
+  id            Int             @id @default(autoincrement())
+  kodeReferensi String          @unique
   tanggalMasuk  DateTime
-  keterangan    String?  @db.VarChar(300)
-
-  postedAt DateTime?
+  keterangan    String?         @db.VarChar(300)
+  postedAt      DateTime?
+  totalNilai    BigInt          @default(0)
+  status        StatusInventori @default(DRAFT)
 
   ownerAuthorId Int?
   ownerAuthor   PenggunaInternal? @relation(fields: [ownerAuthorId], references: [id], onDelete: Cascade)
 
-  createdAt                 DateTime                   @default(now())
-  updatedAt                 DateTime                   @updatedAt
-  totalNilai                BigInt                     @default(0)
-  status                    StatusInventori            @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   detailBarangMasuks        DetailBarangMasuk[]
   riwayatPengajuanBarangs   RiwayatPengajuanBarang[]
   notifkasiPengajuanBarangs NotifkasiPengajuanBarang[]
@@ -193,7 +214,10 @@ model BarangMasuk {
   @@map("barang_masuk")
 }
 
-// detail barang masuk
+// ==================================================
+// DETAIL BARANG MASUK
+// ==================================================
+
 model DetailBarangMasuk {
   id Int @id @default(autoincrement())
 
@@ -203,38 +227,42 @@ model DetailBarangMasuk {
   produkId Int
   produk   Produk @relation(fields: [produkId], references: [id])
 
+  // Harga beli asli dari supplier.
+  // Tetap menjadi histori harga beli.
   hargaBeli Int
 
   isiPerBox Int
   jumlahBox Int
 
-  // batch FIFO
-  jumlahStok Int
-  sisaStok   Int
-
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  transaksiFifos            TransactionDetailFifo[]
-  detailBarangKeluarBatches DetailBarangKeluarBatch[]
-
   @@unique([barangMasukId, produkId])
-  @@index([produkId, sisaStok])
+  @@index([produkId])
   @@index([barangMasukId])
   @@map("detail_barang_masuk")
 }
 
+// ==================================================
+// JENIS BARANG KELUAR
+// ==================================================
+
 model JenisKeluar {
-  id            Int            @id @default(autoincrement())
-  nama          String         @unique
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id   Int    @id @default(autoincrement())
+  nama String @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   barangKeluars BarangKeluar[]
+
+  @@map("jenis_keluar")
 }
 
-// barang keluar 
+// ==================================================
+// BARANG KELUAR
+// ==================================================
 
-// Tambahkan field posted at seperti barang masuk
 model BarangKeluar {
   id            Int      @id @default(autoincrement())
   kodeReferensi String   @unique
@@ -243,16 +271,16 @@ model BarangKeluar {
   jenisKeluarId Int
   jenisKeluar   JenisKeluar @relation(fields: [jenisKeluarId], references: [id])
 
-  keterangan String?   @db.VarChar(300)
+  keterangan String?         @db.VarChar(300)
   postedAt   DateTime?
+  totalNilai BigInt          @default(0)
+  status     StatusInventori @default(DRAFT)
 
   ownerAuthorId Int?
   ownerAuthor   PenggunaInternal? @relation(fields: [ownerAuthorId], references: [id], onDelete: Cascade)
 
-  createdAt  DateTime        @default(now())
-  updatedAt  DateTime        @updatedAt
-  totalNilai BigInt          @default(0)
-  status     StatusInventori @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   detailBarangKeluars       DetailBarangKeluar[]
   riwayatPengajuanBarangs   RiwayatPengajuanBarang[]
@@ -261,7 +289,10 @@ model BarangKeluar {
   @@map("barang_keluar")
 }
 
-// detail barang masuk
+// ==================================================
+// DETAIL BARANG KELUAR
+// ==================================================
+
 model DetailBarangKeluar {
   id Int @id @default(autoincrement())
 
@@ -271,11 +302,14 @@ model DetailBarangKeluar {
   produkId Int
   produk   Produk @relation(fields: [produkId], references: [id])
 
-  jumlahStok                Int
-  hargaModalSatuan          Int
-  createdAt                 DateTime                  @default(now())
-  updatedAt                 DateTime                  @updatedAt
-  detailBarangKeluarBatches DetailBarangKeluarBatch[]
+  jumlahStok Int
+
+  // Snapshot harga modal ketika barang keluar.
+  // Sumber nilainya adalah Produk.hargaModalRataRata.
+  hargaModalSatuan Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([barangKeluarId, produkId])
   @@index([barangKeluarId])
@@ -283,27 +317,10 @@ model DetailBarangKeluar {
   @@map("detail_barang_keluar")
 }
 
-model DetailBarangKeluarBatch {
-  id Int @id @default(autoincrement())
+// ==================================================
+// NOTIFIKASI PRODUK
+// ==================================================
 
-  detailBarangKeluarId Int
-  detailBarangMasukId  Int
-
-  quantity Int
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  detailBarangKeluar DetailBarangKeluar @relation(fields: [detailBarangKeluarId], references: [id], onDelete: Cascade)
-
-  detailBarangMasuk DetailBarangMasuk @relation(fields: [detailBarangMasukId], references: [id], onDelete: Restrict)
-
-  @@index([detailBarangKeluarId])
-  @@index([detailBarangMasukId])
-  @@map("detail_barang_keluar_batch")
-}
-
-// notifikasi 
 model NotifikasiProduk {
   id Int @id @default(autoincrement())
 
@@ -318,6 +335,10 @@ model NotifikasiProduk {
   @@index([produkId])
   @@map("notifikasi_produk")
 }
+
+// ==================================================
+// NOTIFIKASI TEMPO
+// ==================================================
 
 model NotifikasiTempo {
   id Int @id @default(autoincrement())
@@ -335,9 +356,12 @@ model NotifikasiTempo {
   @@map("notifikasi_tempo")
 }
 
-model Transaction {
-  id Int @id @default(autoincrement())
+// ==================================================
+// TRANSACTION
+// ==================================================
 
+model Transaction {
+  id             Int     @id @default(autoincrement())
   nomorTransaksi String? @unique
 
   pelangganId Int
@@ -348,29 +372,24 @@ model Transaction {
 
   totalItem Int
 
-  ongkir Decimal? @db.Decimal(15, 2)
-
-  totalDiskon Decimal @default(0) @db.Decimal(15, 2)
-  totalBayar  Decimal @db.Decimal(15, 2)
-
-  totalDiBayar Decimal @default(0) @db.Decimal(15, 2)
-
+  ongkir           Decimal?       @db.Decimal(15, 2)
+  totalDiskon      Decimal        @default(0) @db.Decimal(15, 2)
+  totalBayar       Decimal        @db.Decimal(15, 2)
+  totalDiBayar     Decimal        @default(0) @db.Decimal(15, 2)
   metodePembayaran PaymentMethod?
 
   details TransactionDetail[]
-
-  tempo Tempo?
+  tempo   Tempo?
 
   status TransactionStatus @default(DRAFT)
 
-  completedAt DateTime?
-
-  sortDate DateTime?
-
+  completedAt    DateTime?
+  sortDate       DateTime?
   tanggalBooking DateTime?
 
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   transactionPayments TransactionPayment[]
   returnTransactions  ReturnTransaction[]
 
@@ -379,6 +398,10 @@ model Transaction {
   @@index([sortDate])
   @@map("transactions")
 }
+
+// ==================================================
+// TRANSACTION PAYMENT
+// ==================================================
 
 model TransactionPayment {
   id Int @id @default(autoincrement())
@@ -389,16 +412,12 @@ model TransactionPayment {
   kasirId Int
   kasir   PenggunaInternal @relation(fields: [kasirId], references: [id])
 
-  jenis TransactionPaymentStatus
-
+  jenis            TransactionPaymentStatus
   metodePembayaran PaymentMethod
 
-  dibayar Decimal @db.Decimal(15, 2)
-
-  kembalian Decimal @default(0) @db.Decimal(15, 2)
-
-  nominal Decimal @db.Decimal(15, 2)
-
+  dibayar    Decimal @db.Decimal(15, 2)
+  kembalian  Decimal @default(0) @db.Decimal(15, 2)
+  nominal    Decimal @db.Decimal(15, 2)
   keterangan String?
 
   createdAt DateTime @default(now())
@@ -409,114 +428,89 @@ model TransactionPayment {
   @@map("transaction_payments")
 }
 
+// ==================================================
+// TRANSACTION DETAIL
+// ==================================================
+
 model TransactionDetail {
   id Int @id @default(autoincrement())
 
   transactionId Int
-
-  produkId Int
+  produkId      Int
 
   transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
-
-  produk Produk @relation(fields: [produkId], references: [id])
+  produk      Produk      @relation(fields: [produkId], references: [id])
 
   namaProduk String
-
   kodeProduk String?
 
   quantity Int
 
-  hargaJual Decimal @db.Decimal(15, 2)
-
+  hargaJual  Decimal @db.Decimal(15, 2)
   totalHarga Decimal @db.Decimal(15, 2)
+  diskon     Decimal @default(0) @db.Decimal(15, 2)
+  subtotal   Decimal @db.Decimal(15, 2)
 
-  diskon Decimal @default(0) @db.Decimal(15, 2)
-
-  subtotal Decimal @db.Decimal(15, 2)
-
+  // Snapshot HPP saat barang benar-benar keluar/terkirim.
   hpp Decimal? @db.Decimal(15, 2)
 
+  // Snapshot laba saat barang benar-benar keluar/terkirim.
   laba Decimal? @db.Decimal(15, 2)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  transactionDetailFifos TransactionDetailFifo[]
-  returnDetails          ReturnDetail[]
+  returnDetails ReturnDetail[]
 
   @@unique([transactionId, produkId])
   @@map("transaction_details")
 }
 
-model TransactionDetailFifo {
-  id Int @id @default(autoincrement())
-
-  transactionDetailId Int
-
-  transactionDetail TransactionDetail @relation(fields: [transactionDetailId], references: [id], onDelete: Cascade)
-
-  detailBarangMasukId Int
-
-  detailBarangMasuk DetailBarangMasuk @relation(fields: [detailBarangMasukId], references: [id])
-
-  quantity Int
-
-  hargaBeli Int
-
-  subtotalHpp Int
-
-  createdAt DateTime @default(now())
-
-  @@index([transactionDetailId])
-  @@index([detailBarangMasukId])
-  @@map("transaction_detail_fifo")
-}
+// ==================================================
+// TEMPO
+// ==================================================
 
 model Tempo {
   id Int @id @default(autoincrement())
 
-  transactionId Int @unique
+  transactionId Int         @unique
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
 
-  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
-
-  totalTagihan Decimal @db.Decimal(15, 2)
-
-  uangMuka Decimal @db.Decimal(15, 2)
-
-  periode Int
-
+  totalTagihan  Decimal     @db.Decimal(15, 2)
+  uangMuka      Decimal     @db.Decimal(15, 2)
+  periode       Int
   jumlahCicilan Int
-
-  status TempoStatus @default(UNPAID)
+  status        TempoStatus @default(UNPAID)
 
   installments TempoInstallment[]
 
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   notifikasiTempos NotifikasiTempo[]
 
   @@map("tempos")
 }
 
+// ==================================================
+// TEMPO INSTALLMENT
+// ==================================================
+
 model TempoInstallment {
   id Int @id @default(autoincrement())
 
   tempoId Int
+  tempo   Tempo @relation(fields: [tempoId], references: [id], onDelete: Cascade)
 
-  tempo Tempo @relation(fields: [tempoId], references: [id], onDelete: Cascade)
-
-  cicilanKe Int
-
-  jatuhTempo DateTime
-
-  nominal Decimal @db.Decimal(15, 2)
-
-  status InstallmentStatus @default(UNPAID)
-
+  cicilanKe    Int
+  jatuhTempo   DateTime
+  nominal      Decimal           @db.Decimal(15, 2)
+  status       InstallmentStatus @default(UNPAID)
   tanggalLunas DateTime?
 
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   tempoPayments    TempoPayment[]
   notifikasiTempos NotifikasiTempo[]
 
@@ -524,23 +518,22 @@ model TempoInstallment {
   @@map("tempo_installments")
 }
 
+// ==================================================
+// TEMPO PAYMENT
+// ==================================================
+
 model TempoPayment {
   id Int @id @default(autoincrement())
 
   kasirId Int
-
-  kasir PenggunaInternal @relation(fields: [kasirId], references: [id])
+  kasir   PenggunaInternal @relation(fields: [kasirId], references: [id])
 
   tempoInstallmentId Int
+  installment        TempoInstallment @relation(fields: [tempoInstallmentId], references: [id], onDelete: Cascade)
 
-  installment TempoInstallment @relation(fields: [tempoInstallmentId], references: [id], onDelete: Cascade)
-
-  nominal Decimal @db.Decimal(15, 2)
-
-  tanggalBayar DateTime @default(now())
-
-  keterangan String?
-
+  nominal          Decimal       @db.Decimal(15, 2)
+  tanggalBayar     DateTime      @default(now())
+  keterangan       String?
   metodePembayaran PaymentMethod
 
   createdAt DateTime @default(now())
@@ -549,7 +542,10 @@ model TempoPayment {
   @@map("tempo_payments")
 }
 
-// riwayat pengajuan barang 
+// ==================================================
+// RIWAYAT PENGAJUAN BARANG
+// ==================================================
+
 model RiwayatPengajuanBarang {
   id         Int    @unique @default(autoincrement())
   keterangan String @db.VarChar(100)
@@ -557,11 +553,9 @@ model RiwayatPengajuanBarang {
   authorId Int
   author   PenggunaInternal @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  // id barang masuk
   barangMasukId Int?
   barangMasuk   BarangMasuk? @relation(fields: [barangMasukId], references: [id], onDelete: Cascade)
 
-  // id barang keluar
   barangKeluarId Int?
   barangKeluar   BarangKeluar? @relation(fields: [barangKeluarId], references: [id], onDelete: Cascade)
 
@@ -573,7 +567,10 @@ model RiwayatPengajuanBarang {
   @@map("riwayat_pengajuan_barang")
 }
 
-// TYPO
+// ==================================================
+// NOTIFIKASI PENGAJUAN BARANG
+// ==================================================
+
 model NotifkasiPengajuanBarang {
   id         Int    @unique @default(autoincrement())
   keterangan String @db.VarChar(100)
@@ -581,11 +578,9 @@ model NotifkasiPengajuanBarang {
   authorId Int
   author   PenggunaInternal @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  // id barang masuk
   barangMasukId Int?         @unique
   barangMasuk   BarangMasuk? @relation(fields: [barangMasukId], references: [id], onDelete: Cascade)
 
-  // id barang keluar
   barangKeluarId Int?          @unique
   barangKeluar   BarangKeluar? @relation(fields: [barangKeluarId], references: [id], onDelete: Cascade)
 
@@ -594,14 +589,15 @@ model NotifkasiPengajuanBarang {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // TYPO
   @@map("notifkasi_pengajuan_barang")
 }
 
-// return 
-model ReturnTransaction {
-  id Int @id @default(autoincrement())
+// ==================================================
+// RETURN TRANSACTION
+// ==================================================
 
+model ReturnTransaction {
+  id            Int    @id @default(autoincrement())
   kodeReferensi String @unique
 
   transactionId Int
@@ -612,21 +608,19 @@ model ReturnTransaction {
   createdBy   PenggunaInternal @relation("ReturnCreatedBy", fields: [createdById], references: [id])
 
   tanggalReturn DateTime
-
-  status ReturnStatus @default(DRAFT)
-
-  keterangan String? @db.VarChar(300)
+  status        ReturnStatus @default(DRAFT)
+  keterangan    String?      @db.VarChar(300)
 
   // Owner yang melakukan approve / reject
   verifiedById Int?
   verifiedBy   PenggunaInternal? @relation("ReturnVerifiedBy", fields: [verifiedById], references: [id])
-
-  verifiedAt DateTime?
+  verifiedAt   DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  details                 ReturnDetail[]
+  details ReturnDetail[]
+
   riwayatPengajuanReturns RiwayatPengajuanReturn[]
 
   totalRefundAll BigInt @default(0)
@@ -636,35 +630,37 @@ model ReturnTransaction {
   @@map("return_transaction")
 }
 
+// ==================================================
+// RETURN DETAIL
+// ==================================================
+
 model ReturnDetail {
   id Int @id @default(autoincrement())
 
   returnTransactionId Int
-
-  returnTransaction ReturnTransaction @relation(fields: [returnTransactionId], references: [id], onDelete: Cascade)
+  returnTransaction   ReturnTransaction @relation(fields: [returnTransactionId], references: [id], onDelete: Cascade)
 
   transactionDetailId Int
+  transactionDetail   TransactionDetail @relation(fields: [transactionDetailId], references: [id])
 
-  transactionDetail TransactionDetail @relation(fields: [transactionDetailId], references: [id])
-
-  // harga beli retur
+  // Snapshot harga beli/modal barang yang diretur.
   hargaBeliRetur Decimal @db.Decimal(15, 2)
 
-  // Jumlah yang diajukan customer
   quantityReturn Int
-
-  quantityGood Int
 
   totalRefund BigInt @default(0)
 
   createdAt DateTime @default(now())
-
   updatedAt DateTime @updatedAt
 
   @@index([returnTransactionId])
   @@index([transactionDetailId])
   @@map("return_detail")
 }
+
+// ==================================================
+// RIWAYAT PENGAJUAN RETURN
+// ==================================================
 
 model RiwayatPengajuanReturn {
   id         Int    @unique @default(autoincrement())
@@ -673,7 +669,6 @@ model RiwayatPengajuanReturn {
   authorId Int
   author   PenggunaInternal @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  // jangan opsional
   returnTransactionId Int
   returnTransaction   ReturnTransaction @relation(fields: [returnTransactionId], references: [id], onDelete: Cascade)
 

@@ -2,7 +2,7 @@ import { IProduk } from "./produk.model";
 
 export interface ITransactionDetailType {
   id: number;
-  produk: Pick<IProduk, "id" | "nama" | "kode" | "img">;
+  produk: Pick<IProduk, "id" | "nama" | "kode" | "img" | "hargaModalRataRata">;
   quantity: number;
   totalHarga: number;
   hargaJual: number;

@@ -408,6 +408,13 @@ export class TempoServices {
     const conditional: Prisma.TransactionWhereInput = {
       metodePembayaran: PAYMENT_METHOD_TYPE.TEMPO,
 
+      status: {
+        notIn: [
+          TRANSACTION_STATUS_TYPE.CANCELLED,
+          TRANSACTION_STATUS_TYPE.DRAFT,
+        ],
+      },
+
       tempo: {
         ...(status && {
           status,
@@ -757,6 +764,7 @@ export class TempoServices {
         transaction: {
           select: {
             id: true,
+            totalDiskon: true,
             transactionPayments: {
               select: {
                 id: true,
@@ -883,6 +891,7 @@ export class TempoServices {
       transactionId: result.transaction.id,
       jumlahCicilan: result.jumlahCicilan,
       pelanggan: result.transaction.pelanggan,
+      diskon: Number(result.transaction.totalDiskon),
       periode: result.periode,
       sisaCicilanBelumSelesai,
       statusTempo: result.status as TEMPO_STATUS_TYPE,

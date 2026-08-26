@@ -3,6 +3,8 @@ import prisma from "../libs/prisma";
 import {
   InvoiceDataType,
   InvoiceItem,
+  InvoiceKirimDataType,
+  InvoiceKirimItem,
   InvoiceKreditDataType,
   InvoiceTempoPaymentDataType,
 } from "../models/invoice.model";
@@ -30,6 +32,7 @@ export class InvoiceServices {
         completedAt: true,
         tanggalBooking: true,
         status: true,
+        ongkir: true,
 
         pelanggan: {
           select: {
@@ -71,6 +74,8 @@ export class InvoiceServices {
         tempo: {
           select: {
             status: true,
+            totalTagihan: true,
+            uangMuka: true,
           },
         },
       },
@@ -134,22 +139,7 @@ export class InvoiceServices {
         nama: transaction.kasir.nama ?? "-",
       },
 
-      items: [
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-      ],
+      items: items,
 
       payment: {
         method: transaction.metodePembayaran as PAYMENT_METHOD_TYPE,
@@ -164,10 +154,106 @@ export class InvoiceServices {
 
       summary: {
         totalQty: summary.totalQty,
-        grandTotal: summary.grandTotal,
+        grandTotal: summary.grandTotal + Number(transaction.ongkir),
         pembayaran: dibayar,
         terbilangText: terbilang(summary.grandTotal),
         kembalian: kembalian,
+        ongkir: Number(transaction.ongkir),
+        sisaTagihan:
+          transaction.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO
+            ? Number(transaction.tempo?.totalTagihan ?? 0) -
+              Number(transaction.tempo?.uangMuka ?? 0)
+            : undefined,
+      },
+    };
+  }
+
+  static async findInvoiceKirimByTransactionId(params: {
+    transactionId: number;
+  }): Promise<InvoiceKirimDataType | null> {
+    const transaction = await prisma.transaction.findUnique({
+      where: {
+        id: params.transactionId,
+      },
+      select: {
+        completedAt: true,
+        tanggalBooking: true,
+        ongkir: true,
+
+        pelanggan: {
+          select: {
+            nama: true,
+            noWa: true,
+          },
+        },
+
+        details: {
+          orderBy: {
+            id: "asc",
+          },
+          select: {
+            kodeProduk: true,
+            namaProduk: true,
+            quantity: true,
+          },
+        },
+      },
+    });
+
+    if (!transaction) {
+      return null;
+    }
+
+    const items: InvoiceKirimItem[] = transaction.details.map(
+      (item, index) => ({
+        no: index + 1,
+        kodeBarang: item.kodeProduk,
+        namaBarang: item.namaProduk,
+        qty: item.quantity,
+      }),
+    );
+
+    const summary = transaction.details.reduce(
+      (acc, item) => {
+        acc.totalQty += item.quantity;
+        return acc;
+      },
+      {
+        totalQty: 0,
+      },
+    );
+
+    return {
+      company: {
+        name: COMPANY_INFO.name,
+        address: COMPANY_INFO.address,
+      },
+
+      meta: {
+        tglKirim: formatTanggalPanjang(
+          transaction.completedAt ?? transaction.tanggalBooking ?? new Date(),
+        ),
+        ongkir: Number(transaction.ongkir),
+      },
+
+      customer: {
+        nama: transaction.pelanggan?.nama ?? "-",
+        noWa: transaction.pelanggan?.noWa ?? "-",
+      },
+
+      items: [
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+        ...items,
+      ],
+
+      summary: {
+        totalQty: summary.totalQty,
       },
     };
   }
@@ -390,6 +476,8 @@ export class InvoiceServices {
     });
 
     const sudahDibayar = Number(totalSudahDibayar._sum.nominal ?? 0);
+
+    // TAMBAHKAN SISA TAGIHAN
 
     return {
       company: {

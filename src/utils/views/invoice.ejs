@@ -2,292 +2,409 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <title>Invoice</title>\
-
+    <title>Invoice</title>
 
     <link rel="stylesheet" href="http://localhost:3000/css/invoice.css" />
   </head>
 
   <body>
     <%
-    const paymentLabel = {
-      CASH: "Tunai",
-      QRIS: "QRIS",
-      TRANSFER: "Transfer",
-      TEMPO: "Tempo",
-    }[payment.method] || payment.method;
+      const paymentLabel = {
+        CASH: "Tunai",
+        QRIS: "QRIS",
+        TRANSFER: "Transfer",
+        TEMPO: "Tempo",
+      }[payment.method] || payment.method;
 
-
-    const jenisTransaksiLabel = {
-      TEMPO: "Tempo",
-      BOOKING: "Booking",
-      COMPLETED: "Selesai",
-    }[meta.jenisTransaksi] || meta.jenisTransaksi;
-    
-
+      const jenisTransaksiLabel = {
+        TEMPO: "Tempo",
+        BOOKING: "Booking",
+        COMPLETED: "Selesai",
+      }[meta.jenisTransaksi] || meta.jenisTransaksi;
     %>
 
     <% pages.forEach(function(pageItems, pageIndex){ %>
 
-    <%
-    const isLastPage = pageIndex === totalPages - 1;
+      <%
+        const isLastPage = pageIndex === totalPages - 1;
 
-    const rowOffset = pages
-      .slice(0, pageIndex)
-      .reduce((n, p) => n + p.length, 0);
-    %>
+        const rowOffset = pages
+          .slice(0, pageIndex)
+          .reduce((n, p) => n + p.length, 0);
+      %>
 
-    <div class="invoice">
-      <!-- HEADER -->
-      <div class="header">
-        <div class="left-header">
-         <h1 class="brand">
-            <span class="brand-name"><%= company.name %></span>
-            <span class="brand-divider"></span>
-            <span class="brand-javafon">JAVAFON</span>
-          </h1>
+      <div class="invoice">
 
-          <p class="ket">
-            Aukei distributor JAVAFON Tulang Bawang
-          </p>
+        <!-- ================= HEADER ================= -->
+        <div class="header">
 
-          <p class="address">
-            <%= company.address %>
-     
-          </p>
+          <div class="left-header">
 
-          <p class="tlp">
-            Telp : <%= company.phone %>
-          </p>
+            <h1 class="brand">
+              <span class="brand-name"><%= company.name %></span>
 
-          <div class="invoice-info">
-            <div class="info-row">
-              <p class="label">No. Transaksi</p>
-              <p class="colon">:</p>
-              <p class="value"><%= meta.noTransaksi %></p>
+              <span class="brand-divider"></span>
+
+              <span class="brand-javafon">JAVAFON</span>
+            </h1>
+
+            <p class="ket">
+              Aukei distributor JAVAFON Tulang Bawang
+            </p>
+
+            <p class="address">
+              <%= company.address %>
+            </p>
+
+
+            <div class="invoice-info">
+
+              <div class="info-row">
+                <p class="label">No. Transaksi</p>
+                <p class="colon">:</p>
+                <p class="value">
+                  <%= meta.noTransaksi %>
+                </p>
+              </div>
+
+              <div class="info-row">
+                <p class="label">Tgl. Penjualan</p>
+                <p class="colon">:</p>
+                <p class="value">
+                  <%= meta.tglPenjualan %>
+                </p>
+              </div>
+
+              <% if(meta.tglJatuhTempo && meta.tglJatuhTempo !== "-"){ %>
+
+                <div class="info-row">
+                  <p class="label">Jatuh Tempo</p>
+                  <p class="colon">:</p>
+                  <p class="value">
+                    <%= meta.tglJatuhTempo %>
+                  </p>
+                </div>
+
+              <% } %>
+
+              <div class="info-row">
+                <p class="label">Pembayaran</p>
+                <p class="colon">:</p>
+                <p class="value">
+                  <%= paymentLabel %>
+                </p>
+              </div>
+
+              <% if(meta.jenisTransaksi === "BOOKING") { %>
+
+                <div class="info-row">
+                  <p class="label">Status</p>
+                  <p class="colon">:</p>
+                  <p class="value">
+                    <%= jenisTransaksiLabel %>
+                  </p>
+                </div>
+
+              <% } %>
+
+              <% if(payment.lunas !== undefined) { %>
+
+                <div class="info-row">
+                  <p class="label">Status</p>
+                  <p class="colon">:</p>
+                  <p class="value">
+                    <%= payment.lunas ? "Lunas" : "Belum Lunas" %>
+                  </p>
+                </div>
+
+              <% } %>
+
+            </div>
+          </div>
+
+
+          <!-- ================= RIGHT HEADER ================= -->
+          <div class="right-header">
+
+            <div class="tipe-invoice">
+              Invoice
             </div>
 
-            <div class="info-row">
-              <p class="label">Tgl. Penjualan</p>
-              <p class="colon">:</p>
-              <p class="value"><%= meta.tglPenjualan %></p>
-            </div>
+            <p class="bold">
+              Kepada Yth.
+            </p>
 
-            <% if(meta.tglJatuhTempo && meta.tglJatuhTempo !== "-"){ %>
-            <div class="info-row">
-              <p class="label">Jatuh Tempo</p>
-              <p class="colon">:</p>
-              <p class="value"><%= meta.tglJatuhTempo %></p>
-            </div>
+            <p class="customer-name">
+              <%= customer.nama %>
+            </p>
+
+            <% if(customer.noWa){ %>
+
+              <p style="margin-top: 8px;">
+                Tlp. <%= customer.noWa %>
+              </p>
+
             <% } %>
 
-            <div class="info-row">
-              <p class="label">Pembayaran</p>
+            <div class="info-row-kasir">
+              <p class="label">Kasir</p>
               <p class="colon">:</p>
-              <p class="value"><%= paymentLabel %></p>
+              <p class="value">
+                <%= kasir.nama %>
+              </p>
             </div>
-
-            <% if(meta.jenisTransaksi === "BOOKING") { %>
-
-            <div class="info-row">
-              <p class="label">Status</p>
-              <p class="colon">:</p>
-              <p class="value"><%= jenisTransaksiLabel %></p>
-            </div>
-
-            <% } %>
-
-
-            <% if(payment.lunas !== undefined ) { %>
-
-            <div class="info-row">
-              <p class="label">Status</p>
-              <p class="colon">:</p>
-              <p class="value"><%= payment.lunas ? "Lunas" : "Belum Lunas" %></p>
-            </div>
-
-            <% } %>
-
 
           </div>
+
         </div>
 
-        <div class="right-header">
-          <div class="tipe-invoice">
-            Invoice
-          </div>
 
-          <p class="bold">
-            Kepada Yth.
-          </p>
+        <!-- ================= TABLE ================= -->
+        <table>
 
-          <p class="customer-name">
-            <%= customer.nama %>
-          </p>
-
-          <% if(customer.noWa){ %>
-          <p style="margin-top: 8px;">
-            Tlp. <%= customer.noWa %>
-          </p>
-          <% } %>
-
-          <div class="info-row-kasir">
-            <p class="label">Kasir</p>
-            <p class="colon">:</p>
-            <p class="value"><%= kasir.nama %></p>
-          </div>
-        </div>
-      </div>
-
-      <!-- TABLE -->
-      <table>
-        <thead>
-          <tr>
-            <th width="6%">No</th>
-            <th>Nama Barang</th>
-            <th>Kode Barang</th>
-            <th width="12%" class="center">Qty</th>
-            <th width="12%" class="right">Harga</th>
-            <th width="12%" class="right">Diskon</th>
-            <th width="18%" class="right">Jumlah</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <% pageItems.forEach(function(item, i){ %>
-
-          <tr>
-            <td>
-              <%= rowOffset + i + 1 %>
-            </td>
+          <thead>
+            <tr>
+              <th width="6%">No</th>
+              <th>Nama Barang</th>
+              <th>Kode Barang</th>
+              <th width="12%" class="center">Qty</th>
+              <th width="12%" class="right">Harga</th>
+              <th width="12%" class="right">Diskon</th>
+              <th width="18%" class="right">Jumlah</th>
+            </tr>
+          </thead>
 
 
-             <td>
-              <%= item.namaBarang %>
-            </td>
+          <tbody>
 
-            <td >
-              <%= item.kodeBarang ?? "-"%>
-            </td>
+            <!-- ================= DETAIL BARANG ================= -->
+            <% pageItems.forEach(function(item, i){ %>
 
-           
+              <tr>
 
-            <td class="center">
-              <%= item.qty %>
-            </td>
+                <td>
+                  <%= rowOffset + i + 1 %>
+                </td>
 
-            <td class="right">
-              <%= formatAngka(item.harga) %>
-            </td>
+                <td>
+                  <%= item.namaBarang %>
+                </td>
 
-            <td class="right">
-              <%= formatAngka(item.diskon) %>
-            </td>
+                <td>
+                  <%= item.kodeBarang ?? "-" %>
+                </td>
 
-            <td class="right">
-              <%= formatAngka(item.jumlah) %>
-            </td>
-          </tr>
+                <td class="center">
+                  <%= item.qty %>
+                </td>
 
-          <% }) %>
+                <td class="right">
+                  <%= formatAngka(item.harga) %>
+                </td>
 
-          <% if (isLastPage) { %>
+                <td class="right">
+                  <%= formatAngka(item.diskon) %>
+                </td>
 
-          <tr class="summary-top">
-            <td></td>
-            <td></td>
-            <td></td>
+                <td class="right">
+                  <%= formatAngka(item.jumlah) %>
+                </td>
 
-            <td class="center">
-              <%= summary.totalQty %>
-            </td>
+              </tr>
 
-            <td class="right bold">
-              Grand Total
-            </td>
+            <% }) %>
 
-            <td></td>
 
-            <td class="right font-grand-total">
-              <%= formatAngka(summary.grandTotal) %>
-            </td>
-          </tr>
+            <!-- ================= SUMMARY ================= -->
+            <% if (isLastPage) { %>
 
-          <tr class="summary-tr">
-            <td colspan="3">
-              Terbilang :
-              <%= summary.terbilangText %>
-            </td>
+              <!-- GRAND TOTAL -->
+              <tr class="summary-top">
 
-            <td></td>
-            
-            
-            <td class="right bold">
-              <%= payment.lunas === undefined || payment.lunas === false ? meta.jenisTransaksi !== "COMPLETED" || payment.method === "TEMPO" ? "Uang Muka" : paymentLabel : "" %>
-            </td>
+                <td></td>
 
-            <td></td>
+                <td></td>
 
-       <td class="right font-grand-total">
-              <%= payment.lunas === undefined || payment.lunas === false ? payment.dibayar
-                    ? formatAngka(payment.dibayar)
-                    : "-" : "" %>
-            </td>
-          </tr>
+                <td></td>
 
-          <tr class="summary-tr">
-            <td colspan="3" class="font-small font-italic">
-              *Barang yang sudah diterima tidak dapat dikembalikan
-            </td>
+                <td class="center">
+                  <%= summary.totalQty %>
+                </td>
 
-            <td></td>
+                <td colspan="2" class="right bold">
+                  Grand Total
+                </td>
 
-              <td class="right bold">
-                <%= payment.method === "CASH" ? "Kembalian" : "" %>
-              </td>
+                <td class="right font-grand-total">
+                  <%= formatAngka(summary.grandTotal) %>
+                </td>
 
-              <td></td>
+              </tr>
 
-              <td class="right bold ">
-                <%= payment.method === "CASH" ? summary.kembalian != null
+
+              <!-- UANG MUKA -->
+              <tr class="summary-tr">
+
+                <td colspan="4" class="terbilang">
+
+                  Terbilang :
+                  <%= summary.terbilangText %>
+
+                </td>
+
+                <td colspan="2" class="right bold summary-label">
+
+                  <%= payment.lunas === undefined || payment.lunas === false
+                    ? meta.jenisTransaksi !== "COMPLETED" || payment.method === "TEMPO"
+                      ? "Uang Muka"
+                      : paymentLabel
+                    : ""
+                  %>
+
+                </td>
+
+                <td class="right font-grand-total summary-value">
+
+                  <%= payment.lunas === undefined || payment.lunas === false
+                    ? payment.dibayar
+                      ? formatAngka(payment.dibayar)
+                      : "-"
+                    : ""
+                  %>
+
+                </td>
+
+              </tr>
+
+
+              <!-- SISA TAGIHAN KHUSUS TEMPO -->
+              <% if (payment.method === "TEMPO") { %>
+
+                <tr class="summary-tr">
+
+                  <td colspan="4"></td>
+
+                  <td colspan="2" class="right bold summary-label">
+                    Sisa Tagihan
+                  </td>
+
+                  <td class="right font-grand-total summary-value">
+
+                    <%= summary.sisaTagihan != null
+                      ? formatAngka(summary.sisaTagihan)
+                      : "-"
+                    %>
+
+                  </td>
+
+                </tr>
+
+              <% } %>
+
+
+              <!-- ONGKIR -->
+              <% if (summary.ongkir > 0) { %>
+
+                <tr class="summary-tr">
+
+                  <td colspan="4"></td>
+
+                  <td colspan="2" class="right bold summary-label">
+                    Ongkir
+                  </td>
+
+                  <td class="right font-grand-total summary-value">
+
+                    <%= formatAngka(summary.ongkir) %>
+
+                  </td>
+
+                </tr>
+
+              <% } %>
+
+
+              <!-- CATATAN + KEMBALIAN -->
+              <tr class="summary-tr">
+
+                <td colspan="4" class="font-small font-italic">
+
+                  *Barang yang sudah diterima tidak dapat dikembalikan
+
+                </td>
+
+                <td colspan="2" class="right bold summary-label">
+
+                  <%= payment.method === "CASH"
+                    ? "Kembalian"
+                    : ""
+                  %>
+
+                </td>
+
+                <td class="right bold summary-value">
+
+                  <%= payment.method === "CASH"
+                    ? summary.kembalian != null
                       ? formatAngka(summary.kembalian)
-                      : "-" : "" %>
-              </td>
-          </tr>
+                      : "-"
+                    : ""
+                  %>
 
-          <% } %>
-        </tbody>
-      </table>
+                </td>
 
-      <% if (isLastPage) { %>
+              </tr>
 
-      <div class="signature">
-        <div class="sign-box">
-          Diketahui oleh
+            <% } %>
 
-          <div class="sign-space"></div>
+          </tbody>
 
-          <div class="line"></div>
+        </table>
+
+
+        <!-- ================= SIGNATURE ================= -->
+        <% if (isLastPage) { %>
+
+          <div class="signature">
+
+            <div class="sign-box">
+
+              Diketahui oleh
+
+              <div class="sign-space"></div>
+
+              <div class="line"></div>
+
+            </div>
+
+
+            <div class="sign-box">
+
+              Diterima oleh
+
+              <div class="sign-space"></div>
+
+              <div class="line"></div>
+
+            </div>
+
+          </div>
+
+        <% } %>
+
+
+        <!-- ================= PAGE ================= -->
+        <div class="page">
+
+          <p>
+            Halaman <%= pageIndex + 1 %>/<%= totalPages %>
+          </p>
+
         </div>
 
-        <div class="sign-box">
-          Diterima oleh
-
-          <div class="sign-space"></div>
-
-          <div class="line"></div>
-        </div>
       </div>
-
-      <% } %>
-
-      <div class="page">
-        <p>
-          Halaman <%= pageIndex + 1 %>/<%= totalPages %>
-        </p>
-      </div>
-    </div>
 
     <% }) %>
+
   </body>
 </html>

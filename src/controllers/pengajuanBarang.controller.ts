@@ -314,7 +314,6 @@ export class PengajuanBarangControllers {
     next: NextFunction,
   ) {
     try {
-      // get body
       const { barangKeluarId, barangMasukId } = req.body;
 
       let dataCancelPosted:
@@ -324,6 +323,10 @@ export class PengajuanBarangControllers {
             stokMinimum: number;
           }[]
         | null = null;
+
+      // ==========================================================
+      // BARANG MASUK
+      // ==========================================================
 
       if (barangMasukId) {
         const serviceBarangMasuk =
@@ -341,15 +344,20 @@ export class PengajuanBarangControllers {
           );
         }
 
-        // data cancel posted
         dataCancelPosted = serviceBarangMasuk.data.detailBarangMasuks.map(
           (item) => ({
             produkId: item.produk.id,
+
             stokCurrent: item.produk.stok,
-            stokMinimum: item.stokMinimum!,
+
+            stokMinimum: item.stokMinimum ?? 0,
           }),
         );
       }
+
+      // ==========================================================
+      // BARANG KELUAR
+      // ==========================================================
 
       if (barangKeluarId) {
         const serviceBarangKeluar =
@@ -362,21 +370,29 @@ export class PengajuanBarangControllers {
           return ResponseResult.error(res, 400, serviceBarangKeluar.message);
         }
 
-        // data cancel posted
         dataCancelPosted = serviceBarangKeluar.data.detailBarangKeluars.map(
           (item) => ({
             produkId: item.produk.id,
+
             stokCurrent: item.produk.stok,
-            stokMinimum: item.stokMinimum!,
+
+            stokMinimum: item.stokMinimum ?? 0,
           }),
         );
       }
 
+      // ==========================================================
+      // VALIDASI
+      // ==========================================================
+
       if (!dataCancelPosted) {
-        return ResponseResult.error(res, 400, "data tidak ditemukan");
+        return ResponseResult.error(res, 400, "Data tidak ditemukan");
       }
 
-      //   push notifikasi
+      // ==========================================================
+      // NOTIFIKASI PRODUK
+      // ==========================================================
+
       await NotifikasiProdukServices.pushNotifikasiRaw(
         dataCancelPosted.map((item) => ({
           produkId: item.produkId,
@@ -385,7 +401,10 @@ export class PengajuanBarangControllers {
         })),
       );
 
-      //   delete last riwayat
+      // ==========================================================
+      // HAPUS RIWAYAT POSTED TERAKHIR
+      // ==========================================================
+
       const deleteLastDataPosted =
         await PengajuanBarangServices.deleteLastDataPosted({
           barangKeluarId,
@@ -393,15 +412,21 @@ export class PengajuanBarangControllers {
         });
 
       if (!deleteLastDataPosted) {
-        return ResponseResult.error(res, 400, "data tidak ditemukan");
+        return ResponseResult.error(res, 400, "Data riwayat tidak ditemukan");
       }
 
-      // push notifkasi
+      // ==========================================================
+      // NOTIFIKASI PENGAJUAN
+      // ==========================================================
+
       if (barangMasukId) {
         await NotifikasiPengajuanBarangServices.upsertBarangMasuk({
           authorId: deleteLastDataPosted.author.id,
+
           keterangan: deleteLastDataPosted.keterangan,
-          status: deleteLastDataPosted.status,
+
+          status: STATUS_INVENTORI_TYPE.PENDING,
+
           barangMasukId,
         });
       }
@@ -409,13 +434,15 @@ export class PengajuanBarangControllers {
       if (barangKeluarId) {
         await NotifikasiPengajuanBarangServices.upsertBarangKeluar({
           authorId: deleteLastDataPosted.author.id,
+
           keterangan: deleteLastDataPosted.keterangan,
-          status: deleteLastDataPosted.status,
+
+          status: STATUS_INVENTORI_TYPE.PENDING,
+
           barangKeluarId,
         });
       }
 
-      //   return
       return ResponseResult.successNoContent(res);
     } catch (error) {
       next(error);

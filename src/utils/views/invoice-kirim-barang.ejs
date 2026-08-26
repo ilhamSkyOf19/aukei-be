@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Invoice Kirim Barang</title>
+
+    <link rel="stylesheet" href="http://localhost:3000/css/invoice-kirim-barang.css" />
+  </head>
+
+  <body>
+
+    <% pages.forEach(function(pageItems, pageIndex){ %>
+
+      <%
+        const isLastPage = pageIndex === totalPages - 1;
+
+        const rowOffset = pages
+          .slice(0, pageIndex)
+          .reduce((n, p) => n + p.length, 0);
+      %>
+
+      <div class="invoice">
+
+        <!-- ================= HEADER ================= -->
+        <div class="header">
+
+          <div class="left-header">
+
+            <h1 class="brand">
+              <span class="brand-name"><%= company.name %></span>
+
+              <span class="brand-divider"></span>
+
+              <span class="brand-javafon">JAVAFON</span>
+            </h1>
+
+            <p class="ket">
+              Aukei distributor JAVAFON Tulang Bawang
+            </p>
+
+            <p class="address">
+              <%= company.address %>
+            </p>
+
+
+            <div class="invoice-info">
+
+              <div class="info-row">
+                <p class="label">Tgl. Kirim</p>
+                <p class="colon">:</p>
+                <p class="value">
+                  <%= meta.tglKirim %>
+                </p>
+              </div>
+
+              <div class="info-row">
+                <p class="label">Biaya Ongkir</p>
+                <p class="colon">:</p>
+                <p class="value">
+                  <%= formatAngka(meta.ongkir) %>
+                </p>
+              </div>
+
+            </div>
+          </div>
+
+
+          <!-- ================= RIGHT HEADER ================= -->
+          <div class="right-header">
+
+            <div class="tipe-invoice">
+              Surat Jalan
+            </div>
+
+            <p class="bold">
+              Kepada Yth.
+            </p>
+
+            <p class="customer-name">
+              <%= customer.nama %>
+            </p>
+
+            <p>
+              Tlp. <%= customer.noWa %>
+            </p>
+
+            <p class="alamat-label">
+              Alamat
+            </p>
+
+            <div class="alamat-line"></div>
+            <div class="alamat-line"></div>
+
+          </div>
+
+        </div>
+
+
+        <!-- ================= TABLE ================= -->
+        <table>
+
+          <thead>
+            <tr>
+              <th width="8%">No</th>
+              <th width="20%">Kode Barang</th>
+              <th>Nama Barang</th>
+              <th width="15%" class="center">Qty</th>
+            </tr>
+          </thead>
+
+
+          <tbody>
+
+            <!-- ================= DETAIL BARANG ================= -->
+            <% pageItems.forEach(function(item, i){ %>
+
+              <tr>
+
+                <td>
+                  <%= rowOffset + i + 1 %>
+                </td>
+
+                <td>
+                  <%= item.kodeBarang ?? "-" %>
+                </td>
+
+                <td>
+                  <%= item.namaBarang %>
+                </td>
+
+                <td class="center">
+                  <%= item.qty %>
+                </td>
+
+              </tr>
+
+            <% }) %>
+
+
+            <!-- ================= SUMMARY ================= -->
+            <% if (isLastPage) { %>
+
+              <!-- GRAND TOTAL QTY -->
+              <tr class="summary-top">
+
+                <td colspan="3" class="right bold">
+                  Grand Total Qty
+                </td>
+
+                <td class="center font-grand-total">
+                  <%= summary.totalQty %>
+                </td>
+
+              </tr>
+
+            <% } %>
+
+          </tbody>
+
+        </table>
+
+
+        <!-- ================= SIGNATURE ================= -->
+        <% if (isLastPage) { %>
+
+          <div class="signature">
+
+            <div class="sign-box">
+
+              Diketahui oleh
+
+              <div class="sign-space"></div>
+
+              <div class="line"></div>
+
+            </div>
+
+
+            <div class="sign-box">
+
+              Diterima oleh
+
+              <div class="sign-space"></div>
+
+              <div class="line"></div>
+
+            </div>
+
+          </div>
+
+        <% } %>
+
+
+        <!-- ================= PAGE ================= -->
+        <div class="page">
+
+          <p>
+            Halaman <%= pageIndex + 1 %>/<%= totalPages %>
+          </p>
+
+        </div>
+
+      </div>
+
+    <% }) %>
+
+  </body>
+</html>

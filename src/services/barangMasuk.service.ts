@@ -16,7 +16,7 @@ import {
   PostedBarangMasukForServiceType,
 } from "../models/barangMasuk.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
-import { Prisma, StatusInventori } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
 import { AppError } from "../types/response.type";
 
@@ -33,49 +33,170 @@ export class BarangMasukServices {
     totalNilai: true,
   };
 
-  // recalculate harga modal rata rata
-  private static async recalculateHargaModalRataRataTx(
-    produkId: number,
-    tx: Prisma.TransactionClient,
-  ): Promise<number> {
-    const batches = await tx.detailBarangMasuk.findMany({
-      where: {
-        produkId,
-        sisaStok: {
-          gt: 0,
-        },
-      },
-      select: {
-        hargaBeli: true,
-        sisaStok: true,
-      },
-    });
-
-    if (!batches.length) {
-      return 0;
-    }
-
-    let totalModal = 0;
-    let totalStok = 0;
-
-    for (const batch of batches) {
-      totalModal += Number(batch.hargaBeli) * batch.sisaStok;
-
-      totalStok += batch.sisaStok;
-    }
-
-    if (totalStok <= 0) {
-      return 0;
-    }
-
-    return totalModal / totalStok;
+  /**
+   * ============================================================
+   * HELPER
+   * ============================================================
+   *
+   * Menghitung quantity stok dari detail barang masuk.
+   *
+   * Tidak lagi menggunakan:
+   * - jumlahStok sebagai field database
+   * - sisaStok
+   * - batch FIFO
+   *
+   * Quantity stok berasal dari:
+   * jumlahBox × isiPerBox
+   */
+  private static getQuantityBarangMasuk(detail: {
+    jumlahBox: number;
+    isiPerBox: number;
+  }): number {
+    return detail.jumlahBox * detail.isiPerBox;
   }
 
-  // find barang masuk last
+  /**
+   * ============================================================
+   * RECALCULATE WEIGHTED AVERAGE COST
+   * ============================================================
+   *
+   * Digunakan ketika barang masuk POSTED.
+   *
+   * Formula:
+   *
+   * nilaiStokLama = stokLama × hargaModalRataRataLama
+   * nilaiBarangMasuk = hargaBeli × quantityMasuk
+   *
+   * hargaModalRataRataBaru =
+   * (nilaiStokLama + nilaiBarangMasuk)
+   * /
+   * (stokLama + quantityMasuk)
+   *
+   * FIFO tidak digunakan.
+   */
+  private static calculateWeightedAverageCost(params: {
+    currentStock: number;
+    currentAverageCost: number;
+    incomingQuantity: number;
+    incomingUnitCost: number;
+  }): number {
+    const {
+      currentStock,
+      currentAverageCost,
+      incomingQuantity,
+      incomingUnitCost,
+    } = params;
+
+    if (incomingQuantity <= 0) {
+      return currentAverageCost;
+    }
+
+    const currentStockValue =
+      currentStock > 0 ? currentStock * currentAverageCost : 0;
+
+    const incomingStockValue = incomingQuantity * incomingUnitCost;
+
+    const totalStock = currentStock + incomingQuantity;
+
+    if (totalStock <= 0) {
+      return 0;
+    }
+
+    return (currentStockValue + incomingStockValue) / totalStock;
+  }
+
+  /**
+   * ============================================================
+   * RECALCULATE AFTER CANCEL POSTED
+   * ============================================================
+   *
+   * Karena costing sekarang weighted average, pembatalan barang
+   * masuk tidak mencari batch.
+   *
+   * Nilai inventory saat ini:
+   *
+   * currentStock × currentAverageCost
+   *
+   * Kemudian nilai barang masuk yang dibatalkan dikurangi:
+   *
+   * nilaiBarangMasuk = hargaBeli × quantity
+   *
+   * Formula:
+   *
+   * nilaiStokSetelahCancel =
+   * nilaiStokSekarang - nilaiBarangMasuk
+   *
+   * stokSetelahCancel =
+   * stokSekarang - quantityBarangMasuk
+   *
+   * averageCostBaru =
+   * nilaiStokSetelahCancel / stokSetelahCancel
+   *
+   * Ini tidak bergantung pada batch FIFO.
+   */
+  private static calculateWeightedAverageAfterCancel(params: {
+    currentStock: number;
+    currentAverageCost: number;
+    cancelledQuantity: number;
+    cancelledUnitCost: number;
+  }): {
+    stock: number;
+    averageCost: number;
+  } {
+    const {
+      currentStock,
+      currentAverageCost,
+      cancelledQuantity,
+      cancelledUnitCost,
+    } = params;
+
+    const newStock = currentStock - cancelledQuantity;
+
+    if (newStock < 0) {
+      throw new AppError(
+        "Stok produk tidak mencukupi untuk membatalkan barang masuk.",
+        400,
+        ["stok_tidak_mencukupi"],
+      );
+    }
+
+    if (newStock === 0) {
+      return {
+        stock: 0,
+        averageCost: 0,
+      };
+    }
+
+    const currentStockValue =
+      currentStock > 0 ? currentStock * currentAverageCost : 0;
+
+    const cancelledStockValue = cancelledQuantity * cancelledUnitCost;
+
+    const newStockValue = currentStockValue - cancelledStockValue;
+
+    /**
+     * Proteksi terhadap floating point / data lama yang sedikit
+     * berbeda karena pembulatan.
+     */
+    const normalizedStockValue =
+      newStockValue > 0 && newStockValue < 0.01 ? 0 : newStockValue;
+
+    const averageCost = normalizedStockValue / newStock;
+
+    return {
+      stock: newStock,
+      averageCost: Math.max(0, averageCost),
+    };
+  }
+
+  /**
+   * ============================================================
+   * FIND LAST BARANG MASUK TODAY
+   * ============================================================
+   */
   static async findLastTodayBarangMasuk(): Promise<{
     lastNumber: number;
   } | null> {
-    // call db
     const today = dayjs().format("YYYYMMDD");
 
     const result = await prisma.barangMasuk.findFirst({
@@ -92,20 +213,25 @@ export class BarangMasukServices {
       },
     });
 
-    if (!result)
+    if (!result) {
       return {
         lastNumber: 0,
       };
+    }
 
     const lastKodeReferensi = result.kodeReferensi;
-    const getLasNumber = lastKodeReferensi.split("-").pop();
+    const getLastNumber = lastKodeReferensi.split("-").pop();
 
     return {
-      lastNumber: Number(getLasNumber),
+      lastNumber: Number(getLastNumber),
     };
   }
 
-  // get status by id
+  /**
+   * ============================================================
+   * GET STATUS BY ID
+   * ============================================================
+   */
   static async getStatusById(
     id: number,
   ): Promise<STATUS_INVENTORI_TYPE | null> {
@@ -118,12 +244,18 @@ export class BarangMasukServices {
       },
     });
 
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
     return result.status as STATUS_INVENTORI_TYPE;
   }
 
-  //   create barang masuk
+  /**
+   * ============================================================
+   * CREATE
+   * ============================================================
+   */
   static async create(
     req: CreateBarangMasukType & {
       customKodeReferensi?: string;
@@ -133,7 +265,7 @@ export class BarangMasukServices {
     tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukType | null> {
     const { customKodeReferensi, ...data } = req;
-    // today
+
     const today = dayjs().format("YYYYMMDD");
 
     const result = await (tx ?? prisma).barangMasuk.create({
@@ -154,14 +286,17 @@ export class BarangMasukServices {
     });
   }
 
-  //   update data barang masuk
+  /**
+   * ============================================================
+   * UPDATE
+   * ============================================================
+   */
   static async update(params: {
     id: number;
     req: UpdateBarangMasukType;
   }): Promise<ResponseBarangMasukType | null> {
     const { id, req } = params;
 
-    // call db
     const result = await prisma.barangMasuk.update({
       where: {
         id,
@@ -179,7 +314,11 @@ export class BarangMasukServices {
     });
   }
 
-  // find all
+  /**
+   * ============================================================
+   * FIND ALL
+   * ============================================================
+   */
   static async findAll(
     query: PaginationType & {
       startDate?: Date;
@@ -196,6 +335,7 @@ export class BarangMasukServices {
           startsWith: search,
         },
       }),
+
       ...((startDate || endDate) && {
         tanggalMasuk: {
           ...(startDate && {
@@ -206,6 +346,7 @@ export class BarangMasukServices {
           }),
         },
       }),
+
       riwayatPengajuanBarangs: {
         none: {},
       },
@@ -226,6 +367,7 @@ export class BarangMasukServices {
 
       select: {
         ...this.select,
+
         detailBarangMasuks: {
           select: {
             id: true,
@@ -245,6 +387,7 @@ export class BarangMasukServices {
         status: item.status as STATUS_INVENTORI_TYPE,
         totalNilai: Number(item.totalNilai),
       })),
+
       meta: {
         totalData,
         currentPage,
@@ -254,7 +397,11 @@ export class BarangMasukServices {
     };
   }
 
-  // find all by
+  /**
+   * ============================================================
+   * FIND ALL WITH AUTHOR
+   * ============================================================
+   */
   static async findAllWithAuthor(
     query: PaginationType & {
       startDate?: Date;
@@ -271,6 +418,7 @@ export class BarangMasukServices {
           startsWith: search,
         },
       }),
+
       ...((startDate || endDate) && {
         tanggalMasuk: {
           ...(startDate && {
@@ -281,6 +429,7 @@ export class BarangMasukServices {
           }),
         },
       }),
+
       riwayatPengajuanBarangs: {
         some: {
           status: {
@@ -305,14 +454,17 @@ export class BarangMasukServices {
 
       select: {
         ...this.select,
+
         detailBarangMasuks: {
           select: {
             id: true,
           },
         },
+
         riwayatPengajuanBarangs: {
           select: {
             createdAt: true,
+
             author: {
               select: {
                 id: true,
@@ -331,30 +483,37 @@ export class BarangMasukServices {
       },
     });
 
-    // find author
-    const author = result
-      .flatMap((item) => item.riwayatPengajuanBarangs)
-      .find((item) => item.author.role === "KASIR")?.author;
-
     return {
-      data: result.map((item) => ({
-        ...item,
-        tanggalDiajukan:
-          item.riwayatPengajuanBarangs.find(
-            (riwayat) => riwayat.author.role === ROLE_INTERNAL_TYPE.KASIR,
-          )?.createdAt ?? undefined,
-        countDetailBarangMasuk: item.detailBarangMasuks.length,
-        status: item.status as STATUS_INVENTORI_TYPE,
-        totalNilai: Number(item.totalNilai),
-        author: author
-          ? {
-              id: author.id,
-              nama: author.nama,
-              isActive: author.isActive,
-              username: author.username,
-            }
-          : null,
-      })),
+      data: result.map((item) => {
+        const author = item.riwayatPengajuanBarangs.find(
+          (riwayat) => riwayat.author.role === ROLE_INTERNAL_TYPE.KASIR,
+        )?.author;
+
+        return {
+          ...item,
+
+          tanggalDiajukan:
+            item.riwayatPengajuanBarangs.find(
+              (riwayat) => riwayat.author.role === ROLE_INTERNAL_TYPE.KASIR,
+            )?.createdAt ?? undefined,
+
+          countDetailBarangMasuk: item.detailBarangMasuks.length,
+
+          status: item.status as STATUS_INVENTORI_TYPE,
+
+          totalNilai: Number(item.totalNilai),
+
+          author: author
+            ? {
+                id: author.id,
+                nama: author.nama,
+                isActive: author.isActive,
+                username: author.username,
+              }
+            : null,
+        };
+      }),
+
       meta: {
         totalData,
         currentPage,
@@ -364,9 +523,14 @@ export class BarangMasukServices {
     };
   }
 
-  // find all
+  /**
+   * ============================================================
+   * FIND ALL BY AUTHOR
+   * ============================================================
+   */
   static async findAllByAuthor(params: {
     authorId: number;
+
     query: PaginationType & {
       startDate?: Date;
       endDate?: Date;
@@ -385,6 +549,7 @@ export class BarangMasukServices {
           startsWith: search,
         },
       }),
+
       ...((startDate || endDate) && {
         tanggalMasuk: {
           ...(startDate && {
@@ -395,6 +560,7 @@ export class BarangMasukServices {
           }),
         },
       }),
+
       riwayatPengajuanBarangs: {
         some: {
           authorId,
@@ -417,6 +583,7 @@ export class BarangMasukServices {
 
       select: {
         ...this.select,
+
         detailBarangMasuks: {
           select: {
             id: true,
@@ -436,6 +603,7 @@ export class BarangMasukServices {
         status: item.status as STATUS_INVENTORI_TYPE,
         totalNilai: Number(item.totalNilai),
       })),
+
       meta: {
         totalData,
         currentPage,
@@ -445,18 +613,23 @@ export class BarangMasukServices {
     };
   }
 
-  // find by id
+  /**
+   * ============================================================
+   * FIND DETAIL
+   * ============================================================
+   */
   static async findDetail(
     id: number,
     tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
-    // call db
     const result = await (tx ?? prisma).barangMasuk.findUnique({
       where: {
         id,
       },
+
       select: {
         ...this.select,
+
         ownerAuthor: {
           select: {
             id: true,
@@ -465,15 +638,18 @@ export class BarangMasukServices {
             role: true,
           },
         },
+
         riwayatPengajuanBarangs: {
           where: {
             status: {
               in: [STATUS_INVENTORI_TYPE.PENDING, STATUS_INVENTORI_TYPE.DRAFT],
             },
           },
+
           select: {
             createdAt: true,
             status: true,
+
             author: {
               select: {
                 id: true,
@@ -484,11 +660,14 @@ export class BarangMasukServices {
               },
             },
           },
+
           orderBy: {
             createdAt: "desc",
           },
+
           take: 1,
         },
+
         detailBarangMasuks: {
           select: {
             id: true,
@@ -497,12 +676,12 @@ export class BarangMasukServices {
             updatedAt: true,
             hargaBeli: true,
             isiPerBox: true,
-            jumlahStok: true,
-            sisaStok: true,
+
             produk: {
               select: {
                 id: true,
                 nama: true,
+
                 kategori: {
                   select: {
                     id: true,
@@ -510,6 +689,7 @@ export class BarangMasukServices {
                     keterangan: true,
                   },
                 },
+
                 img: true,
                 kode: true,
                 isActive: true,
@@ -521,20 +701,18 @@ export class BarangMasukServices {
       },
     });
 
-    // check result
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
-    // get author
     const author = result.riwayatPengajuanBarangs.find(
       (item) => item.author.role === ROLE_INTERNAL_TYPE.KASIR,
     )?.author;
 
-    // get tanggal di ajukan
     const tanggalDiajukan = result.riwayatPengajuanBarangs.find(
       (item) => item.status === STATUS_INVENTORI_TYPE.PENDING,
     )?.createdAt;
 
-    // generate img urls
     result.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -546,13 +724,16 @@ export class BarangMasukServices {
 
     return toResponseBarangMasukWithDetail({
       ...result,
+
       ownerAuthor: result.ownerAuthor
         ? {
             ...result.ownerAuthor,
             role: result.ownerAuthor.role as ROLE_INTERNAL_TYPE,
           }
         : null,
+
       tanggalDiajukan,
+
       author: author
         ? {
             id: author.id,
@@ -561,14 +742,23 @@ export class BarangMasukServices {
             isActive: author.isActive,
           }
         : undefined,
+
       status: result.status as STATUS_INVENTORI_TYPE,
+
       totalNilai: Number(result.totalNilai),
+
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
+
+        jumlahStok: item.jumlahBox * item.isiPerBox,
+
         produk: {
           ...item.produk,
+
           hargaBeli: item.hargaBeli,
+
           isiPerBox: item.isiPerBox,
+
           kategori: {
             ...item.produk.kategori,
           },
@@ -577,7 +767,11 @@ export class BarangMasukServices {
     });
   }
 
-  // find by many id
+  /**
+   * ============================================================
+   * FIND MANY BY IDS
+   * ============================================================
+   */
   static async findManyByIds(
     ids: number[],
   ): Promise<ResponseBarangMasukType[] | null> {
@@ -587,10 +781,13 @@ export class BarangMasukServices {
           in: ids,
         },
       },
+
       select: this.select,
     });
 
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
     return result.map((item) =>
       toResponseBarangMasuk({
@@ -601,26 +798,33 @@ export class BarangMasukServices {
     );
   }
 
-  // update status
+  /**
+   * ============================================================
+   * UPDATE STATUS
+   * ============================================================
+   */
   static async updateStatus(params: {
     id: number;
     status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "CANCELLED">;
     tx?: Prisma.TransactionClient;
   }): Promise<ResponseBarangMasukType | null> {
-    // get params
     const { id, status, tx } = params;
 
     const result = await (tx ?? prisma).barangMasuk.update({
       where: {
         id,
       },
+
       data: {
         status,
       },
+
       select: this.select,
     });
 
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
     return toResponseBarangMasuk({
       ...result,
@@ -629,16 +833,69 @@ export class BarangMasukServices {
     });
   }
 
-  // posted
+  /**
+   * ============================================================
+   * POSTED
+   * ============================================================
+   *
+   * Flow:
+   *
+   * 1. Validasi barang masuk.
+   * 2. Ambil detail aktual dari database.
+   * 3. Hitung quantity barang masuk.
+   * 4. Update stok produk.
+   * 5. Hitung weighted average cost.
+   * 6. Update harga beli terakhir.
+   * 7. POSTED barang masuk.
+   *
+   * Tidak ada:
+   * - sisaStok
+   * - batch FIFO
+   * - TransactionDetailFifo
+   */
   static async posted(
     req: PostedBarangMasukForServiceType,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
-    const { barangMasukId, produks, status, barangMasukDetails } = req;
+    const { barangMasukId, status } = req;
 
     const result = await prisma.$transaction(async (tx) => {
-      // ========================================================
-      // 1. UPDATE STATUS BARANG MASUK
-      // ========================================================
+      /**
+       * --------------------------------------------------------
+       * 1. AMBIL BARANG MASUK + DETAIL AKTUAL
+       * --------------------------------------------------------
+       */
+      const barangMasuk = await tx.barangMasuk.findUnique({
+        where: {
+          id: barangMasukId,
+        },
+
+        select: {
+          id: true,
+          status: true,
+
+          detailBarangMasuks: {
+            select: {
+              id: true,
+              produkId: true,
+              hargaBeli: true,
+              jumlahBox: true,
+              isiPerBox: true,
+            },
+          },
+        },
+      });
+
+      if (!barangMasuk) {
+        throw new AppError("Barang masuk tidak ditemukan.", 404, [
+          "barang_masuk_tidak_ditemukan",
+        ]);
+      }
+
+      /**
+       * --------------------------------------------------------
+       * 2. UPDATE STATUS BARANG MASUK
+       * --------------------------------------------------------
+       */
       await tx.barangMasuk.update({
         where: {
           id: barangMasukId,
@@ -650,56 +907,73 @@ export class BarangMasukServices {
         },
       });
 
-      // ========================================================
-      // 2. UPDATE SISA STOK BATCH
-      // ========================================================
-      for (const batch of barangMasukDetails) {
-        await tx.detailBarangMasuk.update({
+      /**
+       * --------------------------------------------------------
+       * 3. UPDATE PRODUK + WEIGHTED AVERAGE
+       * --------------------------------------------------------
+       */
+      for (const detail of barangMasuk.detailBarangMasuks) {
+        const quantityMasuk = this.getQuantityBarangMasuk(detail);
+
+        if (quantityMasuk <= 0) {
+          continue;
+        }
+
+        const produk = await tx.produk.findUnique({
           where: {
-            id: batch.id,
+            id: detail.produkId,
           },
 
-          data: {
-            sisaStok: {
-              increment: batch.jumlahStok,
-            },
+          select: {
+            id: true,
+            stok: true,
+            hargaModalRataRata: true,
           },
         });
-      }
 
-      // ========================================================
-      // 3. UPDATE PRODUK
-      // ========================================================
-      for (const item of produks) {
-        // ------------------------------------------------------
-        // Hitung ulang harga modal rata-rata
-        // ------------------------------------------------------
-        const hargaModalRataRata = await this.recalculateHargaModalRataRataTx(
-          item.id,
-          tx,
-        );
+        if (!produk) {
+          throw new AppError(
+            `Produk dengan ID ${detail.produkId} tidak ditemukan.`,
+            404,
+            ["produk_tidak_ditemukan"],
+          );
+        }
 
-        // ------------------------------------------------------
-        // Update produk
-        // ------------------------------------------------------
+        const currentAverageCost = Number(produk.hargaModalRataRata);
+
+        const hargaModalRataRata = this.calculateWeightedAverageCost({
+          currentStock: produk.stok,
+          currentAverageCost,
+          incomingQuantity: quantityMasuk,
+          incomingUnitCost: detail.hargaBeli,
+        });
+
+        /**
+         * harga beli terakhir harus mengikuti barang masuk
+         * terakhir yang diposting.
+         */
         await tx.produk.update({
           where: {
-            id: item.id,
+            id: produk.id,
           },
 
           data: {
-            stok: item.stok,
+            stok: {
+              increment: quantityMasuk,
+            },
 
-            hargaBeliTerakhir: item.hargaBeliTerakhir,
+            hargaBeliTerakhir: detail.hargaBeli,
 
             hargaModalRataRata,
           },
         });
       }
 
-      // ========================================================
-      // 4. FIND BARANG MASUK TERBARU
-      // ========================================================
+      /**
+       * --------------------------------------------------------
+       * 4. AMBIL BARANG MASUK TERBARU
+       * --------------------------------------------------------
+       */
       const findBarangMasuk = await tx.barangMasuk.findUnique({
         where: {
           id: barangMasukId,
@@ -714,8 +988,8 @@ export class BarangMasukServices {
               jumlahBox: true,
               createdAt: true,
               updatedAt: true,
-              jumlahStok: true,
-              sisaStok: true,
+              hargaBeli: true,
+              isiPerBox: true,
 
               produk: {
                 select: {
@@ -745,38 +1019,31 @@ export class BarangMasukServices {
         },
       });
 
-      // ========================================================
-      // 5. CHECK RESULT
-      // ========================================================
       if (!findBarangMasuk) {
         return null;
       }
 
+      /**
+       * --------------------------------------------------------
+       * 5. GENERATE IMAGE URL
+       * --------------------------------------------------------
+       */
+      findBarangMasuk.detailBarangMasuks.forEach((item) => {
+        if (item.produk.img) {
+          item.produk.img = generateImgUrl({
+            filename: item.produk.img,
+            folderPath: "produk",
+          });
+        }
+      });
+
       return findBarangMasuk;
     });
 
-    // ============================================================
-    // 6. CHECK RESULT
-    // ============================================================
     if (!result) {
       return null;
     }
 
-    // ============================================================
-    // 7. GENERATE IMAGE URL
-    // ============================================================
-    result.detailBarangMasuks.forEach((item) => {
-      if (item.produk.img) {
-        item.produk.img = generateImgUrl({
-          filename: item.produk.img,
-          folderPath: "produk",
-        });
-      }
-    });
-
-    // ============================================================
-    // 8. RETURN
-    // ============================================================
     return toResponseBarangMasukWithDetail({
       ...result,
 
@@ -789,10 +1056,12 @@ export class BarangMasukServices {
 
         stokMinimum: item.produk.stokMinimum,
 
+        jumlahStok: item.jumlahBox * item.isiPerBox,
+
         produk: {
           ...item.produk,
 
-          hargaBeli: item.produk.hargaBeliTerakhir,
+          hargaBeli: item.hargaBeli,
 
           kategori: {
             ...item.produk.kategori,
@@ -802,69 +1071,135 @@ export class BarangMasukServices {
     });
   }
 
+  /**
+   * ============================================================
+   * POSTED TX
+   * ============================================================
+   *
+   * Versi yang menerima Prisma.TransactionClient.
+   *
+   * Behavior harus sama dengan posted().
+   */
   static async postedTx(
     req: PostedBarangMasukForServiceType,
     tx: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
-    const { barangMasukId, produks, status, barangMasukDetails } = req;
+    const { barangMasukId, status } = req;
 
-    // ============================================================
-    // 1. UPDATE STATUS BARANG MASUK
-    // ============================================================
+    /**
+     * --------------------------------------------------------
+     * 1. AMBIL BARANG MASUK + DETAIL AKTUAL
+     * --------------------------------------------------------
+     */
+    const barangMasuk = await tx.barangMasuk.findUnique({
+      where: {
+        id: barangMasukId,
+      },
+
+      select: {
+        id: true,
+        status: true,
+
+        detailBarangMasuks: {
+          select: {
+            id: true,
+            produkId: true,
+            hargaBeli: true,
+            jumlahBox: true,
+            isiPerBox: true,
+          },
+        },
+      },
+    });
+
+    if (!barangMasuk) {
+      throw new AppError("Barang masuk tidak ditemukan.", 404, [
+        "barang_masuk_tidak_ditemukan",
+      ]);
+    }
+
+    /**
+     * --------------------------------------------------------
+     * 2. UPDATE STATUS
+     * --------------------------------------------------------
+     */
     await tx.barangMasuk.update({
       where: {
         id: barangMasukId,
       },
+
       data: {
         status,
         postedAt: new Date(),
       },
     });
 
-    // ============================================================
-    // 2. UPDATE SISA STOK BATCH
-    // ============================================================
-    for (const batch of barangMasukDetails) {
-      await tx.detailBarangMasuk.update({
+    /**
+     * --------------------------------------------------------
+     * 3. UPDATE STOK + WEIGHTED AVERAGE
+     * --------------------------------------------------------
+     */
+    for (const detail of barangMasuk.detailBarangMasuks) {
+      const quantityMasuk = this.getQuantityBarangMasuk(detail);
+
+      if (quantityMasuk <= 0) {
+        continue;
+      }
+
+      const produk = await tx.produk.findUnique({
         where: {
-          id: batch.id,
+          id: detail.produkId,
         },
-        data: {
-          sisaStok: {
-            increment: batch.jumlahStok,
-          },
+
+        select: {
+          id: true,
+          stok: true,
+          hargaModalRataRata: true,
         },
       });
-    }
 
-    // ============================================================
-    // 3. UPDATE STOK PRODUK + HARGA MODAL RATA-RATA
-    // ============================================================
-    for (const item of produks) {
-      const hargaModalRataRata = await this.recalculateHargaModalRataRataTx(
-        item.id,
-        tx,
-      );
+      if (!produk) {
+        throw new AppError(
+          `Produk dengan ID ${detail.produkId} tidak ditemukan.`,
+          404,
+          ["produk_tidak_ditemukan"],
+        );
+      }
+
+      const hargaModalRataRata = this.calculateWeightedAverageCost({
+        currentStock: produk.stok,
+        currentAverageCost: Number(produk.hargaModalRataRata),
+        incomingQuantity: quantityMasuk,
+        incomingUnitCost: detail.hargaBeli,
+      });
 
       await tx.produk.update({
         where: {
-          id: item.id,
+          id: produk.id,
         },
+
         data: {
-          stok: item.stok,
-          hargaBeliTerakhir: item.hargaBeliTerakhir,
+          stok: {
+            increment: quantityMasuk,
+          },
+
+          hargaBeliTerakhir: detail.hargaBeli,
+
           hargaModalRataRata,
         },
       });
     }
 
-    // ============================================================
-    // 4. AMBIL BARANG MASUK TERBARU
-    // ============================================================
+    /**
+     * --------------------------------------------------------
+     * 4. AMBIL DATA TERBARU
+     * --------------------------------------------------------
+     */
     const findBarangMasuk = await tx.barangMasuk.findUnique({
       where: {
         id: barangMasukId,
       },
+
       select: {
         ...this.select,
 
@@ -874,8 +1209,8 @@ export class BarangMasukServices {
             jumlahBox: true,
             createdAt: true,
             updatedAt: true,
-            jumlahStok: true,
-            sisaStok: true,
+            hargaBeli: true,
+            isiPerBox: true,
 
             produk: {
               select: {
@@ -905,16 +1240,15 @@ export class BarangMasukServices {
       },
     });
 
-    // ============================================================
-    // 5. CHECK RESULT
-    // ============================================================
     if (!findBarangMasuk) {
       return null;
     }
 
-    // ============================================================
-    // 6. GENERATE IMAGE URL
-    // ============================================================
+    /**
+     * --------------------------------------------------------
+     * 5. GENERATE IMAGE URL
+     * --------------------------------------------------------
+     */
     findBarangMasuk.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -924,9 +1258,6 @@ export class BarangMasukServices {
       }
     });
 
-    // ============================================================
-    // 7. RETURN RESPONSE
-    // ============================================================
     return toResponseBarangMasukWithDetail({
       ...findBarangMasuk,
 
@@ -939,10 +1270,12 @@ export class BarangMasukServices {
 
         stokMinimum: item.produk.stokMinimum,
 
+        jumlahStok: item.jumlahBox * item.isiPerBox,
+
         produk: {
           ...item.produk,
 
-          hargaBeli: item.produk.hargaBeliTerakhir,
+          hargaBeli: item.hargaBeli,
 
           kategori: {
             ...item.produk.kategori,
@@ -952,15 +1285,35 @@ export class BarangMasukServices {
     });
   }
 
-  // cancel posted
+  /**
+   * ============================================================
+   * CANCEL POSTED
+   * ============================================================
+   *
+   * Tidak menggunakan FIFO.
+   *
+   * Untuk setiap produk:
+   *
+   * stok sekarang
+   *       ↓
+   * nilai inventory sekarang
+   *       ↓
+   * kurangi nilai barang masuk yang dibatalkan
+   *       ↓
+   * stok baru
+   *       ↓
+   * average cost baru
+   */
   static async cancelPosted(
     barangMasukId: number,
     tx: Prisma.TransactionClient,
     status?: STATUS_INVENTORI_TYPE.PENDING,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
-    // ============================================================
-    // 1. AMBIL DETAIL BARANG MASUK
-    // ============================================================
+    /**
+     * --------------------------------------------------------
+     * 1. AMBIL BARANG MASUK
+     * --------------------------------------------------------
+     */
     const details = await tx.detailBarangMasuk.findMany({
       where: {
         barangMasukId,
@@ -968,139 +1321,107 @@ export class BarangMasukServices {
 
       select: {
         id: true,
-        jumlahStok: true,
-        sisaStok: true,
+        produkId: true,
+        hargaBeli: true,
+        jumlahBox: true,
+        isiPerBox: true,
 
         produk: {
           select: {
             id: true,
             stok: true,
+            hargaModalRataRata: true,
           },
         },
       },
     });
 
-    // ============================================================
-    // 2. CHECK DETAIL
-    // ============================================================
     if (!details.length) {
       return null;
     }
 
-    // ============================================================
-    // 3. GROUP PRODUK
-    // ============================================================
+    /**
+     * --------------------------------------------------------
+     * 2. GROUP PRODUK
+     * --------------------------------------------------------
+     */
     const produkMap = new Map<
       number,
       {
         produkId: number;
-        totalStok: number;
+        totalQuantity: number;
+        totalNilaiBarangMasuk: number;
         stokSekarang: number;
+        hargaModalRataRata: number;
       }
     >();
 
     for (const detail of details) {
-      const produkId = detail.produk.id;
+      const quantity = this.getQuantityBarangMasuk(detail);
 
-      const existing = produkMap.get(produkId);
+      const nilaiBarangMasuk = quantity * detail.hargaBeli;
+
+      const existing = produkMap.get(detail.produkId);
 
       if (existing) {
-        existing.totalStok += detail.jumlahStok;
+        existing.totalQuantity += quantity;
+        existing.totalNilaiBarangMasuk += nilaiBarangMasuk;
       } else {
-        produkMap.set(produkId, {
-          produkId,
-          totalStok: detail.jumlahStok,
+        produkMap.set(detail.produkId, {
+          produkId: detail.produkId,
+          totalQuantity: quantity,
+          totalNilaiBarangMasuk: nilaiBarangMasuk,
           stokSekarang: detail.produk.stok,
+          hargaModalRataRata: Number(detail.produk.hargaModalRataRata),
         });
       }
     }
 
-    // ============================================================
-    // 4. RESTORE BATCH
-    // ============================================================
-    for (const detail of details) {
-      await tx.detailBarangMasuk.update({
-        where: {
-          id: detail.id,
-        },
-
-        data: {
-          sisaStok: 0,
-        },
-      });
-    }
-
-    // ============================================================
-    // 5. RESTORE STOK + HITUNG ULANG MODAL
-    // ============================================================
+    /**
+     * --------------------------------------------------------
+     * 3. VALIDASI + ROLLBACK WEIGHTED AVERAGE
+     * --------------------------------------------------------
+     */
     for (const item of produkMap.values()) {
-      // ----------------------------------------------------------
-      // Hitung stok produk setelah barang masuk dibatalkan
-      // ----------------------------------------------------------
-      const stokBaru = item.stokSekarang - item.totalStok;
-
-      if (stokBaru < 0) {
+      if (item.stokSekarang < item.totalQuantity) {
         throw new AppError(
-          "Stok produk tidak mencukupi untuk membatalkan barang masuk.",
+          `Stok produk ID ${item.produkId} tidak mencukupi untuk membatalkan barang masuk.`,
           400,
           ["stok_tidak_mencukupi"],
         );
       }
 
-      // ----------------------------------------------------------
-      // Ambil batch aktif setelah batch barang masuk
-      // sudah dihapus dari sisa stok
-      // ----------------------------------------------------------
-      const batches = await tx.detailBarangMasuk.findMany({
-        where: {
-          produkId: item.produkId,
+      const result = this.calculateWeightedAverageAfterCancel({
+        currentStock: item.stokSekarang,
 
-          sisaStok: {
-            gt: 0,
-          },
-        },
+        currentAverageCost: item.hargaModalRataRata,
 
-        select: {
-          hargaBeli: true,
-          sisaStok: true,
-        },
+        cancelledQuantity: item.totalQuantity,
+
+        cancelledUnitCost:
+          item.totalQuantity > 0
+            ? item.totalNilaiBarangMasuk / item.totalQuantity
+            : 0,
       });
 
-      // ----------------------------------------------------------
-      // Hitung ulang total modal
-      // ----------------------------------------------------------
-      let totalModal = 0;
-      let totalStok = 0;
-
-      for (const batch of batches) {
-        totalModal += Number(batch.hargaBeli) * batch.sisaStok;
-
-        totalStok += batch.sisaStok;
-      }
-
-      // ----------------------------------------------------------
-      // Hitung harga modal rata-rata baru
-      // ----------------------------------------------------------
-      const hargaModalRataRata = totalStok > 0 ? totalModal / totalStok : 0;
-
-      // ----------------------------------------------------------
-      // Update produk
-      // ----------------------------------------------------------
       await tx.produk.update({
         where: {
           id: item.produkId,
         },
 
         data: {
-          stok: stokBaru,
-          hargaModalRataRata,
+          stok: result.stock,
+
+          hargaModalRataRata: result.averageCost,
         },
       });
     }
 
-    // ============================================================
-    // 6. UPDATE BARANG MASUK
-    // ============================================================
+    /**
+     * --------------------------------------------------------
+     * 4. UPDATE BARANG MASUK
+     * --------------------------------------------------------
+     */
     const result = await tx.barangMasuk.update({
       where: {
         id: barangMasukId,
@@ -1123,8 +1444,8 @@ export class BarangMasukServices {
             jumlahBox: true,
             createdAt: true,
             updatedAt: true,
-            jumlahStok: true,
-            sisaStok: true,
+            hargaBeli: true,
+            isiPerBox: true,
 
             produk: {
               select: {
@@ -1154,16 +1475,15 @@ export class BarangMasukServices {
       },
     });
 
-    // ============================================================
-    // 7. CHECK RESULT
-    // ============================================================
     if (!result) {
       return null;
     }
 
-    // ============================================================
-    // 8. GENERATE IMAGE URL
-    // ============================================================
+    /**
+     * --------------------------------------------------------
+     * 5. GENERATE IMAGE URL
+     * --------------------------------------------------------
+     */
     result.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -1173,9 +1493,11 @@ export class BarangMasukServices {
       }
     });
 
-    // ============================================================
-    // 9. RESPONSE
-    // ============================================================
+    /**
+     * --------------------------------------------------------
+     * 6. RESPONSE
+     * --------------------------------------------------------
+     */
     return toResponseBarangMasukWithDetail({
       ...result,
 
@@ -1188,10 +1510,12 @@ export class BarangMasukServices {
 
         stokMinimum: item.produk.stokMinimum,
 
+        jumlahStok: item.jumlahBox * item.isiPerBox,
+
         produk: {
           ...item.produk,
 
-          hargaBeli: item.produk.hargaBeliTerakhir,
+          hargaBeli: item.hargaBeli,
 
           kategori: {
             ...item.produk.kategori,
@@ -1201,14 +1525,23 @@ export class BarangMasukServices {
     });
   }
 
-  // cancel posted tx
+  /**
+   * ============================================================
+   * CANCEL POSTED TX
+   * ============================================================
+   */
   static async cancelPostedTx(params: {
     barangMasukId: number;
-    status?: STATUS_INVENTORI_TYPE.PENDING;
+    status?: STATUS_INVENTORI_TYPE.PENDING | STATUS_INVENTORI_TYPE.DRAFT;
     tx: Prisma.TransactionClient;
   }): Promise<ResponseBarangMasukWithDetailType | null> {
     const { barangMasukId, status, tx } = params;
 
+    /**
+     * --------------------------------------------------------
+     * 1. AMBIL DETAIL
+     * --------------------------------------------------------
+     */
     const details = await tx.detailBarangMasuk.findMany({
       where: {
         barangMasukId,
@@ -1216,72 +1549,137 @@ export class BarangMasukServices {
 
       select: {
         id: true,
-        jumlahStok: true,
+        produkId: true,
+        hargaBeli: true,
+        jumlahBox: true,
+        isiPerBox: true,
+
         produk: {
           select: {
             id: true,
             stok: true,
+            hargaModalRataRata: true,
           },
         },
       },
     });
 
-    //
-    // restore batch
-    //
-    for (const detail of details) {
-      await tx.detailBarangMasuk.update({
-        where: {
-          id: detail.id,
-        },
+    if (!details.length) {
+      return null;
+    }
 
-        data: {
-          sisaStok: 0,
-        },
+    /**
+     * --------------------------------------------------------
+     * 2. GROUP PRODUK
+     * --------------------------------------------------------
+     */
+    const produkMap = new Map<
+      number,
+      {
+        produkId: number;
+        totalQuantity: number;
+        totalNilaiBarangMasuk: number;
+        stokSekarang: number;
+        hargaModalRataRata: number;
+      }
+    >();
+
+    for (const detail of details) {
+      const quantity = this.getQuantityBarangMasuk(detail);
+
+      const nilaiBarangMasuk = quantity * detail.hargaBeli;
+
+      const existing = produkMap.get(detail.produkId);
+
+      if (existing) {
+        existing.totalQuantity += quantity;
+        existing.totalNilaiBarangMasuk += nilaiBarangMasuk;
+      } else {
+        produkMap.set(detail.produkId, {
+          produkId: detail.produkId,
+          totalQuantity: quantity,
+          totalNilaiBarangMasuk: nilaiBarangMasuk,
+          stokSekarang: detail.produk.stok,
+          hargaModalRataRata: Number(detail.produk.hargaModalRataRata),
+        });
+      }
+    }
+
+    /**
+     * --------------------------------------------------------
+     * 3. ROLLBACK WEIGHTED AVERAGE
+     * --------------------------------------------------------
+     */
+    for (const item of produkMap.values()) {
+      if (item.stokSekarang < item.totalQuantity) {
+        throw new AppError(
+          `Stok produk ID ${item.produkId} tidak mencukupi untuk membatalkan barang masuk.`,
+          400,
+          ["stok_tidak_mencukupi"],
+        );
+      }
+
+      const cancelledUnitCost =
+        item.totalQuantity > 0
+          ? item.totalNilaiBarangMasuk / item.totalQuantity
+          : 0;
+
+      const result = this.calculateWeightedAverageAfterCancel({
+        currentStock: item.stokSekarang,
+
+        currentAverageCost: item.hargaModalRataRata,
+
+        cancelledQuantity: item.totalQuantity,
+
+        cancelledUnitCost,
       });
 
-      //
-      // restore stok
-      //
       await tx.produk.update({
         where: {
-          id: detail.produk.id,
+          id: item.produkId,
         },
 
         data: {
-          stok: {
-            decrement: detail.jumlahStok,
-          },
+          stok: result.stock,
+
+          hargaModalRataRata: result.averageCost,
         },
       });
     }
 
+    /**
+     * --------------------------------------------------------
+     * 4. UPDATE BARANG MASUK
+     * --------------------------------------------------------
+     */
     const resultUpdate = await tx.barangMasuk.update({
       where: {
         id: barangMasukId,
       },
 
       data: {
-        status: status
-          ? STATUS_INVENTORI_TYPE.PENDING
-          : STATUS_INVENTORI_TYPE.DRAFT,
+        status,
+
         postedAt: null,
       },
 
       select: {
         ...this.select,
+
         detailBarangMasuks: {
           select: {
             id: true,
             jumlahBox: true,
             createdAt: true,
             updatedAt: true,
-            jumlahStok: true,
-            sisaStok: true,
+            hargaBeli: true,
+            isiPerBox: true,
+
             produk: {
               select: {
                 id: true,
                 nama: true,
+
                 kategori: {
                   select: {
                     id: true,
@@ -1289,9 +1687,11 @@ export class BarangMasukServices {
                     keterangan: true,
                   },
                 },
+
                 img: true,
                 kode: true,
                 hargaBeliTerakhir: true,
+                hargaModalRataRata: true,
                 stok: true,
                 stokMinimum: true,
                 isiPerBox: true,
@@ -1302,10 +1702,16 @@ export class BarangMasukServices {
         },
       },
     });
-    // check result
-    if (!resultUpdate) return null;
 
-    // generate img urls
+    if (!resultUpdate) {
+      return null;
+    }
+
+    /**
+     * --------------------------------------------------------
+     * 5. GENERATE IMAGE URL
+     * --------------------------------------------------------
+     */
     resultUpdate.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -1315,16 +1721,30 @@ export class BarangMasukServices {
       }
     });
 
+    /**
+     * --------------------------------------------------------
+     * 6. RESPONSE
+     * --------------------------------------------------------
+     */
     return toResponseBarangMasukWithDetail({
       ...resultUpdate,
+
       status: resultUpdate.status as STATUS_INVENTORI_TYPE,
+
       totalNilai: Number(resultUpdate.totalNilai),
+
       detailBarangMasuks: resultUpdate.detailBarangMasuks.map((item) => ({
         ...item,
+
         stokMinimum: item.produk.stokMinimum,
+
+        jumlahStok: item.jumlahBox * item.isiPerBox,
+
         produk: {
           ...item.produk,
-          hargaBeli: item.produk.hargaBeliTerakhir,
+
+          hargaBeli: item.hargaBeli,
+
           kategori: {
             ...item.produk.kategori,
           },
@@ -1333,96 +1753,126 @@ export class BarangMasukServices {
     });
   }
 
-  // increment total nilai
+  /**
+   * ============================================================
+   * INCREMENT TOTAL NILAI
+   * ============================================================
+   */
   static async incrementTotalNilai(params: {
     tx?: Prisma.TransactionClient;
     id: number;
     totalNilai: number;
   }): Promise<ResponseBarangMasukType | null> {
     const { id, totalNilai, tx } = params;
+
     const result = await (tx ?? prisma).barangMasuk.update({
       where: {
         id,
       },
+
       data: {
         totalNilai: {
           increment: totalNilai,
         },
       },
+
       select: this.select,
     });
 
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
     return toResponseBarangMasuk({
       ...result,
+
       status: result.status as STATUS_INVENTORI_TYPE,
+
       totalNilai: Number(result.totalNilai),
     });
   }
 
-  // decrement total nilai
+  /**
+   * ============================================================
+   * DECREMENT TOTAL NILAI
+   * ============================================================
+   */
   static async decrementTotalNilai(params: {
     id: number;
     totalNilai: number;
   }): Promise<ResponseBarangMasukType | null> {
     const { id, totalNilai } = params;
+
     const result = await prisma.$transaction(async (tx) => {
-      // find
       const findBarangMasuk = await tx.barangMasuk.findUnique({
         where: {
           id,
         },
+
         select: {
           totalNilai: true,
         },
       });
 
-      if (!findBarangMasuk) throw new Error("Barang masuk tidak ditemukan");
+      if (!findBarangMasuk) {
+        throw new Error("Barang masuk tidak ditemukan");
+      }
 
-      // decrement if total nilai === 0
       const result = await tx.barangMasuk.update({
         where: {
           id,
         },
+
         data: {
           totalNilai: {
             decrement: totalNilai,
           },
         },
+
         select: this.select,
       });
 
       return result;
     });
 
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
     return toResponseBarangMasuk({
       ...result,
+
       status: result.status as STATUS_INVENTORI_TYPE,
+
       totalNilai: Number(result.totalNilai),
     });
   }
 
-  // delete barang masuk
+  /**
+   * ============================================================
+   * DELETE
+   * ============================================================
+   */
   static async delete(id: number): Promise<boolean> {
-    // call db
     const result = await prisma.barangMasuk.delete({
       where: {
         id,
       },
     });
 
-    // check result
-    if (!result) return false;
+    if (!result) {
+      return false;
+    }
 
     return true;
   }
 
-  // delete many
+  /**
+   * ============================================================
+   * DELETE MANY
+   * ============================================================
+   */
   static async deleteMany(ids: number[]): Promise<boolean> {
-    // call db
     const result = await prisma.barangMasuk.deleteMany({
       where: {
         id: {
@@ -1431,13 +1881,18 @@ export class BarangMasukServices {
       },
     });
 
-    // check result
-    if (!result) return false;
+    if (!result) {
+      return false;
+    }
 
     return true;
   }
 
-  // find by kode referensi for verifikasi return
+  /**
+   * ============================================================
+   * FIND BY KODE REFERENSI
+   * ============================================================
+   */
   static async findByKodeReferensiForVerifikasiReturn(
     kodeReferensi: string,
   ): Promise<number | null> {
@@ -1445,37 +1900,47 @@ export class BarangMasukServices {
       where: {
         kodeReferensi,
       },
+
       select: {
         id: true,
       },
     });
 
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
     return result.id;
   }
 
-  // find by id for invoice
+  /**
+   * ============================================================
+   * FIND BY ID FOR INVOICE
+   * ============================================================
+   */
   static async findByIdForInvoice(
     id: number,
     tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
-    // call db
     const result = await (tx ?? prisma).barangMasuk.findUnique({
       where: {
         id,
       },
+
       select: {
         ...this.select,
+
         riwayatPengajuanBarangs: {
           where: {
             status: {
               in: [STATUS_INVENTORI_TYPE.PENDING, STATUS_INVENTORI_TYPE.DRAFT],
             },
           },
+
           select: {
             createdAt: true,
             status: true,
+
             author: {
               select: {
                 id: true,
@@ -1486,11 +1951,14 @@ export class BarangMasukServices {
               },
             },
           },
+
           orderBy: {
             createdAt: "asc",
           },
+
           take: 1,
         },
+
         detailBarangMasuks: {
           select: {
             id: true,
@@ -1499,12 +1967,12 @@ export class BarangMasukServices {
             updatedAt: true,
             hargaBeli: true,
             isiPerBox: true,
-            jumlahStok: true,
-            sisaStok: true,
+
             produk: {
               select: {
                 id: true,
                 nama: true,
+
                 kategori: {
                   select: {
                     id: true,
@@ -1512,6 +1980,7 @@ export class BarangMasukServices {
                     keterangan: true,
                   },
                 },
+
                 img: true,
                 kode: true,
                 isActive: true,
@@ -1523,20 +1992,18 @@ export class BarangMasukServices {
       },
     });
 
-    // check result
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
-    // get author
     const author = result.riwayatPengajuanBarangs.find(
       (item) => item.author.role === ROLE_INTERNAL_TYPE.KASIR,
     )?.author;
 
-    // get tanggal di ajukan
     const tanggalDiajukan = result.riwayatPengajuanBarangs.find(
       (item) => item.status === STATUS_INVENTORI_TYPE.PENDING,
     )?.createdAt;
 
-    // generate img urls
     result.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -1548,7 +2015,9 @@ export class BarangMasukServices {
 
     return toResponseBarangMasukWithDetail({
       ...result,
+
       tanggalDiajukan,
+
       author: author
         ? {
             id: author.id,
@@ -1557,14 +2026,23 @@ export class BarangMasukServices {
             isActive: author.isActive,
           }
         : undefined,
+
       status: result.status as STATUS_INVENTORI_TYPE,
+
       totalNilai: Number(result.totalNilai),
+
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
+
+        jumlahStok: item.jumlahBox * item.isiPerBox,
+
         produk: {
           ...item.produk,
+
           hargaBeli: item.hargaBeli,
+
           isiPerBox: item.isiPerBox,
+
           kategori: {
             ...item.produk.kategori,
           },

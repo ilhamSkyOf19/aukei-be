@@ -1,9 +1,60 @@
 import z from "zod";
-import { CreateReturnRequestType } from "../models/return.model";
+
 import { RETURN_STATUS, STATUS_INVENTORI_TYPE } from "../types/constant.types";
+
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+import {
+  AddReturnDetailRequestType,
+  CreateReturnRequestType,
+  DeleteReturnDetailParamsType,
+  UpdateReturnDetailParamsType,
+  UpdateReturnDetailRequestType,
+} from "../models/return.model";
 
 export class ReturnValidations {
+  /**
+   * ============================================================
+   * ADD RETURN DETAIL
+   * ============================================================
+   */
+  static readonly ADD_RETURN_DETAIL = z
+    .object({
+      transactionId: z.number("transactionId wajib diisi").int().positive(),
+
+      transactionDetailId: z
+        .number("transactionDetailId wajib diisi")
+        .int()
+        .positive(),
+    })
+    .strict() satisfies z.ZodType<AddReturnDetailRequestType>;
+
+  /**
+   * ============================================================
+   * DELETE RETURN DETAIL
+   * ============================================================
+   */
+  static readonly DELETE_RETURN_DETAIL = z
+    .object({
+      returnTransactionId: z.coerce
+        .number("returnTransactionId wajib diisi")
+        .int()
+        .positive(),
+
+      returnDetailId: z.coerce
+        .number("returnDetailId wajib diisi")
+        .int()
+        .positive(),
+    })
+    .strict() satisfies z.ZodType<DeleteReturnDetailParamsType>;
+
+  /**
+   * ============================================================
+   * OLD CREATE
+   * ============================================================
+   *
+   * Tetap dipertahankan sementara selama endpoint lama belum
+   * dihapus dari project.
+   */
   static readonly CREATE = z
     .object({
       transactionId: z.number("transactionId wajib diisi").int().positive(),
@@ -52,7 +103,7 @@ export class ReturnValidations {
       data.details.forEach((detail, index) => {
         if (ids.has(detail.transactionDetailId)) {
           ctx.addIssue({
-            code: "custom",
+            code: z.ZodIssueCode.custom,
             path: ["details", index, "transactionDetailId"],
             message: "transactionDetailId tidak boleh duplikat.",
           });
@@ -60,8 +111,14 @@ export class ReturnValidations {
 
         ids.add(detail.transactionDetailId);
       });
-    }) satisfies z.ZodType<CreateReturnRequestType>;
+    })
+    .strict() satisfies z.ZodType<CreateReturnRequestType>;
 
+  /**
+   * ============================================================
+   * VERIFIKASI
+   * ============================================================
+   */
   static readonly VERIFIKASI = z
     .object({
       kodeReferensi: z
@@ -76,40 +133,49 @@ export class ReturnValidations {
           /^AU-RT-\d{8}-\d{4}$/,
           "Format kode referensi tidak valid. Contoh: AU-RT-20260805-0001.",
         ),
-      status: z.enum([
-        STATUS_INVENTORI_TYPE.POSTED,
-        STATUS_INVENTORI_TYPE.REJECTED,
-      ]),
+
+      status: z.enum([RETURN_STATUS.APPROVED, RETURN_STATUS.REJECTED]),
+
       keterangan: z.string().trim().max(300).optional(),
     })
+    .strict()
     .superRefine((data, ctx) => {
       const hasKeterangan =
-        data.keterangan !== null && data.keterangan !== undefined;
+        data.keterangan !== null &&
+        data.keterangan !== undefined &&
+        data.keterangan.length > 0;
 
-      // check status and keterangan
-      if (data.status === STATUS_INVENTORI_TYPE.REJECTED && !hasKeterangan) {
-        return ctx.addIssue({
+      if (data.status === RETURN_STATUS.REJECTED && !hasKeterangan) {
+        ctx.addIssue({
           code: "custom",
-          message: "Keterangan harap diisi jika status rejected",
+          path: ["keterangan"],
+          message: "Keterangan harap diisi jika status rejected.",
         });
       }
-    })
-    .strict() satisfies z.ZodType<{
+    }) satisfies z.ZodType<{
     kodeReferensi: string;
-    status: Exclude<STATUS_INVENTORI_TYPE, "DRAFT" | "PENDING">;
+    status: Extract<RETURN_STATUS, "APPROVED" | "REJECTED">;
     keterangan?: string;
   }>;
 
+  /**
+   * ============================================================
+   * PENGAJUAN
+   * ============================================================
+   */
   static readonly PENGAJUAN = z
     .object({
-      id: z.number().int().max(2147483647),
-      keterangan: z.string().min(1).max(300).optional(),
-    })
-    .strict() satisfies z.ZodType<{
-    id: number;
-    keterangan?: string;
-  }>;
+      id: z.number().int().positive().max(2147483647),
 
+      keterangan: z.string().trim().min(1).max(300).optional(),
+    })
+    .strict() satisfies z.ZodType<{ id: number; keterangan?: string }>;
+
+  /**
+   * ============================================================
+   * KODE REFERENSI
+   * ============================================================
+   */
   static readonly KODE_REFERENSI = z
     .object({
       kodeReferensi: z
@@ -125,10 +191,13 @@ export class ReturnValidations {
           "Format kode referensi tidak valid. Contoh: AU-RT-20260805-0001.",
         ),
     })
-    .strict() satisfies z.ZodType<{
-    kodeReferensi: string;
-  }>;
+    .strict();
 
+  /**
+   * ============================================================
+   * QUERY WITH STATUS
+   * ============================================================
+   */
   static readonly QUERY_WITH_STATUS = z
     .object({
       page: z.coerce.number().optional(),
@@ -141,9 +210,93 @@ export class ReturnValidations {
 
       status: z.enum(["approved", "pending", "rejected", "draft"]).optional(),
     })
+    .strict();
+
+  /**
+   * ============================================================
+   * UPDATE RETURN DETAIL
+   * ============================================================
+   *
+   * Semua field wajib dikirim.
+   *
+   * Nilai 0 VALID.
+   */
+  static readonly UPDATE_RETURN_DETAIL = z
+    .object({
+      hargaBeliRetur: z
+        .number("hargaBeliRetur wajib diisi")
+        .finite()
+        .min(0, "hargaBeliRetur tidak boleh kurang dari 0."),
+
+      quantityReturn: z
+        .number("quantityReturn wajib diisi")
+        .int()
+        .min(0, "quantityReturn tidak boleh kurang dari 0."),
+
+      totalRefund: z
+        .number("totalRefund wajib diisi")
+        .finite()
+        .min(0, "totalRefund tidak boleh kurang dari 0."),
+    })
+    .strict() satisfies z.ZodType<UpdateReturnDetailRequestType>;
+
+  /**
+   * ============================================================
+   * UPDATE RETURN DETAIL PARAMS
+   * ============================================================
+   */
+  static readonly UPDATE_RETURN_DETAIL_PARAMS = z
+    .object({
+      returnTransactionId: z.coerce
+        .number("returnTransactionId wajib diisi")
+        .int()
+        .positive(),
+
+      returnDetailId: z.coerce
+        .number("returnDetailId wajib diisi")
+        .int()
+        .positive(),
+    })
+    .strict() satisfies z.ZodType<UpdateReturnDetailParamsType>;
+
+  /**
+   * =========================================================
+   * PENGAJUAN RETURN
+   * =========================================================
+   */
+
+  pengajuanReturnValidation = z
+    .object({
+      id: z
+        .number({
+          message: "Return transaction ID wajib berupa angka.",
+        })
+        .int("Return transaction ID harus berupa bilangan bulat.")
+        .positive("Return transaction ID tidak valid."),
+
+      keterangan: z
+        .string({
+          message: "Keterangan harus berupa teks.",
+        })
+        .trim()
+        .max(100, "Keterangan maksimal 100 karakter.")
+        .optional(),
+    })
+    .strict() satisfies z.ZodType<{ id: number; keterangan?: string }>;
+
+  static readonly QUERY = z
+    .object({
+      page: z.coerce.number().optional(),
+
+      limit: z.coerce.number().optional(),
+
+      search: z.string().trim().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+
+      status: z.enum(["approved", "pending", "rejected", "draft"]).optional(),
+    })
     .strict() satisfies z.ZodType<
-    PaginationType & {
-      status?: Lowercase<RETURN_STATUS>;
-    }
+    PaginationType & { status?: Lowercase<RETURN_STATUS> }
   >;
 }

@@ -55,4 +55,12 @@ export class StatistikValidations {
       endDate?: string;
     }
   >;
+
+  static readonly QUERY_STATISTIK_STOK_MODAL_KATEGORI = z
+    .object({
+      kategori: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{
+    kategori: number;
+  }>;
 }

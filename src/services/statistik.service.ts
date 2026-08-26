@@ -13,7 +13,11 @@ import {
   ResponseChartMetodePembayaranType,
   ResponseChartType,
   ResponseRingkasanStatistikType,
+  ResponseStatistikKategoriStokType,
   ResponseStatistikPantauanStokType,
+  ResponseStatistikStokDetailKategoriType,
+  ResponseStatistikStokDetailProdukType,
+  ResponseStatistikStokModalType,
   ResponseStatistikTopPelangganWithMetaType,
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikType,
@@ -2928,6 +2932,225 @@ export class StatistikServices {
     return {
       produkRestock,
       totalItemRestock,
+    };
+  }
+
+  // =============================================================
+  // STATISTIK STOK, MODAL & ESTIMASI OMZET
+  // =============================================================
+  //
+  // Satu kali query produk aktif, dipakai untuk menghitung:
+  //
+  // GLOBAL:
+  // - totalStok           : akumulasi stok seluruh produk aktif
+  // - totalModal           : nilai modal yang masih tersimpan di stok
+  //                          (stok x hargaModalRataRata / WAC saat ini)
+  // - totalEstimasiOmzet   : potensi omzet jika seluruh stok terjual
+  //                          di harga jual saat ini (stok x hargaJual)
+  //
+  // PER KATEGORI:
+  // - totalStok            : akumulasi stok produk aktif dalam kategori
+  // - totalEstimasiOmzet   : potensi omzet kategori (stok x hargaJual)
+  //
+  // Digabung dalam 1 response supaya hanya perlu 1 request dari FE.
+  //
+  // =============================================================
+
+  static async statistikStokModal(): Promise<ResponseStatistikStokModalType | null> {
+    const result = await prisma.produk.findMany({
+      where: {
+        isActive: true,
+      },
+
+      select: {
+        stok: true,
+        hargaJual: true,
+        hargaModalRataRata: true,
+        kategoriId: true,
+
+        kategori: {
+          select: {
+            nama: true,
+          },
+        },
+      },
+    });
+
+    if (result.length === 0) {
+      return null;
+    }
+
+    // =========================================================
+    // GLOBAL
+    // =========================================================
+
+    let totalStok = 0;
+    let totalModal = 0;
+    let totalEstimasiOmzet = 0;
+
+    // =========================================================
+    // PER KATEGORI
+    // =========================================================
+
+    const kategoriMap = new Map<number, ResponseStatistikKategoriStokType>();
+
+    // =========================================================
+    // SINGLE PASS
+    // =========================================================
+
+    for (const produk of result) {
+      const hargaModal = Number(produk.hargaModalRataRata);
+
+      const modalProduk = produk.stok * hargaModal;
+      const estimasiOmzetProduk = produk.stok * produk.hargaJual;
+
+      // ----- GLOBAL -----
+
+      totalStok += produk.stok;
+      totalModal += modalProduk;
+      totalEstimasiOmzet += estimasiOmzetProduk;
+
+      // ----- KATEGORI -----
+
+      const existing = kategoriMap.get(produk.kategoriId);
+
+      if (existing) {
+        existing.totalStok += produk.stok;
+        existing.totalEstimasiOmzet += estimasiOmzetProduk;
+        existing.totalProduk += 1;
+      } else {
+        kategoriMap.set(produk.kategoriId, {
+          kategoriId: produk.kategoriId,
+          namaKategori: produk.kategori.nama,
+          totalStok: produk.stok,
+          totalEstimasiOmzet: estimasiOmzetProduk,
+          totalProduk: 1,
+        });
+      }
+    }
+
+    // =========================================================
+    // RESPONSE
+    // =========================================================
+
+    return {
+      totalStok,
+      totalModal,
+      totalEstimasiOmzet,
+
+      kategori: [...kategoriMap.values()].sort(
+        (a, b) => b.totalEstimasiOmzet - a.totalEstimasiOmzet,
+      ),
+    };
+  }
+
+  // =============================================================
+  // STATISTIK STOK, MODAL & ESTIMASI OMZET PER KATEGORI (DETAIL)
+  // =============================================================
+  //
+  // Sama seperti statistikStokModal(), tapi discoped ke 1 kategori,
+  // dan tiap produk ditampilkan detail:
+  //
+  // - hargaModalRataRata / hargaJual saat ini (snapshot harga)
+  // - totalStok    : stok saat ini
+  // - totalModal   : stok x hargaModalRataRata
+  // - totalOmzet   : stok x hargaJual (estimasi jika seluruh
+  //                  stok produk ini terjual)
+  // - totalLaba    : totalOmzet - totalModal (estimasi laba
+  //                  kotor jika seluruh stok terjual)
+  //
+  // Diurutkan dari totalOmzet tertinggi.
+  //
+  // =============================================================]
+
+  static async statistikStokModalDetailKategori(
+    kategoriId: number,
+  ): Promise<ResponseStatistikStokDetailKategoriType | null> {
+    const result = await prisma.produk.findMany({
+      where: {
+        kategoriId,
+        isActive: true,
+      },
+
+      select: {
+        id: true,
+        nama: true,
+        kode: true,
+        img: true,
+
+        stok: true,
+        hargaJual: true,
+        hargaModalRataRata: true,
+      },
+    });
+
+    if (result.length === 0) {
+      return null;
+    }
+
+    // =========================================================
+    // GLOBAL (KATEGORI)
+    // =========================================================
+
+    let totalStok = 0;
+    let totalModal = 0;
+    let totalEstimasiOmzet = 0;
+
+    // =========================================================
+    // SINGLE PASS
+    // =========================================================
+
+    const produk: ResponseStatistikStokDetailProdukType[] = result.map(
+      (item) => {
+        const hargaModal = Number(item.hargaModalRataRata);
+
+        const totalModalProduk = item.stok * hargaModal;
+        const totalOmzetProduk = item.stok * item.hargaJual;
+        const totalLabaProduk = totalOmzetProduk - totalModalProduk;
+
+        // ----- AKUMULASI GLOBAL -----
+
+        totalStok += item.stok;
+        totalModal += totalModalProduk;
+        totalEstimasiOmzet += totalOmzetProduk;
+
+        return {
+          id: item.id,
+          nama: item.nama,
+          kode: item.kode,
+
+          img: generateImgUrl({
+            filename: item.img,
+            folderPath: "produk",
+          }),
+
+          hargaModalRataRata: hargaModal,
+          hargaJual: item.hargaJual,
+
+          totalStok: item.stok,
+          totalModal: totalModalProduk,
+          totalOmzet: totalOmzetProduk,
+          totalLaba: totalLabaProduk,
+        };
+      },
+    );
+
+    // =========================================================
+    // SORT
+    // =========================================================
+
+    produk.sort((a, b) => b.totalOmzet - a.totalOmzet);
+
+    // =========================================================
+    // RESPONSE
+    // =========================================================
+
+    return {
+      totalStok,
+      totalModal,
+      totalEstimasiOmzet,
+
+      produk,
     };
   }
 }

@@ -38,6 +38,7 @@ export interface ITransactionType {
   createdAt: Date;
   updatedAt: Date;
   ongkir: number;
+
   paymentTransactions?: Pick<
     ResponseTransactionPaymentType,
     | "id"
@@ -52,6 +53,9 @@ export interface ITransactionType {
   >[];
 }
 
+/**
+ * Detail produk yang dikirim ketika membuat transaksi.
+ */
 export interface DetailsForCreate extends Pick<
   ITransactionDetailType,
   "diskon" | "hargaJual" | "quantity"
@@ -59,34 +63,36 @@ export interface DetailsForCreate extends Pick<
   produkId: number;
 }
 
-// created transaction
+/**
+ * Request untuk membuat transaksi dari controller/request.
+ */
 export interface CreateTransactionForRequestType extends Pick<
   ITransactionType,
   "metodePembayaran" | "pelangganId"
 > {
   status?: Exclude<TRANSACTION_STATUS_TYPE, "CANCELLED" | "CART">;
+
   metodePembayaranUangDp?: Exclude<PAYMENT_METHOD_TYPE, "TEMPO">;
+
   id?: number;
+
   diBayar: number;
   kembalian: number;
   kasirId: number;
+
   details: DetailsForCreate[];
 }
 
-// update transaction for request
-// export interface UpdateTransactionForRequestType extends Partial<
-//   Omit<CreateTransactionForRequestType, "details">
-// > {
-//   details?: (Pick<
-//     ITransactionDetailType,
-//     "diskon" | "hargaJual" | "quantity"
-//   > & {
-//     id?: number;
-//     produkId: number;
-//   })[];
-// }
-
-// created transaction for service
+/**
+ * Data transaksi yang digunakan oleh service.
+ *
+ * NON-FIFO:
+ * Tidak lagi membawa fifoUpdates maupun fifoDetails.
+ *
+ * HPP dan laba dihitung pada level TransactionDetail
+ * menggunakan logika HPP baru yang tidak bergantung
+ * pada layer FIFO.
+ */
 export interface CreateTransactionForServiceType extends Omit<
   ITransactionType,
   | "id"
@@ -95,27 +101,19 @@ export interface CreateTransactionForServiceType extends Omit<
   | "details"
   | "status"
   | "completedAt"
+  | "totalDiBayar"
   | "diBayar"
   | "tempo"
   | "tanggalBooking"
   | "paymentTransactions"
-  | "totalDiBayar"
   | "ongkir"
 > {
   id?: number;
+
   details: CreateTransactionDetailForServiceType[];
+
   status?: Exclude<TRANSACTION_STATUS_TYPE, "CANCELLED">;
-  fifoUpdates: {
-    batchId: number;
-    quantity: number;
-  }[];
-  fifoDetails: {
-    produkId: number;
-    quantity: number;
-    hargaBeli: number;
-    subtotalHpp: number;
-    detailBarangMasukId: number;
-  }[];
+
   payment?: {
     metodePembayaran?: PAYMENT_METHOD_TYPE | null;
 
@@ -127,7 +125,9 @@ export interface CreateTransactionForServiceType extends Omit<
   };
 }
 
-// response tempo
+/**
+ * Response tempo.
+ */
 export interface ResponseFieldTempo extends Pick<
   ITempo,
   "id" | "periode" | "totalTagihan" | "uangMuka" | "jumlahCicilan" | "status"
@@ -138,30 +138,44 @@ export interface ResponseFieldTempo extends Pick<
   >[];
 }
 
-// response
+/**
+ * Response transaksi lengkap.
+ */
 export interface ResponseTransactionType extends Omit<
   ITransactionType,
   "tempo" | "pelangganId" | "kasirId"
 > {
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
+
   kasir: Pick<
     IPenggunaInternalType,
     "id" | "nama" | "isActive" | "username"
   > | null;
+
   tempo: ResponseFieldTempo | null;
 }
 
-// to response
+/**
+ * To response.
+ */
 export const toResponseTransaction = (
   transaction: ResponseTransactionType,
 ): ResponseTransactionType => transaction;
 
-// response with meta
+/**
+ * Response transaksi dengan pagination.
+ */
 export interface ResponseTransactionWithMetaType {
   meta: MetaType;
-  data: (Omit<ResponseTransactionType, "tempo"> & { tempo: number | null })[];
+
+  data: (Omit<ResponseTransactionType, "tempo"> & {
+    tempo: number | null;
+  })[];
 }
 
+/**
+ * Response riwayat transaksi.
+ */
 export interface ResponseRiwayatTransactionType {
   data: Array<
     Pick<
@@ -174,11 +188,15 @@ export interface ResponseRiwayatTransactionType {
       | "metodePembayaran"
     > & {
       status: TRANSACTION_STATUS_TYPE;
+
       pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+
       kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username"> | null;
     }
   >;
+
   meta: MetaType;
+
   statistik: {
     totalTransaksi: number;
     totalProdukTerjual: number;
@@ -187,10 +205,13 @@ export interface ResponseRiwayatTransactionType {
     totalModal: number;
     totalLaba: number;
     totalKasMasuk: number;
+    totalPiutang: number;
   };
 }
 
-// response riwayat transaksi pelanggan
+/**
+ * Response riwayat transaksi berdasarkan pelanggan.
+ */
 export interface ResponseRiwayatTransaksiPelangganType {
   data: {
     pelanggan: {
@@ -199,6 +220,7 @@ export interface ResponseRiwayatTransaksiPelangganType {
       noWa: string;
       isActive: boolean;
     };
+
     statistik?: Pick<
       ResponseRingkasanStatistikType,
       | "totalTransaksi"
@@ -207,6 +229,7 @@ export interface ResponseRiwayatTransaksiPelangganType {
       | "totalProdukTerjual"
       | "totalItemTerjual"
     >;
+
     transaksi?: (Pick<
       ITransactionType,
       | "id"
@@ -217,28 +240,43 @@ export interface ResponseRiwayatTransaksiPelangganType {
       | "metodePembayaran"
     > & {
       pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+
       status: TRANSACTION_STATUS_TYPE;
+
       statusTempo?: TEMPO_STATUS_TYPE;
     })[];
   };
+
   meta?: MetaType;
 }
 
+/**
+ * Response statistik transaksi booking.
+ */
 export interface DataTransaksiBookingForResponseType {
   id: number;
+
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
+
   totalTransaksiBooking: number;
+
   totalItemBooking: number;
+
   status: TRANSACTION_STATUS_TYPE;
 }
 
-// response tempo with pelanggan
+/**
+ * Response transaksi booking dengan pelanggan dan meta.
+ */
 export interface ResponseTransaksiBookingWithPelangganWithMetaType {
   data: DataTransaksiBookingForResponseType[];
+
   meta: MetaType;
 }
 
-// response transaksi booking by pelanggan
+/**
+ * Response transaksi booking berdasarkan pelanggan.
+ */
 export interface ResponseTransaksiBookingByPelangganType {
   data: {
     transaksi?: (Pick<
@@ -254,20 +292,30 @@ export interface ResponseTransaksiBookingByPelangganType {
       statusTempo?: TEMPO_STATUS_TYPE;
     })[];
   };
+
   meta?: MetaType;
 }
 
+/**
+ * Response statistik booking.
+ */
 export interface ResponseStatistikBookingType {
   pelanggan?: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
+
   totalBooking: number;
+
   totalItemBooking: number;
 
   estimasiOmzet: number;
+
   kasMasuk: number;
+
   sisaPembayaran: number;
 }
 
-// statistik kebutuhan barang
+/**
+ * Statistik kebutuhan barang.
+ */
 export interface ResponseStatistikKebutuhanBarang {
   produk: {
     id: number;
@@ -277,10 +325,13 @@ export interface ResponseStatistikKebutuhanBarang {
     stokTersedia: number;
     totalKebutuhanStok: number;
   };
+
   siapKirim: boolean;
 }
 
-// kebutuhan barang with meta
+/**
+ * Statistik kebutuhan barang dengan meta.
+ */
 export interface ResponseStatistikKebutuhanBarangWithMetaType {
   data: {
     id: number;
@@ -294,19 +345,25 @@ export interface ResponseStatistikKebutuhanBarangWithMetaType {
     stokMinimum: number;
     isActive: boolean;
   }[];
+
   meta: MetaType;
 }
 
-// response for retur barang
+/**
+ * Response untuk retur barang.
+ */
 export interface ResponseForReturBarang extends Pick<
   ITransactionType,
   "id" | "nomorTransaksi" | "completedAt" | "status" | "details"
 > {
   kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username" | "isActive">;
+
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
 }
 
-// response pilih pelanggan
+/**
+ * Response pilih pelanggan.
+ */
 export interface ResponsePilihPelangganType extends Pick<
   ITransactionType,
   "id" | "status"
@@ -314,41 +371,60 @@ export interface ResponsePilihPelangganType extends Pick<
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
 }
 
-// tambah produk detail
+/**
+ * Tambah produk detail.
+ */
 export interface TambahProdukDetailForReqeustType {
   detail: DetailsForCreate;
 }
 
-// tambah produk detail for service
+/**
+ * Tambah produk detail untuk service.
+ */
 export interface TambahProdukDetailForServiceType {
   transactionId: number;
+
   detail: CreateTransactionDetailForServiceType;
 }
 
-// response tambah produk detail
+/**
+ * Response tambah produk detail.
+ */
 export interface ResponseProdukDetailType {
   detail: Omit<ITransactionDetailType, "createdAt" | "updatedAt">;
 }
 
-// update produk details
+/**
+ * Update produk detail.
+ */
 export interface UpdateProdukDetail {
   hargaJual?: number;
   diskon?: number;
   qty?: number;
 }
 
+/**
+ * Response transaksi draft.
+ *
+ * HPP dan laba tetap dikeluarkan dari response draft
+ * karena transaksi draft belum menjadi transaksi final.
+ */
 export interface ResponseTransaksiDraftType extends Pick<
   ITransactionType,
   "id" | "status" | "totalBayar" | "totalDiskon" | "totalItem" | "ongkir"
 > {
   metodePembayaran: PAYMENT_METHOD_TYPE;
+
   details: Array<
     Omit<ITransactionDetailType, "createdAt" | "updatedAt" | "hpp" | "laba"> & {
       hargaJualTerakhir: number;
       stokTersisa: number;
     }
   >;
+
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa"> | null;
+
   kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username">;
-  tempo?: ResponseTempoWithInstallment | null;
+
+  tempo?: Omit<ResponseTempoWithInstallment, "diskon"> | null;
 }

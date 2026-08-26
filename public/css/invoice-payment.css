@@ -2,28 +2,35 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-size: 12px;
+  font-size: 16px;
 }
 
 @page {
   size: 9.5in 5.5in;
+  margin: 0;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
 }
 
 body {
   font-family: Arial, Helvetica, sans-serif;
   color: #000;
-  font-size: 13px;
 
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
 
   gap: 2.5rem;
-  padding-bottom: 10px;
 }
 
-/* ================= INVOICE ================= */
+/* =========================================================
+   INVOICE
+========================================================= */
 
 .invoice {
   position: relative;
@@ -31,31 +38,41 @@ body {
   width: 9.5in;
   height: 5.5in;
 
-  padding: 1.5rem;
+  padding: 2rem;
 
   border: 1px dashed #000;
+
   overflow: hidden;
+
+  background: #fff;
 }
 
-/* ================= PAGE ================= */
+/* =========================================================
+   PAGE
+========================================================= */
 
 .page {
   position: absolute;
-  right: 10px;
-  top: 10px;
+
+  top: 20px;
+  right: 40px;
 }
 
 .page p {
-  font-size: 10px;
+  font-size: 12px;
 }
 
-/* ================= HEADER ================= */
+/* =========================================================
+   HEADER
+========================================================= */
 
 .header {
   display: flex;
+
   justify-content: space-between;
   align-items: flex-start;
 
+  margin-top: -20px;
   margin-bottom: 10px;
 }
 
@@ -65,50 +82,166 @@ body {
 
 .right-header {
   width: 40%;
+
   text-align: left;
 }
 
+/* =========================================================
+   BRAND
+========================================================= */
+
 .brand {
-  font-size: 28px;
+  display: flex;
+  align-items: center;
+
+  gap: 14px;
+
+  margin: 0;
+
+  font-size: 30px;
   font-weight: bold;
+
   letter-spacing: 0.5px;
+
+  line-height: 1;
+}
+
+.brand-name {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.brand-divider {
+  display: inline-block;
+
+  width: 0;
+  height: 30px;
+
+  border-left: 2px solid #000;
+
+  flex-shrink: 0;
+}
+
+.brand-javafon {
+  font-size: 30px;
+  line-height: 1;
+}
+
+/* =========================================================
+   COMPANY DESCRIPTION
+========================================================= */
+
+.ket {
+  margin-top: 7px;
+
+  font-size: 15px;
+  font-weight: 500;
+
+  line-height: 1.35;
 }
 
 .address {
-  font-size: 10px;
-  line-height: 1.35;
+  margin-top: 1px;
   margin-bottom: 1px;
+
+  font-size: 12px;
+
+  line-height: 1.35;
 }
 
-.tlp {
-  font-size: 10px;
-}
+/* =========================================================
+   DOCUMENT TITLE
+========================================================= */
 
-.tipe-invoice {
+.document-title {
+  margin-top: 0;
+
   font-size: 18px;
   font-weight: bold;
-  margin-bottom: 12px;
+
+  text-align: left;
+
+  line-height: 1.2;
 }
 
-/* ================= INVOICE INFO ================= */
+/* =========================================================
+   DOCUMENT INFORMATION (kiri)
+========================================================= */
 
-.invoice-info {
+.document-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 
   margin-top: 15px;
 }
 
+/* =========================================================
+   CUSTOMER INFO (kanan, di bawah document-title)
+========================================================= */
+
+.customer-info {
+  margin-top: 15px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kepada-title {
+  margin: 0;
+
+  font-size: 16px;
+  font-weight: 600;
+
+  line-height: 1.4;
+}
+
+.customer-name {
+  margin: 2px 0 0 0;
+
+  font-size: 16px;
+  font-weight: bold;
+
+  line-height: 1.4;
+}
+
+.customer-phone {
+  margin: 0;
+
+  font-size: 16px;
+  font-weight: 400;
+
+  line-height: 1.4;
+}
+
+.kasir-row {
+  margin-top: 6px;
+}
+
+/* =========================================================
+   GENERIC INFO ROW
+========================================================= */
+
 .info-row {
   display: grid;
-  grid-template-columns: 120px 10px 1fr;
+
+  grid-template-columns: 130px 10px 1fr;
+
   align-items: start;
 }
 
 .info-row p {
   margin: 0;
+
+  font-size: 16px;
   line-height: 1.4;
+
+  white-space: nowrap;
+}
+
+.info-row .value {
+  white-space: normal;
 }
 
 .label {
@@ -121,6 +254,7 @@ body {
 
 .value {
   font-weight: 400;
+
   word-break: break-word;
 }
 
@@ -128,90 +262,202 @@ body {
   font-weight: bold;
 }
 
-/* ================= TABLE ================= */
+/* =========================================================
+   DIVIDER
+========================================================= */
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 10px;
+.section-divider {
+  margin-top: 4px;
+  margin-bottom: 8px;
+
+  border: 0;
+  border-top: 1px solid #000;
 }
 
-thead tr {
+/* =========================================================
+   INSTALLMENT INFO (Cicilan Ke, Tagihan / Jatuh Tempo, Status)
+========================================================= */
+
+.credit-info {
+  width: 100%;
+
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+
+  align-items: start;
+
+  margin-top: 4px;
+}
+
+.credit-info .info-column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* =========================================================
+   PAYMENT TABLE
+========================================================= */
+
+.payment-table {
+  width: 100%;
+
+  border-collapse: collapse;
+  table-layout: fixed;
+
+  margin-top: 14px;
+}
+
+.payment-table thead tr {
   border-bottom: 1.5px solid #000;
 }
 
-tbody tr {
+.payment-table th {
+  padding: 6px 4px;
+
+  font-size: 14px;
+  font-weight: bold;
+
+  text-align: left;
+
+  line-height: 1.2;
+
+  vertical-align: middle;
+}
+
+.payment-table tbody tr {
   border-bottom: 1px dashed #000;
 }
 
-th {
-  text-align: left;
-  padding: 6px 4px;
+.payment-table td {
+  padding: 5px 4px;
+
+  font-size: 16px;
+  line-height: 1.2;
+
+  vertical-align: middle;
+
+  overflow-wrap: break-word;
 }
 
-td {
-  padding: 5px 4px;
+/* =========================================================
+   TABLE COLUMNS
+========================================================= */
+
+.col-no {
+  width: 10%;
 }
+
+.col-dibayar {
+  width: 30%;
+}
+
+.col-metode {
+  width: 30%;
+}
+
+.col-tanggal {
+  width: 30%;
+}
+
+/* =========================================================
+   TABLE ALIGNMENT
+========================================================= */
 
 .center {
-  text-align: center;
+  text-align: center !important;
 }
 
 .right {
-  text-align: right;
+  text-align: right !important;
 }
 
-/* ================= NOTES ================= */
+/* =========================================================
+   NOTES
+========================================================= */
 
 .notes {
-  margin-top: 14px;
-  font-size: 10pt;
+  margin-top: 20px;
+
+  font-size: 14px;
 }
 
-.notes .title {
-  font-weight: bold;
+.notes-title {
   margin-bottom: 6px;
+
+  font-weight: bold;
 }
 
 .notes ol {
   margin: 0;
+
   padding-left: 18px;
 }
 
 .notes li {
   margin-bottom: 4px;
+
+  font-size: 14px;
   line-height: 1.4;
 }
 
-/* ================= SIGNATURE ================= */
+/* =========================================================
+   SIGNATURE
+========================================================= */
 
 .signature {
   display: flex;
+
   justify-content: space-between;
+  align-items: flex-start;
+
+  width: 100%;
 
   margin-top: 20px;
 }
 
 .sign-box {
   width: 200px;
+
   text-align: center;
+
+  font-size: 16px;
+  line-height: 1.35;
 }
 
 .sign-space {
-  height: 65px;
+  height: 55px;
 }
 
 .line {
-  border-top: 1px solid #000;
   margin-top: 3px;
+
+  border-top: 1px solid #000;
 }
 
-/* ================= PRINT ================= */
+/* =========================================================
+   PRINT
+========================================================= */
 
 @media print {
+  html,
   body {
-    display: block;
     margin: 0;
     padding: 0;
+  }
+
+  body {
+    display: block;
+  }
+
+  .invoice {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .invoice:last-child {
+    page-break-after: auto;
+    break-after: auto;
   }
 }

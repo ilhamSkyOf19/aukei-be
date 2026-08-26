@@ -1,348 +1,407 @@
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
-import { ResponseBarangKeluarWithDetailType } from "../models/barangKeluar.model";
+
 import {
   CreateBarangKeluarDetailType,
   ResponseBarangKeluarDetailType,
   toResponseBarangKeluarDetail,
   UpdateBarangKeluarDetailType,
 } from "../models/barangKeluarDetail.model";
+
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 export class BarangKeluarDetailServices {
-  // add barang keluar
-  static async addBarangKeluar(params: {
-    req: CreateBarangKeluarDetailType;
-    tx?: Prisma.TransactionClient;
-  }): Promise<ResponseBarangKeluarDetailType | null> {
-    const { barangKeluarId, produkId, jumlahStok, hargaModalSatuan } =
-      params.req;
+  // ============================================================
+  // SELECT
+  // ============================================================
 
-    const result = await prisma.$transaction(async (tx) => {
-      //
-      // create barang keluar
-      //
-      const result = await tx.detailBarangKeluar.create({
-        data: {
-          barangKeluarId,
+  private static select = {
+    id: true,
+    jumlahStok: true,
+    barangKeluarId: true,
+    createdAt: true,
+    updatedAt: true,
+    hargaModalSatuan: true,
 
-          produkId,
+    produk: {
+      select: {
+        id: true,
+        nama: true,
+        kode: true,
+        stok: true,
+        isActive: true,
+        isiPerBox: true,
+        hargaModalRataRata: true,
 
-          jumlahStok,
-
-          hargaModalSatuan,
-        },
-
-        select: {
-          produk: {
-            select: {
-              id: true,
-              nama: true,
-              kode: true,
-              stok: true,
-              isActive: true,
-              kategori: {
-                select: {
-                  id: true,
-                  nama: true,
-                  keterangan: true,
-                },
-              },
-              img: true,
-            },
-          },
-
-          id: true,
-          jumlahStok: true,
-          barangKeluarId: true,
-          createdAt: true,
-          updatedAt: true,
-          hargaModalSatuan: true,
-        },
-      });
-
-      //
-      // update total nilai
-      //
-      await tx.barangKeluar.update({
-        where: {
-          id: barangKeluarId,
-        },
-
-        data: {
-          totalNilai: {
-            increment: jumlahStok * hargaModalSatuan,
+        kategori: {
+          select: {
+            id: true,
+            nama: true,
+            keterangan: true,
           },
         },
-      });
 
-      return {
-        ...result,
+        img: true,
+      },
+    },
+  };
 
-        hargaModalSatuan: Number(result.hargaModalSatuan),
+  // ============================================================
+  // FORMAT RESPONSE
+  // ============================================================
+
+  private static toResponse(data: {
+    id: number;
+    jumlahStok: number;
+    barangKeluarId: number;
+    createdAt: Date;
+    updatedAt: Date;
+    hargaModalSatuan: unknown;
+    produk: {
+      id: number;
+      nama: string;
+      kode?: string | null;
+      stok: number;
+      isActive: boolean;
+      isiPerBox: number;
+      hargaModalRataRata: unknown;
+      kategori: {
+        id: number;
+        nama: string;
+        keterangan: string | null;
       };
-    });
-
+      img: string;
+    };
+  }): ResponseBarangKeluarDetailType {
     return toResponseBarangKeluarDetail({
-      ...result,
+      ...data,
+
+      hargaModalSatuan: Number(data.hargaModalSatuan),
+
       produk: {
-        ...result.produk,
+        ...data.produk,
+
+        hargaModalRataRata: Number(data.produk.hargaModalRataRata),
       },
     });
   }
+
+  // ============================================================
+  // ADD BARANG KELUAR
+  // ============================================================
+  //
+  // Saat detail dibuat:
+  //
+  // - tidak mengambil HPP dari request
+  // - tidak mengurangi stok
+  // - tidak mengubah hargaModalRataRata
+  //
+  // HPP baru ditentukan ketika POSTED.
+  //
+  // ============================================================
+
+  static async addBarangKeluar(params: {
+    req: CreateBarangKeluarDetailType & { hargaModal: number };
+    tx?: Prisma.TransactionClient;
+  }): Promise<ResponseBarangKeluarDetailType | null> {
+    const { barangKeluarId, produkId, jumlahStok, hargaModal } = params.req;
+
+    if (jumlahStok <= 0) {
+      throw new Error("Jumlah stok harus lebih dari 0");
+    }
+
+    const db = params.tx ?? prisma;
+
+    const result = await db.detailBarangKeluar.create({
+      data: {
+        barangKeluarId,
+        produkId,
+        jumlahStok,
+
+        /*
+         * HPP belum diketahui secara final
+         * sampai transaksi diposting.
+         *
+         * Database harus menerima null.
+         */
+        hargaModalSatuan: hargaModal,
+      },
+
+      select: this.select,
+    });
+
+    return this.toResponse(result);
+  }
+
+  // ============================================================
+  // ADD MANY BARANG KELUAR
+  // ============================================================
 
   static async addManyBarangKeluar(params: {
     req: CreateBarangKeluarDetailType[];
+    tx?: Prisma.TransactionClient;
   }): Promise<ResponseBarangKeluarDetailType[]> {
-    const { req } = params;
+    const { req, tx } = params;
 
-    const results = await prisma.$transaction(async (tx) => {
-      const response: ResponseBarangKeluarDetailType[] = [];
+    if (!req.length) {
+      return [];
+    }
 
-      for (const item of req) {
-        const { barangKeluarId, produkId, jumlahStok, hargaModalSatuan } = item;
+    const db = tx ?? prisma;
 
-        //
-        // create detail barang keluar
-        //
-        const result = await tx.detailBarangKeluar.create({
-          data: {
-            barangKeluarId,
-            produkId,
-            jumlahStok,
-            hargaModalSatuan,
-          },
+    const response: ResponseBarangKeluarDetailType[] = [];
 
-          select: {
-            produk: {
-              select: {
-                id: true,
-                nama: true,
-                kode: true,
-                stok: true,
-                isActive: true,
-                kategori: {
-                  select: {
-                    id: true,
-                    nama: true,
-                    keterangan: true,
-                  },
-                },
-                img: true,
-              },
-            },
-
-            id: true,
-            jumlahStok: true,
-            barangKeluarId: true,
-            createdAt: true,
-            updatedAt: true,
-            hargaModalSatuan: true,
-          },
-        });
-
-        //
-        // update total nilai
-        //
-        await tx.barangKeluar.update({
-          where: {
-            id: barangKeluarId,
-          },
-          data: {
-            totalNilai: {
-              increment: jumlahStok * hargaModalSatuan,
-            },
-          },
-        });
-
-        response.push(
-          toResponseBarangKeluarDetail({
-            ...result,
-            hargaModalSatuan: Number(result.hargaModalSatuan),
-            produk: {
-              ...result.produk,
-            },
-          }),
-        );
+    for (const item of req) {
+      if (item.jumlahStok <= 0) {
+        throw new Error("Jumlah stok harus lebih dari 0");
       }
 
-      return response;
-    });
+      const result = await db.detailBarangKeluar.create({
+        data: {
+          barangKeluarId: item.barangKeluarId,
 
-    return results;
+          produkId: item.produkId,
+
+          jumlahStok: item.jumlahStok,
+
+          hargaModalSatuan: 0,
+        },
+
+        select: this.select,
+      });
+
+      response.push(this.toResponse(result));
+    }
+
+    return response;
   }
 
-  // get status by id
+  // ============================================================
+  // GET STATUS BY ID
+  // ============================================================
+
   static async getStatusById(
     id: number,
+    tx?: Prisma.TransactionClient,
   ): Promise<STATUS_INVENTORI_TYPE | null> {
-    const result = await prisma.barangKeluar.findUnique({
+    const result = await (tx ?? prisma).barangKeluar.findUnique({
       where: {
         id,
       },
+
       select: {
         status: true,
       },
     });
 
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
     return result.status as STATUS_INVENTORI_TYPE;
   }
 
-  // update barang keluar
+  // ============================================================
+  // UPDATE BARANG KELUAR DETAIL
+  // ============================================================
+  //
+  // Hanya boleh dilakukan ketika DRAFT / REJECTED.
+  //
+  // hargaModalSatuan tidak boleh diubah dari request.
+  //
+  // ============================================================
+
   static async updateBarangKeluar(params: {
     id: number;
-    req: UpdateBarangKeluarDetailType;
+    req: UpdateBarangKeluarDetailType & { hargaModalRataRata?: number };
   }): Promise<ResponseBarangKeluarDetailType | null> {
-    const { req, id } = params;
+    const { id, req } = params;
+
+    if (req.jumlahStok !== undefined && req.jumlahStok <= 0) {
+      throw new Error("Jumlah stok harus lebih dari 0");
+    }
+
+    const { produkId, jumlahStok, hargaModalRataRata } = req;
 
     const result = await prisma.detailBarangKeluar.update({
       where: {
         id,
+
         barangKeluar: {
           status: {
             in: [STATUS_INVENTORI_TYPE.DRAFT, STATUS_INVENTORI_TYPE.REJECTED],
           },
         },
       },
+
       data: {
-        ...req,
+        ...(produkId !== undefined && {
+          produkId,
+          hargaModalSatuan: hargaModalRataRata,
+        }),
+
+        ...(jumlahStok !== undefined && {
+          jumlahStok,
+        }),
+
+        /*
+         * Jangan pernah menerima:
+         *
+         * hargaModalSatuan
+         *
+         * dari request.
+         *
+         * HPP ditentukan ketika POSTED.
+         */
       },
-      select: {
-        id: true,
-        jumlahStok: true,
-        barangKeluarId: true,
-        createdAt: true,
-        updatedAt: true,
-        hargaModalSatuan: true,
-        produk: {
-          select: {
-            id: true,
-            nama: true,
-            kategori: {
-              select: {
-                id: true,
-                nama: true,
-                keterangan: true,
-              },
-            },
-            img: true,
-            kode: true,
-            stok: true,
-            isActive: true,
-          },
-        },
-      },
+
+      select: this.select,
     });
 
-    // check result
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
-    return toResponseBarangKeluarDetail(result);
+    return this.toResponse(result);
   }
 
-  // find by id
-  static async findById(
-    id: number,
-  ): Promise<ResponseBarangKeluarDetailType | null> {
-    // call db
-    const result = await prisma.detailBarangKeluar.findUnique({
+  // ============================================================
+  // UPDATE HPP SAAT POSTED
+  // ============================================================
+  //
+  // Dipanggil oleh BarangKeluarServices.posted().
+  //
+  // hargaModalRataRata produk pada saat posting
+  // disimpan sebagai snapshot ke detail.
+  //
+  // ============================================================
+
+  static async updateHargaModalSatuan(params: {
+    id: number;
+    hargaModalSatuan: number;
+    tx: Prisma.TransactionClient;
+  }): Promise<ResponseBarangKeluarDetailType | null> {
+    const { id, hargaModalSatuan, tx } = params;
+
+    const result = await tx.detailBarangKeluar.update({
       where: {
         id,
       },
-      select: {
-        id: true,
-        jumlahStok: true,
-        barangKeluarId: true,
-        createdAt: true,
-        updatedAt: true,
-        hargaModalSatuan: true,
-        produk: {
-          select: {
-            id: true,
-            nama: true,
-            kategori: {
-              select: {
-                id: true,
-                nama: true,
-                keterangan: true,
-              },
-            },
-            img: true,
-            kode: true,
-            stok: true,
-            isActive: true,
-          },
-        },
+
+      data: {
+        hargaModalSatuan,
       },
+
+      select: this.select,
     });
 
-    // check result
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
-    return toResponseBarangKeluarDetail(result);
+    return this.toResponse(result);
   }
 
-  // find by id
+  // ============================================================
+  // FIND BY ID
+  // ============================================================
+
+  static async findById(
+    id: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<ResponseBarangKeluarDetailType | null> {
+    const result = await (tx ?? prisma).detailBarangKeluar.findUnique({
+      where: {
+        id,
+      },
+
+      select: this.select,
+    });
+
+    if (!result) {
+      return null;
+    }
+
+    return this.toResponse(result);
+  }
+
+  // ============================================================
+  // FIND MANY BY IDS
+  // ============================================================
+
   static async findManyByIds(
     ids: number[],
     tx?: Prisma.TransactionClient,
   ): Promise<ResponseBarangKeluarDetailType[] | null> {
-    // call db
+    if (!ids.length) {
+      return [];
+    }
+
     const result = await (tx ?? prisma).detailBarangKeluar.findMany({
       where: {
         id: {
           in: ids,
         },
       },
-      select: {
-        id: true,
-        jumlahStok: true,
-        barangKeluarId: true,
-        createdAt: true,
-        updatedAt: true,
-        hargaModalSatuan: true,
-        produk: {
-          select: {
-            id: true,
-            nama: true,
-            kategori: {
-              select: {
-                id: true,
-                nama: true,
-                keterangan: true,
-              },
-            },
-            img: true,
-            kode: true,
-            stok: true,
-            isActive: true,
-          },
-        },
+
+      select: this.select,
+    });
+
+    if (!result) {
+      return null;
+    }
+
+    return result.map((item) => this.toResponse(item));
+  }
+
+  // ============================================================
+  // FIND BY BARANG KELUAR
+  // ============================================================
+
+  static async findByBarangKeluarId(
+    barangKeluarId: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<ResponseBarangKeluarDetailType[]> {
+    const result = await (tx ?? prisma).detailBarangKeluar.findMany({
+      where: {
+        barangKeluarId,
+      },
+
+      select: this.select,
+
+      orderBy: {
+        id: "asc",
       },
     });
 
-    // check result
-    if (!result) return null;
-
-    return result.map((item) => toResponseBarangKeluarDetail(item));
+    return result.map((item) => this.toResponse(item));
   }
 
-  // delete by id
-  static async deleteById(params: { id: number }): Promise<boolean> {
-    const { id } = params;
+  // ============================================================
+  // DELETE BY ID
+  // ============================================================
+  //
+  // Hanya menghapus detail.
+  //
+  // totalNilai dihitung ulang dari seluruh detail
+  // oleh service/controller barang keluar.
+  //
+  // ============================================================
 
-    // call db
-    const result = await prisma.detailBarangKeluar.delete({
+  static async deleteById(params: {
+    id: number;
+    tx?: Prisma.TransactionClient;
+  }): Promise<boolean> {
+    const { id, tx } = params;
+
+    const db = tx ?? prisma;
+
+    const result = await db.detailBarangKeluar.delete({
       where: {
         id,
       },
     });
 
-    // check result
-    if (!result) return false;
-
-    return true;
+    return Boolean(result);
   }
 }

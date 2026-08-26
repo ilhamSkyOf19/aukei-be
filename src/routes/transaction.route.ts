@@ -34,7 +34,7 @@ transactionRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validation<CreateTransactionForRequestType>(TransactionValidation.CREATE),
-  TransactionControllers.create_old,
+  TransactionControllers.create,
 );
 
 // statistik

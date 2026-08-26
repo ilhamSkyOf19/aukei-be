@@ -233,6 +233,7 @@ export class ProdukServices {
         img: true,
         stok: true,
         hargaBeliTerakhir: true,
+        hargaModalRataRata: true,
       },
     });
 
@@ -249,6 +250,7 @@ export class ProdukServices {
     return result.map((item) => ({
       ...item,
       hargaBeli: item.hargaBeliTerakhir,
+      hargaModalRataRata: Number(item.hargaModalRataRata),
     }));
   }
 
@@ -464,6 +466,7 @@ export class ProdukServices {
         hargaJual: true,
         stok: true,
         img: true,
+        hargaModalRataRata: true,
         kategori: {
           select: {
             id: true,
@@ -510,6 +513,7 @@ export class ProdukServices {
         hargaJual: item.hargaJual,
         stok: item.stok,
         img: item.img,
+        hargaModalRataRata: Number(item.hargaModalRataRata),
         hargaJualTerakhirTransaksi:
           item.transactionDetails && item.transactionDetails.length > 0
             ? Number(item.transactionDetails[0].hargaJual)
@@ -723,20 +727,22 @@ export class ProdukServices {
   static async getModalHarga(params: {
     produkId: number;
   }): Promise<ResponseGetModalType> {
-    const batches = await prisma.detailBarangMasuk.findMany({
+    const produk = await prisma.produk.findUnique({
       where: {
-        produkId: params.produkId,
-        sisaStok: {
-          gt: 0,
-        },
+        id: params.produkId,
       },
+
       select: {
-        hargaBeli: true,
-        sisaStok: true,
+        stok: true,
+        hargaModalRataRata: true,
       },
     });
 
-    if (!batches.length) {
+    if (!produk) {
+      throw new AppError("Produk tidak ditemukan.", 404, ["produk_not_found"]);
+    }
+
+    if (produk.stok <= 0) {
       throw new AppError(
         "Produk tidak memiliki stok yang dapat dihitung.",
         400,
@@ -744,13 +750,11 @@ export class ProdukServices {
       );
     }
 
-    let totalModal = 0;
-    let totalStok = 0;
+    const totalStok = produk.stok;
 
-    for (const batch of batches) {
-      totalModal += batch.hargaBeli * batch.sisaStok;
-      totalStok += batch.sisaStok;
-    }
+    const hargaModalRataRata = Number(produk.hargaModalRataRata);
+
+    const totalModal = hargaModalRataRata * totalStok;
 
     return {
       totalModal,

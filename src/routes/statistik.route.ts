@@ -10,6 +10,8 @@ import {
 import { PaginationType } from "../models/pagination.model";
 import { ProdukValidation } from "../validations/produk.validation";
 import { StatistikValidations } from "../validations/statistik.validation";
+import { validationParams } from "../middlewares/validationParams.middleware";
+import { GlobalValidation } from "../validations/global.validation";
 
 const statistikRoute: Router = Router();
 
@@ -186,6 +188,19 @@ statistikRoute.get(
   [authMiddleware],
   validationQuery<{ kategori?: number }>(ProdukValidation.QUERY_KATEGORI_ID),
   StatistikControllers.statistikPantauanStok,
+);
+
+statistikRoute.get(
+  "/laporan-sisa",
+  [authMiddleware],
+  StatistikControllers.statistikStokModal,
+);
+
+statistikRoute.get(
+  "/stok-modal/kategori/:id",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  StatistikControllers.statistikStokModalDetailKategori,
 );
 
 export default statistikRoute;

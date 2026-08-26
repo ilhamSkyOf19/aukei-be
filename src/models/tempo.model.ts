@@ -138,6 +138,7 @@ export interface ResponseTempoWithInstallment extends Pick<
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
   statusTempo: TEMPO_STATUS_TYPE;
   sisaCicilanBelumSelesai: number;
+  diskon: number;
   totalTagihan: number;
   sisaTagihan: number;
   totalTagihanLunas: number;

@@ -1,11 +1,19 @@
 <!DOCTYPE html>
 <html lang="id">
+
   <head>
+
     <meta charset="UTF-8" />
+
     <title>Barang Masuk</title>
 
-    <link rel="stylesheet" href="https://localhost:3000/css/invoice-barang-masuk.css" />
+    <link
+      rel="stylesheet"
+      href="http://localhost:3000/css/invoice-barang-masuk.css"
+    />
+
   </head>
+
 
   <body>
 
@@ -23,32 +31,61 @@
           );
       %>
 
+
       <div class="invoice">
 
-        <!-- =========================
+
+        <!-- =================================================
              HEADER
-        ========================== -->
+        ================================================== -->
 
         <div class="header">
 
+
+          <!-- =========================
+               COMPANY
+          ========================== -->
+
           <div class="left-header">
 
-            <h1 class="brand">
-              <%= company.name %>
-            </h1>
+           <h1 class="brand">
+
+  <span class="brand-name">
+    <%= company.name %>
+  </span>
+
+  <span class="brand-divider"></span>
+
+  <span class="brand-javafon">
+    JAVAFON
+  </span>
+
+</h1>
+
+
+            <p class="ket">
+              Aukei distributor JAVAFON Tulang Bawang
+            </p>
+
 
             <p class="address">
               <%= company.address %>
             </p>
 
-            <p class="phone">
-              Telp : <%= company.phone %>
-            </p>
 
+
+
+            <!-- =========================
+                 DOCUMENT INFORMATION
+            ========================== -->
 
             <div class="document-info">
 
+
+              <!-- KODE REFERENSI -->
+
               <div class="info-row">
+
                 <p class="label">
                   Kode Referensi
                 </p>
@@ -57,13 +94,19 @@
                   :
                 </p>
 
-                <p class="value" style="font-weight: bold;">
+                <p
+                  class="value"
+                >
                   <%= meta.kodeReferensi %>
                 </p>
+
               </div>
 
 
+              <!-- TANGGAL -->
+
               <div class="info-row">
+
                 <p class="label">
                   Tanggal
                 </p>
@@ -75,10 +118,14 @@
                 <p class="value">
                   <%= formatTanggalPanjang(meta.tanggal) %>
                 </p>
+
               </div>
 
 
+              <!-- DIBUAT OLEH -->
+
               <div class="info-row">
+
                 <p class="label">
                   Dibuat Oleh
                 </p>
@@ -90,12 +137,18 @@
                 <p class="value">
                   <%= meta.author || "-" %>
                 </p>
+
               </div>
+
 
             </div>
 
           </div>
 
+
+          <!-- =========================
+               DOCUMENT TITLE
+          ========================== -->
 
           <div class="right-header">
 
@@ -105,20 +158,27 @@
 
           </div>
 
+
         </div>
 
 
-        <!-- =========================
+
+        <!-- =================================================
              TABLE
-        ========================== -->
+        ================================================== -->
 
         <table class="items-table">
+
+
+          <!-- =========================
+               TABLE HEADER
+          ========================== -->
 
           <thead>
 
             <tr>
 
-              <th class="col-no">
+              <th class="col-no center">
                 No
               </th>
 
@@ -155,46 +215,75 @@
           </thead>
 
 
+          <!-- =========================
+               TABLE BODY
+          ========================== -->
+
           <tbody>
 
             <% pageItems.forEach(function(item, i) { %>
 
               <tr>
 
+
+                <!-- NO -->
+
                 <td class="center">
                   <%= rowOffset + i + 1 %>
                 </td>
 
 
+                <!-- KODE BARANG -->
+
                 <td>
-                  <%= item.produk.kode %>
+                  <%= item.produk.kode ?? "-" %>
                 </td>
 
+
+                <!-- NAMA BARANG -->
 
                 <td>
                   <%= item.produk.nama %>
                 </td>
 
 
+                <!-- HARGA BELI -->
+
                 <td class="right">
-                  <%= formatRupiah(item.produk.hargaBeli) %>
+                  <%= formatRupiah(
+                    item.produk.hargaBeli
+                  ) %>
                 </td>
 
+
+                <!-- JUMLAH BOX -->
 
                 <td class="center">
-                  <%= formatAngka(item.jumlahBox) %>
+                  <%= formatAngka(
+                    item.jumlahBox
+                  ) %>
                 </td>
 
+
+                <!-- ISI PER BOX -->
 
                 <td class="center">
-                  <%= formatAngka(item.produk.isiPerBox) %>
+                  <%= formatAngka(
+                    item.produk.isiPerBox
+                  ) %>
                 </td>
 
+
+                <!-- TOTAL ITEM -->
 
                 <td class="center">
-                  <%= formatAngka(item.jumlahStok) %>
+                  <%= formatAngka(
+                    item.jumlahStok
+                  ) %>
                 </td>
 
+
+                <!-- TOTAL NILAI -->
 
                 <td class="right">
                   <%= formatRupiah(
@@ -203,12 +292,18 @@
                   ) %>
                 </td>
 
+
               </tr>
 
             <% }) %>
 
 
+            <!-- =================================================
+                 SUMMARY
+            ================================================== -->
+
             <% if (isLastPage) { %>
+
 
               <!-- =========================
                    SUMMARY SEPARATOR
@@ -221,74 +316,104 @@
               </tr>
 
 
-              <!-- TOTAL ITEM -->
+              <!-- =========================
+                   TOTAL ITEM
+              ========================== -->
 
               <tr class="summary-row">
 
-                <td colspan="6">
-                    <div style="display: flex; flex-direction: row; gap: 2.5px">
-                        <p class="notes-title">
-                   Keterangan : 
-                 </p>
 
-                   <p class="notes-text">
-                <%= sumary.keterangan || "-" %>
-              </p>
-                    </div>
+                <td colspan="6">
+
+                  <span class="notes-title">
+                    Keterangan :
+                  </span>
+
+                  <span class="notes-text">
+                    <%= sumary.keterangan || "-" %>
+                  </span>
+
                 </td>
+
 
                 <td class="summary-label">
                   Total Item
                 </td>
 
+
                 <td class="summary-value">
-                  <%= sumary.totalItem %>
+                  <%= formatAngka(
+                    sumary.totalItem
+                  ) %>
                 </td>
+
 
               </tr>
 
 
-              <!-- TOTAL NILAI -->
+              <!-- =========================
+                   TOTAL NILAI
+              ========================== -->
 
               <tr class="summary-row">
 
+
                 <td colspan="6">
-                       <% if (sumary.terbilang) { %>
 
-                <p class="terbilang">
-                  Terbilang :
-                  <%= sumary.terbilang %>
-                </p>
+                  <% if (sumary.terbilang) { %>
 
-              <% } %>
+                    <p class="terbilang">
+                      Terbilang :
+                      <%= sumary.terbilang %>
+                    </p>
+
+                  <% } %>
+
                 </td>
+
 
                 <td class="summary-label">
                   Total Nilai
                 </td>
 
+
                 <td class="summary-value">
-                  <%= formatRupiah(sumary.totalNilai) %>
+                  <%= formatRupiah(
+                    sumary.totalNilai
+                  ) %>
                 </td>
+
 
               </tr>
 
 
-              <!-- GRAND TOTAL -->
+              <!-- =========================
+                   GRAND TOTAL
+              ========================== -->
 
               <tr class="grand-total-row">
 
+
                 <td colspan="5"></td>
 
-                <td colspan="2" class="grand-total-label">
+
+                <td
+                  colspan="2"
+                  class="grand-total-label"
+                >
                   GRAND TOTAL
                 </td>
 
+
                 <td class="grand-total-value">
-                  <%= formatRupiah(sumary.totalNilai) %>
+                  <%= formatRupiah(
+                    sumary.totalNilai
+                  ) %>
                 </td>
 
+
               </tr>
+
 
             <% } %>
 
@@ -297,45 +422,51 @@
         </table>
 
 
+
+        <!-- =================================================
+             FOOTER
+        ================================================== -->
+
         <% if (isLastPage) { %>
 
-          <!-- =========================
-               BOTTOM SECTION
-          ========================== -->
-
-          <div class="bottom-section">
+          <div class="signature">
 
 
+            <!-- DIKETAHUI OLEH -->
+
+            <div class="sign-box">
+
+              Diketahui oleh
+
+              <div class="sign-space"></div>
+
+              <div class="line"></div>
+
+            </div>
 
 
-            <!-- ASSIGNMENT -->
+            <!-- DITERIMA OLEH -->
 
-             <div class="signature">
-        <div class="sign-box">
-          Diketahui oleh
+            <div class="sign-box">
 
-          <div class="sign-space"></div>
+              Diterima oleh
 
-          <div class="line"></div>
-        </div>
+              <div class="sign-space"></div>
 
-        <div class="sign-box">
-          Diterima oleh
+              <div class="line"></div>
 
-          <div class="sign-space"></div>
+            </div>
 
-          <div class="line"></div>
-        </div>
-      </div>
 
           </div>
 
         <% } %>
 
 
-        <!-- =========================
+
+        <!-- =================================================
              PAGE NUMBER
-        ========================== -->
+        ================================================== -->
 
         <div class="page">
 
@@ -346,9 +477,11 @@
 
         </div>
 
+
       </div>
 
     <% }) %>
 
   </body>
+
 </html>

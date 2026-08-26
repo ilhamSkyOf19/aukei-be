@@ -2,6 +2,8 @@ import { Request, Response } from "express";
 import {
   InvoiceDataType,
   InvoiceItem,
+  InvoiceKirimDataType,
+  InvoiceKirimItem,
   InvoiceKreditDataType,
   InvoiceTempoPaymentDataType,
   PaymentDataType,
@@ -29,7 +31,7 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 export class InvoiceControllers {
   // render invoice print
   static renderInvoicePrint(invoice: InvoiceDataType, res: Response): void {
-    const pages = paginate<InvoiceItem>(invoice.items, 8, 3);
+    const pages = paginate<InvoiceItem>(invoice.items, 8, 1);
     const totalPages = pages.length;
 
     res.render("invoice", {
@@ -48,12 +50,34 @@ export class InvoiceControllers {
     });
   }
 
+  // render invoice kirim barang
+  static renderInvoicePrintKirimBarang(
+    invoice: InvoiceKirimDataType,
+    res: Response,
+  ): void {
+    const pages = paginate<InvoiceKirimItem>(invoice.items, 8, 4);
+    const totalPages = pages.length;
+
+    res.render("invoice-kirim-barang", {
+      company: invoice.company,
+      meta: invoice.meta,
+      customer: {
+        ...invoice.customer,
+        noWa: formatPhoneNumber(invoice.customer.noWa),
+      },
+      summary: invoice.summary,
+      pages,
+      totalPages,
+      formatAngka,
+    });
+  }
+
   // render invoice kredit print
   static renderInvoicePrintKredit(
     invoice: InvoiceKreditDataType,
     res: Response,
   ): void {
-    const pages = paginateKredit<TempoScheduleItem>(invoice.items, 10);
+    const pages = paginateKredit<TempoScheduleItem>(invoice.items, 7);
 
     const totalPages = pages.length;
 
@@ -82,7 +106,7 @@ export class InvoiceControllers {
     invoice: InvoiceTempoPaymentDataType,
     res: Response,
   ): void {
-    const pages = paginate<PaymentDataType>(invoice.payments, 12, 6);
+    const pages = paginate<PaymentDataType>(invoice.payments, 6, 2);
 
     const totalPages = pages.length;
 
@@ -120,7 +144,7 @@ export class InvoiceControllers {
       Omit<IBarangMasukDetailType, "barangMasukId"> & {
         stokMinimum?: number;
       }
-    >(invoice.detailBarangMasuks, 12, 5);
+    >(invoice.detailBarangMasuks, 9, 4);
 
     const totalPages = pages.length;
 
@@ -213,6 +237,26 @@ export class InvoiceControllers {
     }
 
     InvoiceControllers.renderInvoicePrint(invoice, res);
+  }
+
+  // print invoice
+  static async printInvoiceKirimBarang(
+    _req: Request,
+    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+  ) {
+    // get id
+    const { id } = res.locals.validatedParams;
+
+    // service
+    const invoice = await InvoiceServices.findInvoiceKirimByTransactionId({
+      transactionId: id,
+    });
+
+    if (!invoice) {
+      return res.status(404).json({ message: "Invoice tidak ditemukan" });
+    }
+
+    InvoiceControllers.renderInvoicePrintKirimBarang(invoice, res);
   }
 
   // print kredit

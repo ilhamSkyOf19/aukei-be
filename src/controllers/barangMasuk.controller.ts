@@ -5,12 +5,10 @@ import {
   ResponseBarangMasukType,
   ResponseBarangMasukWithMetaType,
   UpdateBarangMasukForRequestType,
-  // PostedType,
 } from "../models/barangMasuk.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { PaginationType } from "../models/pagination.model";
-import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
 import {
   ROLE_INTERNAL_TYPE,
   STATUS_INVENTORI_TYPE,
@@ -23,7 +21,10 @@ import { formatRangeDate } from "../helpers/helpers";
 import prisma from "../libs/prisma";
 
 export class BarangMasukControllers {
-  // utils posted
+  // ============================================================
+  // UTILS POSTED
+  // ============================================================
+
   static async utilsPosted(
     id: number,
     tx?: Prisma.TransactionClient,
@@ -32,14 +33,8 @@ export class BarangMasukControllers {
     message: string;
     customField?: string[];
   }> {
-    // ============================================================
-    // 1. FIND BARANG MASUK
-    // ============================================================
     const findBarangMasuk = await BarangMasukServices.findDetail(id, tx);
 
-    // ============================================================
-    // 2. CHECK BARANG MASUK
-    // ============================================================
     if (!findBarangMasuk) {
       return {
         data: null,
@@ -47,9 +42,13 @@ export class BarangMasukControllers {
       };
     }
 
-    // ============================================================
-    // 3. CHECK DETAIL
-    // ============================================================
+    if (findBarangMasuk.status === STATUS_INVENTORI_TYPE.POSTED) {
+      return {
+        data: null,
+        message: "Barang masuk sudah berstatus posted",
+      };
+    }
+
     if (!findBarangMasuk.detailBarangMasuks.length) {
       return {
         data: null,
@@ -58,77 +57,28 @@ export class BarangMasukControllers {
       };
     }
 
-    // ============================================================
-    // 4. FIND DETAIL BARANG MASUK
-    // ============================================================
-    const findBarangMasukDetails =
-      await BarangMasukDetailServices.findManyByIds(
-        findBarangMasuk.detailBarangMasuks.map((item) => item.id),
-        tx,
-      );
-
-    // ============================================================
-    // 5. CHECK DETAIL
-    // ============================================================
-    if (!findBarangMasukDetails) {
-      return {
-        data: null,
-        message: "Barang masuk detail tidak ditemukan",
-      };
-    }
-
-    // ============================================================
-    // 6. HITUNG STOK FINAL PRODUK
-    // ============================================================
-    const getFinalStok: {
-      id: number;
-      stok: number;
-      hargaBeliTerakhir: number;
-    }[] = findBarangMasukDetails.map((item) => ({
-      id: item.produk.id,
-      stok: item.produk.stok + item.jumlahStok,
-      hargaBeliTerakhir: item.produk.hargaBeli,
-    }));
-
-    // ============================================================
-    // 7. POSTED
-    // ============================================================
-    let service: ResponseBarangMasukWithDetailType | null = null;
-
-    if (tx) {
-      service = await BarangMasukServices.postedTx(
-        {
+    /*
+     * Tidak lagi:
+     * - menghitung final stok dari request
+     * - mengirim jumlahStok ke service
+     * - mengirim hargaBeliTerakhir dari request
+     * - mengirim data produk dari request
+     *
+     * Service mengambil semuanya langsung dari database.
+     */
+    const service = tx
+      ? await BarangMasukServices.postedTx(
+          {
+            barangMasukId: id,
+            status: STATUS_INVENTORI_TYPE.POSTED,
+          },
+          tx,
+        )
+      : await BarangMasukServices.posted({
           barangMasukId: id,
-
-          barangMasukDetails: findBarangMasukDetails.map((item) => ({
-            id: item.id,
-            jumlahStok: item.jumlahStok,
-          })),
-
-          produks: getFinalStok,
-
           status: STATUS_INVENTORI_TYPE.POSTED,
-        },
-        tx,
-      );
-    } else {
-      service = await BarangMasukServices.posted({
-        barangMasukId: id,
+        });
 
-        barangMasukDetails: findBarangMasukDetails.map((item) => ({
-          id: item.id,
-          jumlahStok: item.jumlahStok,
-        })),
-
-        produks: getFinalStok,
-
-        status: STATUS_INVENTORI_TYPE.POSTED,
-      });
-    }
-
-    // ============================================================
-    // 8. CHECK SERVICE
-    // ============================================================
     if (!service) {
       return {
         data: null,
@@ -136,45 +86,36 @@ export class BarangMasukControllers {
       };
     }
 
-    // ============================================================
-    // 9. PUSH NOTIFIKASI
-    // ============================================================
     await NotifikasiProdukServices.pushNotifikasiRaw(
       service.detailBarangMasuks.map((item) => ({
         produkId: item.produk.id,
         stokCurrent: item.produk.stok,
-        stokMinimum: item.stokMinimum!,
+        stokMinimum: item.stokMinimum ?? 0,
       })),
       tx,
     );
 
-    // ============================================================
-    // 10. RETURN
-    // ============================================================
     return {
       data: service,
       message: "success posted",
     };
   }
 
-  // utils cancel posted
+  // ============================================================
+  // UTILS CANCEL POSTED
+  // ============================================================
+
   static async utilsCancelPosted(
     id: number,
-    status: STATUS_INVENTORI_TYPE.PENDING = STATUS_INVENTORI_TYPE.PENDING,
+    status: STATUS_INVENTORI_TYPE.DRAFT | STATUS_INVENTORI_TYPE.PENDING,
   ): Promise<{
     data: ResponseBarangMasukWithDetailType | null;
     message: string;
     customField?: string[];
   }> {
     return prisma.$transaction(async (tx) => {
-      // ==========================================================
-      // 1. FIND BARANG MASUK
-      // ==========================================================
       const findBarangMasuk = await BarangMasukServices.findDetail(id, tx);
 
-      // ==========================================================
-      // 2. CHECK BARANG MASUK
-      // ==========================================================
       if (!findBarangMasuk) {
         return {
           data: null,
@@ -182,9 +123,6 @@ export class BarangMasukControllers {
         };
       }
 
-      // ==========================================================
-      // 3. CHECK STATUS
-      // ==========================================================
       if (findBarangMasuk.status !== STATUS_INVENTORI_TYPE.POSTED) {
         return {
           data: null,
@@ -192,9 +130,9 @@ export class BarangMasukControllers {
         };
       }
 
-      // ==========================================================
-      // 4. CHECK POSTED TIME
-      // ==========================================================
+      /*
+       * Batas waktu pembatalan POSTED.
+       */
       const postedTime = new Date(
         findBarangMasuk.postedAt ?? findBarangMasuk.updatedAt,
       ).getTime();
@@ -208,9 +146,6 @@ export class BarangMasukControllers {
         };
       }
 
-      // ==========================================================
-      // 5. CHECK DETAIL
-      // ==========================================================
       if (!findBarangMasuk.detailBarangMasuks.length) {
         return {
           data: null,
@@ -218,49 +153,20 @@ export class BarangMasukControllers {
         };
       }
 
-      // ==========================================================
-      // 6. FIND DETAIL BARANG MASUK
-      // ==========================================================
-      const findBarangMasukDetails =
-        await BarangMasukDetailServices.findManyByIds(
-          findBarangMasuk.detailBarangMasuks.map((item) => item.id),
-          tx,
-        );
+      /*
+       * Rollback inventory dilakukan oleh service.
+       *
+       * status:
+       * - DRAFT   => cancel POSTED oleh owner
+       * - PENDING => hanya digunakan oleh flow verifikasi/
+       *              pembatalan verifikasi jika memang diperlukan
+       */
+      const service = await BarangMasukServices.cancelPostedTx({
+        barangMasukId: id,
+        status,
+        tx,
+      });
 
-      // ==========================================================
-      // 7. CHECK DETAIL
-      // ==========================================================
-      if (!findBarangMasukDetails) {
-        return {
-          data: null,
-          message: "Barang masuk detail tidak ditemukan",
-        };
-      }
-
-      // ==========================================================
-      // 8. CHECK BATCH SUDAH DIGUNAKAN
-      // ==========================================================
-      const batchSudahDigunakan = findBarangMasukDetails.find(
-        (item) => item.sisaStok !== item.jumlahStok,
-      );
-
-      if (batchSudahDigunakan) {
-        return {
-          data: null,
-          message:
-            "Barang masuk tidak dapat dibatalkan karena stok dari batch sudah digunakan",
-          customField: ["stok_batch_sudah_digunakan"],
-        };
-      }
-
-      // ==========================================================
-      // 9. CANCEL POSTED
-      // ==========================================================
-      const service = await BarangMasukServices.cancelPosted(id, tx, status);
-
-      // ==========================================================
-      // 10. CHECK SERVICE
-      // ==========================================================
       if (!service) {
         return {
           data: null,
@@ -268,52 +174,47 @@ export class BarangMasukControllers {
         };
       }
 
-      // ==========================================================
-      // 11. RETURN
-      // ==========================================================
       return {
         data: service,
-        message: "success cancel posted",
+        message: "Success cancel posted",
       };
     });
   }
-  // create
+
+  // ============================================================
+  // CREATE
+  // ============================================================
+
   static async create(
     req: AuthRequest<{}, {}, CreateBarangMasukForRequestType>,
     res: Response<ResponseStructure<ResponseBarangMasukType | null>>,
     next: NextFunction,
   ) {
     try {
-      // get body
       const { tanggalMasuk, keterangan } = req.body;
 
-      // get role
       const { id, role } = req.data!;
 
-      // find
       const getLastNumber =
         await BarangMasukServices.findLastTodayBarangMasuk();
 
-      // generate kode referensi
       const kodeReferensi = getLastNumber
         ? String(getLastNumber.lastNumber + 1).padStart(4, "0")
         : "0001";
 
-      // create barang masuk
       const service = await BarangMasukServices.create({
         ownerAuthorId: role === ROLE_INTERNAL_TYPE.OWNER ? id : undefined,
+
         keterangan,
         tanggalMasuk,
         kodeReferensi,
       });
 
-      //   check service
-      if (!service)
+      if (!service) {
         return ResponseResult.error(res, 400, "Gagal membuat barang masuk");
+      }
 
-      // push riwayat
       if (role === ROLE_INTERNAL_TYPE.KASIR) {
-        // push notifikasi
         await PengajuanBarangServices.createRiwayat({
           barangMasukId: service.id,
           authorId: id,
@@ -333,7 +234,10 @@ export class BarangMasukControllers {
     }
   }
 
-  // update
+  // ============================================================
+  // UPDATE
+  // ============================================================
+
   static async update(
     req: Request<{}, {}, UpdateBarangMasukForRequestType>,
     res: Response<
@@ -343,13 +247,10 @@ export class BarangMasukControllers {
     next: NextFunction,
   ) {
     try {
-      // get id from validated params
       const { id } = res.locals.validatedParams;
 
-      // get body
       const { tanggalMasuk, keterangan } = req.body;
 
-      // create barang masuk
       const service = await BarangMasukServices.update({
         id,
         req: {
@@ -369,7 +270,10 @@ export class BarangMasukControllers {
     }
   }
 
-  // find all
+  // ============================================================
+  // FIND ALL
+  // ============================================================
+
   static async findAll(
     _req: Request,
     res: Response<
@@ -384,15 +288,15 @@ export class BarangMasukControllers {
     next: NextFunction,
   ) {
     try {
-      // get query from validated query
       const { limit, page, search, sort, endDate, startDate } =
         res.locals.validatedQuery;
 
-      // format date
       const { endDate: endDateValidated, startDate: startDateValidated } =
-        formatRangeDate({ endDate, startDate });
+        formatRangeDate({
+          endDate,
+          startDate,
+        });
 
-      // call service
       const service = await BarangMasukServices.findAll({
         limit,
         page,
@@ -413,7 +317,10 @@ export class BarangMasukControllers {
     }
   }
 
-  // find all with author
+  // ============================================================
+  // FIND ALL WITH AUTHOR
+  // ============================================================
+
   static async findAllWithAuthor(
     _req: Request,
     res: Response<
@@ -428,15 +335,15 @@ export class BarangMasukControllers {
     next: NextFunction,
   ) {
     try {
-      // get query from validated query
       const { limit, page, search, sort, endDate, startDate } =
         res.locals.validatedQuery;
 
-      // format date
       const { endDate: endDateValidated, startDate: startDateValidated } =
-        formatRangeDate({ endDate, startDate });
+        formatRangeDate({
+          endDate,
+          startDate,
+        });
 
-      // call service
       const service = await BarangMasukServices.findAllWithAuthor({
         limit,
         page,
@@ -457,7 +364,10 @@ export class BarangMasukControllers {
     }
   }
 
-  // find detail
+  // ============================================================
+  // FIND DETAIL
+  // ============================================================
+
   static async findDetail(
     _req: Request,
     res: Response<
@@ -467,15 +377,13 @@ export class BarangMasukControllers {
     next: NextFunction,
   ) {
     try {
-      // get id from validated params
       const { id } = res.locals.validatedParams;
 
-      // call service
       const service = await BarangMasukServices.findDetail(id);
 
-      // check service
-      if (!service)
+      if (!service) {
         return ResponseResult.error(res, 404, "Barang masuk tidak ditemukan");
+      }
 
       return ResponseResult.success(
         service,
@@ -488,7 +396,10 @@ export class BarangMasukControllers {
     }
   }
 
-  // posted
+  // ============================================================
+  // POSTED
+  // ============================================================
+
   static async posted(
     _req: AuthRequest,
     res: Response<
@@ -498,13 +409,10 @@ export class BarangMasukControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
 
-      // call utils posted
       const posted = await BarangMasukControllers.utilsPosted(id);
 
-      // check
       if (posted.data === null) {
         return ResponseResult.error(
           res,
@@ -514,7 +422,6 @@ export class BarangMasukControllers {
         );
       }
 
-      // return
       return ResponseResult.success<ResponseBarangMasukWithDetailType | null>(
         posted.data,
         res,
@@ -526,8 +433,10 @@ export class BarangMasukControllers {
     }
   }
 
-  // posted
-  // Sesuaikan lagi, untuk cancel posted ini terintegrasi dengan data riwayat pengajuan barang, jika di cancel dan data tersebut memiliki riwayat pengajuan, maka update riwayat terakhir nya sesuai dengan status yang di berikan dan berikan request data keterangan juga
+  // ============================================================
+  // CANCEL POSTED
+  // ============================================================
+
   static async cancelPosted(
     _req: Request,
     res: Response<
@@ -537,21 +446,39 @@ export class BarangMasukControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
 
-      // utils cancel posted
-      const service = await BarangMasukControllers.utilsCancelPosted(id);
+      /*
+       * Cancel POSTED oleh owner sendiri.
+       *
+       * Karena owner yang melakukan pembatalan langsung,
+       * transaksi dikembalikan ke DRAFT.
+       *
+       * PENDING hanya digunakan ketika kasir mengajukan
+       * transaksi untuk diverifikasi oleh owner.
+       */
+      const service = await BarangMasukControllers.utilsCancelPosted(
+        id,
+        STATUS_INVENTORI_TYPE.DRAFT,
+      );
 
-      if (service.data === null)
-        return ResponseResult.error(res, 400, service.message);
+      if (service.data === null) {
+        return ResponseResult.error(
+          res,
+          400,
+          service.message,
+          service.customField,
+        );
+      }
 
-      // push notifikasi
+      /*
+       * Notifikasi stok setelah rollback.
+       */
       await NotifikasiProdukServices.pushNotifikasiRaw(
         service.data.detailBarangMasuks.map((item) => ({
           produkId: item.produk.id,
           stokCurrent: item.produk.stok,
-          stokMinimum: item.stokMinimum!,
+          stokMinimum: item.stokMinimum ?? 0,
         })),
       );
 
@@ -559,32 +486,31 @@ export class BarangMasukControllers {
         service.data,
         res,
         200,
-        "Success posted barang masuk",
+        "Success cancel posted barang masuk",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // delete
+  // ============================================================
+  // DELETE
+  // ============================================================
+
   static async delete(
     _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
     next: NextFunction,
   ) {
     try {
-      // get id from params
       const { id } = res.locals.validatedParams;
 
-      // find barang masuk with detail
       const findBarangMasuk = await BarangMasukServices.findDetail(id);
 
-      // check
       if (!findBarangMasuk) {
         return ResponseResult.error(res, 404, "Barang masuk tidak ditemukan");
       }
 
-      // check status
       if (findBarangMasuk.status === STATUS_INVENTORI_TYPE.POSTED) {
         return ResponseResult.error(
           res,
@@ -593,10 +519,8 @@ export class BarangMasukControllers {
         );
       }
 
-      // delete barang masuk
       const service = await BarangMasukServices.delete(id);
 
-      // check
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal menghapus barang masuk");
       }
@@ -610,25 +534,24 @@ export class BarangMasukControllers {
     }
   }
 
-  // delete many
+  // ============================================================
+  // DELETE MANY
+  // ============================================================
+
   static async deleteMany(
     req: Request<{}, {}, { ids: number[] }>,
     res: Response<ResponseStructure<null>>,
     next: NextFunction,
   ) {
     try {
-      // get id from params
       const { ids } = req.body;
 
-      // find barang masuk with detail
       const findBarangMasuk = await BarangMasukServices.findManyByIds(ids);
 
-      // check
       if (!findBarangMasuk) {
         return ResponseResult.error(res, 404, "Barang masuk tidak ditemukan");
       }
 
-      // check status
       if (
         findBarangMasuk.some(
           (item) => item.status === STATUS_INVENTORI_TYPE.POSTED,
@@ -641,10 +564,8 @@ export class BarangMasukControllers {
         );
       }
 
-      // delete barang masuk
       const service = await BarangMasukServices.deleteMany(ids);
 
-      // check
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal menghapus barang masuk");
       }
@@ -658,7 +579,10 @@ export class BarangMasukControllers {
     }
   }
 
-  // find all by author
+  // ============================================================
+  // FIND ALL BY AUTHOR
+  // ============================================================
+
   static async findAllByAuthor(
     req: AuthRequest,
     res: Response<
@@ -673,18 +597,17 @@ export class BarangMasukControllers {
     next: NextFunction,
   ) {
     try {
-      // get author id
       const id = req.data?.id;
 
-      // get query from validated query
       const { limit, page, search, sort, endDate, startDate } =
         res.locals.validatedQuery;
 
-      // format date
       const { startDate: startDateValidated, endDate: endDateValidated } =
-        formatRangeDate({ startDate, endDate });
+        formatRangeDate({
+          startDate,
+          endDate,
+        });
 
-      // call service
       const service = await BarangMasukServices.findAllByAuthor({
         authorId: id!,
         query: {

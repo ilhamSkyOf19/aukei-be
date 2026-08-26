@@ -46,9 +46,12 @@ interface InvoiceBarangKeluarData {
 /* =========================================================
  * PAGE
  *
- * 9.5 inch × 5.5 inch
+ * CSS:
  *
- * 1 inch = 72 point
+ * @page {
+ *   size: 9.5in 5.5in;
+ *   margin: 0;
+ * }
  * ========================================================= */
 
 const PAGE_WIDTH = 9.5 * 72;
@@ -57,7 +60,7 @@ const PAGE_HEIGHT = 5.5 * 72;
 /* =========================================================
  * PX -> PT
  *
- * Browser CSS:
+ * Browser:
  * 96px = 1 inch
  *
  * PDF:
@@ -74,9 +77,19 @@ function px(value: number): number {
 
 /* =========================================================
  * INVOICE
+ *
+ * CSS:
+ *
+ * .invoice {
+ *   width: 9.5in;
+ *   height: 5.5in;
+ *   padding: 2rem;
+ * }
+ *
+ * 2rem = 32px
  * ========================================================= */
 
-const INVOICE_PADDING = px(24);
+const INVOICE_PADDING = px(32);
 
 const CONTENT_WIDTH = PAGE_WIDTH - INVOICE_PADDING * 2;
 
@@ -85,28 +98,38 @@ const CONTENT_WIDTH = PAGE_WIDTH - INVOICE_PADDING * 2;
  * ========================================================= */
 
 const FONT_REGULAR = "Helvetica";
-
 const FONT_BOLD = "Helvetica-Bold";
-
 const FONT_ITALIC = "Helvetica-Oblique";
 
 /* =========================================================
  * FONT SIZE
+ *
+ * Mengikuti CSS EJS terbaru.
  * ========================================================= */
 
-const FS_BASE = px(12);
+const FS_BODY = px(16);
 
-const FS_BRAND = px(28);
+const FS_BRAND = px(24);
 
-const FS_ADDRESS = px(10);
+const FS_KET = px(15);
 
-const FS_PHONE = px(10);
+const FS_ADDRESS = px(12);
 
 const FS_DOCUMENT_TITLE = px(18);
 
-const FS_PAGE = px(10);
+const FS_INFO = px(14);
 
-const FS_NOTES = px(12);
+const FS_TABLE_HEADER = px(14);
+
+const FS_TABLE_BODY = px(14);
+
+const FS_SUMMARY = px(14);
+
+const FS_GRAND_LABEL = px(14);
+
+const FS_GRAND_VALUE = px(18);
+
+const FS_PAGE = px(12);
 
 /* =========================================================
  * HEADER
@@ -114,7 +137,7 @@ const FS_NOTES = px(12);
  * CSS:
  *
  * .left-header {
- *   width: 55%;
+ *   width: 60%;
  * }
  *
  * .right-header {
@@ -122,7 +145,7 @@ const FS_NOTES = px(12);
  * }
  * ========================================================= */
 
-const LEFT_HEADER_WIDTH = CONTENT_WIDTH * 0.55;
+const LEFT_HEADER_WIDTH = CONTENT_WIDTH * 0.6;
 
 const RIGHT_HEADER_WIDTH = CONTENT_WIDTH * 0.4;
 
@@ -132,31 +155,34 @@ const RIGHT_HEADER_WIDTH = CONTENT_WIDTH * 0.4;
  * CSS:
  *
  * grid-template-columns:
- * 120px 10px 1fr;
+ *   130px 20px 1fr;
  * ========================================================= */
 
-const INFO_LABEL_WIDTH = px(120);
+const INFO_LABEL_WIDTH = px(130);
 
-const INFO_COLON_WIDTH = px(10);
+const INFO_COLON_WIDTH = px(20);
 
 const INFO_ROW_GAP = px(2.5);
 
-const INFO_LINE_HEIGHT = FS_BASE * 1.35;
+const INFO_LINE_HEIGHT = FS_INFO * 1.35;
 
 /* =========================================================
  * DOCUMENT INFO
  *
  * CSS:
  *
- * .document-info {
- *   display: flex;
- *   flex-direction: row;
- *   gap: 8rem;
- *   margin-top: 15px;
- * }
+ * margin-top: 15px;
+ * gap: 4rem;
+ *
+ * first child: 48%
+ * last child : 42%
  * ========================================================= */
 
-const DOCUMENT_INFO_GAP = px(128);
+const DOCUMENT_INFO_GAP = px(64);
+
+const DOCUMENT_INFO_LEFT_WIDTH = CONTENT_WIDTH * 0.48;
+
+const DOCUMENT_INFO_RIGHT_WIDTH = CONTENT_WIDTH * 0.42;
 
 /* =========================================================
  * TABLE
@@ -169,8 +195,6 @@ const DOCUMENT_INFO_GAP = px(128);
  * Harga       17%
  * Total Item  11%
  * Total Nilai 22%
- *
- * Total = 100%
  * ========================================================= */
 
 interface TableColumn {
@@ -190,35 +214,30 @@ const TABLE_COLUMNS: TableColumn[] = [
     percentage: 5,
     align: "center",
   },
-
   {
     key: "kode",
     label: "Kode Barang",
     percentage: 16,
     align: "left",
   },
-
   {
     key: "nama",
     label: "Nama Barang",
     percentage: 29,
     align: "left",
   },
-
   {
     key: "harga",
     label: "Harga Beli",
     percentage: 17,
     align: "right",
   },
-
   {
     key: "item",
     label: "Total Item",
     percentage: 11,
     align: "center",
   },
-
   {
     key: "nilai",
     label: "Total Nilai",
@@ -229,37 +248,41 @@ const TABLE_COLUMNS: TableColumn[] = [
 
 /* =========================================================
  * TABLE DIMENSION
+ *
+ * CSS HEADER:
+ *
+ * padding: 6px 4px;
+ * line-height: 1.15;
+ *
+ * CSS BODY:
+ *
+ * padding: 5px 4px;
+ * line-height: 1.2;
  * ========================================================= */
 
-const TABLE_HEADER_HEIGHT = px(30);
+const TABLE_CELL_PADDING_X = px(7);
 
-const TABLE_ROW_HEIGHT = px(24);
+const TABLE_HEADER_HEIGHT = px(24);
 
-const TABLE_CELL_PADDING_X = px(4);
+const TABLE_ROW_HEIGHT = px(22);
 
 /* =========================================================
  * SUMMARY
  * ========================================================= */
 
-const SUMMARY_ROW_HEIGHT = px(22);
+const SUMMARY_ROW_HEIGHT = px(18);
 
-const GRAND_TOTAL_HEIGHT = px(28);
+const GRAND_TOTAL_HEIGHT = px(27);
 
 /* =========================================================
  * SIGNATURE
  * ========================================================= */
 
-const SIGNATURE_MARGIN_TOP = px(10);
+const SIGNATURE_MARGIN_TOP = px(18);
 
 const SIGNATURE_BOX_WIDTH = px(200);
 
-const SIGNATURE_SPACE_HEIGHT = px(65);
-
-/* =========================================================
- * PAGINATION
- *
- * Sama seperti pola barang masuk sebelumnya.
- * ========================================================= */
+const SIGNATURE_SPACE_HEIGHT = px(55);
 
 /* =========================================================
  * FORMAT RUPIAH
@@ -299,40 +322,211 @@ function drawOuterBorder(doc: PDFKit.PDFDocument): void {
     .dash(3, {
       space: 2,
     })
-    .lineWidth(0.75)
+    .lineWidth(px(1))
     .strokeColor("#000000")
-    .rect(0.5, 0.5, PAGE_WIDTH - 1, PAGE_HEIGHT - 1)
+    .rect(px(0.5), px(0.5), PAGE_WIDTH - px(1), PAGE_HEIGHT - px(1))
     .stroke()
     .undash()
     .restore();
 }
 
 /* =========================================================
+ * BRAND
+ * ========================================================= */
+
+function drawBrand(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  companyName: string,
+  availableWidth: number,
+): number {
+  /*
+   * Reset font secara eksplisit.
+   *
+   * Ini penting agar font dari elemen sebelumnya
+   * tidak terbawa ke elemen berikutnya.
+   */
+
+  doc.font(FONT_BOLD).fontSize(FS_BRAND).fillColor("#000000");
+
+  const brandNameWidth = doc.widthOfString(companyName);
+
+  /*
+   * Brand name
+   */
+
+  doc.text(companyName, x, y, {
+    width: brandNameWidth,
+    lineBreak: false,
+  });
+
+  /*
+   * CSS:
+   *
+   * gap: 14px;
+   *
+   * divider:
+   *
+   * height: 26px;
+   * border-left: 2px solid #000;
+   */
+
+  const dividerX = x + brandNameWidth + px(14);
+
+  doc
+    .save()
+    .lineWidth(px(2))
+    .strokeColor("#000000")
+    .moveTo(dividerX, y - px(1))
+    .lineTo(dividerX, y + px(25))
+    .stroke()
+    .restore();
+
+  /*
+   * JAVAFON
+   */
+
+  const javafonX = dividerX + px(14);
+
+  doc.font(FONT_BOLD).fontSize(FS_BRAND).fillColor("#000000");
+
+  doc.text("JAVAFON", javafonX, y, {
+    width: availableWidth - (javafonX - x),
+    lineBreak: false,
+  });
+
+  return y + FS_BRAND;
+}
+
+/* =========================================================
+ * HEADER
+ *
+ * Struktur mengikuti EJS:
+ *
+ * HEADER
+ * ├── LEFT HEADER
+ * │   ├── BRAND
+ * │   ├── KETERANGAN
+ * │   └── ADDRESS
+ * │
+ * └── RIGHT HEADER
+ *     └── Barang Keluar
+ * ========================================================= */
+
+function drawHeader(
+  doc: PDFKit.PDFDocument,
+  data: InvoiceBarangKeluarData,
+): number {
+  const { company } = data;
+
+  const x = INVOICE_PADDING;
+
+  /*
+   * CSS:
+   *
+   * margin-top: -20px;
+   */
+
+  const y = INVOICE_PADDING - px(20);
+
+  /* =======================================================
+   * LEFT HEADER
+   * ======================================================= */
+
+  let leftY = y;
+
+  /*
+   * BRAND
+   */
+
+  leftY = drawBrand(doc, x, leftY, company.name, LEFT_HEADER_WIDTH);
+
+  /*
+   * KETERANGAN
+   *
+   * CSS:
+   *
+   * margin-top: 7px;
+   * font-size: 15px;
+   * font-weight: 500;
+   *
+   * Helvetica tidak memiliki weight 500 yang terpisah,
+   * sehingga digunakan regular agar tidak menjadi bold.
+   */
+
+  leftY += px(7);
+
+  doc.font(FONT_REGULAR).fontSize(FS_KET).fillColor("#000000");
+
+  doc.text("Aukei distributor JAVAFON Tulang Bawang", x, leftY, {
+    width: LEFT_HEADER_WIDTH,
+    lineBreak: false,
+  });
+
+  leftY += FS_KET * 1.35;
+
+  /*
+   * ADDRESS
+   */
+
+  leftY += px(1);
+
+  doc.font(FONT_REGULAR).fontSize(FS_ADDRESS).fillColor("#000000");
+
+  doc.text(company.address, x, leftY, {
+    width: LEFT_HEADER_WIDTH,
+    lineBreak: false,
+  });
+
+  leftY += FS_ADDRESS * 1.35;
+
+  /* =======================================================
+   * RIGHT HEADER
+   * ======================================================= */
+
+  const rightX = x + CONTENT_WIDTH - RIGHT_HEADER_WIDTH;
+
+  const titleY = y + px(1);
+
+  doc.font(FONT_BOLD).fontSize(FS_DOCUMENT_TITLE).fillColor("#000000");
+
+  doc.text("Barang Keluar", rightX, titleY, {
+    width: RIGHT_HEADER_WIDTH,
+    align: "left",
+    lineBreak: false,
+  });
+
+  const rightBottom = titleY + FS_DOCUMENT_TITLE * 1.2;
+
+  return Math.max(leftY, rightBottom);
+}
+
+/* =========================================================
  * INFO ROW
+ *
+ * CSS:
+ *
+ * grid-template-columns:
+ * 130px 20px 1fr;
  * ========================================================= */
 
 function drawInfoRow(
   doc: PDFKit.PDFDocument,
-
   x: number,
-
   y: number,
-
   label: string,
-
   value: string | number | null | undefined,
-
-  boldValue = false,
+  valueWidth: number,
 ): void {
   /*
    * LABEL
    */
 
-  doc.font(FONT_BOLD).fontSize(FS_BASE).fillColor("#000000");
+  doc.font(FONT_BOLD).fontSize(FS_INFO).fillColor("#000000");
 
   doc.text(label, x, y, {
     width: INFO_LABEL_WIDTH,
-
     lineBreak: false,
   });
 
@@ -340,196 +534,108 @@ function drawInfoRow(
    * COLON
    */
 
-  doc.font(FONT_REGULAR).fontSize(FS_BASE);
+  doc.font(FONT_REGULAR).fontSize(FS_INFO).fillColor("#000000");
 
-  doc.text(
-    ":",
-    x + INFO_LABEL_WIDTH,
-
-    y,
-    {
-      width: INFO_COLON_WIDTH,
-
-      align: "center",
-
-      lineBreak: false,
-    },
-  );
+  doc.text(":", x + INFO_LABEL_WIDTH, y, {
+    width: INFO_COLON_WIDTH,
+    align: "center",
+    lineBreak: false,
+  });
 
   /*
    * VALUE
+   *
+   * HARUS REGULAR.
    */
 
-  doc.font(boldValue ? FONT_BOLD : FONT_REGULAR).fontSize(FS_BASE);
+  doc.font(FONT_REGULAR).fontSize(FS_INFO).fillColor("#000000");
 
   doc.text(
     value === null || value === undefined ? "-" : String(value),
-
     x + INFO_LABEL_WIDTH + INFO_COLON_WIDTH,
-
     y,
     {
-      width: CONTENT_WIDTH - INFO_LABEL_WIDTH - INFO_COLON_WIDTH,
-
+      width: valueWidth,
       lineBreak: false,
     },
   );
-}
-
-/* =========================================================
- * HEADER
- * ========================================================= */
-
-function drawHeader(
-  doc: PDFKit.PDFDocument,
-  data: InvoiceBarangKeluarData,
-): number {
-  const { company, meta } = data;
-
-  const x0 = INVOICE_PADDING;
-
-  const y0 = INVOICE_PADDING;
-
-  /* =======================================================
-   * COMPANY
-   * ======================================================= */
-
-  let companyY = y0;
-
-  /*
-   * BRAND
-   */
-
-  doc.font(FONT_BOLD).fontSize(FS_BRAND).fillColor("#000000");
-
-  doc.text(company.name, x0, companyY, {
-    width: LEFT_HEADER_WIDTH,
-
-    lineBreak: false,
-  });
-
-  companyY += FS_BRAND;
-
-  /*
-   * ADDRESS
-   *
-   * margin-top: 5px
-   */
-
-  companyY += px(5);
-
-  doc.font(FONT_REGULAR).fontSize(FS_ADDRESS);
-
-  doc.text(company.address, x0, companyY, {
-    width: LEFT_HEADER_WIDTH,
-
-    lineBreak: false,
-  });
-
-  companyY += FS_ADDRESS * 1.35;
-
-  /*
-   * PHONE
-   *
-   * margin-top: 1px
-   */
-
-  companyY += px(1);
-
-  doc.font(FONT_REGULAR).fontSize(FS_PHONE);
-
-  doc.text(`Telp : ${company.phone}`, x0, companyY, {
-    width: LEFT_HEADER_WIDTH,
-
-    lineBreak: false,
-  });
-
-  companyY += FS_PHONE * 1.35;
-
-  /* =======================================================
-   * DOCUMENT TITLE
-   * ======================================================= */
-
-  const titleX = x0 + CONTENT_WIDTH - RIGHT_HEADER_WIDTH;
-
-  const titleY = y0 + px(1);
-
-  doc.font(FONT_BOLD).fontSize(FS_DOCUMENT_TITLE).fillColor("#000000");
-
-  doc.text("Barang Keluar", titleX, titleY, {
-    width: RIGHT_HEADER_WIDTH,
-
-    align: "left",
-
-    lineBreak: false,
-  });
-
-  /* =======================================================
-   * HEADER BOTTOM
-   * ======================================================= */
-
-  return Math.max(companyY, titleY + FS_DOCUMENT_TITLE * 1.2);
 }
 
 /* =========================================================
  * DOCUMENT INFORMATION
+ *
+ * CSS:
+ *
+ * margin-top: 15px;
+ * gap: 4rem;
  * ========================================================= */
 
 function drawDocumentInfo(
   doc: PDFKit.PDFDocument,
-
   y: number,
-
   data: InvoiceBarangKeluarData,
 ): number {
   const { meta } = data;
-
-  /*
-   * CSS:
-   *
-   * margin-top: 15px;
-   */
 
   const startY = y + px(15);
 
   const leftX = INVOICE_PADDING;
 
-  /*
-   * Posisi kolom kedua.
-   *
-   * Mengikuti:
-   *
-   * display: flex
-   * gap: 8rem
-   */
-
-  const rightX = leftX + LEFT_HEADER_WIDTH + DOCUMENT_INFO_GAP;
+  const rightX = leftX + DOCUMENT_INFO_LEFT_WIDTH + DOCUMENT_INFO_GAP;
 
   /* =======================================================
-   * LEFT COLUMN
+   * LEFT
    * ======================================================= */
 
   let leftY = startY;
 
-  drawInfoRow(doc, leftX, leftY, "Kode Referensi", meta.kodeReferensi, true);
+  drawInfoRow(
+    doc,
+    leftX,
+    leftY,
+    "Kode Referensi",
+    meta.kodeReferensi,
+    DOCUMENT_INFO_LEFT_WIDTH - INFO_LABEL_WIDTH - INFO_COLON_WIDTH,
+  );
 
   leftY += INFO_LINE_HEIGHT + INFO_ROW_GAP;
 
-  drawInfoRow(doc, leftX, leftY, "Tanggal", meta.tanggal);
+  drawInfoRow(
+    doc,
+    leftX,
+    leftY,
+    "Tanggal",
+    meta.tanggal,
+    DOCUMENT_INFO_LEFT_WIDTH - INFO_LABEL_WIDTH - INFO_COLON_WIDTH,
+  );
 
   leftY += INFO_LINE_HEIGHT;
 
   /* =======================================================
-   * RIGHT COLUMN
+   * RIGHT
    * ======================================================= */
 
   let rightY = startY;
 
-  drawInfoRow(doc, rightX, rightY, "Dibuat Oleh", meta.author || "-");
+  drawInfoRow(
+    doc,
+    rightX,
+    rightY,
+    "Dibuat Oleh",
+    meta.author || "-",
+    DOCUMENT_INFO_RIGHT_WIDTH - INFO_LABEL_WIDTH - INFO_COLON_WIDTH,
+  );
 
   rightY += INFO_LINE_HEIGHT + INFO_ROW_GAP;
 
-  drawInfoRow(doc, rightX, rightY, "Jenis Keluar", meta.jenisKeluar || "-");
+  drawInfoRow(
+    doc,
+    rightX,
+    rightY,
+    "Jenis Keluar",
+    meta.jenisKeluar || "-",
+    DOCUMENT_INFO_RIGHT_WIDTH - INFO_LABEL_WIDTH - INFO_COLON_WIDTH,
+  );
 
   rightY += INFO_LINE_HEIGHT;
 
@@ -560,36 +666,39 @@ function getTableColumnWidth(index: number): number {
 
 /* =========================================================
  * TABLE HEADER
+ *
+ * CSS:
+ *
+ * font-size: 14px;
+ * font-weight: bold;
+ * padding: 6px 4px;
+ *
+ * border-bottom:
+ * 1.5px solid #000;
  * ========================================================= */
 
 function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
-  doc.font(FONT_BOLD).fontSize(FS_BASE).fillColor("#000000");
+  /*
+   * HEADER HARUS BOLD.
+   */
+
+  doc.font(FONT_BOLD).fontSize(FS_TABLE_HEADER).fillColor("#000000");
 
   TABLE_COLUMNS.forEach((column, index) => {
     const x = getTableColumnX(index);
 
     const width = getTableColumnWidth(index);
 
-    doc.text(
-      column.label,
-
-      x + TABLE_CELL_PADDING_X,
-
-      y + px(6),
-
-      {
-        width: width - TABLE_CELL_PADDING_X * 2,
-
-        align: column.align,
-
-        lineBreak: false,
-      },
-    );
+    doc.text(column.label, x + TABLE_CELL_PADDING_X, y + px(4), {
+      width: width - TABLE_CELL_PADDING_X * 2,
+      align: column.align,
+      lineBreak: false,
+    });
   });
 
   /*
    * border-bottom:
-   * 1.5px solid #000;
+   * 1.5px solid #000
    */
 
   const lineY = y + TABLE_HEADER_HEIGHT;
@@ -607,7 +716,7 @@ function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
 }
 
 /* =========================================================
- * ITEM TOTAL NILAI
+ * ITEM TOTAL
  * ========================================================= */
 
 function calculateItemTotal(item: InvoiceBarangKeluarItem): number {
@@ -616,87 +725,81 @@ function calculateItemTotal(item: InvoiceBarangKeluarItem): number {
 
 /* =========================================================
  * TABLE ROW
+ *
+ * INI BAGIAN PENTING:
+ *
+ * Semua data item REGULAR.
+ *
+ * Garis dashed:
+ *
+ * - halaman biasa  -> SELALU ADA
+ * - halaman terakhir
+ *   + row terakhir  -> TIDAK ADA
  * ========================================================= */
 
 function drawTableRow(
   doc: PDFKit.PDFDocument,
-
   y: number,
-
   item: InvoiceBarangKeluarItem,
-
   rowOffset: number,
-
   index: number,
-
+  isLastPage: boolean,
   isLastRow: boolean,
 ): number {
   const itemTotal = calculateItemTotal(item);
 
   const values = [
     String(rowOffset + index + 1),
-
-    item.produk.kode,
-
+    item.produk.kode ?? "-",
     item.produk.nama,
-
     formatRupiah(item.hargaModalSatuan),
-
     formatAngka(item.jumlahStok),
-
     formatRupiah(itemTotal),
   ];
 
-  doc.font(FONT_REGULAR).fontSize(FS_BASE).fillColor("#000000");
-
-  values.forEach((value, index) => {
-    const column = TABLE_COLUMNS[index];
-
-    const x = getTableColumnX(index);
-
-    const width = getTableColumnWidth(index);
-
-    doc.text(
-      value ?? "-",
-
-      x + TABLE_CELL_PADDING_X,
-
-      y + px(5),
-
-      {
-        width: width - TABLE_CELL_PADDING_X * 2,
-
-        align: column.align,
-
-        lineBreak: false,
-      },
-    );
-  });
-
   /*
-   * tbody item:
+   * PAKSA REGULAR.
    *
-   * border-bottom:
-   * 1px dashed #999;
+   * Jangan mengandalkan font state sebelumnya.
    */
+
+  doc.font(FONT_REGULAR).fontSize(FS_TABLE_BODY).fillColor("#000000");
+
+  values.forEach((value, columnIndex) => {
+    const column = TABLE_COLUMNS[columnIndex];
+
+    const x = getTableColumnX(columnIndex);
+
+    const width = getTableColumnWidth(columnIndex);
+
+    doc.text(value, x + TABLE_CELL_PADDING_X, y + px(5), {
+      width: width - TABLE_CELL_PADDING_X * 2,
+      align: column.align,
+      lineBreak: false,
+    });
+  });
 
   const lineY = y + TABLE_ROW_HEIGHT;
 
   /*
-   * Jangan gambar dashed border pada
-   * item terakhir halaman terakhir.
+   * PENTING:
    *
-   * Karena setelah ini akan dibuat
-   * summary separator berupa garis solid.
+   * Hanya row terakhir pada halaman terakhir
+   * yang tidak mempunyai dashed border.
+   *
+   * Row terakhir halaman 1/2/3 tetap mempunyai garis.
    */
-  if (!isLastRow) {
+
+  const skipBorder = isLastPage && isLastRow;
+
+  if (!skipBorder) {
     doc
       .save()
       .dash(2, {
-        space: 1.5,
+        space: 2,
       })
       .lineWidth(0.75)
-      .strokeColor("#999999")
+      .strokeColor("#000000")
       .moveTo(INVOICE_PADDING, lineY)
       .lineTo(INVOICE_PADDING + CONTENT_WIDTH, lineY)
       .stroke()
@@ -709,10 +812,15 @@ function drawTableRow(
 
 /* =========================================================
  * SUMMARY SEPARATOR
+ *
+ * CSS:
+ *
+ * height: 4px;
+ * border-top: 1.5px solid #000;
  * ========================================================= */
 
 function drawSummarySeparator(doc: PDFKit.PDFDocument, y: number): number {
-  const lineY = y + px(4);
+  const lineY = y + px(8);
 
   doc
     .save()
@@ -732,240 +840,273 @@ function drawSummarySeparator(doc: PDFKit.PDFDocument, y: number): number {
 
 function drawSummary(
   doc: PDFKit.PDFDocument,
-
   y: number,
-
   summary: InvoiceBarangKeluarSummary,
 ): number {
   /*
-   * Layout HTML:
-   *
    * colspan="4"
-   * summary-label
-   * summary-value
    *
-   * Jadi area kiri menggunakan 4 kolom.
+   * 5 + 16 + 29 + 17
+   * = 67%
    */
 
   const leftWidth = TABLE_COLUMNS.slice(0, 4).reduce(
     (total, column) => total + (column.percentage / 100) * CONTENT_WIDTH,
-
     0,
   );
 
-  const rightLabelWidth = getTableColumnWidth(4);
+  /*
+   * Total Item = column 5
+   */
 
-  const rightValueWidth = getTableColumnWidth(5);
+  const labelWidth = getTableColumnWidth(4);
+
+  /*
+   * Total Nilai = column 6
+   */
+
+  const valueWidth = getTableColumnWidth(5);
 
   const leftX = INVOICE_PADDING;
 
-  const labelX = INVOICE_PADDING + leftWidth;
+  const labelX = leftX + leftWidth;
 
-  const valueX = labelX + rightLabelWidth;
+  const valueX = labelX + labelWidth;
 
   /* =======================================================
-   * TOTAL ITEM
+   * SUMMARY ROW 1
    * ======================================================= */
 
-  doc.font(FONT_BOLD).fontSize(FS_BASE).fillColor("#000000");
+  const row1Y = y + px(3);
 
-  doc.text("Keterangan :", leftX, y + px(3), {
-    width: px(75),
+  /*
+   * KETERANGAN LABEL
+   *
+   * BOLD.
+   */
 
+  doc.font(FONT_BOLD).fontSize(FS_SUMMARY).fillColor("#000000");
+
+  const notesTitle = "Keterangan :";
+
+  const notesTitleWidth = doc.widthOfString(notesTitle);
+
+  doc.text(notesTitle, leftX, row1Y, {
+    width: notesTitleWidth,
     lineBreak: false,
   });
 
-  doc.font(FONT_REGULAR).fontSize(FS_BASE);
+  /*
+   * KETERANGAN VALUE
+   *
+   * REGULAR.
+   */
 
-  doc.text(summary.keterangan || "-", leftX + px(75), y + px(3), {
-    width: leftWidth - px(75),
+  doc.font(FONT_REGULAR).fontSize(FS_SUMMARY).fillColor("#000000");
 
+  doc.text(summary.keterangan || "-", leftX + notesTitleWidth + px(4), row1Y, {
+    width: leftWidth - notesTitleWidth - px(4),
     lineBreak: false,
   });
 
-  doc.font(FONT_BOLD).fontSize(FS_BASE);
+  /*
+   * TOTAL ITEM LABEL
+   *
+   * BOLD.
+   */
 
-  doc.text("Total Item", labelX, y + px(3), {
-    width: rightLabelWidth - px(10),
+  doc.font(FONT_BOLD).fontSize(FS_SUMMARY).fillColor("#000000");
 
+  doc.text("Total Item", labelX, row1Y, {
+    width: labelWidth - px(10),
     align: "right",
-
     lineBreak: false,
   });
 
-  doc.text(
-    formatAngka(summary.totalItem),
+  /*
+   * TOTAL ITEM VALUE
+   *
+   * BOLD sesuai CSS .summary-value.
+   */
 
-    valueX,
-
-    y + px(3),
-
-    {
-      width: rightValueWidth - TABLE_CELL_PADDING_X,
-
-      align: "right",
-
-      lineBreak: false,
-    },
-  );
+  doc.text(formatAngka(summary.totalItem), valueX, row1Y, {
+    width: valueWidth - TABLE_CELL_PADDING_X,
+    align: "right",
+    lineBreak: false,
+  });
 
   /* =======================================================
-   * TOTAL NILAI
+   * SUMMARY ROW 2
    * ======================================================= */
+  const row2Y = y + SUMMARY_ROW_HEIGHT + px(8);
 
-  const secondRowY = y + SUMMARY_ROW_HEIGHT;
+  /*
+   * TERBILANG
+   *
+   * REGULAR + ITALIC.
+   */
 
   if (summary.terbilang) {
-    doc.font(FONT_ITALIC).fontSize(FS_NOTES);
+    doc.font(FONT_ITALIC).fontSize(FS_SUMMARY).fillColor("#000000");
 
-    doc.text(
-      `Terbilang : ${summary.terbilang}`,
-
-      leftX,
-
-      secondRowY + px(3),
-
-      {
-        width: leftWidth,
-
-        lineBreak: false,
-      },
-    );
+    doc.text(`Terbilang : ${summary.terbilang}`, leftX, row2Y, {
+      width: leftWidth,
+      lineBreak: false,
+    });
   }
 
-  doc.font(FONT_BOLD).fontSize(FS_BASE);
+  /*
+   * TOTAL NILAI LABEL
+   */
 
-  doc.text(
-    "Total Nilai",
+  doc.font(FONT_BOLD).fontSize(FS_SUMMARY).fillColor("#000000");
 
-    labelX,
+  doc.text("Total Nilai", labelX, row2Y, {
+    width: labelWidth - px(10),
+    align: "right",
+    lineBreak: false,
+  });
 
-    secondRowY + px(3),
+  /*
+   * TOTAL NILAI VALUE
+   */
 
-    {
-      width: rightLabelWidth - px(10),
-
-      align: "right",
-
-      lineBreak: false,
-    },
-  );
-
-  doc.text(
-    formatRupiah(summary.totalNilai),
-
-    valueX,
-
-    secondRowY + px(3),
-
-    {
-      width: rightValueWidth - TABLE_CELL_PADDING_X,
-
-      align: "right",
-
-      lineBreak: false,
-    },
-  );
+  doc.text(formatRupiah(summary.totalNilai), valueX, row2Y, {
+    width: valueWidth - TABLE_CELL_PADDING_X,
+    align: "right",
+    lineBreak: false,
+  });
 
   /* =======================================================
    * GRAND TOTAL
    *
-   * HTML:
+   * EJS:
    *
    * colspan="3"
    * colspan="2"
    * value
    * ======================================================= */
 
-  const grandY = secondRowY + GRAND_TOTAL_HEIGHT;
+  const grandTopY = y + SUMMARY_ROW_HEIGHT * 2 + px(12);
 
   /*
-   * Grand total label:
-   *
-   * 3 kolom + 2 kolom
-   *
-   * = 5 kolom
+   * GRAND TOTAL TOP BORDER
    */
 
-  const grandLabelX =
-    INVOICE_PADDING +
-    TABLE_COLUMNS.slice(0, 5).reduce(
-      (total, column) => total + (column.percentage / 100) * CONTENT_WIDTH,
+  doc
+    .save()
+    .lineWidth(1.125)
+    .strokeColor("#000000")
+    .moveTo(INVOICE_PADDING, grandTopY)
+    .lineTo(INVOICE_PADDING + CONTENT_WIDTH, grandTopY)
+    .stroke()
+    .restore();
 
-      0,
-    );
+  /*
+   * colspan="3"
+   *
+   * No       5%
+   * Kode    16%
+   * Nama    29%
+   *
+   * = 50%
+   */
 
-  doc.font(FONT_BOLD).fontSize(px(14));
-
-  doc.text(
-    "GRAND TOTAL",
-
-    grandLabelX - px(110),
-
-    grandY + px(6),
-
-    {
-      width: px(110),
-
-      align: "right",
-
-      lineBreak: false,
-    },
+  const firstThreeWidth = TABLE_COLUMNS.slice(0, 3).reduce(
+    (total, column) => total + (column.percentage / 100) * CONTENT_WIDTH,
+    0,
   );
 
-  const grandValueX = INVOICE_PADDING + CONTENT_WIDTH - getTableColumnWidth(5);
+  /*
+   * colspan="2"
+   *
+   * Harga Beli 17%
+   * Total Item 11%
+   *
+   * = 28%
+   */
 
-  doc.text(
-    formatRupiah(summary.totalNilai),
-
-    grandValueX,
-
-    grandY + px(6),
-
-    {
-      width: getTableColumnWidth(5) - TABLE_CELL_PADDING_X,
-
-      align: "right",
-
-      lineBreak: false,
-    },
+  const grandLabelWidth = TABLE_COLUMNS.slice(3, 5).reduce(
+    (total, column) => total + (column.percentage / 100) * CONTENT_WIDTH,
+    0,
   );
 
-  return grandY + GRAND_TOTAL_HEIGHT;
+  const grandLabelX = INVOICE_PADDING + firstThreeWidth;
+
+  const grandValueX = grandLabelX + grandLabelWidth;
+
+  /*
+   * GRAND TOTAL LABEL
+   */
+
+  doc.font(FONT_BOLD).fontSize(FS_GRAND_LABEL).fillColor("#000000");
+
+  doc.text("GRAND TOTAL", grandLabelX, grandTopY + px(6), {
+    width: grandLabelWidth - px(10),
+    align: "right",
+    lineBreak: false,
+  });
+
+  /*
+   * GRAND TOTAL VALUE
+   */
+
+  doc.font(FONT_BOLD).fontSize(FS_GRAND_VALUE).fillColor("#000000");
+
+  doc.text(formatRupiah(summary.totalNilai), grandValueX, grandTopY + px(4), {
+    width: getTableColumnWidth(5) - TABLE_CELL_PADDING_X,
+    align: "right",
+    lineBreak: false,
+  });
+
+  return grandTopY + GRAND_TOTAL_HEIGHT;
 }
 
 /* =========================================================
  * SIGNATURE
+ *
+ * CSS:
+ *
+ * justify-content: space-around;
+ * margin-top: 18px;
+ *
+ * .sign-box {
+ *   width: 200px;
+ * }
+ *
+ * .sign-space {
+ *   height: 55px;
+ * }
  * ========================================================= */
 
-function drawSignature(
-  doc: PDFKit.PDFDocument,
-
-  y: number,
-): number {
-  /*
-   * CSS:
-   *
-   * .signature {
-   *   width: 100%;
-   *   display: flex;
-   *   justify-content: space-between;
-   *   margin-top: 20px;
-   * }
-   */
-
+function drawSignature(doc: PDFKit.PDFDocument, y: number): number {
   const signatureY = y + SIGNATURE_MARGIN_TOP;
 
-  const leftX = INVOICE_PADDING;
+  /*
+   * Dua sign-box.
+   */
 
-  const rightX = INVOICE_PADDING + CONTENT_WIDTH - SIGNATURE_BOX_WIDTH;
+  const totalBoxWidth = SIGNATURE_BOX_WIDTH * 2;
+
+  /*
+   * space-around:
+   *
+   * total available space dibagi 4.
+   */
+
+  const freeSpace = CONTENT_WIDTH - totalBoxWidth;
+
+  const spaceAround = freeSpace / 4;
+
+  const leftX = INVOICE_PADDING + spaceAround;
+
+  const rightX = leftX + SIGNATURE_BOX_WIDTH + spaceAround * 2;
 
   const signatures = [
     {
       x: leftX,
       label: "Diketahui oleh",
     },
-
     {
       x: rightX,
       label: "Diterima oleh",
@@ -973,29 +1114,42 @@ function drawSignature(
   ];
 
   signatures.forEach(({ x, label }) => {
-    doc.font(FONT_REGULAR).fontSize(FS_BASE).fillColor("#000000");
+    /*
+     * SIGNATURE LABEL
+     *
+     * REGULAR.
+     */
 
-    doc.text(
-      label,
+    doc.font(FONT_REGULAR).fontSize(FS_BODY).fillColor("#000000");
 
-      x,
+    doc.text(label, x, signatureY, {
+      width: SIGNATURE_BOX_WIDTH,
+      align: "center",
+      lineBreak: false,
+    });
 
-      signatureY,
+    /*
+     * CSS:
+     *
+     * .sign-space {
+     *   height: 55px;
+     * }
+     */
 
-      {
-        width: SIGNATURE_BOX_WIDTH,
+    const lineY = signatureY + FS_BODY * 1.35 + SIGNATURE_SPACE_HEIGHT + px(3);
 
-        align: "center",
-
-        lineBreak: false,
-      },
-    );
-
-    const lineY = signatureY + px(14) + SIGNATURE_SPACE_HEIGHT;
+    /*
+     * CSS:
+     *
+     * .line {
+     *   border-top: 1px solid #000;
+     *   margin-top: 3px;
+     * }
+     */
 
     doc
       .save()
-      .lineWidth(0.75)
+      .lineWidth(px(1))
       .strokeColor("#000000")
       .moveTo(x, lineY)
       .lineTo(x + SIGNATURE_BOX_WIDTH, lineY)
@@ -1003,36 +1157,36 @@ function drawSignature(
       .restore();
   });
 
-  return signatureY + px(14) + SIGNATURE_SPACE_HEIGHT;
+  return signatureY + FS_BODY * 1.35 + SIGNATURE_SPACE_HEIGHT;
 }
 
 /* =========================================================
  * PAGE NUMBER
+ *
+ * CSS:
+ *
+ * top: 20px;
+ * right: 40px;
+ *
+ * font-size: 12px;
  * ========================================================= */
 
 function drawPageNumber(
   doc: PDFKit.PDFDocument,
-
   pageIndex: number,
-
   totalPages: number,
 ): void {
-  const width = px(80);
+  const width = px(100);
 
   doc.font(FONT_REGULAR).fontSize(FS_PAGE).fillColor("#000000");
 
   doc.text(
     `Halaman ${pageIndex + 1}/${totalPages}`,
-
-    PAGE_WIDTH - INVOICE_PADDING - width,
-
-    px(10),
-
+    PAGE_WIDTH - px(40) - width,
+    px(20),
     {
       width,
-
       align: "right",
-
       lineBreak: false,
     },
   );
@@ -1042,28 +1196,18 @@ function drawPageNumber(
  * MAIN SERVICE
  * ========================================================= */
 
-/**
- * Generate PDF Invoice Barang Keluar.
- *
- * Layout mengikuti:
- *
- * invoice-barang-keluar.ejs
- * +
- * invoice-barang-keluar.css
- *
- * Ukuran:
- * 9.5 × 5.5 inch
- */
 function invoiceBarangKeluarPdf(
   data: InvoiceBarangKeluarData,
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     try {
+      /* ===================================================
+       * PDF
+       * =================================================== */
+
       const doc = new PDFDocument({
         size: [PAGE_WIDTH, PAGE_HEIGHT],
-
         margin: 0,
-
         bufferPages: true,
       });
 
@@ -1082,24 +1226,31 @@ function invoiceBarangKeluarPdf(
       /* ===================================================
        * PAGINATION
        *
-       * 12 item per page.
-       * Halaman terakhir maksimal 6 item
-       * sebelum summary.
+       * Pertahankan pagination existing.
        * =================================================== */
 
-      const pages = paginate(data.items, 12, 5);
+      const pages = paginate(data.items, 12, 6);
 
-      const totalPages = pages.length;
+      /*
+       * Pastikan minimal ada satu halaman.
+       */
+
+      const renderPages = pages.length > 0 ? pages : [[]];
+
+      const totalPages = renderPages.length;
 
       /* ===================================================
-       * RENDER PAGE
+       * RENDER
        * =================================================== */
 
-      pages.forEach((pageItems, pageIndex) => {
+      renderPages.forEach((pageItems, pageIndex) => {
+        /*
+         * Page pertama otomatis tersedia.
+         */
+
         if (pageIndex > 0) {
           doc.addPage({
             size: [PAGE_WIDTH, PAGE_HEIGHT],
-
             margin: 0,
           });
         }
@@ -1110,11 +1261,9 @@ function invoiceBarangKeluarPdf(
          * ROW OFFSET
          * ================================================= */
 
-        const rowOffset = pages.slice(0, pageIndex).reduce(
-          (total, page) => total + page.length,
-
-          0,
-        );
+        const rowOffset = renderPages
+          .slice(0, pageIndex)
+          .reduce((total, page) => total + page.length, 0);
 
         /* =================================================
          * BORDER
@@ -1136,6 +1285,10 @@ function invoiceBarangKeluarPdf(
 
         /* =================================================
          * TABLE
+         *
+         * CSS:
+         *
+         * margin-top: 8px;
          * ================================================= */
 
         const tableStartY = documentInfoBottom + px(8);
@@ -1145,6 +1298,7 @@ function invoiceBarangKeluarPdf(
         /* =================================================
          * ITEMS
          * ================================================= */
+
         pageItems.forEach((item, index) => {
           const isLastRow = index === pageItems.length - 1;
 
@@ -1154,22 +1308,33 @@ function invoiceBarangKeluarPdf(
             item,
             rowOffset,
             index,
-            isLastPage && isLastRow,
+            isLastPage,
+            isLastRow,
           );
         });
 
         /* =================================================
-         * LAST PAGE SUMMARY
+         * SUMMARY
+         *
+         * Hanya halaman terakhir.
          * ================================================= */
 
         if (isLastPage) {
+          /*
+           * Separator
+           */
+
           y = drawSummarySeparator(doc, y);
+
+          /*
+           * Summary
+           */
 
           y = drawSummary(doc, y, data.summary);
 
-          /* ===============================================
-           * SIGNATURE
-           * =============================================== */
+          /*
+           * Signature
+           */
 
           drawSignature(doc, y);
         }
@@ -1182,7 +1347,7 @@ function invoiceBarangKeluarPdf(
       });
 
       /* ===================================================
-       * END PDF
+       * END
        * =================================================== */
 
       doc.end();

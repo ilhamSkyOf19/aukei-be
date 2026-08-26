@@ -19,7 +19,6 @@ export class BarangKeluarDetailValidation {
       barangKeluarId: z.number().int().positive().max(2147483647),
       produkId: z.number().int().positive().max(2147483647),
       jumlahStok: z.number().int().positive().max(2147483647),
-      hargaModalSatuan: z.number().int().max(2147483647),
     })
     .strict() satisfies z.ZodType<CreateBarangKeluarDetailType>;
 
@@ -28,7 +27,6 @@ export class BarangKeluarDetailValidation {
     .object({
       produkId: z.number().int().positive().max(2147483647).optional(),
       jumlahStok: z.number().int().positive().max(2147483647).optional(),
-      hargaModalSatuan: z.number().int().max(2147483647).optional(),
     })
     .strict() satisfies z.ZodType<UpdateBarangKeluarDetailType>;
 }
