@@ -76,6 +76,7 @@ export const KODE_REFERENSI_PREFIX = {
   BARANG_KELUAR: "BK",
   TRANSAKSI: "TS",
   RETURN: "RT",
+  STOCK_OPNAME: "OP",
 };
 
 // status barang masuk
@@ -113,3 +114,41 @@ export const COMPANY_INFO = {
     "Jl. Ethanol, Tunggal Warga, Kec. Banjar Agung, Kab. Tulang Bawang, Lampung 34684",
   phone: "0821-8409-0302",
 };
+
+// ==================================================
+// STATUS STOCK OPNAME
+// ==================================================
+
+export enum STATUS_STOCK_OPNAME_TYPE {
+  DRAFT = "DRAFT",
+
+  PENDING = "PENDING",
+
+  APPROVED = "APPROVED",
+
+  REJECTED = "REJECTED",
+}
+
+// ==================================================
+// STATUS DETAIL STOCK OPNAME
+// ==================================================
+
+export enum STATUS_DETAIL_STOCK_OPNAME_TYPE {
+  BELUM_DI_HITUNG = "BELUM_DI_HITUNG",
+
+  SESUAI = "SESUAI",
+
+  SELISIH = "SELISIH",
+
+  SUDAH_DISESUAIKAN = "SUDAH_DISESUAIKAN",
+}
+
+// ==================================================
+// JENIS PENYESUAIAN STOCK OPNAME
+// ==================================================
+
+export enum JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE {
+  MASUK_KERUGIAN = "MASUK_KERUGIAN",
+
+  TIDAK_MASUK_KERUGIAN = "TIDAK_MASUK_KERUGIAN",
+}

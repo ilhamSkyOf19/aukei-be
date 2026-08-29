@@ -81,6 +81,25 @@ enum ReturnStatus {
   CANCELLED
 }
 
+enum StatusStockOpname {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum StatusDetailStockOpname {
+  BELUM_DI_HITUNG
+  SESUAI
+  SELISIH
+  SUDAH_DISESUAIKAN
+}
+
+enum JenisPenyesuaianStockOpname {
+  MASUK_KERUGIAN
+  TIDAK_MASUK_KERUGIAN
+}
+
 // ==================================================
 // PENGGUNA INTERNAL
 // ==================================================
@@ -108,6 +127,16 @@ model PenggunaInternal {
 
   barangMasuks  BarangMasuk[]
   barangKeluars BarangKeluar[]
+
+  // =========================
+  // STOCK OPNAME
+  // =========================
+
+  stockOpnamesSebagaiAdmin StockOpname[] @relation("StockOpnameAdmin")
+
+  stockOpnamesDiverifikasi StockOpname[] @relation("StockOpnameVerifiedBy")
+
+  riwayatStockOpnames RiwayatStockOpname[] @relation("RiwayatStockOpnameAuthor")
 
   @@map("pengguna_internal")
 }
@@ -183,6 +212,7 @@ model Produk {
   detailBarangKeluars DetailBarangKeluar[]
   notifikasiProduks   NotifikasiProduk[]
   transactionDetails  TransactionDetail[]
+  stockOpnameDetails  StockOpnameDetail[]
 
   @@index([kategoriId])
   @@map("produk")
@@ -678,4 +708,117 @@ model RiwayatPengajuanReturn {
   updatedAt DateTime @updatedAt
 
   @@map("riwayat_pengajuan_return")
+}
+
+// ==================================================
+// STOCK OPNAME
+// ==================================================
+
+model StockOpname {
+  id            Int    @id @default(autoincrement())
+  kodeReferensi String @unique()
+
+  tanggalOpname DateTime
+  keterangan    String?  @db.VarChar(300)
+
+  status StatusStockOpname @default(DRAFT)
+
+  // Admin yang membuat / melakukan opname
+  adminOpnameId Int
+  adminOpname   PenggunaInternal @relation("StockOpnameAdmin", fields: [adminOpnameId], references: [id])
+
+  // Owner yang melakukan verifikasi
+  verifiedById Int?
+  verifiedBy   PenggunaInternal? @relation("StockOpnameVerifiedBy", fields: [verifiedById], references: [id])
+
+  verifiedAt DateTime?
+
+  alasanReject String? @db.VarChar(300)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  details StockOpnameDetail[]
+  riwayat RiwayatStockOpname[]
+
+  @@index([status])
+  @@index([tanggalOpname])
+  @@index([adminOpnameId])
+  @@map("stock_opname")
+}
+
+// ==================================================
+// STOCK OPNAME DETAIL
+// ==================================================
+
+model StockOpnameDetail {
+  id Int @id @default(autoincrement())
+
+  stockOpnameId Int
+  stockOpname   StockOpname @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
+
+  produkId Int
+  produk   Produk @relation(fields: [produkId], references: [id])
+
+  // Snapshot stok sistem ketika produk
+  // dimasukkan ke dalam opname.
+  stokSistem Int
+
+  // Hasil perhitungan stok fisik.
+  stokFisik Int?
+
+  // stokFisik - stokSistem
+  selisih Int?
+
+  status StatusDetailStockOpname @default(BELUM_DI_HITUNG)
+
+  // ==================================================
+  // PENYESUAIAN
+  // ==================================================
+
+  jenisPenyesuaian JenisPenyesuaianStockOpname?
+
+  // Snapshot harga modal rata-rata produk
+  // ketika dilakukan penyesuaian.
+  hargaModalSatuan Decimal? @db.Decimal(15, 2)
+
+  // Nilai kerugian.
+  // Hanya terisi jika jenisPenyesuaian
+  // adalah MASUK_KERUGIAN.
+  totalKerugian Decimal @default(0) @db.Decimal(15, 2)
+
+  keteranganPenyesuaian String? @db.VarChar(300)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([stockOpnameId, produkId])
+  @@index([stockOpnameId])
+  @@index([produkId])
+  @@map("stock_opname_detail")
+}
+
+// ==================================================
+// RIWAYAT STOCK OPNAME
+// ==================================================
+
+model RiwayatStockOpname {
+  id Int @id @default(autoincrement())
+
+  stockOpnameId Int
+  stockOpname   StockOpname @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
+
+  authorId Int
+  author   PenggunaInternal @relation("RiwayatStockOpnameAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  status StatusStockOpname
+
+  keterangan String @db.VarChar(300)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([stockOpnameId])
+  @@index([authorId])
+  @@map("riwayat_stock_opname")
 }

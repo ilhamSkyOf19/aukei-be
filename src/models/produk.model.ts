@@ -53,6 +53,7 @@ export interface ResponseProdukForChooseType {
   id: number;
   nama: string;
   kode?: string | null;
+  kategori: string;
   img: string;
   stok: number;
   hargaBeliTerakhir: number;

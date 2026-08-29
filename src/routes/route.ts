@@ -26,6 +26,8 @@ import riwayatTransaksiPdfRoute from "./riwayatTransaksiPdf.route";
 import riwayatTransaksiExportRoute from "./riwayatTransaksiPdf.route";
 import statistikPdfRoute from "./statistikPdf.route";
 import webhookRoute from "./whatsapp.route";
+import stockOpnameRoute from "./stockOpname.route";
+import stockOpnameDetailRoute from "./stockOpnameDetail.route";
 
 const appRoute: Router = Router();
 
@@ -106,6 +108,12 @@ appRoute.use("/api/export-riwayat-transaksi", riwayatTransaksiExportRoute);
 
 // export statistik
 appRoute.use("/api/export-statistik", statistikPdfRoute);
+
+// export stock opname
+appRoute.use("/api/stock-opname", stockOpnameRoute);
+
+// export stock opname detail
+appRoute.use("/api/stock-opname-detail", stockOpnameDetailRoute);
 
 // global route
 // appRoute.use("/", (_req, res) => {

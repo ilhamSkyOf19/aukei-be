@@ -224,7 +224,7 @@ export class ProdukServices {
     const result = await prisma.produk.findMany({
       where: conditional,
 
-      take: 6,
+      take: 12,
 
       select: {
         id: true,
@@ -232,6 +232,11 @@ export class ProdukServices {
         kode: true,
         img: true,
         stok: true,
+        kategori: {
+          select: {
+            nama: true,
+          },
+        },
         hargaBeliTerakhir: true,
         hargaModalRataRata: true,
       },
@@ -249,6 +254,7 @@ export class ProdukServices {
 
     return result.map((item) => ({
       ...item,
+      kategori: item.kategori.nama,
       hargaBeli: item.hargaBeliTerakhir,
       hargaModalRataRata: Number(item.hargaModalRataRata),
     }));
@@ -280,6 +286,7 @@ export class ProdukServices {
 
     return toProdukResponse({
       ...result,
+
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
     });

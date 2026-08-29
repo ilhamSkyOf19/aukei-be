@@ -18,7 +18,6 @@ import {
 } from "../models/return.model";
 import { Prisma } from "../../generated/prisma/client";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
-import { generateInvoicePdf } from "./invoicePdf.service";
 import { generateImgUrl } from "../utils/utils";
 
 export class ReturnServices {
