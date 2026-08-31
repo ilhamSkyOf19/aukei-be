@@ -41,10 +41,10 @@ export interface IStockOpnameDetailType {
 
 export interface CreateStockOpnameDetailType {
   stockOpnameId: number;
-
   produkId: number;
-
   stokFisik: number;
+  jenisPenyesuaian?: JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE;
+  keteranganPenyesuaian?: string;
 }
 
 // ==================================================
@@ -53,10 +53,10 @@ export interface CreateStockOpnameDetailType {
 
 export interface UpdateStockOpnameDetailType {
   produkId?: number;
-
   stokFisik?: number;
+  jenisPenyesuaian?: JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE;
+  keteranganPenyesuaian?: string | null;
 }
-
 // ==================================================
 // RESPONSE STOCK OPNAME DETAIL
 // ==================================================
@@ -65,7 +65,7 @@ export interface ResponseStockOpnameDetailType extends Omit<
   IStockOpnameDetailType,
   "produkId"
 > {
-  produk: Pick<IProduk, "id" | "kode" | "nama">;
+  produk: Pick<IProduk, "id" | "kode" | "nama" | "hargaModalRataRata" | "img">;
 }
 
 // ==================================================

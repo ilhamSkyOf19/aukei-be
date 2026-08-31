@@ -354,7 +354,7 @@ function drawProdukTable(
       .fontSize(7)
       .font("Helvetica")
       .fillColor(COLORS.textMuted)
-      .text(p.kode, baseX + cols.produk.x, y + 16, {
+      .text(p?.kode ?? "-", baseX + cols.produk.x, y + 16, {
         width: cols.produk.w,
         lineBreak: false,
         ellipsis: true,

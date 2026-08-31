@@ -44,8 +44,8 @@ stockOpnameRoute.post(
 stockOpnameRoute.patch(
   "/:id",
   authMiddleware,
-  validation<UpdateStockOpnameForRequestType>(StockOpnameValidation.UPDATE),
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validation<UpdateStockOpnameForRequestType>(StockOpnameValidation.UPDATE),
   StockOpnameControllers.update,
 );
 
@@ -55,9 +55,9 @@ stockOpnameRoute.patch(
 
 stockOpnameRoute.get(
   "/author",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
-  StockOpnameControllers.findAllWithAuthor,
+  StockOpnameControllers.findAllWithAuthor, 
 );
 
 // ==================================================
@@ -66,7 +66,7 @@ stockOpnameRoute.get(
 
 stockOpnameRoute.get(
   "/by-author",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  authMiddleware,
   validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
   StockOpnameControllers.findAllByAuthor,
 );
@@ -88,7 +88,7 @@ stockOpnameRoute.get(
 
 stockOpnameRoute.get(
   "/",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
   StockOpnameControllers.findAll,
 );
@@ -108,7 +108,7 @@ stockOpnameRoute.delete(
 stockOpnameRoute.put(
   "/:id/posted",
 
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
 
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
 
@@ -122,7 +122,7 @@ stockOpnameRoute.put(
 stockOpnameRoute.put(
   "/:id/cancel-posted",
 
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
 
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
 

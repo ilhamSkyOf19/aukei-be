@@ -14,7 +14,7 @@ import { validationParams } from "../middlewares/validationParams.middleware";
 
 const authRoute: Router = Router();
 
-// // login
+// login
 authRoute.post(
   "/login",
   LimiterMiddleware.login(),

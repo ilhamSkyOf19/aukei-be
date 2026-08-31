@@ -84,6 +84,7 @@ export class StockOpnameControllers {
 
   static async update(
     req: Request<{}, {}, UpdateStockOpnameForRequestType>,
+
     res: Response<
       ResponseStructure<ResponseStockOpnameType | null>,
       {
@@ -92,37 +93,45 @@ export class StockOpnameControllers {
         };
       }
     >,
+
     next: NextFunction,
   ) {
     try {
       const { id } = res.locals.validatedParams;
 
-      const { tanggalOpname, keterangan } = req.body;
+      const status = await StockOpnameServices.getStatusById(id);
+
+      if (!status) {
+        return ResponseResult.error(res, 404, "Stock opname tidak ditemukan");
+      }
+
+      if (
+        status !== STATUS_STOCK_OPNAME_TYPE.DRAFT &&
+        status !== STATUS_STOCK_OPNAME_TYPE.REJECTED
+      ) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Stock opname tidak dapat diubah pada status ini",
+        );
+      }
 
       const service = await StockOpnameServices.update({
         id,
 
-        req: {
-          tanggalOpname,
-          keterangan,
-        },
+        req: req.body,
       });
-
-      if (!service) {
-        return ResponseResult.error(res, 400, "Gagal memperbarui stok opname");
-      }
 
       return ResponseResult.success(
         service,
         res,
         200,
-        "Success update data stok opname",
+        "Success update stock opname",
       );
     } catch (error) {
       next(error);
     }
   }
-
   // ============================================================
   // FIND ALL
   // ============================================================

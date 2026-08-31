@@ -1,4 +1,4 @@
-import { PaginationType } from "../models/pagination.model";
+import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 
 import { Prisma } from "../../generated/prisma/client";
 
@@ -12,6 +12,9 @@ import {
   ResponseRiwayatStockOpnameWithMetaType,
 } from "../models/riwayatStockOpname.model";
 import prisma from "../libs/prisma";
+import { StockOpnameServices } from "./stockOpname.service";
+import { ResponseStockOpnameWithMetaType } from "../models/stockOpname.model";
+import { ResponsePengajuanStockOpnameWithMetaType } from "../models/pengajuanStockOpname.model";
 
 // ============================================================
 // PENGAJUAN STOCK OPNAME SERVICES
@@ -74,9 +77,387 @@ export class PengajuanStockOpnameServices {
     };
   }
 
+  static async findPengajuan(params: {
+    query: PaginationType & {
+      startDate?: Date;
+      endDate?: Date;
+    };
+  }): Promise<ResponsePengajuanStockOpnameWithMetaType | null> {
+    /**
+     * --------------------------------------------------------
+     * GET QUERY
+     * --------------------------------------------------------
+     */
+    const {
+      query: { page = 1, limit = 8, search, sort, startDate, endDate },
+    } = params;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    /**
+     * --------------------------------------------------------
+     * CONDITIONAL
+     * --------------------------------------------------------
+     */
+    const conditional: Prisma.StockOpnameWhereInput = {
+      /**
+       * Hanya mengambil stock opname
+       * yang sudah diajukan.
+       *
+       * DRAFT tidak termasuk pengajuan.
+       */
+      status: {
+        notIn: [STATUS_STOCK_OPNAME_TYPE.DRAFT],
+      },
+
+      /**
+       * Hanya stock opname dari
+       * admin selain OWNER.
+       */
+      adminOpname: {
+        is: {
+          role: {
+            not: ROLE_INTERNAL_TYPE.OWNER,
+          },
+        },
+      },
+
+      /**
+       * SEARCH
+       */
+      ...(search && {
+        kodeReferensi: {
+          startsWith: search,
+        },
+      }),
+
+      /**
+       * DATE FILTER
+       */
+      ...((startDate || endDate) && {
+        tanggalOpname: {
+          ...(startDate && {
+            gte: startDate,
+          }),
+
+          ...(endDate && {
+            lte: endDate,
+          }),
+        },
+      }),
+    };
+
+    /**
+     * --------------------------------------------------------
+     * TOTAL DATA
+     * --------------------------------------------------------
+     */
+    const totalData = await prisma.stockOpname.count({
+      where: conditional,
+    });
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    /**
+     * --------------------------------------------------------
+     * FIND DATA
+     * --------------------------------------------------------
+     */
+    const result = await prisma.stockOpname.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      select: {
+        id: true,
+
+        kodeReferensi: true,
+
+        tanggalOpname: true,
+
+        status: true,
+
+        verifiedAt: true,
+
+        alasanReject: true,
+
+        createdAt: true,
+
+        updatedAt: true,
+
+        /**
+         * ----------------------------------------------------
+         * ADMIN OPNAME
+         * ----------------------------------------------------
+         */
+        adminOpname: {
+          select: {
+            id: true,
+
+            nama: true,
+
+            username: true,
+
+            role: true,
+
+            isActive: true,
+          },
+        },
+
+        /**
+         * ----------------------------------------------------
+         * VERIFIED BY
+         * ----------------------------------------------------
+         */
+        verifiedBy: {
+          select: {
+            id: true,
+
+            nama: true,
+
+            username: true,
+
+            role: true,
+
+            isActive: true,
+          },
+        },
+
+        /**
+         * ----------------------------------------------------
+         * COUNT DETAIL
+         * ----------------------------------------------------
+         */
+        details: {
+          select: {
+            id: true,
+          },
+        },
+      },
+
+      orderBy: {
+        tanggalOpname: (sort ?? "desc") as SORT_ORDER,
+      },
+    });
+
+    /**
+     * --------------------------------------------------------
+     * RESPONSE
+     * --------------------------------------------------------
+     */
+    return {
+      data: result.map((item) => ({
+        /**
+         * ----------------------------------------------------
+         * PENGAJUAN STOCK OPNAME
+         * ----------------------------------------------------
+         */
+        id: item.id,
+
+        kodeReferensi: item.kodeReferensi,
+
+        tanggalOpname: item.tanggalOpname,
+
+        status: item.status as STATUS_STOCK_OPNAME_TYPE,
+
+        verifiedAt: item.verifiedAt,
+
+        alasanReject: item.alasanReject,
+
+        createdAt: item.createdAt,
+
+        updatedAt: item.updatedAt,
+
+        /**
+         * ----------------------------------------------------
+         * COUNT DETAIL
+         * ----------------------------------------------------
+         */
+        countDetailStockOpname: item.details.length,
+
+        /**
+         * ----------------------------------------------------
+         * ADMIN OPNAME
+         * ----------------------------------------------------
+         */
+        adminOpname: {
+          id: item.adminOpname.id,
+
+          nama: item.adminOpname.nama,
+
+          username: item.adminOpname.username,
+
+          role: item.adminOpname.role as ROLE_INTERNAL_TYPE,
+
+          isActive: item.adminOpname.isActive,
+        },
+
+        /**
+         * ----------------------------------------------------
+         * VERIFIED BY
+         * ----------------------------------------------------
+         */
+        verifiedBy: item.verifiedBy
+          ? {
+              id: item.verifiedBy.id,
+
+              nama: item.verifiedBy.nama,
+
+              username: item.verifiedBy.username,
+
+              role: item.verifiedBy.role as ROLE_INTERNAL_TYPE,
+
+              isActive: item.verifiedBy.isActive,
+            }
+          : null,
+      })),
+
+      meta: {
+        totalData,
+
+        currentPage,
+
+        totalPage,
+
+        limit,
+      },
+    };
+  }
+
   // ============================================================
-  // CREATE RIWAYAT
+  // AJUKAN
   // ============================================================
+
+  static async ajukan(params: {
+    stockOpnameId: number;
+
+    authorId: number;
+
+    keterangan?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const stockOpname = await tx.stockOpname.findUnique({
+        where: {
+          id: params.stockOpnameId,
+        },
+
+        include: {
+          details: true,
+        },
+      });
+
+      if (!stockOpname) {
+        return null;
+      }
+
+      if (
+        stockOpname.status !== STATUS_STOCK_OPNAME_TYPE.DRAFT &&
+        stockOpname.status !== STATUS_STOCK_OPNAME_TYPE.REJECTED
+      ) {
+        return null;
+      }
+
+      if (stockOpname.details.length === 0) {
+        return null;
+      }
+
+      await tx.stockOpname.update({
+        where: {
+          id: params.stockOpnameId,
+        },
+
+        data: {
+          status: STATUS_STOCK_OPNAME_TYPE.PENDING,
+
+          alasanReject: null,
+
+          verifiedById: null,
+
+          verifiedAt: null,
+        },
+      });
+
+      await tx.riwayatStockOpname.create({
+        data: {
+          stockOpnameId: params.stockOpnameId,
+
+          authorId: params.authorId,
+
+          status: STATUS_STOCK_OPNAME_TYPE.PENDING,
+
+          keterangan: params.keterangan ?? "Mengajukan pengajuan stock opname",
+        },
+      });
+
+      return StockOpnameServices.findDetail(params.stockOpnameId);
+    });
+  }
+
+  // ============================================================
+  // VERIFIKASI
+  // ============================================================
+
+  static async verifikasi(params: {
+    stockOpnameId: number;
+
+    verifiedById: number;
+
+    status:
+      | STATUS_STOCK_OPNAME_TYPE.APPROVED
+      | STATUS_STOCK_OPNAME_TYPE.REJECTED;
+
+    keterangan?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const stockOpname = await tx.stockOpname.findUnique({
+        where: {
+          id: params.stockOpnameId,
+        },
+      });
+
+      if (!stockOpname) {
+        return null;
+      }
+
+      if (stockOpname.status !== STATUS_STOCK_OPNAME_TYPE.PENDING) {
+        return null;
+      }
+
+      if (params.status === STATUS_STOCK_OPNAME_TYPE.APPROVED) {
+        await StockOpnameServices.posted({
+          stockOpnameId: params.stockOpnameId,
+
+          verifiedById: params.verifiedById,
+        });
+      } else {
+        await StockOpnameServices.updateStatus({
+          id: params.stockOpnameId,
+
+          status: STATUS_STOCK_OPNAME_TYPE.REJECTED,
+
+          alasanReject: params.keterangan,
+
+          tx,
+        });
+      }
+
+      await tx.riwayatStockOpname.create({
+        data: {
+          stockOpnameId: params.stockOpnameId,
+
+          authorId: params.verifiedById,
+
+          status: params.status,
+
+          keterangan: params.keterangan ?? "",
+        },
+      });
+
+      return StockOpnameServices.findDetail(params.stockOpnameId);
+    });
+  }
 
   static async createRiwayat(
     params: CreateRiwayatStockOpnameType & {
@@ -136,7 +517,7 @@ export class PengajuanStockOpnameServices {
   // FIND ALL RIWAYAT
   // ============================================================
 
-  static async findAll(params: {
+  static async findAllRiwayat(params: {
     stockOpnameId: number;
 
     query: PaginationType;
@@ -176,7 +557,7 @@ export class PengajuanStockOpnameServices {
         take: limit,
 
         orderBy: {
-          createdAt: sort,
+          createdAt: "desc",
         },
 
         select: this.select,

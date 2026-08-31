@@ -1,2 +1,0 @@
--- AlterTable
-ALTER TABLE `transactions` MODIFY `status` ENUM('CART', 'BOOKING', 'COMPLETED', 'CANCELLED', 'DRAFT') NOT NULL DEFAULT 'DRAFT';

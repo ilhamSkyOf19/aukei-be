@@ -307,6 +307,17 @@ export class BarangKeluarServices {
             id: true,
           },
         },
+
+        riwayatPengajuanBarangs: {
+          select: {
+            author: {
+              select: {
+                role: true,
+                createdAt: true,
+              },
+            },
+          },
+        },
       },
 
       orderBy: {
@@ -323,6 +334,11 @@ export class BarangKeluarServices {
         countDetailBarangKeluar: item.detailBarangKeluars.length,
 
         totalNilai: Number(item.totalNilai),
+
+        tanggalDiajukan:
+          item.riwayatPengajuanBarangs.find(
+            (riwayat) => riwayat.author.role === ROLE_INTERNAL_TYPE.KASIR,
+          )?.author.createdAt ?? undefined,
       })),
 
       meta: {

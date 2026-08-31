@@ -16,6 +16,7 @@ import { PengajuanStockOpnameValidations } from "../validations/pengajuanStockOp
 import { PengajuanStockOpnameControllers } from "../controllers/pengajuanStockOpname.controller";
 
 import { PaginationType } from "../models/pagination.model";
+import { GlobalValidation } from "../validations/global.validation";
 
 // ============================================================
 // PENGAJUAN STOCK OPNAME ROUTE
@@ -84,7 +85,7 @@ pengajuanStockOpnameRoute.post(
 // ============================================================
 
 pengajuanStockOpnameRoute.post(
-  "/",
+  "/ajukan",
 
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
 
@@ -94,7 +95,7 @@ pengajuanStockOpnameRoute.post(
     keterangan?: string;
   }>(PengajuanStockOpnameValidations.PENGAJUAN),
 
-  PengajuanStockOpnameControllers.pengajuan,
+  PengajuanStockOpnameControllers.ajukan,
 );
 
 // ============================================================
@@ -102,7 +103,7 @@ pengajuanStockOpnameRoute.post(
 // ============================================================
 
 pengajuanStockOpnameRoute.get(
-  "/",
+  "/riwayat",
 
   authMiddleware,
 
@@ -112,7 +113,26 @@ pengajuanStockOpnameRoute.get(
     }
   >(PengajuanStockOpnameValidations.QUERY_RIWAYAT),
 
-  PengajuanStockOpnameControllers.findAll,
+  PengajuanStockOpnameControllers.findAllRiwayat,
+);
+
+// ============================================================
+// GET pengajuan
+// ============================================================
+
+pengajuanStockOpnameRoute.get(
+  "/",
+
+  authMiddleware,
+
+  validationQuery<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+    }
+  >(GlobalValidation.QUERY_WITH_RANGE_DATE),
+
+  PengajuanStockOpnameControllers.findPengajuan,
 );
 
 export default pengajuanStockOpnameRoute;

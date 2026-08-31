@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { STATUS_STOCK_OPNAME_TYPE } from "../types/constant.types";
+import {
+  JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE,
+  STATUS_STOCK_OPNAME_TYPE,
+} from "../types/constant.types";
 import {
   CreateStockOpnameDetailType,
   UpdateStockOpnameDetailType,
@@ -34,6 +37,10 @@ export class StockOpnameDetailValidation {
 
       // Stok fisik boleh 0.
       stokFisik: z.number().int().min(0).max(2147483647),
+
+      jenisPenyesuaian: z.enum(JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE).optional(),
+
+      keteranganPenyesuaian: z.string().trim().min(1).max(300).optional(),
     })
     .strict() satisfies z.ZodType<CreateStockOpnameDetailType>;
 
@@ -44,9 +51,27 @@ export class StockOpnameDetailValidation {
   static readonly UPDATE = z
     .object({
       produkId: z.number().int().positive().max(2147483647).optional(),
-
       // Stok fisik boleh menjadi 0.
       stokFisik: z.number().int().min(0).max(2147483647).optional(),
+
+      jenisPenyesuaian: z.enum(JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE).optional(),
+
+      keteranganPenyesuaian: z
+        .string()
+        .trim()
+        .min(1)
+        .max(300)
+        .nullable()
+        .optional(),
     })
-    .strict() satisfies z.ZodType<UpdateStockOpnameDetailType>;
+    .strict()
+    .refine(
+      (data) =>
+        data.stokFisik !== undefined ||
+        data.jenisPenyesuaian !== undefined ||
+        data.keteranganPenyesuaian !== undefined,
+      {
+        message: "Minimal satu data harus diubah",
+      },
+    ) satisfies z.ZodType<UpdateStockOpnameDetailType>;
 }

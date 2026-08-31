@@ -1,2 +1,0 @@
--- AlterTable
-ALTER TABLE `return_transaction` MODIFY `status` ENUM('DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED') NOT NULL DEFAULT 'DRAFT';

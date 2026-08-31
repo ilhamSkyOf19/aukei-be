@@ -28,6 +28,7 @@ import statistikPdfRoute from "./statistikPdf.route";
 import webhookRoute from "./whatsapp.route";
 import stockOpnameRoute from "./stockOpname.route";
 import stockOpnameDetailRoute from "./stockOpnameDetail.route";
+import pengajuanStockOpnameRoute from "./pengajuanStockOpname.route";
 
 const appRoute: Router = Router();
 
@@ -114,6 +115,9 @@ appRoute.use("/api/stock-opname", stockOpnameRoute);
 
 // export stock opname detail
 appRoute.use("/api/stock-opname-detail", stockOpnameDetailRoute);
+
+// export stock opname detail
+appRoute.use("/api/pengajuan-stock-opname", pengajuanStockOpnameRoute);
 
 // global route
 // appRoute.use("/", (_req, res) => {

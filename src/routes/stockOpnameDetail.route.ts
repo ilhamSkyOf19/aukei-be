@@ -30,7 +30,7 @@ stockOpnameDetailRoute.post(
   "/",
   authMiddleware,
   validation<CreateStockOpnameDetailType>(StockOpnameDetailValidation.CREATE),
-  StockOpnameDetailControllers.addStockOpname,
+  StockOpnameDetailControllers.create,
 );
 
 // ============================================================
@@ -45,7 +45,7 @@ stockOpnameDetailRoute.patch(
     status: Lowercase<STATUS_STOCK_OPNAME_TYPE>;
   }>(StockOpnameDetailValidation.PARAMS_ID_AND_STATUS),
   validation<UpdateStockOpnameDetailType>(StockOpnameDetailValidation.UPDATE),
-  StockOpnameDetailControllers.updateStockOpname,
+  StockOpnameDetailControllers.update,
 );
 
 // ============================================================
