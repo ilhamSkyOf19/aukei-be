@@ -148,7 +148,7 @@ model PenggunaInternal {
 model Pelanggan {
   id       Int     @id @default(autoincrement())
   nama     String
-  noWa     String  @unique @db.VarChar(15)
+  noWa     String  @db.VarChar(15)
   isActive Boolean @default(true)
 
   createdAt DateTime @default(now())
@@ -176,6 +176,14 @@ model KategoriProduk {
   @@map("kategori_produk")
 }
 
+model Pajak {
+  id Int @id @default(autoincrement())
+
+  ppn Decimal @default(0) @db.Decimal(5, 2)
+
+  @@map("pajak")
+}
+
 // ==================================================
 // PRODUK
 // ==================================================
@@ -196,6 +204,8 @@ model Produk {
 
   // Weighted Average Cost
   hargaModalRataRata Decimal @default(0) @db.Decimal(15, 2)
+
+  hargaPpn Decimal @default(0) @db.Decimal(15, 2)
 
   // Stok aktual produk
   stok Int @default(0)

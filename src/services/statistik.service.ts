@@ -3,6 +3,7 @@ import {
   PAYMENT_METHOD_TYPE,
   RETURN_STATUS,
   STATUS_INVENTORI_TYPE,
+  STATUS_STOCK_OPNAME_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
@@ -167,6 +168,7 @@ export class StatistikServices {
                 ...(startDate && {
                   gte: startDate,
                 }),
+
                 ...(endDate && {
                   lte: endDate,
                 }),
@@ -179,6 +181,7 @@ export class StatistikServices {
 
       select: {
         totalNilai: true,
+
         detailBarangKeluars: {
           select: {
             jumlahStok: true,
@@ -403,15 +406,6 @@ export class StatistikServices {
         // -----------------------------------------------------
         // OMZET BERSIH
         // -----------------------------------------------------
-        //
-        // totalBayar
-        // -
-        // totalRefundAll
-        //
-        // totalRefundAll adalah refund aktual setelah
-        // kebijakan refund/custom refund.
-        //
-        // -----------------------------------------------------
 
         const omzetNet = Math.max(totalBayar - totalRefundRetur, 0);
 
@@ -419,15 +413,6 @@ export class StatistikServices {
 
         // -----------------------------------------------------
         // ITEM TERJUAL BERSIH
-        // -----------------------------------------------------
-        //
-        // Contoh:
-        //
-        // terjual = 5
-        // retur   = 1
-        //
-        // hasil = 4
-        //
         // -----------------------------------------------------
 
         const totalItemNet = Math.max(trx.totalItem - totalItemReturn, 0);
@@ -454,16 +439,6 @@ export class StatistikServices {
           // ---------------------------------------------------
           // PRODUK TERJUAL
           // ---------------------------------------------------
-          //
-          // Jika seluruh quantity produk diretur:
-          //
-          // quantity = 5
-          // return   = 5
-          // net      = 0
-          //
-          // maka produk tidak dihitung sebagai produk terjual.
-          //
-          // ---------------------------------------------------
 
           if (quantityNet > 0) {
             produkIdsSelesaiSet.add(detail.produkId);
@@ -471,32 +446,6 @@ export class StatistikServices {
 
           // ---------------------------------------------------
           // HPP NET
-          // ---------------------------------------------------
-          //
-          // detail.hpp merupakan HPP historis seluruh quantity
-          // transaksi dan tidak berubah ketika terjadi retur.
-          //
-          // Karena retur tidak mengubah database hpp,
-          // statistik perlu menyesuaikan HPP berdasarkan
-          // quantity yang masih terjual.
-          //
-          // Rumus:
-          //
-          // HPP net =
-          // (HPP total × quantity net) / quantity transaksi
-          //
-          // Contoh:
-          //
-          // quantity = 3
-          // hpp      = 30.000
-          // return   = 1
-          //
-          // quantity net = 2
-          //
-          // HPP net =
-          // (30.000 × 2) / 3
-          // = 20.000
-          //
           // ---------------------------------------------------
 
           const hpp = Number(detail.hpp ?? 0);
@@ -542,23 +491,11 @@ export class StatistikServices {
         // -----------------------------------------------------
         // TAGIHAN BERSIH
         // -----------------------------------------------------
-        //
-        // Total transaksi
-        // -
-        // refund aktual
-        //
-        // -----------------------------------------------------
 
         const totalTagihanBersih = Math.max(totalBayar - totalRefundRetur, 0);
 
         // -----------------------------------------------------
         // PIUTANG
-        // -----------------------------------------------------
-        //
-        // Tagihan bersih
-        // -
-        // pembayaran yang sudah diterima
-        //
         // -----------------------------------------------------
 
         totalPiutang += Math.max(totalTagihanBersih - totalPembayaran, 0);
@@ -588,20 +525,20 @@ export class StatistikServices {
     // -
     // refund aktual
     //
-    // =========================================================
 
     const totalKasMasukBersih = totalKasMasuk - totalRefund;
 
     // =========================================================
-    // BARANG KELUAR
+    // KERUGIAN BARANG KELUAR
     // =========================================================
 
-    let totalKerugian = 0;
+    let totalKerugianBarangKeluar = 0;
+
     let totalBarangRusak = 0;
     let totalBarangHilang = 0;
 
     for (const barang of resultBarangKeluar) {
-      totalKerugian += Number(barang.totalNilai);
+      totalKerugianBarangKeluar += Number(barang.totalNilai);
 
       const namaJenis = barang.jenisKeluar.nama.toLowerCase();
 
@@ -617,17 +554,24 @@ export class StatistikServices {
     }
 
     // =========================================================
-    // LABA BERSIH
+    // TOTAL KERUGIAN
     // =========================================================
     //
-    // Kita TIDAK lagi menggunakan:
+    // Kerugian berasal dari:
     //
-    // detail.laba - totalRefund
+    // 1. Barang Keluar
+    //    - Barang Rusak
+    //    - Barang Hilang
     //
-    // karena detail.laba adalah nilai historis yang tidak
-    // berubah ketika terjadi retur.
+    // 2. Stock Opname
+    //    - DetailStockOpname.totalKerugian
     //
-    // Sekarang laba dihitung ulang berdasarkan nilai bersih:
+
+    const totalKerugian = totalKerugianBarangKeluar;
+
+    // =========================================================
+    // LABA BERSIH
+    // =========================================================
     //
     // omzet bersih
     // -
@@ -635,27 +579,16 @@ export class StatistikServices {
     // =
     // laba kotor bersih
     //
-    // kemudian:
-    //
     // laba kotor bersih
     // -
-    // kerugian barang
+    // total kerugian
     // =
     // laba bersih
     //
-    // =========================================================
 
     const totalLabaKotorSelesai = totalOmzetSelesai - totalModalSelesai;
 
     const totalLabaSelesai = totalLabaKotorSelesai - totalKerugian;
-
-    console.log({
-      totalOmzetSelesai,
-      totalModalSelesai,
-      totalKerugian,
-      totalLabaKotorSelesai,
-      totalLabaSelesai,
-    });
 
     // =========================================================
     // RESPONSE
@@ -766,24 +699,22 @@ export class StatistikServices {
         ...(startDate && {
           gte: startDate,
         }),
+
         ...(endDate && {
           lte: endDate,
         }),
       };
 
       if (statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING) {
-        // Booking menggunakan createdAt
         andConditions.push({
           status: TRANSACTION_STATUS_TYPE.BOOKING,
           createdAt: dateCondition,
         });
       } else if (statusTransaction) {
-        // COMPLETED / CANCELLED / dll
         andConditions.push({
           completedAt: dateCondition,
         });
       } else {
-        // Semua status
         andConditions.push({
           OR: [
             {
@@ -860,16 +791,6 @@ export class StatistikServices {
     // =========================================================
     // RETURN APPROVED
     // =========================================================
-    //
-    // Transaksi sudah difilter terlebih dahulu berdasarkan
-    // parameter statistik.
-    //
-    // Setelah itu kita mengambil semua retur APPROVED yang
-    // berhubungan dengan transaksi tersebut.
-    //
-    // TIDAK menggunakan tanggalReturn.
-    //
-    // =========================================================
 
     const transactionIds = result.map((transaction) => transaction.id);
 
@@ -898,6 +819,17 @@ export class StatistikServices {
             },
           })
         : [];
+
+    // =========================================================
+    // STOCK OPNAME
+    // =========================================================
+    //
+    // Kerugian Stock Opname diambil langsung dari
+    // DetailStockOpname.totalKerugian.
+    //
+    // Field tersebut menjadi single source of truth.
+    //
+    // =========================================================
 
     // =========================================================
     // HELPER RETURN
@@ -989,13 +921,6 @@ export class StatistikServices {
 
       const retur = returnByTransaction.get(transaction.id);
 
-      /**
-       * Hanya COMPLETED yang terkena dampak retur.
-       *
-       * Booking tidak dikurangi karena belum merupakan
-       * transaksi penjualan selesai.
-       */
-
       const totalRefundRetur =
         transaction.status === TRANSACTION_STATUS_TYPE.COMPLETED
           ? (retur?.totalRefund ?? 0)
@@ -1022,20 +947,15 @@ export class StatistikServices {
 
       if (transaction.status === TRANSACTION_STATUS_TYPE.COMPLETED) {
         // -----------------------------------------------------
-        // OMZET
+        // OMZET BERSIH
         // -----------------------------------------------------
-        //
-        // Omzet transaksi dikurangi refund aktual.
-        //
-        // totalRefundAll adalah sumber nominal refund.
-        //
 
         const omzetNet = Math.max(totalBayar - totalRefundRetur, 0);
 
         totalOmzet += omzetNet;
 
         // -----------------------------------------------------
-        // ITEM TERJUAL
+        // ITEM TERJUAL BERSIH
         // -----------------------------------------------------
 
         const totalItemNet = Math.max(
@@ -1065,14 +985,6 @@ export class StatistikServices {
           // ---------------------------------------------------
           // HPP NET
           // ---------------------------------------------------
-          //
-          // HPP database adalah HPP historis seluruh quantity.
-          //
-          // Retur tidak mengubah nilai hpp di database.
-          //
-          // Maka HPP statistik disesuaikan dengan quantity net.
-          //
-          // ---------------------------------------------------
 
           const hpp = Number(detail.hpp ?? 0);
 
@@ -1093,8 +1005,6 @@ export class StatistikServices {
         totalNilaiBooking += totalBayar;
 
         totalBookingTerbayar += kasMasuk;
-
-        totalItemTerjual += 0;
       }
 
       // =======================================================
@@ -1138,14 +1048,48 @@ export class StatistikServices {
     // =========================================================
     // PIUTANG KAS MASUK
     // =========================================================
+
+    const totalPiutangKasMasuk = Math.max(totalOmzet - totalKasMasuk, 0);
+
+    // =========================================================
+    // TOTAL KERUGIAN STOCK OPNAME
+    // =========================================================
     //
-    // Omzet bersih
-    // -
-    // kas masuk
+    // Menggunakan DetailStockOpname.totalKerugian
+    // secara langsung.
+    //
+    // Tidak menghitung ulang:
+    //
+    // selisih × harga modal
+    //
+    // karena totalKerugian sudah menjadi hasil akhir
+    // dari proses bisnis Stock Opname.
     //
     // =========================================================
 
-    const totalPiutangKasMasuk = Math.max(totalOmzet - totalKasMasuk, 0);
+    let totalKerugian = 0;
+
+    // =========================================================
+    // LABA
+    // =========================================================
+    //
+    // Laba kotor:
+    //
+    // omzet bersih
+    // -
+    // HPP bersih
+    //
+    // Laba bersih:
+    //
+    // laba kotor
+    // -
+    // kerugian Stock Opname
+    //
+    // =========================================================
+
+    const totalLabaKotor = totalOmzet - totalModal;
+
+    const totalLaba = totalLabaKotor - totalKerugian;
 
     // =========================================================
     // RESPONSE
@@ -1158,29 +1102,11 @@ export class StatistikServices {
 
       totalModal,
 
-      /**
-       * Laba tidak lagi mengambil detail.laba.
-       *
-       * Karena HPP sudah disesuaikan dengan retur,
-       * laba harus dihitung dari:
-       *
-       * omzet bersih - HPP bersih
-       */
-
-      totalLaba: totalOmzet - totalModal,
+      totalLaba,
 
       totalUangDiterima,
 
       totalUangKembalian,
-
-      /**
-       * Kas masuk transaksi masih merupakan kas yang
-       * diterima berdasarkan diBayar - kembalian.
-       *
-       * Jika nanti ingin menyamakan 100% dengan statistik
-       * global, bagian ini sebaiknya menggunakan
-       * TransactionPayment + TempoPayment.
-       */
 
       totalKasMasuk,
 
@@ -1498,22 +1424,79 @@ export class StatistikServices {
 
     const result = await Promise.all(
       periods.map(async (period) => {
-        const total = await prisma.barangKeluar.aggregate({
+        // =======================================================
+        // BARANG KELUAR
+        // =======================================================
+
+        const totalBarangKeluar = await prisma.barangKeluar.aggregate({
           where: {
             status: STATUS_INVENTORI_TYPE.POSTED,
-            createdAt: {
+
+            tanggalKeluar: {
               gte: period.startDate,
               lte: period.endDate,
             },
           },
+
           _sum: {
             totalNilai: true,
           },
         });
 
+        // =======================================================
+        // STOCK OPNAME
+        // =======================================================
+        //
+        // totalKerugian pada DetailStockOpname menjadi
+        // single source of truth.
+        //
+        // Tidak menghitung ulang berdasarkan selisih stok
+        // maupun harga modal.
+        //
+        // =======================================================
+
+        const totalStockOpname = await prisma.stockOpnameDetail.aggregate({
+          where: {
+            stockOpname: {
+              status: STATUS_STOCK_OPNAME_TYPE.APPROVED,
+
+              tanggalOpname: {
+                gte: period.startDate,
+                lte: period.endDate,
+              },
+            },
+          },
+
+          _sum: {
+            totalKerugian: true,
+          },
+        });
+
+        // =======================================================
+        // TOTAL KERUGIAN
+        // =======================================================
+        //
+        // Kerugian =
+        //
+        // Barang Keluar
+        // +
+        // Stock Opname
+        //
+
+        const totalKerugianBarangKeluar = Number(
+          totalBarangKeluar._sum.totalNilai ?? 0,
+        );
+
+        const totalKerugianStockOpname = Number(
+          totalStockOpname._sum.totalKerugian ?? 0,
+        );
+
+        const totalKerugian =
+          totalKerugianBarangKeluar + totalKerugianStockOpname;
+
         return {
           date: period.date,
-          value: Number(total._sum.totalNilai ?? 0),
+          value: totalKerugian,
         };
       }),
     );

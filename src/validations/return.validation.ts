@@ -4,6 +4,7 @@ import { RETURN_STATUS, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
+  AddReturnDetailByIdRequestType,
   AddReturnDetailRequestType,
   CreateReturnRequestType,
   DeleteReturnDetailParamsType,
@@ -27,6 +28,24 @@ export class ReturnValidations {
         .positive(),
     })
     .strict() satisfies z.ZodType<AddReturnDetailRequestType>;
+
+  /**
+   * ============================================================
+   * ADD RETURN DETAIL BY ID
+   * ============================================================
+   */
+  static readonly ADD_RETURN_DETAIL_BY_ID = z
+    .object({
+      returnId: z.number("reeturn id wajib diisi").int().positive(),
+
+      transactionId: z.number("transactionId wajib diisi").int().positive(),
+
+      transactionDetailId: z
+        .number("transactionDetailId wajib diisi")
+        .int()
+        .positive(),
+    })
+    .strict() satisfies z.ZodType<AddReturnDetailByIdRequestType>;
 
   /**
    * ============================================================
@@ -156,6 +175,30 @@ export class ReturnValidations {
     kodeReferensi: string;
     status: Extract<RETURN_STATUS, "APPROVED" | "REJECTED">;
     keterangan?: string;
+  }>;
+
+  /**
+   * ============================================================
+   * POSTED
+   * ============================================================
+   */
+  static readonly POSTED = z
+    .object({
+      kodeReferensi: z
+        .string()
+        .trim()
+        .min(1, "Kode referensi wajib diisi.")
+        .max(50, "Kode referensi maksimal 50 karakter.")
+        .startsWith("AU-RT", {
+          message: "Kode referensi harus diawali dengan 'AU-RT'.",
+        })
+        .regex(
+          /^AU-RT-\d{8}-\d{4}$/,
+          "Format kode referensi tidak valid. Contoh: AU-RT-20260805-0001.",
+        ),
+    })
+    .strict() satisfies z.ZodType<{
+    kodeReferensi: string;
   }>;
 
   /**

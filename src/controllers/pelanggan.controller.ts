@@ -22,7 +22,7 @@ export class PelangganControllers {
 
       const service = await PelangganServices.create({
         nama: nama.trim(),
-        noWa: noWa.trim(),
+        noWa: noWa?.trim() ?? "-",
       });
 
       //   check
@@ -113,6 +113,24 @@ export class PelangganControllers {
       const { id } = res.locals.validatedParams;
 
       const service = await PelangganServices.findById(id);
+
+      if (!service) {
+        return ResponseResult.error(res, 404, "pelanggan tidak ditemukan");
+      }
+
+      return ResponseResult.success(service, res, 200, "success get pelanggan");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async findTanpaNama(
+    _req: Request,
+    res: Response<ResponseStructure<ResponsePelangganType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      const service = await PelangganServices.findTanpaNama();
 
       if (!service) {
         return ResponseResult.error(res, 404, "pelanggan tidak ditemukan");

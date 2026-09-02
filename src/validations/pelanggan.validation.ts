@@ -15,18 +15,13 @@ export class PelangganValidation {
   }
 
   private static noWaSchema() {
-    return z
-      .string()
-      .trim()
-      .regex(/^[0-9]+$/)
-      .min(10)
-      .max(15);
+    return z.string().max(15);
   }
 
   static readonly CREATE = z
     .object({
       nama: this.onlyCharSchema(3, 100),
-      noWa: this.noWaSchema(),
+      noWa: this.noWaSchema().optional(),
     })
     .strict() satisfies z.ZodType<CreatePelangganType>;
 

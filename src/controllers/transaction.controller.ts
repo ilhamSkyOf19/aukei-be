@@ -45,6 +45,7 @@ import { format, isToday } from "date-fns";
 import { NotifikasiTempoServices } from "../services/notifikasiTempo.service";
 import { PushNotifikasiTempoType } from "../models/notifikasiTempo.model";
 import { AuthRequest } from "../types/request.type";
+import { ResponsePelangganType } from "../models/pelanggan.model";
 
 // interface FifoResult {
 //   batchId: number;
@@ -464,6 +465,65 @@ export class TransactionControllers {
 
       if (!result) {
         return ResponseResult.error(res, 400, "Gagal membuat transaksi");
+      }
+
+      return ResponseResult.success<ResponsePilihPelangganType | null>(
+        result,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // create and choose pelanggan
+  static async createAndChoosePelanggan(
+    req: AuthRequest<
+      {},
+      {},
+      { pelangganId: number; nama: string; transactionId: number }
+    >,
+    res: Response<ResponseStructure<ResponsePilihPelangganType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      const { pelangganId: pelangganOld, nama, transactionId } = req.body;
+
+      const kasirId = req?.data?.id; // sesuaikan dengan struktur AuthRequest kamu
+
+      // check kasir id
+      if (!kasirId) {
+        return ResponseResult.error(res, 400, "Kasir tidak ditemukan");
+      }
+
+      if (nama.toLowerCase().trim() === "tanpa nama")
+        return ResponseResult.successNoContent(res);
+
+      const pelanggan: ResponsePelangganType | null =
+        await PelangganServices.create({ nama });
+
+      if (!pelanggan) {
+        return ResponseResult.error(res, 400, "Gagal membuat pelanggan");
+      }
+
+      // setelah dapat pelanggan, langsung jalankan pilihPelanggan
+      const result = await TransactionServices.updatePilihPelanggan({
+        pelangganId: pelanggan.id,
+        transactionId,
+      });
+
+      if (!result) {
+        return ResponseResult.error(res, 400, "Gagal membuat transaksi");
+      }
+
+      // get count
+      const countTransaction = await PelangganServices.getCoundTransaction({
+        pelangganId: pelangganOld,
+      });
+
+      if (countTransaction === 0) {
+        // delete customer
+        await PelangganServices.delete(pelangganOld);
       }
 
       return ResponseResult.success<ResponsePilihPelangganType | null>(

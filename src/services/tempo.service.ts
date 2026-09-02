@@ -35,6 +35,7 @@ export class TempoServices {
     }, 0);
   }
   // create
+  // create
   static async create(
     data: CreateTempoForServiceType,
   ): Promise<ResponseTempoType | null> {
@@ -48,6 +49,10 @@ export class TempoServices {
       paymentUangMuka,
       kasirId,
     } = data;
+
+    // ==========================================
+    // STATUS TEMPO
+    // ==========================================
 
     const status: TEMPO_STATUS_TYPE = installments.some(
       (item) => item.status === INSTALLMENT_STATUS_TYPE.OVERDUE,
@@ -64,27 +69,39 @@ export class TempoServices {
         where: {
           transactionId,
         },
+
         select: {
           id: true,
-
-          installments: {
-            select: {
-              id: true,
-            },
-          },
         },
       });
 
       // ==========================================
-      // HAPUS TEMPO LAMA
+      // UPDATE INSTALLMENT LAMA
       // ==========================================
+      //
+      // Jika Tempo sudah ada, installment lama
+      // dihapus lalu dibuat ulang.
+      //
+      // Tempo utama tetap menggunakan record yang sama.
+      //
 
       if (existingTempo) {
-        const installmentIds = existingTempo.installments.map(
-          (item) => item.id,
-        );
+        const existingInstallments = await tx.tempoInstallment.findMany({
+          where: {
+            tempoId: existingTempo.id,
+          },
 
-        // Hapus semua payment dari installment lama
+          select: {
+            id: true,
+          },
+        });
+
+        const installmentIds = existingInstallments.map((item) => item.id);
+
+        // ------------------------------------------
+        // HAPUS PAYMENT INSTALLMENT
+        // ------------------------------------------
+
         if (installmentIds.length > 0) {
           await tx.tempoPayment.deleteMany({
             where: {
@@ -95,39 +112,71 @@ export class TempoServices {
           });
         }
 
-        // Hapus semua installment lama
+        // ------------------------------------------
+        // HAPUS INSTALLMENT
+        // ------------------------------------------
+
         await tx.tempoInstallment.deleteMany({
           where: {
             tempoId: existingTempo.id,
           },
         });
-
-        // Hapus tempo lama
-        await tx.tempo.delete({
-          where: {
-            id: existingTempo.id,
-          },
-        });
       }
 
       // ==========================================
-      // BUAT TEMPO BARU
+      // UPSERT TEMPO
       // ==========================================
 
-      const result = await tx.tempo.create({
-        data: {
+      const tempo = await tx.tempo.upsert({
+        where: {
           transactionId,
+        },
+
+        create: {
+          transactionId,
+
           periode,
+
           totalTagihan,
+
           jumlahCicilan,
+
           status,
+
           uangMuka: uangMuka || 0,
 
           installments: {
             create: installments.map((item) => ({
               cicilanKe: item.cicilanKe,
+
               jatuhTempo: endOfDay(item.jatuhTempo),
+
               nominal: item.nominal,
+
+              status: item.status,
+            })),
+          },
+        },
+
+        update: {
+          periode,
+
+          totalTagihan,
+
+          jumlahCicilan,
+
+          status,
+
+          uangMuka: uangMuka || 0,
+
+          installments: {
+            create: installments.map((item) => ({
+              cicilanKe: item.cicilanKe,
+
+              jatuhTempo: endOfDay(item.jatuhTempo),
+
+              nominal: item.nominal,
+
               status: item.status,
             })),
           },
@@ -139,36 +188,55 @@ export class TempoServices {
 
         select: {
           id: true,
+
           transactionId: true,
+
           totalTagihan: true,
+
           periode: true,
+
           jumlahCicilan: true,
+
           uangMuka: true,
+
           status: true,
 
           installments: {
             select: {
               id: true,
+
               cicilanKe: true,
+
               jatuhTempo: true,
+
               nominal: true,
+
               status: true,
+
               tanggalLunas: true,
+
               createdAt: true,
+
               updatedAt: true,
 
               tempoPayments: {
                 select: {
                   id: true,
+
                   nominal: true,
+
                   tanggalBayar: true,
+
                   keterangan: true,
+
                   createdAt: true,
+
                   updatedAt: true,
 
                   kasir: {
                     select: {
                       id: true,
+
                       nama: true,
                     },
                   },
@@ -178,35 +246,87 @@ export class TempoServices {
           },
 
           createdAt: true,
+
           updatedAt: true,
         },
       });
 
-      // create payment
+      // ==========================================
+      // UPSERT PAYMENT UANG MUKA
+      // ==========================================
+
       if (paymentUangMuka) {
         const nominal = paymentUangMuka.dibayar - paymentUangMuka.kembalian;
-        await tx.transactionPayment.create({
-          data: {
+
+        // ----------------------------------------
+        // CARI PAYMENT TEMPO DP
+        // ----------------------------------------
+
+        const existingPayment = await tx.transactionPayment.findFirst({
+          where: {
             transactionId,
 
-            kasirId: kasirId ?? 0,
-
-            metodePembayaran: paymentUangMuka.metodePaymentUangMuka,
-
-            dibayar: paymentUangMuka.dibayar,
-
-            kembalian: paymentUangMuka.kembalian,
-
-            nominal,
-
             jenis: TRANSACTION_PAYMENT_STATUS_TYPE.TEMPO_DP,
+          },
 
-            keterangan: "Uang Muka",
+          select: {
+            id: true,
           },
         });
+
+        // ----------------------------------------
+        // UPDATE PAYMENT
+        // ----------------------------------------
+
+        if (existingPayment) {
+          await tx.transactionPayment.update({
+            where: {
+              id: existingPayment.id,
+            },
+
+            data: {
+              kasirId: kasirId ?? 0,
+
+              metodePembayaran: paymentUangMuka.metodePaymentUangMuka,
+
+              dibayar: paymentUangMuka.dibayar,
+
+              kembalian: paymentUangMuka.kembalian,
+
+              nominal,
+
+              keterangan: "Uang Muka",
+            },
+          });
+        }
+
+        // ----------------------------------------
+        // CREATE PAYMENT
+        // ----------------------------------------
+        else {
+          await tx.transactionPayment.create({
+            data: {
+              transactionId,
+
+              kasirId: kasirId ?? 0,
+
+              metodePembayaran: paymentUangMuka.metodePaymentUangMuka,
+
+              dibayar: paymentUangMuka.dibayar,
+
+              kembalian: paymentUangMuka.kembalian,
+
+              nominal,
+
+              jenis: TRANSACTION_PAYMENT_STATUS_TYPE.TEMPO_DP,
+
+              keterangan: "Uang Muka",
+            },
+          });
+        }
       }
 
-      return result;
+      return tempo;
     });
 
     // ==========================================
@@ -215,6 +335,7 @@ export class TempoServices {
 
     return {
       id: result.id,
+
       transactionId: result.transactionId,
 
       totalTagihan: Number(result.totalTagihan),
@@ -259,6 +380,7 @@ export class TempoServices {
 
           kasir: {
             id: payment.kasir.id,
+
             nama: payment.kasir.nama,
           },
         })),

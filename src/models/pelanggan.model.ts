@@ -10,10 +10,9 @@ export interface IPelangganType {
 }
 
 // create
-export interface CreatePelangganType extends Pick<
-  IPelangganType,
-  "nama" | "noWa"
-> {}
+export interface CreatePelangganType extends Pick<IPelangganType, "nama"> {
+  noWa?: string;
+}
 
 // update
 export interface UpdatePelangganType extends Partial<CreatePelangganType> {}
@@ -28,7 +27,7 @@ export const toResponsePelanggan = (
 
 // response with meta
 export interface ResponsePelangganWithMetaType {
-  data: ResponsePelangganType[];
+  data: Array<ResponsePelangganType & { label: "lama" | "baru" }>;
   meta: MetaType;
 }
 
@@ -58,6 +57,7 @@ export const toResponsePelangganForKeranjang = (
 // response pelanggan with riwayat
 export interface ResponsePelangganWithRiwayatAndMetaType {
   data: (IPelangganType & {
+    label: "lama" | "baru";
     totalTransaction?: number;
     booking?: number;
     kredit?: {

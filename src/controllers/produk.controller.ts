@@ -7,6 +7,7 @@ import {
   ResponseProdukForChooseType,
   ResponseProdukForKasirWithMetaType,
   ResponseProdukWithMetaType,
+  ResponseUpdateHargaPpnType,
   UpdateProdukType,
   UpdateStatusType,
 } from "../models/produk.model";
@@ -24,10 +25,6 @@ export class ProdukControllers {
     next: NextFunction,
   ) {
     try {
-      // check req file
-      if (!req.file)
-        return ResponseResult.error(res, 400, "gambar produk wajib diupload");
-
       const file = req.file;
 
       const { hargaBeli, hargaJual, isiPerBox, kategoriId, stokMinimum } =
@@ -66,7 +63,7 @@ export class ProdukControllers {
         hargaJual: validatedBody.data.hargaJual,
         isiPerBox: validatedBody.data.isiPerBox,
         stokMinimum: validatedBody.data.stokMinimum,
-        img: file.filename,
+        img: file?.filename ?? "default.webp",
       });
 
       return ResponseResult.success(service, res, 201, "success create produk");
@@ -408,6 +405,23 @@ export class ProdukControllers {
 
       // return
       return ResponseResult.success<ProdukResponseType | null>(service, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async updateHargaPpnAllProduk(
+    _req: Request,
+    res: Response<ResponseStructure<ResponseUpdateHargaPpnType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      const service = await ProdukServices.updateHargaPpnAllProduk();
+
+      return ResponseResult.success<ResponseUpdateHargaPpnType | null>(
+        service,
+        res,
+      );
     } catch (error) {
       next(error);
     }

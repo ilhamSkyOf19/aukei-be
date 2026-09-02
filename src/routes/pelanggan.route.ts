@@ -38,6 +38,12 @@ pelangganRoute.get(
 );
 
 pelangganRoute.get(
+  "/tanpa-nama",
+  authMiddleware,
+  PelangganControllers.findTanpaNama,
+);
+
+pelangganRoute.get(
   "/:id",
   authMiddleware,
   validationParams<{ id: number }>(PelangganValidation.PARAMS_ID),

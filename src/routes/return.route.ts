@@ -10,6 +10,7 @@ import { RETURN_STATUS, ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { ReturnValidations } from "../validations/return.validation";
 import { ReturnControllers } from "../controllers/return.controller";
 import {
+  AddReturnDetailByIdRequestType,
   AddReturnDetailRequestType,
   DeleteReturnDetailParamsType,
   UpdateReturnDetailParamsType,
@@ -44,6 +45,15 @@ returnRoute.post(
   authMiddleware,
   validation<AddReturnDetailRequestType>(ReturnValidations.ADD_RETURN_DETAIL),
   ReturnControllers.addReturnDetail,
+);
+
+returnRoute.post(
+  "/by-id/detail",
+  authMiddleware,
+  validation<AddReturnDetailByIdRequestType>(
+    ReturnValidations.ADD_RETURN_DETAIL_BY_ID,
+  ),
+  ReturnControllers.addReturnDetailById,
 );
 
 /**
@@ -98,6 +108,16 @@ returnRoute.patch(
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validation<{ id: number; keterangan?: string }>(ReturnValidations.PENGAJUAN),
   ReturnControllers.pengajuan,
+);
+
+// posted
+returnRoute.patch(
+  "/posted",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validation<{
+    kodeReferensi: string;
+  }>(ReturnValidations.POSTED),
+  ReturnControllers.posted,
 );
 
 // verifikasi

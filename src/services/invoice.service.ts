@@ -241,16 +241,7 @@ export class InvoiceServices {
         noWa: transaction.pelanggan?.noWa ?? "-",
       },
 
-      items: [
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-        ...items,
-      ],
+      items: items,
 
       summary: {
         totalQty: summary.totalQty,

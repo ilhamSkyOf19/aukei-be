@@ -32,6 +32,7 @@ export class ProdukServices {
     createdAt: true,
     updatedAt: true,
     hargaModalRataRata: true,
+    hargaPpn: true,
     img: true,
 
     kategori: {
@@ -72,6 +73,7 @@ export class ProdukServices {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
+      hargaPpn: Number(result.hargaPpn),
     });
   }
 
@@ -110,6 +112,7 @@ export class ProdukServices {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
+      hargaPpn: Number(result.hargaPpn),
     });
   }
 
@@ -180,13 +183,12 @@ export class ProdukServices {
     });
 
     return {
-      data: result.map((item) =>
-        toProdukResponse({
-          ...item,
-          hargaBeli: item.hargaBeliTerakhir,
-          hargaModalRataRata: Number(item.hargaModalRataRata),
-        }),
-      ),
+      data: result.map((item) => ({
+        ...item,
+        hargaBeli: item.hargaBeliTerakhir,
+        hargaModalRataRata: Number(item.hargaModalRataRata),
+        hargaPpn: Number(item.hargaPpn),
+      })),
       meta: {
         totalData,
         totalPage,
@@ -289,6 +291,7 @@ export class ProdukServices {
 
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
+      hargaPpn: Number(result.hargaPpn),
     });
   }
 
@@ -310,6 +313,7 @@ export class ProdukServices {
         ...item,
         hargaBeli: item.hargaBeliTerakhir,
         hargaModalRataRata: Number(item.hargaModalRataRata),
+        hargaPpn: Number(item.hargaPpn),
       }),
     );
   }
@@ -342,6 +346,7 @@ export class ProdukServices {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
+      hargaPpn: Number(result.hargaPpn),
     });
   }
 
@@ -386,6 +391,7 @@ export class ProdukServices {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
+      hargaPpn: Number(result.hargaPpn),
     });
   }
 
@@ -419,6 +425,7 @@ export class ProdukServices {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
+      hargaPpn: Number(result.hargaPpn),
     });
   }
 
@@ -473,6 +480,7 @@ export class ProdukServices {
         hargaJual: true,
         stok: true,
         img: true,
+        hargaPpn: true,
         hargaModalRataRata: true,
         kategori: {
           select: {
@@ -519,6 +527,7 @@ export class ProdukServices {
         kode: item.kode,
         hargaJual: item.hargaJual,
         stok: item.stok,
+        hargaPpn: Number(item.hargaPpn),
         img: item.img,
         hargaModalRataRata: Number(item.hargaModalRataRata),
         hargaJualTerakhirTransaksi:
@@ -631,7 +640,8 @@ export class ProdukServices {
           },
 
           select: {
-            jumlahStok: true,
+            jumlahBox: true,
+            isiPerBox: true,
 
             barangMasuk: {
               select: {
@@ -670,7 +680,8 @@ export class ProdukServices {
       const tanggalRestock: Date | undefined =
         lastRestock?.barangMasuk.tanggalMasuk;
 
-      const jumlahRestock: number = lastRestock?.jumlahStok ?? 0;
+      const jumlahRestock: number =
+        (lastRestock?.jumlahBox ?? 0) * (lastRestock?.isiPerBox ?? 0);
 
       const hariSejakRestock: number = tanggalRestock
         ? differenceInDays(new Date(), tanggalRestock)
@@ -710,6 +721,7 @@ export class ProdukServices {
           ...item,
           hargaBeli: item.hargaBeliTerakhir,
           hargaModalRataRata: Number(item.hargaModalRataRata),
+          hargaPpn: Number(item.hargaPpn),
         }),
 
         restockTerakhir: tanggalRestock ?? null,
@@ -791,6 +803,54 @@ export class ProdukServices {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
+      hargaPpn: Number(result.hargaPpn),
     });
+  }
+
+  static async updateHargaPpnAllProduk(): Promise<{ updated: number }> {
+    // 1. ambil konfigurasi pajak
+    const pajak = await prisma.pajak.findFirst();
+
+    if (!pajak) {
+      throw new AppError("Konfigurasi pajak belum diatur");
+    }
+
+    const ppnValue = Number(pajak.ppn);
+
+    const multiplier = 1 + ppnValue / 100;
+
+    // 2. ambil semua produk yang dibutuhkan untuk hitung base harga
+    const produkList = await prisma.produk.findMany({
+      select: {
+        id: true,
+        hargaModalRataRata: true,
+        hargaJual: true,
+      },
+    });
+
+    // 3. hitung & update tiap produk dalam satu transaksi
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const updates = await Promise.all(
+          produkList.map((produk) => {
+            const base = produk.hargaJual;
+
+            const hargaPpn = base * multiplier;
+
+            return tx.produk.update({
+              where: { id: produk.id },
+              data: { hargaPpn },
+            });
+          }),
+        );
+
+        return updates;
+      },
+      {
+        timeout: 30_000,
+      },
+    );
+
+    return { updated: result.length };
   }
 }

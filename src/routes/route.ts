@@ -22,21 +22,17 @@ import schedulerRoute from "./scheduler.route";
 import invoiceRoute from "./invoice.route";
 import returnRoute from "./return.route";
 import riwayatPengajuanReturnRoute from "./riwayatPengajuanReturn.route";
-import riwayatTransaksiPdfRoute from "./riwayatTransaksiPdf.route";
 import riwayatTransaksiExportRoute from "./riwayatTransaksiPdf.route";
 import statistikPdfRoute from "./statistikPdf.route";
-import webhookRoute from "./whatsapp.route";
 import stockOpnameRoute from "./stockOpname.route";
 import stockOpnameDetailRoute from "./stockOpnameDetail.route";
 import pengajuanStockOpnameRoute from "./pengajuanStockOpname.route";
+import riwayatStockOpnameRoute from "./riwayatStockOpname.route";
 
 const appRoute: Router = Router();
 
 // middleate limiter
 appRoute.use(LimiterMiddleware.apiRegular());
-
-// export webhook whatsapp
-appRoute.use("/webhook", webhookRoute);
 
 // auth router
 appRoute.use("/api/auth", authRoute);
@@ -118,6 +114,9 @@ appRoute.use("/api/stock-opname-detail", stockOpnameDetailRoute);
 
 // export stock opname detail
 appRoute.use("/api/pengajuan-stock-opname", pengajuanStockOpnameRoute);
+
+// export riwayat stock opname
+appRoute.use("/api/riwayat-stock-opname", riwayatStockOpnameRoute);
 
 // global route
 // appRoute.use("/", (_req, res) => {

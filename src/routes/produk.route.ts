@@ -118,4 +118,10 @@ produkRoute.delete(
   ProdukControllers.delete,
 );
 
+produkRoute.put(
+  "/update-harga-ppn",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  ProdukControllers.updateHargaPpnAllProduk,
+);
+
 export default produkRoute;

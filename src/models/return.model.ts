@@ -327,6 +327,14 @@ export interface AddReturnDetailRequestType {
   transactionDetailId: number;
 }
 
+export interface AddReturnDetailByIdRequestType {
+  returnId: number;
+
+  transactionId: number;
+
+  transactionDetailId: number;
+}
+
 export interface AddReturnDetailResponseType {
   returnTransactionId: number;
 

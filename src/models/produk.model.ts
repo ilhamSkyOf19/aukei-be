@@ -16,6 +16,7 @@ export interface IProduk {
   img: string;
   createdAt: Date;
   updatedAt: Date;
+  hargaPpn: number;
 }
 
 // create
@@ -29,6 +30,9 @@ export interface CreateProdukType extends Pick<
 // update
 export interface UpdateProdukType extends Partial<CreateProdukType> {}
 
+export type ResponseUpdateHargaPpnType = {
+  updated: number;
+};
 // response
 export interface ProdukResponseType extends IProduk {}
 
@@ -40,7 +44,7 @@ export const toProdukResponse = (
 // response with meta
 export interface ResponseProdukWithMetaType {
   meta: MetaType;
-  data: ProdukResponseType[];
+  data: Array<ProdukResponseType>;
 }
 
 // update status
@@ -71,6 +75,7 @@ interface ResponseProdukForKasirType extends Pick<
   | "img"
   | "kategori"
   | "hargaModalRataRata"
+  | "hargaPpn"
 > {
   hargaJualTerakhirTransaksi?: number;
 }

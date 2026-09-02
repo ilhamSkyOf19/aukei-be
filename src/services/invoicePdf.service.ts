@@ -22,6 +22,12 @@
  *   "JAVAFON", dan ukuran font-grand-total untuk nilai "dibayar"
  * - Margin negatif `.header { margin-top: -20px }` & collapse margin
  *   header/table (10px) direplikasi pada posisi awal tabel
+ * - [FIX] Ditambahkan baris "Sisa Tagihan" (khusus payment.method === "TEMPO")
+ *   dan baris "Ongkir" (jika summary.ongkir > 0) pada bagian ringkasan,
+ *   menyesuaikan invoice.ejs yang sebelumnya belum direplikasi di PDF.
+ *   drawSummaryRows sekarang menambah tinggi secara dinamis per baris
+ *   kondisional, dan posisi tanda tangan mengikuti posisi Y aktual
+ *   terakhir (bukan asumsi jumlah baris tetap).
  *
  * Catatan jujur: PDFKit menggambar teks secara manual (bukan lewat mesin
  * layout browser), jadi tinggi baris/line-height tetap pendekatan terbaik,
@@ -84,6 +90,10 @@ interface InvoiceSummary {
   grandTotal: number;
   terbilangText: string;
   kembalian?: number | null;
+  /** hanya relevan/ditampilkan jika payment.method === "TEMPO" */
+  sisaTagihan?: number | null;
+  /** ditampilkan hanya jika > 0 */
+  ongkir?: number;
 }
 
 interface InvoiceData {
@@ -135,6 +145,11 @@ const FS_CUSTOMER = px(15); // .customer-name
 const FS_SMALL = px(14); // .font-small
 const FS_GRAND_TOTAL = px(18); // .font-grand-total
 const FS_PAGE_NO = px(12); // .page p
+// [FIX] Label ringkasan ("Grand Total", "Uang Muka", "Sisa Tagihan",
+// "Ongkir", "Kembalian") dibuat lebih kecil dari FS_BASE agar tidak
+// terlalu dominan dibanding nilai angkanya (FS_GRAND_TOTAL). Ubah nilai
+// ini saja untuk memperbesar/memperkecil label ringkasan.
+const FS_SUMMARY_LABEL = px(14);
 
 // Layout header: .left-header { width:60% } .right-header { width:40% }
 const LEFT_HEADER_WIDTH = CONTENT_WIDTH * 0.6;
@@ -578,8 +593,16 @@ function drawTableRow(
 }
 
 /* ==========================================================
- * GAMBAR: RINGKASAN (Grand Total, Terbilang, Uang Muka/Kembalian)
- * hanya tampil di halaman terakhir
+ * GAMBAR: RINGKASAN (Grand Total, Terbilang, Sisa Tagihan, Ongkir,
+ * Uang Muka/Kembalian) hanya tampil di halaman terakhir.
+ *
+ * [FIX] Sebelumnya fungsi ini hanya menggambar 3 baris tetap (Grand
+ * Total, Terbilang/Uang Muka, catatan/Kembalian), sehingga baris
+ * "Sisa Tagihan" (khusus TEMPO) dan "Ongkir" (jika ada) dari invoice.ejs
+ * tidak pernah muncul di PDF. Sekarang jumlah baris dinamis mengikuti
+ * kondisi yang sama seperti EJS, dan fungsi mengembalikan posisi Y
+ * aktual paling bawah (bukan asumsi 3 baris tetap) supaya tanda tangan
+ * tidak menimpa/terlalu jauh dari ringkasan.
  * ========================================================== */
 function drawSummaryRows(
   doc: PDFKit.PDFDocument,
@@ -599,14 +622,14 @@ function drawSummaryRows(
 
   let rowY = y;
 
-  // Baris 1: Total Qty | "Grand Total" | Grand Total (.font-grand-total: 18px bold)
+  /* ---------- Baris 1: Total Qty | "Grand Total" | nilai Grand Total ---------- */
   doc.font(FONT_REGULAR).fontSize(FS_BASE).fillColor(COLOR_BLACK);
   doc.text(String(summary.totalQty), colQtyX + CELL_PAD_X, rowY + px(5), {
     width: colQtyW - CELL_PAD_X * 2,
     align: "center",
   });
 
-  doc.font(FONT_BOLD);
+  doc.font(FONT_BOLD).fontSize(FS_SUMMARY_LABEL);
   doc.text("Grand Total", colHargaX + CELL_PAD_X, rowY + px(5), {
     width: colHargaW - CELL_PAD_X * 2,
     align: "right",
@@ -625,7 +648,7 @@ function drawSummaryRows(
 
   rowY += SUMMARY_ROW_HEIGHT;
 
-  // Baris 2: Terbilang (16px) | label bold (16px) | nominal dibayar (.font-grand-total: 18px bold)
+  /* ---------- Baris 2: Terbilang | Uang Muka/label pembayaran | nilai dibayar ---------- */
   const showBayarInfo = payment.lunas === undefined || payment.lunas === false;
   const labelBayar = showBayarInfo
     ? meta.jenisTransaksi !== "COMPLETED" || payment.method === "TEMPO"
@@ -638,17 +661,15 @@ function drawSummaryRows(
       : "-"
     : "";
 
-  doc.font(FONT_REGULAR).fontSize(FS_BASE);
-  doc.text(
-    `Terbilang : ${summary.terbilangText}`,
-    PADDING + CELL_PAD_X,
-    rowY + px(5),
-    {
-      width: terbilangWidth - CELL_PAD_X * 2,
-    },
-  );
+  const terbilangFullText = `Terbilang : ${summary.terbilangText}`;
+  const terbilangTextWidth = terbilangWidth - CELL_PAD_X * 2;
 
-  doc.font(FONT_BOLD).fontSize(FS_BASE);
+  doc.font(FONT_REGULAR).fontSize(11);
+  doc.text(terbilangFullText, PADDING + CELL_PAD_X, rowY + px(5), {
+    width: terbilangTextWidth,
+  });
+
+  doc.font(FONT_BOLD).fontSize(FS_SUMMARY_LABEL);
   doc.text(labelBayar, colHargaX + CELL_PAD_X, rowY + px(5), {
     width: colHargaW - CELL_PAD_X * 2,
     align: "right",
@@ -661,9 +682,71 @@ function drawSummaryRows(
     align: "right",
   });
 
-  rowY += SUMMARY_ROW_HEIGHT;
+  // [FIX] "Terbilang" bisa panjang & wrap ke lebih dari 1 baris, sementara
+  // baris lain di sisi kanan (label/nilai bayar) selalu pendek/1 baris.
+  // Sebelumnya rowY selalu maju dengan SUMMARY_ROW_HEIGHT tetap (28px),
+  // sehingga saat terbilang wrap 2+ baris, baris berikutnya (Sisa
+  // Tagihan/Ongkir/catatan) mulai digambar SEBELUM terbilang selesai ->
+  // tertumpuk. Sekarang tinggi baris dihitung dari yang paling tinggi:
+  // tinggi teks terbilang aktual vs SUMMARY_ROW_HEIGHT minimum.
+  doc.font(FONT_REGULAR).fontSize(FS_BASE);
+  const terbilangTextHeight = doc.heightOfString(terbilangFullText, {
+    width: terbilangTextWidth,
+  });
+  const terbilangRowHeight = Math.max(
+    SUMMARY_ROW_HEIGHT,
+    px(5) + terbilangTextHeight + px(4),
+  );
 
-  // Baris 3: catatan kecil (.font-small .font-italic: 14px italic) | "Kembalian" (jika CASH, 16px bold) | nilai kembalian
+  rowY += terbilangRowHeight;
+
+  /* ---------- Baris 3 (kondisional): "Sisa Tagihan" -- hanya jika TEMPO ---------- */
+  // Menyamai EJS: <% if (payment.method === "TEMPO") { %> ... Sisa Tagihan ... <% } %>
+  if (payment.method === "TEMPO") {
+    doc.font(FONT_BOLD).fontSize(FS_SUMMARY_LABEL);
+    doc.text("Sisa Tagihan", colHargaX + CELL_PAD_X, rowY + px(5), {
+      width: colHargaW - CELL_PAD_X * 2,
+      align: "right",
+    });
+
+    doc.font(FONT_BOLD).fontSize(FS_GRAND_TOTAL);
+    doc.text(
+      summary.sisaTagihan != null ? formatAngka(summary.sisaTagihan) : "-",
+      colJumlahX + CELL_PAD_X,
+      rowY + px(4),
+      {
+        width: colJumlahW - CELL_PAD_X * 2,
+        align: "right",
+      },
+    );
+
+    rowY += SUMMARY_ROW_HEIGHT;
+  }
+
+  /* ---------- Baris 4 (kondisional): "Ongkir" -- hanya jika > 0 ---------- */
+  // Menyamai EJS: <% if (summary.ongkir > 0) { %> ... Ongkir ... <% } %>
+  if (summary.ongkir && summary.ongkir > 0) {
+    doc.font(FONT_BOLD).fontSize(FS_SUMMARY_LABEL);
+    doc.text("Ongkir", colHargaX + CELL_PAD_X, rowY + px(5), {
+      width: colHargaW - CELL_PAD_X * 2,
+      align: "right",
+    });
+
+    doc.font(FONT_BOLD).fontSize(FS_GRAND_TOTAL);
+    doc.text(
+      formatAngka(summary.ongkir),
+      colJumlahX + CELL_PAD_X,
+      rowY + px(4),
+      {
+        width: colJumlahW - CELL_PAD_X * 2,
+        align: "right",
+      },
+    );
+
+    rowY += SUMMARY_ROW_HEIGHT;
+  }
+
+  /* ---------- Baris terakhir: catatan kecil | "Kembalian" (jika CASH) | nilai kembalian ---------- */
   doc.font(FONT_ITALIC).fontSize(FS_SMALL);
   doc.text(
     "*Barang yang sudah diterima tidak dapat dikembalikan",
@@ -675,11 +758,12 @@ function drawSummaryRows(
   );
 
   if (payment.method === "CASH") {
-    doc.font(FONT_BOLD).fontSize(FS_BASE);
+    doc.font(FONT_BOLD).fontSize(FS_SUMMARY_LABEL);
     doc.text("Kembalian", colHargaX + CELL_PAD_X, rowY + px(5), {
       width: colHargaW - CELL_PAD_X * 2,
       align: "right",
     });
+    doc.font(FONT_BOLD).fontSize(FS_BASE);
     doc.text(
       summary.kembalian != null ? formatAngka(summary.kembalian) : "-",
       colJumlahX + CELL_PAD_X,
@@ -790,6 +874,9 @@ export function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
         if (isLastPage) {
           y = drawSummarySeparator(doc, y);
 
+          // drawSummaryRows sekarang mengembalikan posisi Y aktual
+          // (jumlah baris bisa berbeda tergantung Sisa Tagihan/Ongkir),
+          // jadi drawSignature otomatis mengikuti tanpa perlu offset manual.
           y = drawSummaryRows(doc, y, data);
           drawSignature(doc, y + SIGNATURE_MARGIN_TOP);
         }

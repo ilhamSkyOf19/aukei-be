@@ -11,6 +11,7 @@ import { ResponseNotifikasiPengajuanBarangWithMetaType } from "../models/notifik
 import { NotifikasiPengajuanBarangServices } from "../services/notifikasiPengajuanBarang.service";
 import { RiwayatPengajuanReturnServices } from "../services/riwayatPengajuanReturn.service";
 import { ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType } from "../models/riwayatPengajuanReturn.model";
+import { RiwayatStockOpnameServices } from "../services/riwayatStockOpname.service";
 
 export class NotifikasiGlobalControllers {
   // find all
@@ -44,6 +45,14 @@ export class NotifikasiGlobalControllers {
       const notifikasiPengajuanReturBarang =
         await RiwayatPengajuanReturnServices.findAllForHighlight({
           role: role!,
+          limit: 4,
+        });
+
+      // call notifikasi pengajuan stock opname
+      const notifikasiPengajuanStockOpname =
+        await RiwayatStockOpnameServices.findAllForHighlight({
+          role: role!,
+          limit: 4,
         });
 
       // check length
@@ -53,7 +62,9 @@ export class NotifikasiGlobalControllers {
         (notifikasiPengajuanBarang &&
           notifikasiPengajuanBarang.data.length > 0) ||
         (notifikasiPengajuanReturBarang &&
-          notifikasiPengajuanReturBarang.length > 0)
+          notifikasiPengajuanReturBarang.length > 0) ||
+        (notifikasiPengajuanStockOpname &&
+          notifikasiPengajuanStockOpname.length > 0)
       ) {
         // push notifikasi produk
         data = {
@@ -61,6 +72,7 @@ export class NotifikasiGlobalControllers {
           notifikasiTempoOverdue: notifikasiOverdue?.data ?? [],
           notifikasiPengajuanBarang: notifikasiPengajuanBarang?.data ?? [],
           notifikasiPengajuanReturBarang: notifikasiPengajuanReturBarang ?? [],
+          notifikasiPengajuanStockOpname: notifikasiPengajuanStockOpname ?? [],
         };
       }
 

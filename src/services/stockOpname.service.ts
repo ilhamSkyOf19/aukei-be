@@ -173,6 +173,8 @@ export class StockOpnameServices {
 
     const currentPage = page < 1 ? 1 : page;
 
+    // ==================== CONDITIONAL ====================
+
     const conditional: Prisma.StockOpnameWhereInput = {
       status: {
         notIn: [STATUS_STOCK_OPNAME_TYPE.PENDING],
@@ -203,11 +205,15 @@ export class StockOpnameServices {
       }),
     };
 
+    // ==================== TOTAL DATA ====================
+
     const totalData = await prisma.stockOpname.count({
       where: conditional,
     });
 
     const totalPage = Math.ceil(totalData / limit);
+
+    // ==================== FIND ALL ====================
 
     const result = await prisma.stockOpname.findMany({
       where: conditional,
@@ -231,6 +237,64 @@ export class StockOpnameServices {
       },
     });
 
+    // ==================== STATISTIK ====================
+
+    const resultStockOpname = await prisma.stockOpname.findMany({
+      where: conditional,
+
+      select: {
+        details: {
+          select: {
+            selisih: true,
+            totalKerugian: true,
+
+            produk: {
+              select: {
+                hargaModalRataRata: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    let totalKerugianStockOpname = 0;
+    let totalNilaiSurplusStockOpname = 0;
+
+    for (const stockOpname of resultStockOpname) {
+      for (const detail of stockOpname.details) {
+        const selisih = Number(detail.selisih ?? 0);
+
+        // ==================== KERUGIAN ====================
+
+        if (selisih < 0) {
+          totalKerugianStockOpname += Math.abs(
+            Number(detail.totalKerugian ?? 0),
+          );
+        }
+
+        // ==================== SURPLUS ====================
+
+        if (selisih > 0) {
+          const hargaModalRataRata = Number(
+            detail.produk?.hargaModalRataRata ?? 0,
+          );
+
+          totalNilaiSurplusStockOpname += selisih * hargaModalRataRata;
+        }
+      }
+    }
+
+    // kerugian bersih = total kerugian dikurangi total surplus (jika surplus > kerugian, maka 0)
+    const kerugianStockOpnameBersih =
+      totalKerugianStockOpname - totalNilaiSurplusStockOpname;
+
+    // surplus bersih = total surplus dikurangi total kerugian (jika kerugian > surplus, maka 0)
+    const totalSurplusBersih =
+      totalNilaiSurplusStockOpname - totalKerugianStockOpname;
+
+    // ==================== RESPONSE ====================
+
     return {
       data: result.map((item) => ({
         ...item,
@@ -239,6 +303,17 @@ export class StockOpnameServices {
 
         status: item.status as STATUS_STOCK_OPNAME_TYPE,
       })),
+
+      statistik: {
+        totalSurplusBersih: totalSurplusBersih < 0 ? 0 : totalSurplusBersih,
+
+        totalKerugianStockOpname,
+
+        totalNilaiSurplusStockOpname,
+
+        kerugianStockOpnameBersih:
+          kerugianStockOpnameBersih < 0 ? 0 : kerugianStockOpnameBersih,
+      },
 
       meta: {
         totalData,
@@ -264,6 +339,8 @@ export class StockOpnameServices {
 
     const currentPage = page < 1 ? 1 : page;
 
+    // ==================== CONDITIONAL ====================
+
     const conditional: Prisma.StockOpnameWhereInput = {
       ...(search && {
         kodeReferensi: {
@@ -288,11 +365,15 @@ export class StockOpnameServices {
       },
     };
 
+    // ==================== TOTAL DATA ====================
+
     const totalData = await prisma.stockOpname.count({
       where: conditional,
     });
 
     const totalPage = Math.ceil(totalData / limit);
+
+    // ==================== FIND ALL ====================
 
     const result = await prisma.stockOpname.findMany({
       where: conditional,
@@ -338,6 +419,62 @@ export class StockOpnameServices {
       },
     });
 
+    // ==================== STATISTIK ====================
+
+    const resultStockOpname = await prisma.stockOpname.findMany({
+      where: conditional,
+
+      select: {
+        details: {
+          select: {
+            selisih: true,
+            totalKerugian: true,
+
+            produk: {
+              select: {
+                hargaModalRataRata: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    let totalKerugianStockOpname = 0;
+    let totalNilaiSurplusStockOpname = 0;
+
+    for (const stockOpname of resultStockOpname) {
+      for (const detail of stockOpname.details) {
+        const selisih = Number(detail.selisih ?? 0);
+
+        // ==================== KERUGIAN ====================
+
+        if (selisih < 0) {
+          totalKerugianStockOpname += Math.abs(
+            Number(detail.totalKerugian ?? 0),
+          );
+        }
+
+        // ==================== SURPLUS ====================
+
+        if (selisih > 0) {
+          const hargaModalRataRata = Number(
+            detail.produk?.hargaModalRataRata ?? 0,
+          );
+
+          totalNilaiSurplusStockOpname += selisih * hargaModalRataRata;
+        }
+      }
+    }
+
+    const kerugianStockOpnameBersih =
+      totalKerugianStockOpname - totalNilaiSurplusStockOpname;
+
+    const totalSurplusBersih =
+      totalNilaiSurplusStockOpname - totalKerugianStockOpname;
+
+    // ==================== RESPONSE ====================
+
     return {
       data: result.map((item) => {
         const riwayatPengajuan = item.riwayat.find(
@@ -366,6 +503,17 @@ export class StockOpnameServices {
         };
       }),
 
+      statistik: {
+        totalKerugianStockOpname,
+
+        totalNilaiSurplusStockOpname,
+
+        totalSurplusBersih: totalSurplusBersih < 0 ? 0 : totalSurplusBersih,
+
+        kerugianStockOpnameBersih:
+          kerugianStockOpnameBersih < 0 ? 0 : kerugianStockOpnameBersih,
+      },
+
       meta: {
         totalData,
         currentPage,
@@ -390,11 +538,12 @@ export class StockOpnameServices {
   }): Promise<ResponseStockOpnameWithMetaType | null> {
     const {
       authorId,
-
       query: { page = 1, limit = 8, search, sort, endDate, startDate },
     } = params;
 
     const currentPage = page < 1 ? 1 : page;
+
+    // ==================== CONDITIONAL ====================
 
     const conditional: Prisma.StockOpnameWhereInput = {
       ...(search && {
@@ -415,14 +564,22 @@ export class StockOpnameServices {
         },
       }),
 
-      adminOpnameId: authorId,
+      riwayat: {
+        some: {
+          authorId,
+        },
+      },
     };
+
+    // ==================== TOTAL DATA ====================
 
     const totalData = await prisma.stockOpname.count({
       where: conditional,
     });
 
     const totalPage = Math.ceil(totalData / limit);
+
+    // ==================== FIND ALL ====================
 
     const result = await prisma.stockOpname.findMany({
       where: conditional,
@@ -439,6 +596,28 @@ export class StockOpnameServices {
             id: true,
           },
         },
+
+        riwayat: {
+          select: {
+            createdAt: true,
+
+            status: true,
+
+            author: {
+              select: {
+                id: true,
+                nama: true,
+                username: true,
+                isActive: true,
+                role: true,
+              },
+            },
+          },
+
+          orderBy: {
+            createdAt: "asc",
+          },
+        },
       },
 
       orderBy: {
@@ -446,19 +625,113 @@ export class StockOpnameServices {
       },
     });
 
+    // ==================== STATISTIK ====================
+
+    const resultStockOpname = await prisma.stockOpname.findMany({
+      where: conditional,
+
+      select: {
+        details: {
+          select: {
+            selisih: true,
+
+            totalKerugian: true,
+
+            produk: {
+              select: {
+                hargaModalRataRata: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    let totalKerugianStockOpname = 0;
+
+    let totalNilaiSurplusStockOpname = 0;
+
+    for (const stockOpname of resultStockOpname) {
+      for (const detail of stockOpname.details) {
+        const selisih = Number(detail.selisih ?? 0);
+
+        // ==================== KERUGIAN ====================
+
+        if (selisih < 0) {
+          totalKerugianStockOpname += Math.abs(
+            Number(detail.totalKerugian ?? 0),
+          );
+        }
+
+        // ==================== SURPLUS ====================
+
+        if (selisih > 0) {
+          const hargaModalRataRata = Number(
+            detail.produk?.hargaModalRataRata ?? 0,
+          );
+
+          totalNilaiSurplusStockOpname += selisih * hargaModalRataRata;
+        }
+      }
+    }
+
+    const kerugianStockOpnameBersih =
+      totalKerugianStockOpname - totalNilaiSurplusStockOpname;
+
+    const totalSurplusBersih =
+      totalNilaiSurplusStockOpname - totalKerugianStockOpname;
+
+    // ==================== RESPONSE ====================
+
     return {
-      data: result.map((item) => ({
-        ...item,
+      data: result.map((item) => {
+        const riwayatPengajuan = item.riwayat.find(
+          (riwayat) => riwayat.status === STATUS_STOCK_OPNAME_TYPE.PENDING,
+        );
 
-        countDetailStockOpname: item.details.length,
+        const author = riwayatPengajuan?.author;
 
-        status: item.status as STATUS_STOCK_OPNAME_TYPE,
-      })),
+        return {
+          ...item,
+
+          tanggalDiajukan: riwayatPengajuan?.createdAt ?? undefined,
+
+          countDetailStockOpname: item.details.length,
+
+          status: item.status as STATUS_STOCK_OPNAME_TYPE,
+
+          author: author
+            ? {
+                id: author.id,
+
+                nama: author.nama,
+
+                isActive: author.isActive,
+
+                username: author.username,
+              }
+            : null,
+        };
+      }),
+
+      statistik: {
+        totalKerugianStockOpname,
+
+        totalNilaiSurplusStockOpname,
+
+        totalSurplusBersih: totalSurplusBersih < 0 ? 0 : totalSurplusBersih,
+
+        kerugianStockOpnameBersih:
+          kerugianStockOpnameBersih < 0 ? 0 : kerugianStockOpnameBersih,
+      },
 
       meta: {
         totalData,
+
         currentPage,
+
         totalPage,
+
         limit,
       },
     };
@@ -1381,38 +1654,10 @@ export class StockOpnameServices {
         ...new Set(stockOpname.details.map((item) => item.produkId)),
       ];
 
-      const produkTerbaru = await tx.produk.findMany({
-        where: {
-          id: {
-            in: produkIds,
-          },
-        },
-
-        select: {
-          id: true,
-          stok: true,
-          stokMinimum: true,
-        },
-      });
-
-      /**
-       * --------------------------------------------------------
-       * 7. PUSH NOTIFIKASI PRODUK
-       * --------------------------------------------------------
-       */
-      await NotifikasiProdukServices.pushNotifikasiRaw(
-        produkTerbaru.map((item) => ({
-          produkId: item.id,
-
-          stokCurrent: item.stok,
-
-          stokMinimum: item.stokMinimum,
-        })),
-
-        tx,
-      );
-
-      return stockOpnameResult;
+      return {
+        stockOpnameResult,
+        produkIds,
+      };
     });
 
     /**
@@ -1424,31 +1669,56 @@ export class StockOpnameServices {
       return null;
     }
 
+    if (result.produkIds.length > 0) {
+      const produkTerbaru = await prisma.produk.findMany({
+        where: {
+          id: {
+            in: result.produkIds,
+          },
+        },
+
+        select: {
+          id: true,
+          stok: true,
+          stokMinimum: true,
+        },
+      });
+
+      await NotifikasiProdukServices.pushNotifikasiRaw(
+        produkTerbaru.map((item) => ({
+          produkId: item.id,
+          stokCurrent: item.stok,
+          stokMinimum: item.stokMinimum,
+        })),
+      );
+    }
+
     /**
      * --------------------------------------------------------
      * 9. RESPONSE MAPPING
      * --------------------------------------------------------
      */
     return {
-      ...result,
+      ...result.stockOpnameResult,
 
       adminOpname: {
-        ...result.adminOpname,
+        ...result.stockOpnameResult.adminOpname,
 
-        role: result.adminOpname.role as ROLE_INTERNAL_TYPE,
+        role: result.stockOpnameResult.adminOpname.role as ROLE_INTERNAL_TYPE,
       },
 
-      verifiedBy: result.verifiedBy
+      verifiedBy: result.stockOpnameResult.verifiedBy
         ? {
-            ...result.verifiedBy,
+            ...result.stockOpnameResult.verifiedBy,
 
-            role: result.verifiedBy.role as ROLE_INTERNAL_TYPE,
+            role: result.stockOpnameResult.verifiedBy
+              .role as ROLE_INTERNAL_TYPE,
           }
         : null,
 
-      status: result.status as STATUS_STOCK_OPNAME_TYPE,
+      status: result.stockOpnameResult.status as STATUS_STOCK_OPNAME_TYPE,
 
-      riwayat: result.riwayat.map((item) => ({
+      riwayat: result.stockOpnameResult.riwayat.map((item) => ({
         ...item,
 
         status: item.status as STATUS_STOCK_OPNAME_TYPE,
@@ -1460,7 +1730,7 @@ export class StockOpnameServices {
         },
       })),
 
-      details: result.details.map((item) => ({
+      details: result.stockOpnameResult.details.map((item) => ({
         ...item,
 
         status: item.status as STATUS_DETAIL_STOCK_OPNAME_TYPE,
@@ -1845,8 +2115,6 @@ export class StockOpnameServices {
         },
 
         data: {
-          jenisPenyesuaian: null,
-
           hargaModalSatuan: null,
 
           totalKerugian: 0,

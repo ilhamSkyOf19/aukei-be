@@ -33,7 +33,7 @@ export class PelangganServices {
     const result = await prisma.pelanggan.create({
       data: {
         nama: req.nama,
-        noWa: req.noWa,
+        noWa: req?.noWa ?? "-",
       },
     });
 
@@ -135,11 +135,25 @@ export class PelangganServices {
         createdAt: true,
         updatedAt: true,
         isActive: true,
+
+        _count: {
+          select: {
+            transactions: true, // sesuaikan nama relasi di schema.prisma
+          },
+        },
       },
     });
 
     return {
-      data: result.map((item) => toResponsePelanggan(item)),
+      data: result.map((item) => {
+        const totalTransaksi = item._count.transactions;
+
+        return {
+          ...toResponsePelanggan(item),
+          totalTransaksi,
+          label: totalTransaksi > 5 ? "lama" : "baru",
+        };
+      }),
       meta: {
         currentPage,
         limit,
@@ -250,6 +264,8 @@ export class PelangganServices {
           statistik.kredit.selesai > 0 ||
           statistik.kredit.terlambat > 0;
 
+        const totalTransaction = pelanggan.transactions.length;
+
         return {
           id: pelanggan.id,
           nama: pelanggan.nama,
@@ -257,7 +273,8 @@ export class PelangganServices {
           createdAt: pelanggan.createdAt,
           updatedAt: pelanggan.updatedAt,
           isActive: pelanggan.isActive,
-          totalTransaction: pelanggan.transactions.length,
+          totalTransaction,
+          label: totalTransaction > 5 ? "lama" : "baru",
           booking: statistik.booking,
           kredit: hasKredit ? statistik.kredit : undefined,
         };
@@ -361,16 +378,40 @@ export class PelangganServices {
   }
 
   // find by no wa
-  static async findByNoWa(noWa: string): Promise<ResponsePelangganType | null> {
-    const result = await prisma.pelanggan.findUnique({
+  // static async findByNoWa(noWa: string): Promise<ResponsePelangganType | null> {
+  //   const result = await prisma.pelanggan.findUnique({
+  //     where: {
+  //       noWa,
+  //     },
+  //   });
+
+  //   if (!result) return null;
+
+  //   return toResponsePelanggan(result);
+  // }
+  static async findTanpaNama(): Promise<ResponsePelangganType | null> {
+    const result = await prisma.pelanggan.findFirst({
       where: {
-        noWa,
+        nama: "Tanpa Nama",
       },
     });
 
     if (!result) return null;
 
     return toResponsePelanggan(result);
+  }
+
+  // count transaksi
+  static async getCoundTransaction(params: {
+    pelangganId: number;
+  }): Promise<number> {
+    const result = await prisma.transaction.count({
+      where: {
+        pelangganId: params.pelangganId,
+      },
+    });
+
+    return result;
   }
 
   static async checkManyByIds(ids: number[]): Promise<boolean> {

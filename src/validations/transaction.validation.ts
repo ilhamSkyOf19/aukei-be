@@ -40,16 +40,6 @@ export class TransactionValidation {
     })
     .strict() satisfies z.ZodType<CreateInstallmentType>;
 
-  // tempo schema
-  private static readonly tempoSchema = z
-    .object({
-      uangMuka: z.number().int().max(2147483647).optional(),
-      periode: z.number().int().max(2147483647),
-      jumlahCicilan: z.number().int().max(2147483647),
-      installments: z.array(this.installmentsSchema).min(1).optional(),
-    })
-    .strict() satisfies z.ZodType<DataTempoType>;
-
   // create
   static readonly CREATE = z
     .object({
@@ -276,6 +266,18 @@ export class TransactionValidation {
     })
     .strict() satisfies z.ZodType<{
     pelangganId: number;
+  }>;
+
+  static readonly CREATE_FAST_PELANGGAN = z
+    .object({
+      pelangganId: z.number().int().max(2147483647),
+      transactionId: z.number().int().max(2147483647),
+      nama: z.string().trim(),
+    })
+    .strict() satisfies z.ZodType<{
+    pelangganId: number;
+    transactionId: number;
+    nama: string;
   }>;
 
   // update pilih pelanggan

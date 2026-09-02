@@ -6,6 +6,7 @@ import {
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import {
+  AddReturnDetailByIdRequestType,
   AddReturnDetailRequestType,
   AddReturnDetailResponseType,
   ResponseDataReturBarangDetailType,
@@ -21,13 +22,17 @@ import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { generateImgUrl } from "../utils/utils";
 
 export class ReturnServices {
-  static async findStatusDraftByTransactionId(
-    transactionId: number,
-  ): Promise<ResponseDataReturBarangDetailType | null> {
+  static async findStatusDraftByTransactionId(params: {
+    transactionId: number;
+    createdById: number;
+  }): Promise<ResponseDataReturBarangDetailType | null> {
+    const { createdById, transactionId } = params;
+
     const returnTransaction = await prisma.returnTransaction.findFirst({
       where: {
         transactionId,
         status: RETURN_STATUS.DRAFT,
+        createdById: createdById,
       },
 
       select: {
@@ -162,14 +167,40 @@ export class ReturnServices {
 
         /**
          * ============================================================
-         * 2. AMBIL TRANSACTION DETAIL
+         * 2. VALIDASI TRANSAKSI
+         * ============================================================
+         */
+
+        const transaction = await tx.transaction.findUnique({
+          where: {
+            id: request.transactionId,
+          },
+          select: {
+            id: true,
+            status: true,
+          },
+        });
+
+        if (!transaction) {
+          throw new AppError("Transaksi tidak ditemukan.", 404, [
+            "transaction_not_found",
+          ]);
+        }
+
+        if (transaction.status !== TRANSACTION_STATUS_TYPE.COMPLETED) {
+          throw new AppError(
+            "Produk hanya dapat diretur dari transaksi yang sudah selesai.",
+            400,
+            ["transaction_not_completed"],
+          );
+        }
+
+        /**
+         * ============================================================
+         * 3. AMBIL TRANSACTION DETAIL
          *
-         * TransactionDetail menjadi sumber kebenaran:
-         * - transaction
-         * - produk
-         * - quantity yang dibeli
-         * - harga jual
-         * - HPP
+         * Pastikan TransactionDetail benar-benar bagian dari
+         * Transaction yang dipilih.
          * ============================================================
          */
 
@@ -206,7 +237,275 @@ export class ReturnServices {
 
         /**
          * ============================================================
-         * 3. VALIDASI TRANSAKSI
+         * 4. CARI ATAU BUAT RETURN TRANSACTION
+         *
+         * Jika request.returnId ada:
+         * - Cari berdasarkan returnId
+         * - Pastikan transactionId sama
+         * - Pastikan createdById sama
+         * - Pastikan status masih DRAFT
+         *
+         * Jika request.returnId tidak ada:
+         * - Cari DRAFT berdasarkan transactionId + createdById
+         * - Jika belum ada, buat baru
+         * ============================================================
+         */
+
+        /**
+         * Cari container DRAFT berdasarkan:
+         * - Transaction
+         * - User pembuat
+         */
+        let returnTransaction = await tx.returnTransaction.findFirst({
+          where: {
+            transactionId: request.transactionId,
+            createdById,
+            status: RETURN_STATUS.DRAFT,
+          },
+          select: {
+            id: true,
+            kodeReferensi: true,
+            transactionId: true,
+            status: true,
+          },
+        });
+
+        /**
+         * Jika belum ada DRAFT, buat container baru.
+         */
+        if (!returnTransaction) {
+          const kodeReferensi = await this.generateReturnReference(tx);
+
+          returnTransaction = await tx.returnTransaction.create({
+            data: {
+              kodeReferensi,
+              transactionId: request.transactionId,
+              createdById,
+              tanggalReturn: new Date(),
+              keterangan: "Pengajuan Return",
+              status: RETURN_STATUS.DRAFT,
+              totalRefundAll: 0,
+            },
+            select: {
+              id: true,
+              kodeReferensi: true,
+              transactionId: true,
+              status: true,
+            },
+          });
+        }
+        /**
+         * ============================================================
+         * 5. CEK DUPLIKASI RETURN DETAIL
+         *
+         * Satu TransactionDetail hanya boleh muncul satu kali
+         * dalam satu ReturnTransaction.
+         * ============================================================
+         */
+
+        const existingReturnDetail = await tx.returnDetail.findFirst({
+          where: {
+            returnTransactionId: returnTransaction.id,
+            transactionDetailId: transactionDetail.id,
+          },
+          select: {
+            id: true,
+          },
+        });
+
+        if (existingReturnDetail) {
+          throw new AppError(
+            "Produk tersebut sudah ada di daftar return.",
+            400,
+            ["return_detail_already_exists"],
+          );
+        }
+
+        /**
+         * ============================================================
+         * 6. HITUNG QUANTITY YANG SUDAH DIRETUR
+         *
+         * Hanya ReturnTransaction APPROVED yang dianggap
+         * benar-benar sudah mengurangi hak return.
+         * ============================================================
+         */
+
+        const previousReturn = await tx.returnDetail.aggregate({
+          where: {
+            transactionDetailId: transactionDetail.id,
+            returnTransaction: {
+              status: RETURN_STATUS.APPROVED,
+            },
+          },
+          _sum: {
+            quantityReturn: true,
+          },
+        });
+
+        const quantityAlreadyReturned = previousReturn._sum.quantityReturn ?? 0;
+
+        /**
+         * ============================================================
+         * 7. HITUNG SISA QUANTITY YANG DAPAT DIRETUR
+         * ============================================================
+         */
+
+        const quantityAvailableToReturn =
+          transactionDetail.quantity - quantityAlreadyReturned;
+
+        if (quantityAvailableToReturn <= 0) {
+          throw new AppError(
+            "Seluruh quantity produk pada transaksi tersebut sudah diretur.",
+            400,
+            ["return_quantity_exhausted"],
+          );
+        }
+
+        /**
+         * Saat ini satu request menambahkan satu quantity.
+         */
+        const quantityReturn = 1;
+
+        if (quantityReturn > quantityAvailableToReturn) {
+          throw new AppError(
+            `Quantity return melebihi quantity yang masih dapat diretur. Sisa yang dapat diretur: ${quantityAvailableToReturn}.`,
+            400,
+            ["return_quantity_exceeded"],
+          );
+        }
+
+        /**
+         * ============================================================
+         * 8. SNAPSHOT HARGA
+         *
+         * hargaJual digunakan sebagai dasar refund.
+         *
+         * hpp digunakan sebagai snapshot harga beli/modal
+         * pada saat transaksi.
+         * ============================================================
+         */
+
+        const hargaJual = Number(transactionDetail.hargaJual);
+
+        const hargaBeliRetur = Number(transactionDetail.hargaJual ?? 0);
+
+        const totalRefund = hargaJual * quantityReturn;
+
+        /**
+         * ============================================================
+         * 9. CREATE RETURN DETAIL
+         * ============================================================
+         */
+
+        const returnDetail = await tx.returnDetail.create({
+          data: {
+            returnTransactionId: returnTransaction.id,
+            transactionDetailId: transactionDetail.id,
+
+            quantityReturn,
+
+            /**
+             * Snapshot HPP dari TransactionDetail.
+             */
+            hargaBeliRetur,
+
+            /**
+             * Refund berdasarkan harga jual transaksi.
+             */
+            totalRefund,
+          },
+          select: {
+            id: true,
+            transactionDetailId: true,
+            quantityReturn: true,
+            hargaBeliRetur: true,
+            totalRefund: true,
+          },
+        });
+
+        /**
+         * ============================================================
+         * 10. HITUNG ULANG TOTAL REFUND
+         *
+         * Total header selalu diambil dari seluruh detail
+         * agar tetap sinkron.
+         * ============================================================
+         */
+
+        const refundSummary = await tx.returnDetail.aggregate({
+          where: {
+            returnTransactionId: returnTransaction.id,
+          },
+          _sum: {
+            totalRefund: true,
+          },
+        });
+
+        const totalRefundAll = Number(refundSummary._sum.totalRefund ?? 0);
+
+        /**
+         * ============================================================
+         * 11. UPDATE RETURN TRANSACTION
+         * ============================================================
+         */
+
+        await tx.returnTransaction.update({
+          where: {
+            id: returnTransaction.id,
+          },
+          data: {
+            totalRefundAll,
+          },
+        });
+
+        /**
+         * ============================================================
+         * 12. RESPONSE
+         * ============================================================
+         */
+
+        return {
+          returnTransactionId: returnTransaction.id,
+          returnDetailId: returnDetail.id,
+          kodeReferensi: returnTransaction.kodeReferensi,
+
+          transactionDetail: {
+            id: transactionDetail.id,
+            produkId: transactionDetail.produkId,
+            namaProduk: transactionDetail.produk.nama,
+            kodeProduk: transactionDetail.produk.kode,
+
+            quantity: transactionDetail.quantity,
+
+            quantityAlreadyReturned,
+
+            quantityAvailableToReturn,
+
+            quantityReturn: returnDetail.quantityReturn,
+
+            hargaJual,
+
+            totalRefund: Number(returnDetail.totalRefund),
+          },
+        };
+      },
+      {
+        isolationLevel: "Serializable",
+        timeout: 5000,
+      },
+    );
+  }
+
+  // add return detail by return id
+  static async addReturnDetailById(
+    request: AddReturnDetailByIdRequestType,
+    createdById: number,
+  ): Promise<AddReturnDetailResponseType> {
+    return prisma.$transaction(
+      async (tx) => {
+        /**
+         * ============================================================
+         * 1. VALIDASI TRANSAKSI
          * ============================================================
          */
 
@@ -226,13 +525,7 @@ export class ReturnServices {
           ]);
         }
 
-        /**
-         * Return hanya boleh dilakukan terhadap transaksi yang
-         * sudah selesai.
-         *
-         * Sesuaikan jika enum transaksi kamu memiliki aturan lain.
-         */
-        if (transaction.status !== "COMPLETED") {
+        if (transaction.status !== TRANSACTION_STATUS_TYPE.COMPLETED) {
           throw new AppError(
             "Produk hanya dapat diretur dari transaksi yang sudah selesai.",
             400,
@@ -242,30 +535,94 @@ export class ReturnServices {
 
         /**
          * ============================================================
-         * 4. CARI CONTAINER RETURN
+         * 2. AMBIL TRANSACTION DETAIL
          *
-         * Hanya container DRAFT yang boleh digunakan untuk
-         * menambahkan produk baru.
-         *
-         * Jika belum ada → buat.
-         * Jika sudah ada → gunakan.
+         * Pastikan TransactionDetail benar-benar milik transactionId.
          * ============================================================
          */
 
-        let returnTransaction = await tx.returnTransaction.findFirst({
+        const transactionDetail = await tx.transactionDetail.findFirst({
           where: {
+            id: request.transactionDetailId,
             transactionId: request.transactionId,
-            status: RETURN_STATUS.DRAFT,
           },
           select: {
             id: true,
-            kodeReferensi: true,
             transactionId: true,
-            status: true,
+            produkId: true,
+            quantity: true,
+            hargaJual: true,
+            hpp: true,
+            produk: {
+              select: {
+                id: true,
+                kode: true,
+                nama: true,
+                stok: true,
+              },
+            },
           },
         });
 
-        if (!returnTransaction) {
+        if (!transactionDetail) {
+          throw new AppError(
+            "Detail transaksi tidak ditemukan atau tidak termasuk dalam transaksi tersebut.",
+            404,
+            ["transaction_detail_not_found"],
+          );
+        }
+
+        /**
+         * ============================================================
+         * 3. CARI ATAU BUAT RETURN TRANSACTION
+         *
+         * Jika returnId diberikan:
+         * - Return harus ada
+         * - Harus milik transaksi yang sama
+         * - Harus masih DRAFT
+         *
+         * Jika returnId tidak diberikan:
+         * - Buat container return baru
+         * ============================================================
+         */
+
+        let returnTransaction;
+
+        if (request.returnId) {
+          returnTransaction = await tx.returnTransaction.findUnique({
+            where: {
+              id: request.returnId,
+            },
+            select: {
+              id: true,
+              kodeReferensi: true,
+              transactionId: true,
+              status: true,
+            },
+          });
+
+          if (!returnTransaction) {
+            throw new AppError("Data return tidak ditemukan.", 404, [
+              "return_transaction_not_found",
+            ]);
+          }
+
+          if (returnTransaction.transactionId !== request.transactionId) {
+            throw new AppError(
+              "Return tersebut tidak berasal dari transaksi yang dipilih.",
+              400,
+              ["return_transaction_mismatch"],
+            );
+          }
+
+          if (returnTransaction.status === RETURN_STATUS.APPROVED) {
+            throw new AppError(
+              "Produk hanya dapat ditambahkan ke return dengan status DRAFT.",
+              400,
+              ["return_transaction_not_editable"],
+            );
+          }
+        } else {
           const kodeReferensi = await this.generateReturnReference(tx);
 
           returnTransaction = await tx.returnTransaction.create({
@@ -289,9 +646,9 @@ export class ReturnServices {
 
         /**
          * ============================================================
-         * 5. CEK APAKAH PRODUCT SUDAH ADA DI CONTAINER RETURN
+         * 4. CEK DUPLIKASI DETAIL RETURN
          *
-         * Satu TransactionDetail hanya boleh muncul sekali
+         * Satu TransactionDetail hanya boleh muncul satu kali
          * dalam satu ReturnTransaction.
          * ============================================================
          */
@@ -299,7 +656,7 @@ export class ReturnServices {
         const existingReturnDetail = await tx.returnDetail.findFirst({
           where: {
             returnTransactionId: returnTransaction.id,
-            transactionDetailId: request.transactionDetailId,
+            transactionDetailId: transactionDetail.id,
           },
           select: {
             id: true,
@@ -316,18 +673,15 @@ export class ReturnServices {
 
         /**
          * ============================================================
-         * 6. HITUNG QUANTITY RETURN SEBELUMNYA
+         * 5. HITUNG QUANTITY YANG SUDAH DISETUJUI UNTUK DIRETUR
          *
-         * Hanya return APPROVED yang dianggap sudah benar-benar
-         * mengurangi hak quantity return.
-         *
-         * Return DRAFT/PENDING belum final.
+         * Hanya APPROVED yang benar-benar mengurangi hak return.
          * ============================================================
          */
 
         const previousReturn = await tx.returnDetail.aggregate({
           where: {
-            transactionDetailId: request.transactionDetailId,
+            transactionDetailId: transactionDetail.id,
             returnTransaction: {
               status: RETURN_STATUS.APPROVED,
             },
@@ -341,7 +695,7 @@ export class ReturnServices {
 
         /**
          * ============================================================
-         * 7. HITUNG SISA QUANTITY YANG MASIH BOLEH DIRETUR
+         * 6. HITUNG SISA QUANTITY YANG DAPAT DIRETUR
          * ============================================================
          */
 
@@ -356,7 +710,12 @@ export class ReturnServices {
           );
         }
 
-        if (1 > quantityAvailableToReturn) {
+        /**
+         * Saat ini setiap pemanggilan method menambahkan 1 produk.
+         */
+        const quantityReturn = 1;
+
+        if (quantityReturn > quantityAvailableToReturn) {
           throw new AppError(
             `Quantity return melebihi quantity yang masih dapat diretur. Sisa yang dapat diretur: ${quantityAvailableToReturn}.`,
             400,
@@ -366,20 +725,25 @@ export class ReturnServices {
 
         /**
          * ============================================================
-         * 8. SNAPSHOT HPP DAN HITUNG REFUND
+         * 7. SNAPSHOT HARGA
          *
-         * Non-FIFO:
-         * HPP diambil langsung dari TransactionDetail.
+         * hargaJual:
+         * Digunakan untuk perhitungan refund.
          *
-         * Jangan mengambil harga beli terbaru dari Produk.
+         * hpp:
+         * Digunakan sebagai snapshot harga beli/modal produk
+         * pada saat transaksi.
          * ============================================================
          */
 
         const hargaJual = Number(transactionDetail.hargaJual);
+        const hargaBeliRetur = Number(transactionDetail.hargaJual ?? 0);
+
+        const totalRefund = hargaJual * quantityReturn;
 
         /**
          * ============================================================
-         * 9. CREATE RETURN DETAIL
+         * 8. CREATE RETURN DETAIL
          * ============================================================
          */
 
@@ -387,13 +751,18 @@ export class ReturnServices {
           data: {
             returnTransactionId: returnTransaction.id,
             transactionDetailId: transactionDetail.id,
-            quantityReturn: 1,
 
-            // Snapshot HPP transaksi.
-            hargaBeliRetur: hargaJual,
+            quantityReturn,
 
-            // Nominal refund berdasarkan harga jual transaksi.
-            totalRefund: hargaJual * 1,
+            /**
+             * Snapshot HPP dari TransactionDetail.
+             */
+            hargaBeliRetur,
+
+            /**
+             * Refund berdasarkan harga jual saat transaksi.
+             */
+            totalRefund,
           },
           select: {
             id: true,
@@ -406,12 +775,10 @@ export class ReturnServices {
 
         /**
          * ============================================================
-         * 10. UPDATE TOTAL REFUND CONTAINER
-         * ============================================================
+         * 9. HITUNG ULANG TOTAL REFUND HEADER
          *
-         * Jangan menggunakan nilai lama + totalRefund secara buta
-         * jika suatu saat method ini berkembang menjadi update.
-         * Hitung ulang dari detail return agar header tetap sinkron.
+         * Jangan increment dari nilai lama agar header selalu
+         * sinkron dengan seluruh ReturnDetail.
          * ============================================================
          */
 
@@ -424,7 +791,7 @@ export class ReturnServices {
           },
         });
 
-        const totalRefundAll = refundSummary._sum.totalRefund ?? 0;
+        const totalRefundAll = Number(refundSummary._sum.totalRefund ?? 0);
 
         await tx.returnTransaction.update({
           where: {
@@ -437,7 +804,7 @@ export class ReturnServices {
 
         /**
          * ============================================================
-         * 11. RESPONSE
+         * 10. RESPONSE
          * ============================================================
          */
 
@@ -449,6 +816,7 @@ export class ReturnServices {
           transactionDetail: {
             id: transactionDetail.id,
             produkId: transactionDetail.produkId,
+
             namaProduk: transactionDetail.produk.nama,
             kodeProduk: transactionDetail.produk.kode,
 
@@ -456,6 +824,9 @@ export class ReturnServices {
 
             quantityAlreadyReturned,
 
+            /**
+             * Sisa sebelum return baru ditambahkan.
+             */
             quantityAvailableToReturn,
 
             quantityReturn: returnDetail.quantityReturn,
@@ -523,7 +894,7 @@ export class ReturnServices {
          * detail secara langsung.
          * ============================================================
          */
-        if (returnDetail.returnTransaction.status !== "DRAFT") {
+        if (returnDetail.returnTransaction.status === RETURN_STATUS.APPROVED) {
           throw new AppError(
             "Produk return hanya dapat dihapus ketika pengajuan masih dalam status DRAFT.",
             400,
@@ -980,7 +1351,6 @@ export class ReturnServices {
     };
   }): Promise<ResponseFindAllReturnType | null> {
     const {
-      role,
       query: { page = 1, limit = 10, search, sort, status, transactionId },
     } = params;
 
@@ -989,17 +1359,13 @@ export class ReturnServices {
     const conditional: Prisma.ReturnTransactionWhereInput = {
       transactionId,
 
-      ...(status
-        ? {
-            status,
-          }
-        : role === ROLE_INTERNAL_TYPE.KASIR
-          ? {}
-          : {
-              status: {
-                not: RETURN_STATUS.DRAFT,
-              },
-            }),
+      ...(status && {
+        status,
+      }),
+
+      status: {
+        notIn: [RETURN_STATUS.DRAFT],
+      },
 
       ...(search && {
         OR: [
@@ -1355,6 +1721,7 @@ export class ReturnServices {
             ...detail.produk,
             hargaBeliTerakhir: Number(detail.produk.hargaBeliTerakhir),
             hargaJual: Number(detail.produk.hargaJual),
+            hargaPpn: Number(detail.produk.hargaPpn),
             hargaModalRataRata: Number(detail.produk.hargaModalRataRata),
             img: generateImgUrl({
               filename: detail.produk.img,
@@ -1375,6 +1742,161 @@ export class ReturnServices {
           hpp: Number(detail.hpp),
         })),
       },
+    };
+  }
+
+  // posting khusus owner
+  static async posted(params: {
+    verifiedById: number;
+    returnTransactionId: number;
+    status: Extract<RETURN_STATUS, "APPROVED" | "REJECTED">;
+  }): Promise<{
+    id: number;
+    kodeReferensi: string;
+    status: RETURN_STATUS;
+    transactionId: number;
+    totalRefundAll: number;
+    verifiedAt: Date | null;
+  }> {
+    const { returnTransactionId, verifiedById, status } = params;
+
+    const result = await prisma.$transaction(
+      async (tx) => {
+        /**
+         * ============================================================
+         * 1. VALIDASI INPUT
+         * ============================================================
+         */
+        if (
+          !Number.isInteger(returnTransactionId) ||
+          returnTransactionId <= 0
+        ) {
+          throw new AppError("Return transaction ID tidak valid.", 400, [
+            "invalid_return_transaction_id",
+          ]);
+        }
+
+        /**
+         * ============================================================
+         * 2. AMBIL & VALIDASI RETURN TRANSACTION
+         *
+         * Verifikasi hanya boleh dilakukan terhadap return yang
+         * masih berstatus PENDING.
+         *
+         * Sertakan detail return + produkId agar stok bisa
+         * dikembalikan saat APPROVED.
+         * ============================================================
+         */
+        const returnTransaction = await tx.returnTransaction.findUnique({
+          where: { id: returnTransactionId },
+          select: {
+            id: true,
+            status: true,
+            transactionId: true,
+
+            details: {
+              select: {
+                id: true,
+                quantityReturn: true,
+                transactionDetailId: true,
+
+                transactionDetail: {
+                  select: {
+                    id: true,
+                    produkId: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        if (!returnTransaction) {
+          throw new AppError("Return transaction tidak ditemukan.", 404, [
+            "return_transaction_not_found",
+          ]);
+        }
+
+        if (returnTransaction.status === RETURN_STATUS.APPROVED) {
+          throw new AppError(
+            "Return tidak bisa diverifikasi jika statusnya APPROVED.",
+            400,
+            ["return_not_pending"],
+          );
+        }
+
+        if (returnTransaction.details.length === 0) {
+          throw new AppError(
+            "Return tidak memiliki detail produk untuk diverifikasi.",
+            400,
+            ["return_detail_empty"],
+          );
+        }
+
+        /**
+         * ============================================================
+         * 3. JIKA APPROVED -> KEMBALIKAN STOK
+         *
+         * Toko ini hanya menerima retur kelebihan barang (bukan
+         * barang rusak), sehingga barang yang diretur selalu
+         * dikembalikan ke stok saat return disetujui.
+         * ============================================================
+         */
+        if (status === RETURN_STATUS.APPROVED) {
+          for (const detail of returnTransaction.details) {
+            await tx.produk.update({
+              where: { id: detail.transactionDetail.produkId },
+              data: {
+                stok: {
+                  increment: detail.quantityReturn,
+                },
+              },
+            });
+          }
+        }
+
+        /**
+         * ============================================================
+         * 4. UPDATE STATUS RETURN TRANSACTION
+         * ============================================================
+         */
+        const updatedReturn = await tx.returnTransaction.update({
+          where: { id: returnTransactionId },
+          data: {
+            status,
+            verifiedById,
+            verifiedAt: new Date(),
+          },
+          select: {
+            id: true,
+            kodeReferensi: true,
+            status: true,
+            transactionId: true,
+            totalRefundAll: true,
+            verifiedAt: true,
+          },
+        });
+
+        /**
+         * ============================================================
+         * 6. RESPONSE
+         * ============================================================
+         */
+        return updatedReturn;
+      },
+      {
+        isolationLevel: "Serializable",
+        timeout: 5000,
+      },
+    );
+
+    return {
+      id: result.id,
+      kodeReferensi: result.kodeReferensi,
+      status: result.status as RETURN_STATUS,
+      transactionId: result.transactionId,
+      totalRefundAll: Number(result.totalRefundAll),
+      verifiedAt: result.verifiedAt,
     };
   }
 

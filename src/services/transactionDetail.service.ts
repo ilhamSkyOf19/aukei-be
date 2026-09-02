@@ -48,6 +48,8 @@ export class TransactionDetailServices {
           select: {
             id: true,
             img: true,
+            hargaModalRataRata: true,
+            hargaPpn: true,
           },
         },
       },
@@ -74,6 +76,8 @@ export class TransactionDetailServices {
         img: result.produk.img,
         kode: result.kodeProduk,
         nama: result.namaProduk,
+        hargaModalRataRata: Number(result.produk.hargaModalRataRata),
+        hargaPpn: Number(result.produk.hargaPpn),
       },
     };
   }
@@ -131,6 +135,8 @@ export class TransactionDetailServices {
           select: {
             id: true,
             img: true,
+            hargaModalRataRata: true,
+            hargaPpn: true,
           },
         },
       },
@@ -156,6 +162,8 @@ export class TransactionDetailServices {
         img: result.produk.img,
         kode: result.kodeProduk,
         nama: result.namaProduk,
+        hargaModalRataRata: Number(result.produk.hargaModalRataRata),
+        hargaPpn: Number(result.produk.hargaPpn),
       },
     });
   }
@@ -194,6 +202,8 @@ export class TransactionDetailServices {
           select: {
             id: true,
             img: true,
+            hargaModalRataRata: true,
+            hargaPpn: true,
           },
         },
       },
@@ -220,6 +230,8 @@ export class TransactionDetailServices {
           img: item.produk.img,
           kode: item.kodeProduk,
           nama: item.namaProduk,
+          hargaModalRataRata: Number(item.produk.hargaModalRataRata),
+          hargaPpn: Number(item.produk.hargaPpn),
         },
       }),
     );

@@ -147,6 +147,16 @@ transactionRoute.post(
   TransactionControllers.pilihPelanggan,
 );
 
+// creat or update pelanggan
+transactionRoute.post(
+  "/fast-create-customer",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  validation<{ pelangganId: number; nama: string; transactionId: number }>(
+    TransactionValidation.CREATE_FAST_PELANGGAN,
+  ),
+  TransactionControllers.createAndChoosePelanggan,
+);
+
 // update pelanggan
 transactionRoute.patch(
   "/:id/pilih-pelanggan",

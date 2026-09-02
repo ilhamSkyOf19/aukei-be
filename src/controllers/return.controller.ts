@@ -1,7 +1,9 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
+  AddReturnDetailByIdRequestType,
   AddReturnDetailRequestType,
+  AddReturnDetailResponseType,
   CreateReturnDetailRequestType,
   CreateReturnRequestType,
   DeleteReturnDetailParamsType,
@@ -52,6 +54,30 @@ export class ReturnControllers {
     }
   }
 
+  static async addReturnDetailById(
+    req: AuthRequest<{}, {}, AddReturnDetailByIdRequestType>,
+    res: Response<ResponseStructure<AddReturnDetailResponseType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      const createdById = req.data?.id!;
+
+      const result = await ReturnServices.addReturnDetailById(
+        req.body,
+        createdById,
+      );
+
+      return ResponseResult.success<AddReturnDetailResponseType>(
+        result,
+        res,
+        201,
+        "Produk berhasil ditambahkan ke return.",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async deleteReturnDetail(
     _req: AuthRequest,
     res: Response<
@@ -76,7 +102,7 @@ export class ReturnControllers {
   }
 
   static async findStatusDraftByTransactionId(
-    _req: AuthRequest,
+    req: AuthRequest,
     res: Response<
       ResponseStructure<ResponseDataReturBarangDetailType | null>,
       { validatedParams: { id: number } }
@@ -84,9 +110,15 @@ export class ReturnControllers {
     next: NextFunction,
   ) {
     try {
+      // get id
+      const createdById = req?.data?.id;
+
       const { id } = res.locals.validatedParams;
 
-      const result = await ReturnServices.findStatusDraftByTransactionId(id);
+      const result = await ReturnServices.findStatusDraftByTransactionId({
+        createdById: createdById!,
+        transactionId: id,
+      });
 
       return ResponseResult.success(
         result,
@@ -249,6 +281,58 @@ export class ReturnControllers {
         200,
         "Data return berhasil ditemukan.",
       );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async posted(
+    req: AuthRequest<
+      {},
+      {},
+      {
+        kodeReferensi: string;
+      }
+    >,
+    res: Response<
+      ResponseStructure<{
+        id: number;
+        kodeReferensi: string;
+        status: RETURN_STATUS;
+        transactionId: number;
+        totalRefundAll: number;
+        verifiedAt: Date | null;
+      } | null>
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get body
+      const { kodeReferensi } = req.body;
+
+      // get author
+      const authorId = req?.data?.id;
+
+      // find data return transaction
+      const findReturnTransaction =
+        await ReturnServices.findByKodeReferensiOrIdAndStatus({
+          kodeReferensi,
+        });
+
+      if (!findReturnTransaction) {
+        return ResponseResult.error(res, 400, "Data return tidak ditemukan.", [
+          "not_found",
+        ]);
+      }
+
+      // verifikasi (stok dikembalikan otomatis di dalam service jika APPROVED)
+      const service = await ReturnServices.posted({
+        verifiedById: authorId!,
+        returnTransactionId: findReturnTransaction.id,
+        status: RETURN_STATUS.APPROVED,
+      });
+
+      return ResponseResult.success(service, res, 200, "success posted");
     } catch (error) {
       next(error);
     }

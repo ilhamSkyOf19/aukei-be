@@ -5,10 +5,7 @@ import {
   TEMPO_STATUS_TYPE,
 } from "../types/constant.types";
 import { TransactionValidation } from "./transaction.validation";
-import {
-  CreateTempoForRequestType,
-  CreateTempoForServiceType,
-} from "../models/tempo.model";
+import { CreateTempoForRequestType } from "../models/tempo.model";
 
 export class TempoValidations {
   static readonly CREATE_TEMPO = z
@@ -23,11 +20,10 @@ export class TempoValidations {
 
       paymentUangMuka: z
         .object({
-          metodePaymentUangMuka: z.nativeEnum(PAYMENT_METHOD_TYPE),
+          metodePaymentUangMuka: z.enum(PAYMENT_METHOD_TYPE),
           dibayar: z.number().int().min(0).max(2147483647),
           kembalian: z.number().int().min(0).max(2147483647),
         })
-        .strict()
         .optional(),
 
       installments: z.array(TransactionValidation.installmentsSchema).min(1),
