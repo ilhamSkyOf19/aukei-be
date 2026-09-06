@@ -17,6 +17,7 @@ import {
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
 import { AppError } from "../types/response.type";
+import { sortNamaProduk } from "../helpers/sort";
 
 export class ProdukServices {
   private static select = {
@@ -160,20 +161,18 @@ export class ProdukServices {
 
     const result = await prisma.produk.findMany({
       where: conditional,
-
-      skip: (currentPage - 1) * limit,
-
-      take: limit,
-
       select: this.select,
-
-      orderBy: {
-        createdAt: (sort ?? "desc") as SORT_ORDER,
-      },
     });
 
+    const sortedResult = sortNamaProduk(result, sort ?? "asc");
+
+    const paginatedResult = sortedResult.slice(
+      (currentPage - 1) * limit,
+      currentPage * limit,
+    );
+
     // generate img urls
-    result.forEach((item) => {
+    paginatedResult.forEach((item) => {
       if (item.img) {
         item.img = generateImgUrl({
           filename: item.img,
@@ -183,7 +182,7 @@ export class ProdukServices {
     });
 
     return {
-      data: result.map((item) => ({
+      data: paginatedResult.map((item) => ({
         ...item,
         hargaBeli: item.hargaBeliTerakhir,
         hargaModalRataRata: Number(item.hargaModalRataRata),
@@ -204,8 +203,12 @@ export class ProdukServices {
   }): Promise<ResponseProdukForChooseType[] | null> {
     const { search } = query;
 
+    // ================================
+    // CONDITIONAL
+    // ================================
     const conditional: Prisma.ProdukWhereInput = {
       isActive: true,
+
       ...(search && {
         OR: [
           {
@@ -223,10 +226,11 @@ export class ProdukServices {
       }),
     };
 
+    // ================================
+    // GET DATA
+    // ================================
     const result = await prisma.produk.findMany({
       where: conditional,
-
-      take: 12,
 
       select: {
         id: true,
@@ -234,18 +238,32 @@ export class ProdukServices {
         kode: true,
         img: true,
         stok: true,
+
         kategori: {
           select: {
             nama: true,
           },
         },
+
         hargaBeliTerakhir: true,
         hargaModalRataRata: true,
       },
     });
 
-    // generate img
-    result.forEach((item) => {
+    // ================================
+    // SORT NAMA PRODUK
+    // ================================
+    const sortedResult = sortNamaProduk(result, "asc");
+
+    // ================================
+    // TAKE 12 AFTER SORTING
+    // ================================
+    const limitedResult = sortedResult.slice(0, 12);
+
+    // ================================
+    // GENERATE IMAGE URL
+    // ================================
+    limitedResult.forEach((item) => {
       if (item.img) {
         item.img = generateImgUrl({
           filename: item.img,
@@ -254,7 +272,10 @@ export class ProdukServices {
       }
     });
 
-    return result.map((item) => ({
+    // ================================
+    // RESPONSE
+    // ================================
+    return limitedResult.map((item) => ({
       ...item,
       kategori: item.kategori.nama,
       hargaBeli: item.hargaBeliTerakhir,
@@ -436,16 +457,27 @@ export class ProdukServices {
     search?: string;
     page?: number;
   }): Promise<ResponseProdukForKasirWithMetaType | null> {
-    // get params
+    // ================================
+    // GET PARAMS
+    // ================================
     const { pelangganId, kategori, search, page = 1 } = params;
 
-    // get current page
+    // ================================
+    // PAGINATION
+    // ================================
+    const limit = 28;
     const currentPage = page < 1 ? 1 : page;
 
-    // conditional
+    // ================================
+    // CONDITIONAL
+    // ================================
     const conditional: Prisma.ProdukWhereInput = {
       isActive: true,
-      ...(kategori && { kategoriId: kategori }),
+
+      ...(kategori && {
+        kategoriId: kategori,
+      }),
+
       ...(search && {
         OR: [
           {
@@ -457,22 +489,24 @@ export class ProdukServices {
       }),
     };
 
-    // get total data
+    // ================================
+    // GET TOTAL DATA
+    // ================================
     const totalData = await prisma.produk.count({
       where: conditional,
     });
 
-    // get total page
-    const totalPage = Math.ceil(totalData / 30);
+    // ================================
+    // GET TOTAL PAGE
+    // ================================
+    const totalPage = Math.ceil(totalData / limit);
 
-    // get data
+    // ================================
+    // GET DATA
+    // ================================
     const result = await prisma.produk.findMany({
       where: conditional,
-      skip: (currentPage - 1) * 30,
-      take: 20,
-      orderBy: {
-        createdAt: "desc",
-      },
+
       select: {
         id: true,
         nama: true,
@@ -482,6 +516,7 @@ export class ProdukServices {
         img: true,
         hargaPpn: true,
         hargaModalRataRata: true,
+
         kategori: {
           select: {
             id: true,
@@ -489,6 +524,7 @@ export class ProdukServices {
             keterangan: true,
           },
         },
+
         ...(pelangganId && {
           transactionDetails: {
             where: {
@@ -497,12 +533,15 @@ export class ProdukServices {
                 status: TRANSACTION_STATUS_TYPE.COMPLETED,
               },
             },
+
             orderBy: {
               transaction: {
                 completedAt: "desc",
               },
             },
+
             take: 1,
+
             select: {
               hargaJual: true,
             },
@@ -511,16 +550,33 @@ export class ProdukServices {
       },
     });
 
-    // generate img
-    result.forEach((item) => {
+    // ================================
+    // SORT NAMA PRODUK
+    // ================================
+    const sortedResult = sortNamaProduk(result, "asc");
+
+    // ================================
+    // PAGINATION AFTER SORTING
+    // ================================
+    const skip = (currentPage - 1) * limit;
+
+    const paginatedResult = sortedResult.slice(skip, skip + limit);
+
+    // ================================
+    // GENERATE IMAGE URL
+    // ================================
+    paginatedResult.forEach((item) => {
       item.img = generateImgUrl({
         filename: item.img,
         folderPath: "produk",
       });
     });
 
+    // ================================
+    // RESPONSE
+    // ================================
     return {
-      data: result.map((item) => ({
+      data: paginatedResult.map((item) => ({
         kategori: item.kategori,
         id: item.id,
         nama: item.nama,
@@ -530,16 +586,18 @@ export class ProdukServices {
         hargaPpn: Number(item.hargaPpn),
         img: item.img,
         hargaModalRataRata: Number(item.hargaModalRataRata),
+
         hargaJualTerakhirTransaksi:
           item.transactionDetails && item.transactionDetails.length > 0
             ? Number(item.transactionDetails[0].hargaJual)
             : undefined,
       })),
+
       meta: {
         totalData,
         totalPage,
         currentPage,
-        limit: 8,
+        limit,
       },
     };
   }

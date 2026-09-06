@@ -69,21 +69,21 @@ export class AuthControllers {
       const token = generateAccessToken(payload);
 
       // PRODUCTION
-      res.cookie("token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "none",
-        maxAge: COOKIE_MAX_AGE,
-        path: "/api",
-      });
-
       // res.cookie("token", token, {
       //   httpOnly: true,
       //   secure: process.env.NODE_ENV === "production",
-      //   sameSite: "strict",
+      //   sameSite: "none",
       //   maxAge: COOKIE_MAX_AGE,
       //   path: "/api",
       // });
+
+      res.cookie("token", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        maxAge: COOKIE_MAX_AGE,
+        path: "/api",
+      });
 
       return ResponseResult.success<PayloadPenggunaInternalType | null>(
         payload,

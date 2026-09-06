@@ -39,6 +39,7 @@ export class ReturnServices {
         id: true,
         totalRefundAll: true,
         keterangan: true,
+        kodeReferensi: true,
 
         details: {
           orderBy: {
@@ -62,6 +63,8 @@ export class ReturnServices {
       id: returnTransaction.id,
 
       customTotalRefund: Number(returnTransaction.totalRefundAll),
+
+      kodeReferensi: returnTransaction.kodeReferensi,
 
       keterangan: returnTransaction.keterangan,
 
@@ -92,6 +95,8 @@ export class ReturnServices {
         totalRefundAll: true,
         keterangan: true,
 
+        kodeReferensi: true,
+
         details: {
           orderBy: {
             id: "asc",
@@ -120,6 +125,8 @@ export class ReturnServices {
       customTotalRefund: Number(returnTransaction.totalRefundAll),
 
       keterangan: returnTransaction.keterangan,
+
+      kodeReferensi: returnTransaction.kodeReferensi,
 
       details: returnTransaction.details.map((detail) => ({
         id: detail.id,

@@ -299,6 +299,8 @@ export interface ResponseRegularReturnTransactionWithMetaType {
 export interface ResponseDataReturBarangDetailType {
   id: number;
 
+  kodeReferensi: string;
+
   customTotalRefund: number;
 
   keterangan: string | null;
