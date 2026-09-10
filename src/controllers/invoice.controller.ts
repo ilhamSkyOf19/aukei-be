@@ -55,7 +55,7 @@ export class InvoiceControllers {
     invoice: InvoiceKirimDataType,
     res: Response,
   ): void {
-    const pages = paginate<InvoiceKirimItem>(invoice.items, 8, 4);
+    const pages = paginate<InvoiceKirimItem>(invoice.items, 8, 3);
     const totalPages = pages.length;
 
     res.render("invoice-kirim-barang", {
@@ -77,7 +77,7 @@ export class InvoiceControllers {
     invoice: InvoiceKreditDataType,
     res: Response,
   ): void {
-    const pages = paginateKredit<TempoScheduleItem>(invoice.items, 7);
+    const pages = paginateKredit<TempoScheduleItem>(invoice.items, 6);
 
     const totalPages = pages.length;
 
@@ -106,7 +106,7 @@ export class InvoiceControllers {
     invoice: InvoiceTempoPaymentDataType,
     res: Response,
   ): void {
-    const pages = paginate<PaymentDataType>(invoice.payments, 6, 2);
+    const pages = paginate<PaymentDataType>(invoice.payments, 6, 1);
 
     const totalPages = pages.length;
 
@@ -144,7 +144,7 @@ export class InvoiceControllers {
       Omit<IBarangMasukDetailType, "barangMasukId"> & {
         stokMinimum?: number;
       }
-    >(invoice.detailBarangMasuks, 9, 4);
+    >(invoice.detailBarangMasuks, 9, 3);
 
     const totalPages = pages.length;
 
@@ -185,7 +185,7 @@ export class InvoiceControllers {
       Omit<IBarangKeluarDetailType, "barangKeluarId"> & {
         stokMinimum?: number;
       }
-    >(invoice.detailBarangKeluars, 12, 5);
+    >(invoice.detailBarangKeluars, 12, 4);
 
     const totalPages = pages.length;
 

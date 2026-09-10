@@ -39,7 +39,7 @@ export class ProdukValidation {
 
       nama: this.stringSchema(1, 150).optional(),
 
-      kode: this.stringSchema(1, 50).optional(),
+      kode: this.stringSchema(0, 50).optional(),
 
       hargaBeli: this.numberSchema().optional(),
 

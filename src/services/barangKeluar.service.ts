@@ -640,6 +640,9 @@ export class BarangKeluarServices {
         },
 
         detailBarangKeluars: {
+          orderBy: {
+            createdAt: "desc",
+          },
           select: this.detailSelect,
         },
       },
@@ -684,14 +687,7 @@ export class BarangKeluarServices {
 
       totalNilai: Number(data.totalNilai),
 
-      detailBarangKeluars: this.mapDetailResponse([
-        ...detailBarangKeluars,
-        ...detailBarangKeluars,
-        ...detailBarangKeluars,
-        ...detailBarangKeluars,
-        ...detailBarangKeluars,
-        ...detailBarangKeluars,
-      ]),
+      detailBarangKeluars: this.mapDetailResponse([...detailBarangKeluars]),
     });
   }
 

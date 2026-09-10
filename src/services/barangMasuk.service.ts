@@ -669,6 +669,9 @@ export class BarangMasukServices {
         },
 
         detailBarangMasuks: {
+          orderBy: {
+            createdAt: "desc",
+          },
           select: {
             id: true,
             jumlahBox: true,

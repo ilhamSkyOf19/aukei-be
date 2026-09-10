@@ -129,9 +129,11 @@ export class ProdukControllers {
       if (req.file) {
         filename = req.file.filename;
 
-        const fileOld = findProduk.img.split("/").pop();
-        // delete file old
-        await FileService.deleteFileFromPath("produk", fileOld!);
+        if (!findProduk.img.includes("default.webp")) {
+          const fileOld = findProduk.img.split("/").pop();
+          // delete file old
+          await FileService.deleteFileFromPath("produk", fileOld!);
+        }
       }
 
       // service
@@ -271,8 +273,6 @@ export class ProdukControllers {
       // check
       const checkRelation = await ProdukServices.checkRelation({ id });
 
-      console.log("check", checkRelation);
-
       if (checkRelation)
         return ResponseResult.error(
           res,
@@ -281,12 +281,25 @@ export class ProdukControllers {
           ["existing_relation"],
         );
 
+      // find by id
+      const findProduk = await ProdukServices.findById({ id });
+
+      if (!findProduk)
+        return ResponseResult.error(res, 404, "produk tidak ditemukan");
+
       const service = await ProdukServices.delete({
         id,
       });
 
       if (!service)
         return ResponseResult.error(res, 404, "produk tidak ditemukan");
+
+      // check image
+      if (!findProduk.img.includes("default.webp")) {
+        const fileOld = findProduk.img.split("/").pop();
+        // delete file
+        await FileService.deleteFileFromPath("produk", fileOld!);
+      }
 
       return ResponseResult.success(null, res, 200, "success delete produk");
     } catch (error) {
@@ -425,5 +438,37 @@ export class ProdukControllers {
     } catch (error) {
       next(error);
     }
+  }
+
+  static async deleteImage(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ProdukResponseType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    const id = res.locals.validatedParams.id;
+
+    const produk = await ProdukServices.findById({ id });
+
+    if (!produk) {
+      return ResponseResult.error(res, 404, "produk tidak ditemukan");
+    }
+
+    const fileOld = produk.img.split("/").pop();
+
+    // Jika sudah menggunakan default image,
+    // tidak perlu menghapus file apa pun.
+
+    if (fileOld && fileOld !== "default.webp") {
+      await FileService.deleteFileFromPath("produk", fileOld);
+    }
+
+    const result = await ProdukServices.update(id, {
+      img: "default.webp",
+    });
+
+    return ResponseResult.success<ProdukResponseType | null>(result, res);
   }
 }

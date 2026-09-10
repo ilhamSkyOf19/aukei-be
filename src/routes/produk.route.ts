@@ -94,6 +94,14 @@ produkRoute.patch(
   ProdukControllers.updateHargaJual,
 );
 
+// update harga jual
+produkRoute.patch(
+  "/:id/img",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  ProdukControllers.deleteImage,
+);
+
 // update is active
 produkRoute.patch(
   "/:id/active",

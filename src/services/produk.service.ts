@@ -89,6 +89,7 @@ export class ProdukServices {
       },
       data: {
         ...produk,
+        ...(req.img && { img: req.img }),
         hargaBeliTerakhir: hargaBeli,
         ...(kategoriId && {
           kategori: {
@@ -457,20 +458,11 @@ export class ProdukServices {
     search?: string;
     page?: number;
   }): Promise<ResponseProdukForKasirWithMetaType | null> {
-    // ================================
-    // GET PARAMS
-    // ================================
     const { pelangganId, kategori, search, page = 1 } = params;
 
-    // ================================
-    // PAGINATION
-    // ================================
     const limit = 28;
     const currentPage = page < 1 ? 1 : page;
 
-    // ================================
-    // CONDITIONAL
-    // ================================
     const conditional: Prisma.ProdukWhereInput = {
       isActive: true,
 
@@ -489,21 +481,10 @@ export class ProdukServices {
       }),
     };
 
-    // ================================
-    // GET TOTAL DATA
-    // ================================
     const totalData = await prisma.produk.count({
       where: conditional,
     });
 
-    // ================================
-    // GET TOTAL PAGE
-    // ================================
-    const totalPage = Math.ceil(totalData / limit);
-
-    // ================================
-    // GET DATA
-    // ================================
     const result = await prisma.produk.findMany({
       where: conditional,
 
@@ -550,21 +531,24 @@ export class ProdukServices {
       },
     });
 
-    // ================================
-    // SORT NAMA PRODUK
-    // ================================
-    const sortedResult = sortNamaProduk(result, "asc");
+    /**
+     * SORT BERDASARKAN NAMA
+     *
+     * Tidak melakukan deduplicate.
+     * Jika ada 2 produk dengan nama sama tetapi ID berbeda,
+     * keduanya tetap dipertahankan.
+     */
+    const sortedResult = [...result].sort((a, b) =>
+      a.nama.localeCompare(b.nama, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      }),
+    );
 
-    // ================================
-    // PAGINATION AFTER SORTING
-    // ================================
     const skip = (currentPage - 1) * limit;
 
     const paginatedResult = sortedResult.slice(skip, skip + limit);
 
-    // ================================
-    // GENERATE IMAGE URL
-    // ================================
     paginatedResult.forEach((item) => {
       item.img = generateImgUrl({
         filename: item.img,
@@ -572,9 +556,6 @@ export class ProdukServices {
       });
     });
 
-    // ================================
-    // RESPONSE
-    // ================================
     return {
       data: paginatedResult.map((item) => ({
         kategori: item.kategori,
@@ -595,7 +576,7 @@ export class ProdukServices {
 
       meta: {
         totalData,
-        totalPage,
+        totalPage: Math.ceil(totalData / limit),
         currentPage,
         limit,
       },

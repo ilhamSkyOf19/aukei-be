@@ -224,6 +224,8 @@ model Produk {
   transactionDetails  TransactionDetail[]
   stockOpnameDetails  StockOpnameDetail[]
 
+  // Nama produk harus unik dalam kategori yang sama
+  @@unique([kategoriId, nama])
   @@index([kategoriId])
   @@map("produk")
 }

@@ -66,6 +66,7 @@ export class StatistikServices {
         totalBayar: true,
         metodePembayaran: true,
         status: true,
+        ongkir: true,
 
         details: {
           select: {
@@ -403,11 +404,16 @@ export class StatistikServices {
 
         const totalItemReturn = retur?.totalItemReturn ?? 0;
 
+        const totalOngkir = Number(trx.ongkir);
+
         // -----------------------------------------------------
         // OMZET BERSIH
         // -----------------------------------------------------
 
-        const omzetNet = Math.max(totalBayar - totalRefundRetur, 0);
+        const omzetNet = Math.max(
+          totalBayar - totalRefundRetur - totalOngkir,
+          0,
+        );
 
         totalOmzetSelesai += omzetNet;
 
@@ -1159,6 +1165,7 @@ export class StatistikServices {
           select: {
             id: true,
             totalBayar: true,
+            ongkir: true,
           },
         });
 
@@ -1209,8 +1216,10 @@ export class StatistikServices {
         const totalOmzet = transactions.reduce((total, transaction) => {
           const totalRefund = refundByTransaction.get(transaction.id) ?? 0;
 
+          const totalOngkir = Number(transaction.ongkir);
+
           const omzetNet = Math.max(
-            Number(transaction.totalBayar) - totalRefund,
+            Number(transaction.totalBayar) - totalRefund - totalOngkir,
             0,
           );
 
