@@ -29,6 +29,14 @@ transactionRoute.get(
   TransactionControllers.findTransaksiDraft,
 );
 
+// find transaksi draft
+transactionRoute.get(
+  "/:id/draft-cart",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  TransactionControllers.findTransaksiDraftCartById,
+);
+
 // create
 transactionRoute.post(
   "/",

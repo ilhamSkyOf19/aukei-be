@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title>Invoice Kirim Barang</title>
 
-    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice-kirim-barang.css?v=2" />
+    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice-kirim-barang.css?v=4" />
   </head>
 
   <body>
@@ -81,7 +81,7 @@
             </p>
 
             <p>
-              Tlp. <%= customer.noWa %>
+              Tlp. <%= customer.noWa  === "" ? "-" : customer.noWa %>
             </p>
 
             <p class="alamat-label">
@@ -101,10 +101,10 @@
 
           <thead>
             <tr>
-              <th width="8%">No</th>
-              <th width="20%">Kode Barang</th>
+              <th>No</th>
               <th>Nama Barang</th>
-              <th width="15%" class="center">Qty</th>
+              <th>Kode Barang</th>
+              <th class="center">Qty</th>
             </tr>
           </thead>
 
@@ -120,13 +120,15 @@
                   <%= rowOffset + i + 1 %>
                 </td>
 
+                 <td style="font-size: 18px;">
+                  <%= item.namaBarang %>
+                </td>
+
                 <td>
                   <%= item.kodeBarang ?? "-" %>
                 </td>
 
-                <td>
-                  <%= item.namaBarang %>
-                </td>
+               
 
                 <td class="center">
                   <%= item.qty %>

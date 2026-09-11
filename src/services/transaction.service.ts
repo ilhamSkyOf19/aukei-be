@@ -2813,7 +2813,9 @@ export class TransactionServices {
 
         // Hanya transaksi DRAFT yang boleh
         // mengganti pelanggan.
-        status: TRANSACTION_STATUS_TYPE.DRAFT,
+        status: {
+          in: [TRANSACTION_STATUS_TYPE.DRAFT, TRANSACTION_STATUS_TYPE.CART],
+        },
       },
 
       data: {
@@ -3414,6 +3416,388 @@ export class TransactionServices {
         },
 
         details: {
+          orderBy: {
+            createdAt: "asc",
+          },
+          select: {
+            id: true,
+
+            produk: {
+              select: {
+                id: true,
+                img: true,
+                stok: true,
+                hargaModalRataRata: true,
+                hargaPpn: true,
+              },
+            },
+
+            namaProduk: true,
+            kodeProduk: true,
+            hargaJual: true,
+            quantity: true,
+            totalHarga: true,
+            diskon: true,
+            subtotal: true,
+          },
+        },
+
+        kasir: {
+          select: {
+            id: true,
+            nama: true,
+            username: true,
+          },
+        },
+
+        totalItem: true,
+        totalBayar: true,
+        totalDiskon: true,
+
+        // ==============================
+        // TEMPO
+        // ==============================
+
+        tempo: {
+          select: {
+            id: true,
+            transactionId: true,
+            totalTagihan: true,
+            periode: true,
+            jumlahCicilan: true,
+            uangMuka: true,
+            status: true,
+            createdAt: true,
+
+            installments: {
+              select: {
+                id: true,
+                cicilanKe: true,
+                jatuhTempo: true,
+                nominal: true,
+                status: true,
+                tanggalLunas: true,
+              },
+            },
+          },
+        },
+
+        // ==============================
+        // PAYMENT TRANSACTION
+        // ==============================
+
+        transactionPayments: {
+          select: {
+            id: true,
+            nominal: true,
+            dibayar: true,
+            kembalian: true,
+            metodePembayaran: true,
+          },
+        },
+
+        createdAt: true,
+        updatedAt: true,
+        status: true,
+
+        ongkir: true,
+      },
+    });
+
+    if (!result) {
+      return null;
+    }
+
+    // ==================================================
+    // HARGA JUAL TERAKHIR BERDASARKAN PELANGGAN
+    // ==================================================
+
+    const produkIds = result.details.map((item) => item.produk.id);
+
+    const pelangganIdDraft = result.pelanggan?.id;
+
+    const lastHargaJual =
+      pelangganIdDraft && produkIds.length > 0
+        ? await prisma.transactionDetail.findMany({
+            where: {
+              produkId: {
+                in: produkIds,
+              },
+
+              transaction: {
+                pelangganId: pelangganIdDraft,
+
+                status: TRANSACTION_STATUS_TYPE.COMPLETED,
+              },
+            },
+
+            orderBy: {
+              transaction: {
+                completedAt: "desc",
+              },
+            },
+
+            select: {
+              produkId: true,
+              hargaJual: true,
+
+              transaction: {
+                select: {
+                  completedAt: true,
+                },
+              },
+            },
+          })
+        : [];
+
+    // ==================================================
+    // MAP HARGA JUAL TERAKHIR
+    // ==================================================
+
+    const hargaJualTerakhirMap = new Map<number, number>();
+
+    for (const item of lastHargaJual) {
+      if (!hargaJualTerakhirMap.has(item.produkId)) {
+        hargaJualTerakhirMap.set(item.produkId, Number(item.hargaJual));
+      }
+    }
+
+    // ==================================================
+    // RESPONSE DETAILS
+    // ==================================================
+
+    const responseDetails = result.details.map((item) => ({
+      id: item.id,
+
+      produk: {
+        ...item.produk,
+
+        img: generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        }),
+
+        hargaModalRataRata: Number(item.produk.hargaModalRataRata),
+
+        hargaPpn: Number(item.produk.hargaPpn),
+
+        nama: item.namaProduk,
+
+        kode: item.kodeProduk,
+      },
+
+      namaProduk: item.namaProduk,
+
+      kodeProduk: item.kodeProduk,
+
+      quantity: Number(item.quantity),
+
+      harga: Number(item.hargaJual),
+
+      hargaJual: Number(item.hargaJual),
+
+      hargaJualTerakhir: hargaJualTerakhirMap.get(item.produk.id) ?? 0,
+
+      totalHarga: Number(item.totalHarga),
+
+      diskon: Number(item.diskon),
+
+      subtotal: Number(item.subtotal),
+
+      totalRetur: 0,
+
+      stokTersisa: Number(item.produk.stok),
+    }));
+
+    // ==================================================
+    // PELANGGAN
+    // ==================================================
+
+    const pelanggan = result.pelanggan
+      ? {
+          id: result.pelanggan.id,
+
+          nama: result.pelanggan.nama,
+
+          noWa: result.pelanggan.noWa,
+        }
+      : null;
+
+    // ==================================================
+    // TEMPO
+    // ==================================================
+
+    let responseTempo: Omit<ResponseTempoWithInstallment, "diskon"> | null =
+      null;
+
+    if (result.tempo) {
+      let totalTagihanLunas = 0;
+
+      let totalTagihanBelumLunas = 0;
+
+      let sisaCicilanBelumSelesai = 0;
+
+      const installments: ResponseInstallmentType[] = [];
+
+      for (const installment of result.tempo.installments) {
+        const nominal = Number(installment.nominal);
+
+        // ==============================================
+        // STATUS CICILAN
+        // ==============================================
+
+        if (installment.status !== INSTALLMENT_STATUS_TYPE.PAID) {
+          sisaCicilanBelumSelesai++;
+
+          totalTagihanBelumLunas += nominal;
+        } else {
+          totalTagihanLunas += nominal;
+        }
+
+        // ==============================================
+        // RESPONSE CICILAN
+        // ==============================================
+
+        installments.push({
+          id: installment.id,
+
+          cicilanKe: installment.cicilanKe,
+
+          jatuhTempo: installment.jatuhTempo,
+
+          nominal,
+
+          status: installment.status as INSTALLMENT_STATUS_TYPE,
+
+          tanggalLunas: installment.tanggalLunas,
+
+          diBayar: 0,
+        });
+      }
+
+      // ==================================================
+      // RESPONSE TEMPO
+      // ==================================================
+
+      responseTempo = {
+        transactionId: result.id,
+
+        nomorTransaksi: result.nomorTransaksi,
+
+        tanggalTransaksi: result.tempo.createdAt,
+
+        pelanggan: result.pelanggan
+          ? {
+              id: result.pelanggan.id,
+
+              nama: result.pelanggan.nama,
+
+              noWa: result.pelanggan.noWa,
+
+              isActive: result.pelanggan.isActive,
+            }
+          : {
+              id: 0,
+
+              nama: "",
+
+              noWa: "",
+
+              isActive: false,
+            },
+
+        periode: result.tempo.periode,
+
+        jumlahCicilan: result.tempo.jumlahCicilan,
+
+        uangMuka:
+          result.tempo.uangMuka !== null ? Number(result.tempo.uangMuka) : null,
+
+        statusTempo: result.tempo.status as TEMPO_STATUS_TYPE,
+
+        sisaCicilanBelumSelesai,
+
+        totalTagihan: Number(result.tempo.totalTagihan),
+
+        totalTagihanLunas,
+
+        sisaTagihan: totalTagihanBelumLunas,
+
+        installments,
+
+        paymentTransactions: result.transactionPayments.map((item) => ({
+          diBayar: Number(item.dibayar),
+
+          kembalian: Number(item.kembalian),
+
+          metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+
+          nominal: Number(item.nominal),
+        })),
+      };
+    }
+
+    // ==================================================
+    // RESPONSE FINAL
+    // ==================================================
+
+    return {
+      id: result.id,
+
+      ongkir: Number(result.ongkir),
+
+      status: result.status as TRANSACTION_STATUS_TYPE,
+
+      totalBayar: Number(result.totalBayar),
+
+      totalDiskon: Number(result.totalDiskon),
+
+      totalItem: result.totalItem,
+
+      metodePembayaran: result.metodePembayaran as PAYMENT_METHOD_TYPE,
+
+      details: responseDetails,
+
+      pelanggan,
+
+      kasir: result.kasir,
+
+      tempo: responseTempo,
+    };
+  }
+
+  static async findTransaksiDraftCartById(params: {
+    id: number;
+  }): Promise<ResponseTransaksiDraftType | null> {
+    const result = await prisma.transaction.findFirst({
+      where: {
+        id: params.id,
+        status: TRANSACTION_STATUS_TYPE.CART,
+      },
+
+      orderBy: {
+        createdAt: "desc",
+      },
+
+      select: {
+        id: true,
+        nomorTransaksi: true,
+        completedAt: true,
+        metodePembayaran: true,
+
+        pelanggan: {
+          select: {
+            id: true,
+            nama: true,
+            noWa: true,
+            isActive: true,
+          },
+        },
+
+        details: {
+          orderBy: {
+            createdAt: "desc",
+          },
           select: {
             id: true,
 
@@ -4082,220 +4466,4 @@ export class TransactionServices {
       ongkir: Number(result.ongkir),
     };
   }
-
-  // update ongkir
-  // static async updateUangMuka(params: {
-  //   transactionId: number;
-  //   uangMuka: number;
-  // }): Promise<{
-  //   transactionId: number;
-  //   ongkir: number;
-  // }> {
-  //   const result = await prisma.$transaction(async (tx) => {
-  //     // ==================================================
-  //     // 1. AMBIL TRANSAKSI + TEMPO
-  //     // ==================================================
-
-  //     const transaction = await tx.transaction.findUnique({
-  //       where: {
-  //         id: params.transactionId,
-  //       },
-
-  //       select: {
-  //         id: true,
-  //         totalBayar: true,
-  //         ongkir: true,
-
-  //         tempo: {
-  //           select: {
-  //             id: true,
-  //             totalTagihan: true,
-  //             uangMuka: true,
-  //             jumlahCicilan: true,
-  //             status: true,
-
-  //             installments: {
-  //               orderBy: {
-  //                 cicilanKe: "asc",
-  //               },
-
-  //               select: {
-  //                 id: true,
-  //                 cicilanKe: true,
-  //                 nominal: true,
-  //                 status: true,
-  //                 jatuhTempo: true,
-
-  //                 tempoPayments: {
-  //                   select: {
-  //                     id: true,
-  //                     nominal: true,
-  //                   },
-  //                 },
-  //               },
-  //             },
-  //           },
-  //         },
-  //       },
-  //     });
-
-  //     // ==================================================
-  //     // 2. VALIDASI TRANSAKSI
-  //     // ==================================================
-
-  //     if (!transaction) {
-  //       throw new Error("Transaksi tidak ditemukan");
-  //     }
-
-  //     // ==================================================
-  //     // 3. UPDATE ONGKIR
-  //     // ==================================================
-
-  //     const updatedTransaction = await tx.transaction.update({
-  //       where: {
-  //         id: params.transactionId,
-  //       },
-
-  //       data: {
-  //         completedAt: params.ongkir,
-  //       },
-
-  //       select: {
-  //         id: true,
-  //         ongkir: true,
-  //         totalBayar: true,
-  //       },
-  //     });
-
-  //     // ==================================================
-  //     // 4. JIKA TIDAK ADA TEMPO
-  //     // ==================================================
-
-  //     if (!transaction.tempo) {
-  //       return {
-  //         id: updatedTransaction.id,
-  //         ongkir: updatedTransaction.ongkir,
-  //       };
-  //     }
-
-  //     const tempo = transaction.tempo;
-
-  //     // ==================================================
-  //     // 5. HITUNG TOTAL TAGIHAN BARU
-  //     // ==================================================
-
-  //     const totalBayar = Number(updatedTransaction.totalBayar);
-
-  //     const ongkir = Number(updatedTransaction.ongkir);
-
-  //     const totalTagihan = totalBayar + ongkir;
-
-  //     console.log("total tagihan", totalTagihan);
-
-  //     // ==================================================
-  //     // 6. UANG MUKA TETAP
-  //     // ==================================================
-
-  //     const uangMuka = Number(tempo.uangMuka ?? 0);
-
-  //     // ==================================================
-  //     // 7. HITUNG TOTAL PAYMENT CICILAN YANG SUDAH ADA
-  //     // ==================================================
-
-  //     let totalPaymentCicilan = 0;
-
-  //     for (const installment of tempo.installments) {
-  //       for (const payment of installment.tempoPayments) {
-  //         totalPaymentCicilan += Number(payment.nominal);
-  //       }
-  //     }
-
-  //     // ==================================================
-  //     // 8. HITUNG SISA TAGIHAN SETELAH DP
-  //     // ==================================================
-
-  //     const totalCicilan = Math.max(totalTagihan - uangMuka, 0);
-
-  //     // ==================================================
-  //     // 9. HITUNG SISA YANG BELUM DIBAYAR
-  //     // ==================================================
-
-  //     const sisaBelumDibayar = Math.max(totalCicilan - totalPaymentCicilan, 0);
-
-  //     // ==================================================
-  //     // 10. UPDATE TOTAL TAGIHAN TEMPO
-  //     // ==================================================
-
-  //     await tx.tempo.update({
-  //       where: {
-  //         id: tempo.id,
-  //       },
-
-  //       data: {
-  //         totalTagihan: totalTagihan + ongkir - uangMuka,
-  //       },
-  //     });
-
-  //     // ==================================================
-  //     // 11. HITUNG INSTALLMENT
-  //     // ==================================================
-
-  //     const installments = tempo.installments;
-
-  //     const installmentBelumLunas = installments.filter(
-  //       (installment) => installment.status !== INSTALLMENT_STATUS_TYPE.PAID,
-  //     );
-
-  //     if (installmentBelumLunas.length > 0) {
-  //       const jumlahCicilan = installmentBelumLunas.length;
-
-  //       const nominalDasar = Math.floor(sisaBelumDibayar / jumlahCicilan);
-
-  //       let sisaPembagian = sisaBelumDibayar;
-
-  //       for (let index = 0; index < installmentBelumLunas.length; index++) {
-  //         const installment = installmentBelumLunas[index];
-
-  //         let nominal: number;
-
-  //         // Cicilan terakhir mengambil sisa pembagian
-  //         if (index === installmentBelumLunas.length - 1) {
-  //           nominal = sisaPembagian;
-  //         } else {
-  //           nominal = nominalDasar;
-
-  //           sisaPembagian -= nominal;
-  //         }
-
-  //         await tx.tempoInstallment.update({
-  //           where: {
-  //             id: installment.id,
-  //           },
-
-  //           data: {
-  //             nominal,
-  //           },
-  //         });
-  //       }
-  //     }
-
-  //     // ==================================================
-  //     // 12. RETURN
-  //     // ==================================================
-
-  //     return {
-  //       id: updatedTransaction.id,
-  //       ongkir: updatedTransaction.ongkir,
-  //     };
-  //   });
-
-  //   // ==================================================
-  //   // RESPONSE
-  //   // ==================================================
-
-  //   return {
-  //     transactionId: result.id,
-  //     ongkir: Number(result.ongkir),
-  //   };
-  // }
 }

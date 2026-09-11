@@ -1,3 +1,4 @@
+// check lagi
 export function paginate<T>(
   items: T[],
   maxRows: number,
@@ -11,39 +12,90 @@ export function paginate<T>(
     return [[]];
   }
 
-  // Kalau total item sudah muat dalam batas HALAMAN TERAKHIR,
-  // baru boleh jadi 1 halaman saja.
-  if (items.length <= lastPageMaxRows) {
-    return [items];
-  }
-
   const pages: T[][] = [];
 
-  // Buat halaman normal terlebih dahulu
-  for (let i = 0; i < items.length; i += maxRows) {
-    pages.push(items.slice(i, i + maxRows));
+  let index = 0;
+
+  // =====================================================
+  // BUAT HALAMAN NORMAL
+  // =====================================================
+
+  while (index < items.length) {
+    const remaining = items.length - index;
+
+    // Kalau sisa sudah <= lastPageMaxRows,
+    // langsung jadikan halaman terakhir.
+    if (remaining <= lastPageMaxRows) {
+      pages.push(items.slice(index));
+      break;
+    }
+
+    // Kalau sisa lebih dari lastPageMaxRows,
+    // isi halaman ini semaksimal mungkin.
+    const take = Math.min(maxRows, remaining);
+
+    pages.push(items.slice(index, index + take));
+
+    index += take;
   }
 
-  const lastPage = pages.pop()!;
+  // =====================================================
+  // KASUS LAST PAGE = 0
+  // =====================================================
+  //
+  // Contoh:
+  // 28 data
+  //
+  // hasil awal:
+  // [14] [14]
+  //
+  // Tidak ada last page.
+  //
+  // Ambil 1 data dari halaman sebelumnya:
+  //
+  // [14] [13] [1]
+  //
 
-  // Jika halaman terakhir sudah sesuai kapasitas,
-  // langsung masukkan kembali.
-  if (lastPage.length <= lastPageMaxRows) {
-    pages.push(lastPage);
-    return pages;
+  if (
+    pages.length > 0 &&
+    pages[pages.length - 1].length === maxRows &&
+    index >= items.length
+  ) {
+    const previousPage = pages[pages.length - 1];
+
+    const lastItem = previousPage.pop()!;
+
+    pages.push([lastItem]);
   }
 
-  const splitIndex = lastPage.length - lastPageMaxRows;
+  // =====================================================
+  // KASUS LAST PAGE > lastPageMaxRows
+  // =====================================================
+  //
+  // Contoh:
+  // 24 data
+  //
+  // hasil awal:
+  // [14] [10]
+  //
+  // Karena 10 > 9:
+  //
+  // [14] [9] [1]
+  //
 
-  const normalPage = lastPage.slice(0, splitIndex);
-  const finalPage = lastPage.slice(splitIndex);
+  const lastPage = pages[pages.length - 1];
 
-  pages.push(normalPage);
-  pages.push(finalPage);
+  if (lastPage.length > lastPageMaxRows) {
+    const normalRows = lastPage.slice(0, lastPage.length - 1);
+
+    const finalRows = lastPage.slice(lastPage.length - 1);
+
+    pages[pages.length - 1] = normalRows;
+    pages.push(finalRows);
+  }
 
   return pages;
 }
-
 export function paginateKredit<T>(
   items: T[],
   firstPageMax: number,

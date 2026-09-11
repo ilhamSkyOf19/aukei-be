@@ -8,15 +8,13 @@ import {
 
 // create keranjang
 export interface CreateKeranjangType {
-  pelangganId: number;
-  details: DetailsForCreate[];
+  transactionId: number;
 }
 
 // update keranjang
-export interface UpdateKeranjangType extends Omit<
-  CreateKeranjangType,
-  "pelangganId"
-> {}
+export interface UpdateKeranjangType {
+  details: DetailsForCreate[];
+}
 
 // response keranjang
 export interface ResponseKeranjangType extends Pick<

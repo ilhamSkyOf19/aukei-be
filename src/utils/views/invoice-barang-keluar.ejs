@@ -9,7 +9,7 @@
 
     <link
       rel="stylesheet"
-      href="https://api2.aukei.my.id/css/invoice-barang-keluar.css?v=2"
+      href="https://api2.aukei.my.id/css/invoice-barang-keluar.css?v=4"
     />
 
   </head>
@@ -224,12 +224,14 @@
                 No
               </th>
 
-              <th class="col-kode">
-                Kode Barang
-              </th>
+             
 
               <th class="col-nama">
                 Nama Barang
+              </th>
+
+               <th class="col-kode">
+                Kode
               </th>
 
               <th class="col-harga right">
@@ -267,6 +269,11 @@
                   <%= rowOffset + i + 1 %>
                 </td>
 
+                  <!-- NAMA BARANG -->
+
+                     <td style="font-size: 18px;">
+                  <%= item.produk.nama %>
+                </td>
 
 
                 <!-- KODE BARANG -->
@@ -277,11 +284,7 @@
 
 
 
-                <!-- NAMA BARANG -->
-
-                <td>
-                  <%= item.produk.nama %>
-                </td>
+              
 
 
 

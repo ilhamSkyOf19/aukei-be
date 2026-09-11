@@ -2,11 +2,11 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 @page {
-  size: 9.5in 5.5in;
+  size: 9.5in 6.5in;
   margin: 0;
 }
 
@@ -36,10 +36,9 @@ body {
   position: relative;
 
   width: 9.5in;
-  height: 5.5in;
+  height: 6.5in;
 
-  padding: 2rem;
-
+  padding: 1.8rem;
   padding-top: 3rem;
 
   border: 1px dashed #000;
@@ -61,7 +60,7 @@ body {
 }
 
 .page p {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 /* =========================================================
@@ -75,7 +74,7 @@ body {
   align-items: flex-start;
 
   margin-top: -20px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .left-header {
@@ -91,15 +90,16 @@ body {
 /* =========================================================
     BRAND
   ========================================================= */
+
 .brand {
   display: flex;
   align-items: center;
 
-  gap: 14px;
+  gap: 8px;
 
   margin: 0;
 
-  font-size: 24px;
+  font-size: 22px;
   font-weight: bold;
 
   letter-spacing: 0.5px;
@@ -108,7 +108,7 @@ body {
 }
 
 .brand-name {
-  font-size: 24px;
+  font-size: 22px;
 
   line-height: 1;
 }
@@ -118,7 +118,7 @@ body {
 
   width: 0;
 
-  height: 26px;
+  height: 22px;
 
   border-left: 2px solid #000;
 
@@ -126,7 +126,7 @@ body {
 }
 
 .brand-javafon {
-  font-size: 24px;
+  font-size: 22px;
 
   line-height: 1;
 }
@@ -138,9 +138,9 @@ body {
 .ket {
   margin-top: 7px;
 
-  font-size: 15px;
+  font-size: 13px;
 
-  font-weight: 500;
+  font-weight: 400;
 
   line-height: 1.35;
 }
@@ -149,7 +149,7 @@ body {
   margin-top: 1px;
   margin-bottom: 1px;
 
-  font-size: 12px;
+  font-size: 11px;
 
   line-height: 1.35;
 }
@@ -157,7 +157,7 @@ body {
 .tlp {
   margin-top: 1px;
 
-  font-size: 12px;
+  font-size: 11px;
 
   line-height: 1.35;
 }
@@ -189,13 +189,13 @@ body {
 
   gap: 2px;
 
-  margin-top: 15px;
+  margin-top: 12px;
 }
 
 .info-row {
   display: grid;
 
-  grid-template-columns: 120px 10px 1fr;
+  grid-template-columns: 110px 10px 1fr;
 
   align-items: start;
 }
@@ -203,7 +203,7 @@ body {
 .info-row p {
   margin: 0;
 
-  font-size: 16px;
+  font-size: 14px;
 
   line-height: 1.4;
 }
@@ -233,19 +233,20 @@ body {
 
   table-layout: fixed;
 
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .items-table thead tr {
+  border-top: 1.5px solid #000;
   border-bottom: 1.5px solid #000;
 }
 
 .items-table th {
-  padding: 6px 4px;
+  padding: 5px 3px;
 
   font-size: 14px;
 
-  font-weight: bold;
+  font-weight: 600;
 
   text-align: left;
 
@@ -261,9 +262,9 @@ body {
 }
 
 .items-table td {
-  padding: 5px 4px;
+  padding: 4px 3px;
 
-  font-size: 16px;
+  font-size: 15px;
 
   line-height: 1.2;
 
@@ -276,36 +277,45 @@ body {
     COLUMN WIDTH
   ========================================================= */
 
+/*
+  Total = 100%
+
+  No          5%
+  Kode       13%
+  Nama       25%
+  Harga      14%
+  Box         9%
+  Isi         9%
+  Item        9%
+  Nilai      16%
+*/
+
 .col-no {
   width: 5%;
 }
 
 .col-kode {
-  width: 14%;
-}
-
-.col-nama {
-  width: 17%;
+  width: 7%;
 }
 
 .col-harga {
-  width: 13%;
-}
-
-.col-box {
   width: 14%;
 }
 
+.col-box {
+  width: 9%;
+}
+
 .col-isi {
-  width: 10%;
+  width: 12%;
 }
 
 .col-item {
-  width: 10%;
+  width: 12%;
 }
 
 .col-nilai {
-  width: 17%;
+  width: 16%;
 }
 
 /* =========================================================
@@ -370,7 +380,7 @@ body {
 
   font-size: 16px;
 
-  font-weight: 600;
+  font-weight: 400;
 
   white-space: nowrap;
 }
@@ -382,7 +392,7 @@ body {
 .notes-title {
   display: inline;
 
-  font-size: 16px;
+  font-size: 13px;
 
   font-weight: bold;
 
@@ -392,7 +402,7 @@ body {
 .notes-text {
   display: inline;
 
-  font-size: 16px;
+  font-size: 13px;
 
   line-height: 1.35;
 }
@@ -400,7 +410,7 @@ body {
 .terbilang {
   margin: 0;
 
-  font-size: 16px;
+  font-size: 15px;
 
   font-style: italic;
 
@@ -426,7 +436,7 @@ body {
 .grand-total-label {
   text-align: right;
 
-  font-size: 14px;
+  font-size: 16px;
 
   font-weight: bold;
 
@@ -435,10 +445,14 @@ body {
   white-space: nowrap;
 }
 
+.bold {
+  font-weight: 600;
+}
+
 .grand-total-value {
   text-align: right;
 
-  font-size: 18px;
+  font-size: 16px;
 
   font-weight: bold;
 
@@ -458,21 +472,21 @@ body {
 
   width: 100%;
 
-  margin-top: 18px;
+  margin-top: 15px;
 }
 
 .sign-box {
-  width: 200px;
+  width: 180px;
 
   text-align: center;
 
-  font-size: 16px;
+  font-size: 15px;
 
   line-height: 1.35;
 }
 
 .sign-space {
-  height: 55px;
+  height: 58px;
 }
 
 .line {

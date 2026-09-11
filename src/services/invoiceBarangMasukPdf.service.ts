@@ -1,17 +1,22 @@
 /**
  * invoiceBarangMasukPdfService.ts
  *
- * Service untuk generate PDF dokumen "Barang Masuk" menggunakan PDFKit,
- * mengikuti struktur invoice-barang-masuk.ejs + invoice-barang-masuk.css.
+ * Service generate PDF "Barang Masuk" menggunakan PDFKit.
+ * Layout disamakan dengan invoice-barang-masuk.ejs + CSS terbaru.
  *
  * Ukuran halaman:
- * 9.5in x 5.5in
+ * 9.5in x 6.5in
+ *
+ * Pagination:
+ * paginate(items, 14, 9)
+ * - halaman normal: maksimal 14 item
+ * - halaman terakhir: maksimal 9 item
  *
  * Konversi:
  * 1 CSS px = 0.75 pt
  */
 
-import PDFDocument, { fontSize } from "pdfkit";
+import PDFDocument from "pdfkit";
 import { paginate } from "../helpers/paginate";
 import { formatTanggalPanjang } from "../helpers/helpers";
 import { formatAngka, formatRupiah } from "../helpers/currency";
@@ -47,6 +52,7 @@ interface BarangMasukItem {
 
 interface BarangMasukSummary {
   keterangan?: string | null;
+  totalBox?: number | null;
   totalItem: number;
   totalNilai: number;
   terbilang?: string | null;
@@ -58,8 +64,7 @@ interface InvoiceBarangMasukData {
   items: BarangMasukItem[];
 
   /**
-   * Nama field sengaja dipertahankan:
-   * "sumary" sesuai dengan EJS.
+   * Nama field dipertahankan sesuai EJS.
    */
   sumary: BarangMasukSummary;
 }
@@ -70,45 +75,48 @@ interface TableColumn {
   align: "left" | "center" | "right";
 }
 
-interface InfoRowSpec {
-  label: string;
-  value: string;
-  bold?: boolean;
-}
-
 /* ==========================================================
- * KONSTANTA
+ * CONSTANTS
  * ========================================================== */
 
 const PX_TO_PT = 0.75;
 
-const px = (value: number): number => {
-  return value * PX_TO_PT;
-};
-
-const FS_DOC_TITLE = px(18);
+const px = (value: number): number => value * PX_TO_PT;
 
 /* ==========================================================
  * PAGE
  * ========================================================== */
 
 const PAGE_WIDTH = 9.5 * 72;
-const PAGE_HEIGHT = 5.5 * 72;
+const PAGE_HEIGHT = 6.5 * 72;
+
+/* ==========================================================
+ * INVOICE / PADDING
+ * ========================================================== */
 
 /*
  * CSS:
  *
  * .invoice {
  *   width: 9.5in;
- *   height: 5.5in;
- *   padding: 2rem;
+ *   height: 6.5in;
+ *   padding: 1.8rem;
+ *   padding-top: 3rem;
  * }
  *
- * 2rem = 32px = 24pt
+ * CSS rem default = 16px.
  */
-const PADDING = px(32);
 
-const CONTENT_WIDTH = PAGE_WIDTH - PADDING * 2;
+const PADDING_X = px(1.8 * 16);
+const PADDING_TOP = px(3 * 16);
+
+const CONTENT_WIDTH = PAGE_WIDTH - PADDING_X * 2;
+
+/*
+ * CSS:
+ * border: 1px dashed #000;
+ */
+const OUTER_BORDER_WIDTH = 0.75;
 
 /* ==========================================================
  * FONT
@@ -120,30 +128,39 @@ const FONT_ITALIC = "Helvetica-Oblique";
 
 const COLOR_BLACK = "#000000";
 
-/*
- * Warna border body tabel pada CSS:
- *
- * border-bottom: 1px dashed #000;
- */
-const COLOR_DASH = "#000000";
-
 /* ==========================================================
  * FONT SIZE
- *
- * Mengikuti CSS terbaru.
  * ========================================================== */
 
-const FS_BRAND = px(24);
-const FS_KET = px(15);
-const FS_ADDRESS = px(12);
-const FS_INFO = px(12);
+/*
+ * Mengikuti CSS:
+ *
+ * global          15px
+ * brand           22px
+ * ket             13px
+ * address         11px
+ * info            14px
+ * table header    14px
+ * table body      15px
+ * nama barang     18px
+ * summary         16px
+ * terbilang       15px
+ * signature       15px
+ * page            15px
+ */
+
+const FS_GLOBAL = px(15);
+const FS_BRAND = px(22);
+const FS_KET = px(13);
+const FS_ADDRESS = px(11);
+const FS_INFO = px(14);
 const FS_TABLE_HEADER = px(14);
-const FS_TABLE_BODY = px(14);
-const FS_SUMMARY = px(14);
-const FS_GRAND_TOTAL_LABEL = px(14);
-const FS_GRAND_TOTAL_VALUE = px(18);
-const FS_SIGNATURE = px(14);
-const FS_PAGE_NUMBER = px(12);
+const FS_TABLE_BODY = px(15);
+const FS_ITEM_NAME = px(18);
+const FS_SUMMARY = px(16);
+const FS_TERBILANG = px(15);
+const FS_SIGNATURE = px(15);
+const FS_PAGE = px(15);
 
 /* ==========================================================
  * HEADER
@@ -160,54 +177,57 @@ const FS_PAGE_NUMBER = px(12);
  *   width: 40%;
  * }
  */
+
 const LEFT_HEADER_WIDTH = CONTENT_WIDTH * 0.6;
 const RIGHT_HEADER_WIDTH = CONTENT_WIDTH * 0.4;
 
-const HEADER_MARGIN_BOTTOM = px(10);
+const HEADER_MARGIN_TOP = px(-20);
+const HEADER_MARGIN_BOTTOM = px(8);
 
 /* ==========================================================
  * BRAND
  * ========================================================== */
 
-const BRAND_GAP = px(14);
-const BRAND_DIVIDER_HEIGHT = px(26);
+const BRAND_GAP = px(8);
+const BRAND_DIVIDER_HEIGHT = px(22);
 
 /* ==========================================================
- * DOCUMENT INFORMATION
+ * DOCUMENT INFO
  * ========================================================== */
 
-const INFO_LABEL_WIDTH = px(120);
+const INFO_LABEL_WIDTH = px(110);
 const INFO_COLON_WIDTH = px(10);
-
 const INFO_ROW_GAP = px(2);
-
 const INFO_LINE_HEIGHT = FS_INFO * 1.4;
 
 /* ==========================================================
  * TABLE
  * ========================================================== */
 
-const TABLE_MARGIN_TOP = px(10);
+const TABLE_MARGIN_TOP = px(8);
 
-const TABLE_HEADER_PADDING_Y = px(6);
-const TABLE_BODY_PADDING_Y = px(5);
+const TABLE_HEADER_PADDING_Y = px(5);
+const TABLE_BODY_PADDING_Y = px(4);
+const TABLE_CELL_PADDING_X = px(3);
 
-const TABLE_CELL_PADDING_X = px(4);
+const TABLE_HEADER_LINE_WIDTH = 1.125;
+const TABLE_SEPARATOR_LINE_WIDTH = 0.75;
 
 /*
- * Mengikuti EJS/CSS terbaru:
+ * Persis dengan CSS EJS:
  *
- * .col-no    5%
- * .col-kode  14%
- * .col-nama  17%
- * .col-harga 13%
- * .col-box   14%
- * .col-isi   10%
- * .col-item  10%
- * .col-nilai 17%
+ * No       5%
+ * Nama    25%
+ * Kode     7%
+ * Harga   14%
+ * Isi     12%
+ * Box      9%
+ * Item    12%
+ * Nilai   16%
  *
  * Total = 100%
  */
+
 const TABLE_COLUMNS: TableColumn[] = [
   {
     label: "No",
@@ -215,38 +235,38 @@ const TABLE_COLUMNS: TableColumn[] = [
     align: "center",
   },
   {
-    label: "Kode Barang",
-    pct: 14,
+    label: "Nama Barang",
+    pct: 25,
     align: "left",
   },
   {
-    label: "Nama Barang",
-    pct: 17,
+    label: "Kode",
+    pct: 7,
     align: "left",
   },
   {
     label: "Harga Beli",
-    pct: 13,
+    pct: 14,
     align: "right",
   },
   {
-    label: "Jumlah Box",
-    pct: 14,
+    label: "Isi Box",
+    pct: 12,
     align: "center",
   },
   {
-    label: "Isi Per Box",
-    pct: 10,
+    label: "Jml. Box",
+    pct: 9,
     align: "center",
   },
   {
     label: "Total Item",
-    pct: 10,
+    pct: 12,
     align: "center",
   },
   {
     label: "Total Nilai",
-    pct: 17,
+    pct: 16,
     align: "right",
   },
 ];
@@ -262,25 +282,13 @@ const BODY_COLUMN_ALIGN: Array<"left" | "center" | "right"> = [
   "right",
 ];
 
-/*
- * Tinggi header tabel.
- *
- * CSS:
- * padding: 6px 4px
- * font-size: 14px
- * line-height: 1.2
- */
-const TABLE_HEADER_HEIGHT = TABLE_HEADER_PADDING_Y * 2 + FS_TABLE_HEADER * 1.2;
+const TABLE_HEADER_LINE_HEIGHT = FS_TABLE_HEADER * 1.2;
+const TABLE_BODY_LINE_HEIGHT = FS_TABLE_BODY * 1.2;
 
-/*
- * Tinggi body row.
- *
- * CSS:
- * padding: 5px 4px
- * font-size: 14px
- * line-height: 1.2
- */
-const TABLE_ROW_HEIGHT = TABLE_BODY_PADDING_Y * 2 + FS_TABLE_BODY * 1.2;
+const TABLE_HEADER_HEIGHT =
+  TABLE_HEADER_PADDING_Y * 2 + TABLE_HEADER_LINE_HEIGHT;
+
+const TABLE_ROW_HEIGHT = TABLE_BODY_PADDING_Y * 2 + TABLE_BODY_LINE_HEIGHT;
 
 /* ==========================================================
  * SUMMARY
@@ -288,89 +296,92 @@ const TABLE_ROW_HEIGHT = TABLE_BODY_PADDING_Y * 2 + FS_TABLE_BODY * 1.2;
 
 const SUMMARY_SEPARATOR_HEIGHT = px(5);
 
-const SUMMARY_ROW_PADDING_TOP = px(3);
-const SUMMARY_ROW_PADDING_BOTTOM = px(3);
-
+const SUMMARY_PADDING_TOP = px(3);
+const SUMMARY_PADDING_BOTTOM = px(3);
 const SUMMARY_LINE_HEIGHT = FS_SUMMARY * 1.3;
 
 const SUMMARY_ROW_HEIGHT =
-  SUMMARY_ROW_PADDING_TOP + SUMMARY_ROW_PADDING_BOTTOM + SUMMARY_LINE_HEIGHT;
+  SUMMARY_PADDING_TOP + SUMMARY_PADDING_BOTTOM + SUMMARY_LINE_HEIGHT;
 
 const SUMMARY_LABEL_PADDING_RIGHT = px(10);
-
-/* ==========================================================
- * GRAND TOTAL
- * ========================================================== */
-
-const GRAND_TOTAL_PADDING_TOP = px(5);
-const GRAND_TOTAL_PADDING_BOTTOM = px(3);
-
-const GRAND_TOTAL_LINE_HEIGHT = FS_GRAND_TOTAL_LABEL * 1.2;
-
-const GRAND_TOTAL_ROW_HEIGHT =
-  GRAND_TOTAL_PADDING_TOP +
-  GRAND_TOTAL_PADDING_BOTTOM +
-  GRAND_TOTAL_LINE_HEIGHT;
 
 /* ==========================================================
  * SIGNATURE
  * ========================================================== */
 
-const SIGNATURE_MARGIN_TOP = px(18);
-
-const SIGNATURE_BOX_WIDTH = px(200);
-
-const SIGNATURE_SPACE_HEIGHT = px(55);
+const SIGNATURE_MARGIN_TOP = px(15);
+const SIGNATURE_BOX_WIDTH = px(180);
+const SIGNATURE_SPACE_HEIGHT = px(58);
+const SIGNATURE_LINE_WIDTH = 0.75;
+const SIGNATURE_LINE_OFFSET = px(3);
 
 const SIGNATURE_LABEL_HEIGHT = FS_SIGNATURE * 1.35;
 
 /* ==========================================================
- * PAGINATION
- *
- * Karena ukuran font tabel sekarang 14px dan padding invoice
- * 2rem, kapasitas halaman lebih kecil dibanding service lama.
- *
- * Halaman biasa:
- * 11 item
- *
- * Halaman terakhir:
- * 5 item
- *
- * Angka ini tetap menjadi batas aman agar summary + tanda tangan
- * tidak keluar dari tinggi 5.5 inch.
+ * PAGE NUMBER
  * ========================================================== */
 
-const ROWS_PER_PAGE = 11;
-const ROWS_LAST_PAGE = 5;
+const PAGE_TOP = px(20);
+const PAGE_RIGHT = px(40);
+const PAGE_WIDTH_RESERVED = px(80);
 
 /* ==========================================================
- * PAGINATION HELPER
+ * PAGINATION
  * ========================================================== */
+
+/*
+ * Sesuai permintaan:
+ *
+ * paginate(items, 14, 9)
+ *
+ * 14 = kapasitas halaman normal
+ *  9 = kapasitas halaman terakhir
+ */
+
+const ROWS_PER_PAGE = 14;
+const ROWS_LAST_PAGE = 9;
 
 function paginateItems(items: BarangMasukItem[]): BarangMasukItem[][] {
   return paginate(items, ROWS_PER_PAGE, ROWS_LAST_PAGE);
 }
 
 /* ==========================================================
- * OUTER BORDER
+ * HELPERS
  * ========================================================== */
+
+function getColumnX(colIndex: number): number {
+  let x = PADDING_X;
+
+  for (let i = 0; i < colIndex; i++) {
+    x += (TABLE_COLUMNS[i].pct / 100) * CONTENT_WIDTH;
+  }
+
+  return x;
+}
+
+function getColumnWidth(colIndex: number): number {
+  return (TABLE_COLUMNS[colIndex].pct / 100) * CONTENT_WIDTH;
+}
 
 function drawOuterBorder(doc: PDFKit.PDFDocument): void {
   doc
     .save()
-    .dash(3, {
-      space: 2,
-    })
-    .lineWidth(0.75)
+    .dash(3, { space: 2 })
+    .lineWidth(OUTER_BORDER_WIDTH)
     .strokeColor(COLOR_BLACK)
-    .rect(0.5, 0.5, PAGE_WIDTH - 1, PAGE_HEIGHT - 1)
+    .rect(
+      OUTER_BORDER_WIDTH / 2,
+      OUTER_BORDER_WIDTH / 2,
+      PAGE_WIDTH - OUTER_BORDER_WIDTH,
+      PAGE_HEIGHT - OUTER_BORDER_WIDTH,
+    )
     .stroke()
     .undash()
     .restore();
 }
 
 /* ==========================================================
- * INFO ROW
+ * DOCUMENT INFO
  * ========================================================== */
 
 function drawInfoRow(
@@ -379,70 +390,57 @@ function drawInfoRow(
   y: number,
   label: string,
   value: string,
-  labelWidth: number,
   rowWidth: number,
-  boldValue = false,
-): void {
-  /*
-   * LABEL
-   */
-  doc.font(FONT_BOLD).fontSize(FS_INFO).fillColor(COLOR_BLACK);
+): number {
+  doc
+    .font(FONT_BOLD)
+    .fontSize(FS_INFO)
+    .fillColor(COLOR_BLACK)
+    .text(label, x, y, {
+      width: INFO_LABEL_WIDTH,
+      lineBreak: false,
+    });
 
-  doc.text(label, x, y, {
-    width: labelWidth,
-    lineBreak: false,
-  });
+  doc
+    .font(FONT_REGULAR)
+    .fontSize(FS_INFO)
+    .text(":", x + INFO_LABEL_WIDTH, y, {
+      width: INFO_COLON_WIDTH,
+      align: "center",
+      lineBreak: false,
+    });
 
-  /*
-   * COLON
-   */
-  doc.font(FONT_REGULAR).fontSize(FS_INFO);
+  const valueX = x + INFO_LABEL_WIDTH + INFO_COLON_WIDTH;
+  const valueWidth = rowWidth - INFO_LABEL_WIDTH - INFO_COLON_WIDTH;
 
-  doc.text(":", x + labelWidth, y, {
-    width: INFO_COLON_WIDTH,
-    align: "center",
-    lineBreak: false,
-  });
-
-  /*
-   * VALUE
-   */
-  doc.font(boldValue ? FONT_BOLD : FONT_REGULAR).fontSize(FS_INFO);
-
-  doc.text(value, x + labelWidth + INFO_COLON_WIDTH, y, {
-    width: rowWidth - labelWidth - INFO_COLON_WIDTH,
-
+  doc.font(FONT_REGULAR).fontSize(FS_INFO).text(value, valueX, y, {
+    width: valueWidth,
     lineBreak: true,
   });
-}
 
-/* ==========================================================
- * INFO COLUMN
- * ========================================================== */
+  return Math.max(FS_INFO * 1.4, doc.y - y);
+}
 
 function drawInfoColumn(
   doc: PDFKit.PDFDocument,
   x: number,
   y: number,
-  rows: InfoRowSpec[],
-  labelWidth: number,
+  rows: Array<{ label: string; value: string }>,
   colWidth: number,
 ): number {
   let cursorY = y;
 
   rows.forEach((row, index) => {
-    drawInfoRow(
+    const rowHeight = drawInfoRow(
       doc,
       x,
       cursorY,
       row.label,
       row.value,
-      labelWidth,
       colWidth,
-      row.bold ?? false,
     );
 
-    cursorY += INFO_LINE_HEIGHT;
+    cursorY += Math.max(INFO_LINE_HEIGHT, rowHeight);
 
     if (index < rows.length - 1) {
       cursorY += INFO_ROW_GAP;
@@ -462,69 +460,35 @@ function drawHeader(
 ): number {
   const { company, meta } = data;
 
+  const xLeft = PADDING_X;
+
   /*
    * CSS:
-   *
-   * .invoice {
-   *   padding: 2rem;
-   * }
-   *
    * .header {
    *   margin-top: -20px;
+   *   margin-bottom: 8px;
    * }
-   *
-   * 20px = 15pt
    */
-  const xLeft = PADDING;
 
-  const yStart = PADDING - px(20);
-
-  /* ========================================================
-     LEFT HEADER
-  ======================================================== */
+  const yStart = PADDING_TOP + HEADER_MARGIN_TOP;
 
   let cursorY = yStart;
 
-  /*
+  /* ========================================================
    * BRAND
-   *
-   * EJS:
-   *
-   * <h1 class="brand">
-   *   <span class="brand-name">
-   *     company.name
-   *   </span>
-   *
-   *   <span class="brand-divider"></span>
-   *
-   *   <span class="brand-javafon">
-   *     JAVAFON
-   *   </span>
-   * </h1>
-   */
+   * ======================================================== */
 
-  // const javafonWidth = doc.widthOfString("JAVAFON", {
-  //   font: FONT_BOLD,
-  //   size: FS_BRAND,
-  // });
-
-  doc.font(FONT_BOLD).fontSize(FS_BRAND);
+  doc.font(FONT_BOLD).fontSize(FS_BRAND).fillColor(COLOR_BLACK);
 
   const brandNameWidth = doc.widthOfString(company.name);
 
   const dividerX = xLeft + brandNameWidth + BRAND_GAP;
-
   const javafonX = dividerX + BRAND_GAP;
-
-  doc.font(FONT_BOLD).fontSize(FS_BRAND).fillColor(COLOR_BLACK);
 
   doc.text(company.name, xLeft, cursorY, {
     lineBreak: false,
   });
 
-  /*
-   * Divider
-   */
   doc
     .save()
     .lineWidth(2)
@@ -534,64 +498,52 @@ function drawHeader(
     .stroke()
     .restore();
 
-  /*
-   * JAVAFON
-   */
   doc.text("JAVAFON", javafonX, cursorY, {
     lineBreak: false,
   });
 
-  /*
-   * Tinggi brand mengikuti line-height 1.
-   */
   cursorY += FS_BRAND;
 
   /* ========================================================
-     KETERANGAN BRAND
-  ======================================================== */
+   * KETERANGAN
+   * ======================================================== */
 
   cursorY += px(7);
 
-  doc.font(FONT_REGULAR).fontSize(FS_KET);
-
-  doc.text("Aukei distributor JAVAFON Tulang Bawang", xLeft, cursorY, {
-    width: LEFT_HEADER_WIDTH,
-    lineBreak: false,
-  });
+  doc
+    .font(FONT_REGULAR)
+    .fontSize(FS_KET)
+    .fillColor(COLOR_BLACK)
+    .text("Aukei distributor JAVAFON Tulang Bawang", xLeft, cursorY, {
+      width: LEFT_HEADER_WIDTH,
+      lineBreak: false,
+    });
 
   cursorY += FS_KET * 1.35;
 
   /* ========================================================
-     ADDRESS
-  ======================================================== */
+   * ADDRESS
+   * ======================================================== */
 
   cursorY += px(1);
 
-  doc.font(FONT_REGULAR).fontSize(FS_ADDRESS);
-
-  doc.text(company.address, xLeft, cursorY, {
-    width: LEFT_HEADER_WIDTH,
-  });
+  doc
+    .font(FONT_REGULAR)
+    .fontSize(FS_ADDRESS)
+    .text(company.address, xLeft, cursorY, {
+      width: LEFT_HEADER_WIDTH,
+      lineBreak: true,
+    });
 
   cursorY = doc.y;
 
-  /*
-   * Catatan:
-   *
-   * EJS terbaru TIDAK menampilkan:
-   *
-   * Telp : company.phone
-   *
-   * sehingga tidak digambar di PDF.
-   */
-
   /* ========================================================
-     DOCUMENT INFORMATION
-  ======================================================== */
+   * DOCUMENT INFORMATION
+   * ======================================================== */
 
-  cursorY += px(15);
+  cursorY += px(12);
 
-  const infoRows: InfoRowSpec[] = [
+  const infoRows = [
     {
       label: "Kode Referensi",
       value: meta.kodeReferensi,
@@ -611,62 +563,31 @@ function drawHeader(
     xLeft,
     cursorY,
     infoRows,
-    INFO_LABEL_WIDTH,
     LEFT_HEADER_WIDTH,
   );
 
   const leftBottomY = cursorY + infoHeight;
 
   /* ========================================================
-     RIGHT HEADER
-  ======================================================== */
+   * DOCUMENT TITLE
+   * ======================================================== */
 
-  const xRight = PADDING + LEFT_HEADER_WIDTH;
+  const xRight = PADDING_X + LEFT_HEADER_WIDTH;
+  const titleY = yStart;
 
-  /*
-   * Karena header menggunakan:
-   *
-   * left  = 60%
-   * right = 40%
-   *
-   * title tetap berada di sisi kanan.
-   */
+  doc
+    .font(FONT_BOLD)
+    .fontSize(px(18))
+    .fillColor(COLOR_BLACK)
+    .text("Barang Masuk", xRight, titleY, {
+      width: RIGHT_HEADER_WIDTH,
+      align: "left",
+      lineBreak: false,
+    });
 
-  const titleY = yStart + px(1);
+  const rightBottomY = titleY + px(18) * 1.2;
 
-  doc.font(FONT_BOLD).fontSize(FS_DOC_TITLE).fillColor(COLOR_BLACK);
-
-  doc.text("Barang Masuk", xRight, titleY, {
-    width: RIGHT_HEADER_WIDTH,
-    align: "left",
-    lineBreak: false,
-  });
-
-  const rightBottomY = titleY + FS_DOC_TITLE * 1.2;
-
-  return Math.max(leftBottomY, rightBottomY);
-}
-
-/* ==========================================================
- * TABLE COLUMN X
- * ========================================================== */
-
-function getColumnX(colIndex: number): number {
-  let x = PADDING;
-
-  for (let i = 0; i < colIndex; i++) {
-    x += (TABLE_COLUMNS[i].pct / 100) * CONTENT_WIDTH;
-  }
-
-  return x;
-}
-
-/* ==========================================================
- * TABLE COLUMN WIDTH
- * ========================================================== */
-
-function getColumnWidth(colIndex: number): number {
-  return (TABLE_COLUMNS[colIndex].pct / 100) * CONTENT_WIDTH;
+  return Math.max(leftBottomY, rightBottomY) + HEADER_MARGIN_BOTTOM;
 }
 
 /* ==========================================================
@@ -678,7 +599,6 @@ function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
 
   TABLE_COLUMNS.forEach((column, index) => {
     const x = getColumnX(index);
-
     const width = getColumnWidth(index);
 
     doc.text(
@@ -687,25 +607,20 @@ function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
       y + TABLE_HEADER_PADDING_Y,
       {
         width: width - TABLE_CELL_PADDING_X * 2,
-
         align: column.align,
-
         lineBreak: false,
       },
     );
   });
 
-  /*
-   * Header bottom border.
-   */
   const lineY = y + TABLE_HEADER_HEIGHT;
 
   doc
     .save()
-    .lineWidth(1.125)
+    .lineWidth(TABLE_HEADER_LINE_WIDTH)
     .strokeColor(COLOR_BLACK)
-    .moveTo(PADDING, lineY)
-    .lineTo(PADDING + CONTENT_WIDTH, lineY)
+    .moveTo(PADDING_X, lineY)
+    .lineTo(PADDING_X + CONTENT_WIDTH, lineY)
     .stroke()
     .restore();
 
@@ -723,82 +638,68 @@ function drawTableRow(
   rowOffset: number,
   index: number,
 ): number {
-  doc.font(FONT_REGULAR).fontSize(FS_TABLE_BODY).fillColor(COLOR_BLACK);
+  const totalNilai = Number(item.produk.hargaBeli) * Number(item.jumlahStok);
 
-  const totalNilaiBaris =
-    Number(item.produk.hargaBeli) * Number(item.jumlahStok);
-
-  /*
-   * EJS:
-   *
-   * item.produk.kode ?? "-"
-   *
-   * Untuk PDF:
-   * null / undefined -> "-"
-   */
   const kodeBarang = item.produk.kode ?? "-";
 
-  const cells: string[] = [
+  const cells = [
     String(rowOffset + index + 1),
-
-    kodeBarang,
-
     item.produk.nama,
-
+    kodeBarang,
     formatRupiah(item.produk.hargaBeli),
-
-    formatAngka(item.jumlahBox),
-
     formatAngka(item.produk.isiPerBox),
-
+    formatAngka(item.jumlahBox),
     formatAngka(item.jumlahStok),
-
-    formatRupiah(totalNilaiBaris),
+    formatRupiah(totalNilai),
   ];
 
-  cells.forEach((value, index) => {
-    const x = getColumnX(index);
+  /*
+   * EJS memiliki font khusus 18px untuk Nama Barang.
+   * Kolom lain mengikuti font-size 15px global.
+   */
 
-    const width = getColumnWidth(index);
+  cells.forEach((value, cellIndex) => {
+    const x = getColumnX(cellIndex);
+    const width = getColumnWidth(cellIndex);
+
+    const fontSize = cellIndex === 1 ? FS_ITEM_NAME : FS_TABLE_BODY;
+
+    let align = BODY_COLUMN_ALIGN[cellIndex];
 
     /*
-     * Kode barang:
+     * Di EJS:
      *
-     * jika "-" karena kode null/undefined,
-     * maka center.
+     * <td>
+     *   <%= item.produk.kode ?? "-" %>
+     * </td>
      *
-     * Jika kode tersedia,
-     * maka left.
+     * CSS default text-align adalah left.
      */
-    let align = BODY_COLUMN_ALIGN[index];
 
-    if (index === 1 && item.produk.kode == null) {
-      align = "center";
+    if (cellIndex === 2 && item.produk.kode == null) {
+      align = "left";
     }
 
-    doc.text(value, x + TABLE_CELL_PADDING_X, y + TABLE_BODY_PADDING_Y, {
-      width: width - TABLE_CELL_PADDING_X * 2,
-
-      align,
-
-      lineBreak: false,
-    });
+    doc
+      .font(FONT_REGULAR)
+      .fontSize(fontSize)
+      .fillColor(COLOR_BLACK)
+      .text(value, x + TABLE_CELL_PADDING_X, y + TABLE_BODY_PADDING_Y, {
+        width: width - TABLE_CELL_PADDING_X * 2,
+        align,
+        lineBreak: false,
+      });
   });
 
-  /*
-   * Dashed separator antar row.
-   */
   const lineY = y + TABLE_ROW_HEIGHT;
 
   doc
     .save()
-    .dash(2, {
-      space: 1.5,
-    })
-    .lineWidth(0.75)
-    .strokeColor(COLOR_DASH)
-    .moveTo(PADDING, lineY)
-    .lineTo(PADDING + CONTENT_WIDTH, lineY)
+    .dash(2, { space: 1.5 })
+    .lineWidth(TABLE_SEPARATOR_LINE_WIDTH)
+    .strokeColor(COLOR_BLACK)
+    .moveTo(PADDING_X, lineY)
+    .lineTo(PADDING_X + CONTENT_WIDTH, lineY)
     .stroke()
     .undash()
     .restore();
@@ -813,10 +714,10 @@ function drawTableRow(
 function drawSummarySeparator(doc: PDFKit.PDFDocument, y: number): number {
   doc
     .save()
-    .lineWidth(1.125)
+    .lineWidth(TABLE_HEADER_LINE_WIDTH)
     .strokeColor(COLOR_BLACK)
-    .moveTo(PADDING, y)
-    .lineTo(PADDING + CONTENT_WIDTH, y)
+    .moveTo(PADDING_X, y)
+    .lineTo(PADDING_X + CONTENT_WIDTH, y)
     .stroke()
     .restore();
 
@@ -825,181 +726,134 @@ function drawSummarySeparator(doc: PDFKit.PDFDocument, y: number): number {
 
 /* ==========================================================
  * SUMMARY ROW
- *
- * EJS:
- *
- * <td colspan="6">
- *   content
- * </td>
- *
- * <td>
- *   label
- * </td>
- *
- * <td>
- *   value
- * </td>
  * ========================================================== */
 
 function drawSummaryRow(
   doc: PDFKit.PDFDocument,
   y: number,
-  label: string,
-  value: string,
-  drawLeftContent: (x: number, y: number, width: number) => void,
+  summary: BarangMasukSummary,
 ): number {
-  /*
-   * Kolom 0 sampai 5.
-   */
-  const leftX = PADDING;
-
-  const leftWidth = getColumnX(6) - PADDING;
+  const textY = y + SUMMARY_PADDING_TOP;
 
   /*
-   * Kolom label = kolom 6.
+   * EJS:
+   *
+   * td colspan="4" -> Keterangan
+   * td             -> kosong
+   * td             -> totalBox
+   * td             -> totalItem
+   * td             -> totalNilai
    */
-  const labelX = getColumnX(6);
 
-  const labelWidth = getColumnWidth(6);
+  const notesX = PADDING_X + TABLE_CELL_PADDING_X;
+  const notesWidth = getColumnX(4) - PADDING_X - TABLE_CELL_PADDING_X * 2;
+
+  doc
+    .font(FONT_BOLD)
+    .fontSize(FS_SUMMARY)
+    .fillColor(COLOR_BLACK)
+    .text("Keterangan :", notesX, textY, {
+      width: notesWidth,
+      continued: true,
+      lineBreak: false,
+    });
+
+  doc
+    .font(FONT_REGULAR)
+    .fontSize(FS_SUMMARY)
+    .text(` ${summary.keterangan || "-"}`, {
+      width: notesWidth,
+      lineBreak: false,
+    });
 
   /*
-   * Kolom value = kolom 7.
+   * Total Box
    */
-  const valueX = getColumnX(7);
 
-  const valueWidth = getColumnWidth(7);
+  const boxX = getColumnX(5);
+  const boxWidth = getColumnWidth(5);
 
-  const textY = y + SUMMARY_ROW_PADDING_TOP;
+  doc
+    .font(FONT_BOLD)
+    .fontSize(FS_SUMMARY)
+    .text(
+      formatAngka(summary.totalBox ?? 0),
+      boxX + TABLE_CELL_PADDING_X,
+      textY,
+      {
+        width: boxWidth - TABLE_CELL_PADDING_X * 2,
+        align: "center",
+        lineBreak: false,
+      },
+    );
 
   /*
-   * LEFT CONTENT
+   * Total Item
    */
-  drawLeftContent(
-    leftX + TABLE_CELL_PADDING_X,
+
+  const itemX = getColumnX(6);
+  const itemWidth = getColumnWidth(6);
+
+  doc.text(
+    formatAngka(summary.totalItem),
+    itemX + TABLE_CELL_PADDING_X,
     textY,
-    leftWidth - TABLE_CELL_PADDING_X * 2,
+    {
+      width: itemWidth - TABLE_CELL_PADDING_X * 2,
+      align: "center",
+      lineBreak: false,
+    },
   );
 
   /*
-   * LABEL
+   * Total Nilai
    */
-  doc.font(FONT_BOLD).fontSize(FS_SUMMARY).fillColor(COLOR_BLACK);
 
-  doc.text(label, labelX, textY, {
-    width: labelWidth - SUMMARY_LABEL_PADDING_RIGHT,
+  const nilaiX = getColumnX(7);
+  const nilaiWidth = getColumnWidth(7);
 
-    align: "right",
-
-    lineBreak: false,
-  });
-
-  /*
-   * VALUE
-   */
-  doc.font(FONT_BOLD).fontSize(FS_SUMMARY);
-
-  doc.text(value, valueX + TABLE_CELL_PADDING_X, textY, {
-    width: valueWidth - TABLE_CELL_PADDING_X * 2,
-
-    align: "right",
-
-    lineBreak: false,
-  });
+  doc
+    .font(FONT_BOLD)
+    .fontSize(px(18))
+    .text(
+      formatRupiah(summary.totalNilai),
+      nilaiX + TABLE_CELL_PADDING_X,
+      textY,
+      {
+        width: nilaiWidth - TABLE_CELL_PADDING_X * 2,
+        align: "right",
+        lineBreak: false,
+      },
+    );
 
   return y + SUMMARY_ROW_HEIGHT;
 }
 
 /* ==========================================================
- * GRAND TOTAL
- *
- * EJS:
- *
- * <td colspan="5"></td>
- *
- * <td colspan="2">
- *   GRAND TOTAL
- * </td>
- *
- * <td>
- *   value
- * </td>
+ * TERBILANG
  * ========================================================== */
 
-function drawGrandTotalRow(
+function drawTerbilang(
   doc: PDFKit.PDFDocument,
   y: number,
-  value: string,
+  terbilang?: string | null,
 ): number {
-  /*
-   * Border atas seperti:
-   *
-   * .grand-total-row {
-   *   border-top: 1.5px solid #000;
-   * }
-   */
+  if (!terbilang) {
+    return y;
+  }
+
+  const textY = y + SUMMARY_PADDING_TOP;
+
   doc
-    .save()
-    .lineWidth(1.125)
-    .strokeColor(COLOR_BLACK)
-    .moveTo(PADDING, y)
-    .lineTo(PADDING + CONTENT_WIDTH, y)
-    .stroke()
-    .restore();
+    .font(FONT_ITALIC)
+    .fontSize(FS_TERBILANG)
+    .fillColor(COLOR_BLACK)
+    .text(`Terbilang : ${terbilang}`, PADDING_X + TABLE_CELL_PADDING_X, textY, {
+      width: CONTENT_WIDTH - TABLE_CELL_PADDING_X * 2,
+      lineBreak: false,
+    });
 
-  /*
-   * colspan 5:
-   * No
-   * Kode
-   * Nama
-   * Harga
-   * Box
-   */
-  const labelX = getColumnX(5);
-
-  /*
-   * colspan 2:
-   * Isi Per Box
-   * Total Item
-   */
-  const labelWidth = getColumnWidth(5) + getColumnWidth(6);
-
-  /*
-   * Value:
-   * Total Nilai
-   */
-  const valueX = getColumnX(7);
-
-  const valueWidth = getColumnWidth(7);
-
-  const textY = y + GRAND_TOTAL_PADDING_TOP;
-
-  /*
-   * LABEL
-   */
-  doc.font(FONT_BOLD).fontSize(FS_GRAND_TOTAL_LABEL).fillColor(COLOR_BLACK);
-
-  doc.text("GRAND TOTAL", labelX, textY, {
-    width: labelWidth - SUMMARY_LABEL_PADDING_RIGHT,
-
-    align: "right",
-
-    lineBreak: false,
-  });
-
-  /*
-   * VALUE
-   */
-  doc.font(FONT_BOLD).fontSize(FS_GRAND_TOTAL_VALUE);
-
-  doc.text(value, valueX + TABLE_CELL_PADDING_X, textY, {
-    width: valueWidth - TABLE_CELL_PADDING_X * 2,
-
-    align: "right",
-
-    lineBreak: false,
-  });
-
-  return y + GRAND_TOTAL_ROW_HEIGHT;
+  return y + SUMMARY_PADDING_TOP + FS_TERBILANG * 1.35 + SUMMARY_PADDING_BOTTOM;
 }
 
 /* ==========================================================
@@ -1008,14 +862,28 @@ function drawGrandTotalRow(
 
 function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
   /*
-   * EJS:
+   * CSS:
    *
-   * display: flex
-   * justify-content: space-around
+   * .signature {
+   *   display: flex;
+   *   justify-content: space-between;
+   *   align-items: flex-start;
+   *   width: 100%;
+   *   margin-top: 15px;
+   * }
+   *
+   * .sign-box {
+   *   width: 180px;
+   *   text-align: center;
+   * }
+   *
+   * .sign-space {
+   *   height: 58px;
+   * }
    */
-  const leftX = PADDING;
 
-  const rightX = PADDING + CONTENT_WIDTH - SIGNATURE_BOX_WIDTH;
+  const leftX = PADDING_X;
+  const rightX = PADDING_X + CONTENT_WIDTH - SIGNATURE_BOX_WIDTH;
 
   const boxes = [
     {
@@ -1029,27 +897,21 @@ function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
   ];
 
   boxes.forEach(({ x, label }) => {
-    doc.font(FONT_REGULAR).fontSize(FS_SIGNATURE).fillColor(COLOR_BLACK);
+    doc
+      .font(FONT_REGULAR)
+      .fontSize(FS_SIGNATURE)
+      .fillColor(COLOR_BLACK)
+      .text(label, x, y, {
+        width: SIGNATURE_BOX_WIDTH,
+        align: "center",
+        lineBreak: false,
+      });
 
-    /*
-     * LABEL
-     */
-    doc.text(label, x, y, {
-      width: SIGNATURE_BOX_WIDTH,
-
-      align: "center",
-
-      lineBreak: false,
-    });
-
-    /*
-     * Garis tanda tangan.
-     */
     const lineY = y + SIGNATURE_LABEL_HEIGHT + SIGNATURE_SPACE_HEIGHT;
 
     doc
       .save()
-      .lineWidth(0.75)
+      .lineWidth(SIGNATURE_LINE_WIDTH)
       .strokeColor(COLOR_BLACK)
       .moveTo(x, lineY)
       .lineTo(x + SIGNATURE_BOX_WIDTH, lineY)
@@ -1067,35 +929,17 @@ function drawPageNumber(
   pageIndex: number,
   totalPages: number,
 ): void {
-  /*
-   * CSS:
-   *
-   * .page {
-   *   position: absolute;
-   *   top: 20px;
-   *   right: 40px;
-   * }
-   *
-   * .page p {
-   *   font-size: 12px;
-   * }
-   */
   const text = `Halaman ${pageIndex + 1}/${totalPages}`;
 
-  doc.font(FONT_REGULAR).fontSize(FS_PAGE_NUMBER).fillColor(COLOR_BLACK);
-
-  const width = px(80);
-
-  const x = PAGE_WIDTH - px(40) - width;
-
-  const y = px(20);
-
-  doc.text(text, x, y, {
-    width,
-    align: "right",
-
-    lineBreak: false,
-  });
+  doc
+    .font(FONT_REGULAR)
+    .fontSize(FS_PAGE)
+    .fillColor(COLOR_BLACK)
+    .text(text, PAGE_WIDTH - PAGE_RIGHT - PAGE_WIDTH_RESERVED, PAGE_TOP, {
+      width: PAGE_WIDTH_RESERVED,
+      align: "right",
+      lineBreak: false,
+    });
 }
 
 /* ==========================================================
@@ -1107,21 +951,23 @@ export function invoiceBarangMasukPdf(
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     try {
-      /* ==================================================
-       * PDF DOCUMENT
-       * ================================================== */
+      /*
+       * Pagination harus sama dengan EJS.
+       */
+
+      const pages = paginateItems(data.items);
+
+      const totalPages = pages.length;
+
+      /*
+       * PDFDocument otomatis membuat halaman pertama.
+       */
 
       const doc = new PDFDocument({
         size: [PAGE_WIDTH, PAGE_HEIGHT],
-
         margin: 0,
-
         bufferPages: true,
       });
-
-      /* ==================================================
-       * BUFFER
-       * ================================================== */
 
       const chunks: Buffer[] = [];
 
@@ -1135,29 +981,14 @@ export function invoiceBarangMasukPdf(
 
       doc.on("error", reject);
 
-      /* ==================================================
-       * PAGINATION
-       * ================================================== */
-
-      const pages = paginateItems(data.items);
-
-      const totalPages = pages.length;
-
-      /* ==================================================
-       * RENDER EACH PAGE
-       * ================================================== */
+      /* ====================================================
+       * RENDER PAGES
+       * ==================================================== */
 
       pages.forEach((pageItems, pageIndex) => {
-        /*
-         * Page pertama sudah dibuat
-         * oleh constructor PDFDocument.
-         *
-         * Page berikutnya:
-         */
         if (pageIndex > 0) {
           doc.addPage({
             size: [PAGE_WIDTH, PAGE_HEIGHT],
-
             margin: 0,
           });
         }
@@ -1165,146 +996,95 @@ export function invoiceBarangMasukPdf(
         const isLastPage = pageIndex === totalPages - 1;
 
         /*
-         * Offset nomor item.
+         * Sama persis dengan EJS:
+         *
+         * const rowOffset = pages
+         *   .slice(0, pageIndex)
+         *   .reduce(
+         *     (total, page) => total + page.length,
+         *     0
+         *   );
          */
+
         const rowOffset = pages
           .slice(0, pageIndex)
           .reduce((total, page) => total + page.length, 0);
 
-        /* ==============================================
+        /* ==================================================
          * OUTER BORDER
-         * ============================================== */
+         * ================================================== */
 
         drawOuterBorder(doc);
 
-        /* ==============================================
+        /* ==================================================
          * HEADER
-         * ============================================== */
+         * ================================================== */
 
         const headerBottomY = drawHeader(doc, data);
 
-        /* ==============================================
+        /* ==================================================
          * TABLE START
-         * ============================================== */
+         * ================================================== */
 
-        const tableStartY =
-          headerBottomY + HEADER_MARGIN_BOTTOM + TABLE_MARGIN_TOP;
+        const tableStartY = headerBottomY + TABLE_MARGIN_TOP;
 
-        /* ==============================================
+        /* ==================================================
          * TABLE HEADER
-         * ============================================== */
+         * ================================================== */
 
         let y = drawTableHeader(doc, tableStartY);
 
-        /* ==============================================
+        /* ==================================================
          * TABLE ITEMS
-         * ============================================== */
+         * ================================================== */
 
         pageItems.forEach((item, index) => {
           y = drawTableRow(doc, y, item, rowOffset, index);
         });
 
-        /* ==============================================
-         * LAST PAGE SUMMARY
-         * ============================================== */
+        /* ==================================================
+         * LAST PAGE ONLY
+         * SUMMARY + TERBILANG + SIGNATURE
+         * ================================================== */
 
         if (isLastPage) {
-          const { sumary } = data;
-
-          /* ============================================
-           * SEPARATOR
-           * ============================================ */
+          /*
+           * Summary separator
+           */
 
           y = drawSummarySeparator(doc, y);
 
-          /* ============================================
-           * TOTAL ITEM
-           *
-           * LEFT:
-           * Keterangan : ...
-           *
-           * RIGHT:
-           * Total Item
-           * value
-           * ============================================ */
+          /*
+           * Summary utama
+           */
 
-          y = drawSummaryRow(
-            doc,
-            y,
-            "Total Item",
-            formatAngka(sumary.totalItem),
-            (x, textY, width) => {
-              doc.font(FONT_BOLD).fontSize(FS_SUMMARY).fillColor(COLOR_BLACK);
+          y = drawSummaryRow(doc, y, data.sumary);
 
-              doc.text("Keterangan :", x, textY, {
-                width,
-                continued: true,
-                lineBreak: false,
-              });
-
-              doc.font(FONT_REGULAR).fontSize(FS_SUMMARY);
-
-              doc.text(` ${sumary.keterangan || "-"}`, {
-                width,
-                lineBreak: false,
-              });
-            },
-          );
-
-          /* ============================================
-           * TOTAL NILAI
-           *
-           * LEFT:
+          /*
            * Terbilang
-           *
-           * RIGHT:
-           * Total Nilai
-           * value
-           * ============================================ */
+           */
 
-          y = drawSummaryRow(
-            doc,
-            y,
-            "Total Nilai",
-            formatRupiah(sumary.totalNilai),
-            (x, textY, width) => {
-              if (sumary.terbilang) {
-                doc
-                  .font(FONT_ITALIC)
-                  .fontSize(FS_SUMMARY)
-                  .fillColor(COLOR_BLACK);
+          if (data.sumary.terbilang) {
+            y = drawTerbilang(doc, y, data.sumary.terbilang);
+          }
 
-                doc.text(`Terbilang : ${sumary.terbilang}`, x, textY, {
-                  width,
-                  lineBreak: false,
-                });
-              }
-            },
-          );
-
-          /* ============================================
-           * GRAND TOTAL
-           * ============================================ */
-
-          y = drawGrandTotalRow(doc, y, formatRupiah(sumary.totalNilai));
-
-          /* ============================================
-           * SIGNATURE
-           * ============================================ */
+          /*
+           * Signature
+           */
 
           drawSignature(doc, y + SIGNATURE_MARGIN_TOP);
         }
 
-        /* ==============================================
+        /* ==================================================
          * PAGE NUMBER
-         * ============================================== */
+         * ================================================== */
 
         drawPageNumber(doc, pageIndex, totalPages);
       });
 
-      /* ==================================================
+      /* ====================================================
        * END PDF
-       * ================================================== */
+       * ==================================================== */
 
       doc.end();
     } catch (error) {

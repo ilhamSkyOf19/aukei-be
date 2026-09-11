@@ -15,25 +15,6 @@ export class KeranjangValidations {
     })
     .strict() satisfies z.ZodType<DetailsForCreate>;
 
-  // create transaction
-  static readonly CREATE = z
-    .object({
-      pelangganId: z.number().int().positive().max(2147483647),
-      details: z.array(this.detailsSchema).min(1),
-    })
-    .superRefine((data, ctx) => {
-      // check details produk id
-      const produkIds = data.details.map((detail) => detail.produkId);
-      if (produkIds.length !== new Set(produkIds).size) {
-        ctx.addIssue({
-          code: "custom",
-          message: "produk id tidak boleh sama",
-          path: ["details"],
-        });
-      }
-    })
-    .strict() satisfies z.ZodType<CreateKeranjangType>;
-
   // update transaction
   static readonly UPDATE = z
     .object({

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title>Invoice</title>
 
-    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice.css?v=2" />
+    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice.css?v=4" />
   </head>
 
   <body>
@@ -166,10 +166,10 @@
             <tr>
               <th width="6%">No</th>
               <th>Nama Barang</th>
-              <th>Kode Barang</th>
-              <th width="12%" class="center">Qty</th>
-              <th width="12%" class="right">Harga</th>
-              <th width="12%" class="right">Diskon</th>
+              <th width="10%">Kode</th>
+              <th width="10%" class="center">Qty</th>
+              <th width="10%" class="right">Harga</th>
+              <th width="10%" class="right">Diskon</th>
               <th width="18%" class="right">Jumlah</th>
             </tr>
           </thead>
@@ -186,7 +186,7 @@
                   <%= rowOffset + i + 1 %>
                 </td>
 
-                <td>
+                <td style="font-size: 16px;">
                   <%= item.namaBarang %>
                 </td>
 

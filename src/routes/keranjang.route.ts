@@ -18,7 +18,6 @@ const keranjangRoute: Router = Router();
 keranjangRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
-  validation<CreateKeranjangType>(KeranjangValidations.CREATE),
   KeranjangControllers.create,
 );
 

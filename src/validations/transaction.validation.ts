@@ -263,9 +263,11 @@ export class TransactionValidation {
   static readonly PILIH_PELANGGAN = z
     .object({
       pelangganId: z.number().int().positive().max(2147483647),
+      transactionId: z.number().int().max(2147483647).optional(),
     })
     .strict() satisfies z.ZodType<{
     pelangganId: number;
+    transactionId?: number;
   }>;
 
   static readonly CREATE_FAST_PELANGGAN = z

@@ -10,72 +10,36 @@ import { KeranjangServices } from "../services/keranjang.service";
 import { TransactionControllers } from "./transaction.controller";
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 import { AuthRequest } from "../types/request.type";
+import { TransactionServices } from "../services/transaction.service";
 
 export class KeranjangControllers {
   // create for keranjang
   static async create(
-    req: AuthRequest<{}, {}, CreateKeranjangType>,
+    _pelangganreq: Request,
     res: Response<ResponseStructure<ResponseKeranjangType | null>>,
     next: NextFunction,
   ) {
     try {
-      // get body
-      const { details, pelangganId } = req.body;
-
-      // get id
-      const kasirId = req.data?.id;
-
-      //   find pelanggan
-      const findPelanggan = await PelangganServices.findById(pelangganId);
+      //  check transaction
+      const findTransaction = await TransactionServices.findTransaksiDraft();
 
       // check
-      if (!findPelanggan) {
-        return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+      if (!findTransaction) {
+        return ResponseResult.error(res, 400, "Transaksi tidak ditemukan");
       }
 
-      // check cart
-      const findCart =
-        await KeranjangServices.checkTransactionKeranjangByPelangganId(
-          pelangganId,
-        );
-
-      // check
-      if (findCart) {
-        return ResponseResult.error(res, 400, "Sudah ada transaksi keranjang", [
-          "existing_keranjang",
-        ]);
-      }
-
-      // get data details
-      const thisDetails = await TransactionControllers.details({
-        details,
-        statusTransaction: TRANSACTION_STATUS_TYPE.CART,
-      });
-
-      //   check
-      if (!thisDetails) {
-        return ResponseResult.error(res, 400, "Produk tidak ditemukan");
-      }
-
-      const { dataDetails, totalDiskonAll, totalBayarAll, totalItem } =
-        thisDetails;
-
-      //   service
+      // create
       const service = await KeranjangServices.create({
-        req: {
-          kasirId: kasirId!,
-          status: TRANSACTION_STATUS_TYPE.CART,
-          pelangganId: findPelanggan.id,
-          totalItem,
-          totalDiskon: totalDiskonAll,
-          totalBayar: totalBayarAll,
-          details: dataDetails,
-        },
+        req: { transactionId: findTransaction.id },
       });
 
       //   check service
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal membuat transaksi");
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal membuat transaksi keranjang",
+        );
       }
 
       //   response

@@ -2,11 +2,11 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 @page {
-  size: 9.5in 5.5in;
+  size: 9.5in 6.5in;
   margin: 0;
 }
 
@@ -36,10 +36,9 @@ body {
   position: relative;
 
   width: 9.5in;
-  height: 5.5in;
+  height: 6.5in;
 
-  padding: 2rem;
-
+  padding: 1.8rem;
   padding-top: 3rem;
 
   border: 1px dashed #000;
@@ -61,7 +60,7 @@ body {
 }
 
 .page p {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 /* =========================================================
@@ -75,7 +74,7 @@ body {
   align-items: flex-start;
 
   margin-top: -20px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .left-header {
@@ -96,11 +95,11 @@ body {
   display: flex;
   align-items: center;
 
-  gap: 14px;
+  gap: 8px;
 
   margin: 0;
 
-  font-size: 30px;
+  font-size: 22px;
   font-weight: bold;
 
   letter-spacing: 0.5px;
@@ -109,7 +108,8 @@ body {
 }
 
 .brand-name {
-  font-size: 30px;
+  font-size: 22px;
+
   line-height: 1;
 }
 
@@ -117,7 +117,7 @@ body {
   display: inline-block;
 
   width: 0;
-  height: 30px;
+  height: 22px;
 
   border-left: 2px solid #000;
 
@@ -125,7 +125,8 @@ body {
 }
 
 .brand-javafon {
-  font-size: 30px;
+  font-size: 22px;
+
   line-height: 1;
 }
 
@@ -136,8 +137,9 @@ body {
 .ket {
   margin-top: 7px;
 
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 13px;
+
+  font-weight: 400;
 
   line-height: 1.35;
 }
@@ -146,7 +148,7 @@ body {
   margin-top: 1px;
   margin-bottom: 1px;
 
-  font-size: 12px;
+  font-size: 11px;
 
   line-height: 1.35;
 }
@@ -159,6 +161,7 @@ body {
   margin-top: 0;
 
   font-size: 18px;
+
   font-weight: bold;
 
   text-align: left;
@@ -167,68 +170,23 @@ body {
 }
 
 /* =========================================================
-   DOCUMENT INFORMATION (kiri)
+   DOCUMENT INFORMATION
 ========================================================= */
 
 .document-info {
   display: flex;
+
   flex-direction: column;
-  gap: 4px;
 
-  margin-top: 15px;
+  gap: 2px;
+
+  margin-top: 12px;
 }
-
-/* =========================================================
-   CUSTOMER INFO (kanan, di bawah document-title)
-========================================================= */
-
-.customer-info {
-  margin-top: 15px;
-
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.kepada-title {
-  margin: 0;
-
-  font-size: 16px;
-  font-weight: 600;
-
-  line-height: 1.4;
-}
-
-.customer-name {
-  margin: 2px 0 0 0;
-
-  font-size: 16px;
-  font-weight: bold;
-
-  line-height: 1.4;
-}
-
-.customer-phone {
-  margin: 0;
-
-  font-size: 16px;
-  font-weight: 400;
-
-  line-height: 1.4;
-}
-
-.kasir-row {
-  margin-top: 6px;
-}
-
-/* =========================================================
-   GENERIC INFO ROW
-========================================================= */
 
 .info-row {
   display: grid;
 
-  grid-template-columns: 130px 10px 1fr;
+  grid-template-columns: 110px 10px 1fr;
 
   align-items: start;
 }
@@ -236,7 +194,8 @@ body {
 .info-row p {
   margin: 0;
 
-  font-size: 16px;
+  font-size: 14px;
+
   line-height: 1.4;
 
   white-space: nowrap;
@@ -260,8 +219,52 @@ body {
   word-break: break-word;
 }
 
-.bold {
+/* =========================================================
+   CUSTOMER INFO
+========================================================= */
+
+.customer-info {
+  margin-top: 12px;
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 3px;
+}
+
+.kepada-title {
+  margin: 0;
+
+  font-size: 14px;
+
+  font-weight: 600;
+
+  line-height: 1.4;
+}
+
+.customer-name {
+  margin: 2px 0 0 0;
+
+  font-size: 15px;
+
   font-weight: bold;
+
+  line-height: 1.4;
+}
+
+.customer-phone {
+  margin: 0;
+
+  font-size: 14px;
+
+  font-weight: 400;
+
+  line-height: 1.4;
+}
+
+.kasir-row {
+  margin-top: 5px;
 }
 
 /* =========================================================
@@ -273,18 +276,21 @@ body {
   margin-bottom: 8px;
 
   border: 0;
+
   border-top: 1px solid #000;
 }
 
 /* =========================================================
-   INSTALLMENT INFO (Cicilan Ke, Tagihan / Jatuh Tempo, Status)
+   INSTALLMENT INFO
 ========================================================= */
 
 .credit-info {
   width: 100%;
 
   display: grid;
+
   grid-template-columns: 1fr 1fr;
+
   column-gap: 24px;
 
   align-items: start;
@@ -294,8 +300,10 @@ body {
 
 .credit-info .info-column {
   display: flex;
+
   flex-direction: column;
-  gap: 4px;
+
+  gap: 3px;
 }
 
 /* =========================================================
@@ -306,20 +314,24 @@ body {
   width: 100%;
 
   border-collapse: collapse;
+
   table-layout: fixed;
 
-  margin-top: 14px;
+  margin-top: 8px;
 }
 
 .payment-table thead tr {
+  border-top: 1.5px solid #000;
+
   border-bottom: 1.5px solid #000;
 }
 
 .payment-table th {
-  padding: 6px 4px;
+  padding: 5px 3px;
 
   font-size: 14px;
-  font-weight: bold;
+
+  font-weight: 600;
 
   text-align: left;
 
@@ -333,9 +345,10 @@ body {
 }
 
 .payment-table td {
-  padding: 5px 4px;
+  padding: 4px 3px;
 
   font-size: 16px;
+
   line-height: 1.2;
 
   vertical-align: middle;
@@ -348,7 +361,7 @@ body {
 ========================================================= */
 
 .col-no {
-  width: 10%;
+  width: 6%;
 }
 
 .col-dibayar {
@@ -360,7 +373,7 @@ body {
 }
 
 .col-tanggal {
-  width: 30%;
+  width: 34%;
 }
 
 /* =========================================================
@@ -380,13 +393,17 @@ body {
 ========================================================= */
 
 .notes {
-  margin-top: 20px;
+  margin-top: 12px;
 
-  font-size: 14px;
+  font-size: 13px;
+
+  line-height: 1.35;
 }
 
 .notes-title {
-  margin-bottom: 6px;
+  margin-bottom: 5px;
+
+  font-size: 13px;
 
   font-weight: bold;
 }
@@ -398,9 +415,10 @@ body {
 }
 
 .notes li {
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 
-  font-size: 14px;
+  font-size: 13px;
+
   line-height: 1.4;
 }
 
@@ -412,24 +430,28 @@ body {
   display: flex;
 
   justify-content: space-between;
+
   align-items: flex-start;
 
-  width: 100%;
+  width: 70%;
 
-  margin-top: 20px;
+  margin-top: 18px;
+
+  margin-left: 15%;
 }
 
 .sign-box {
-  width: 200px;
+  width: 180px;
 
   text-align: center;
 
-  font-size: 16px;
+  font-size: 15px;
+
   line-height: 1.35;
 }
 
 .sign-space {
-  height: 55px;
+  height: 58px;
 }
 
 .line {

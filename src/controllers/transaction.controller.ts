@@ -414,12 +414,38 @@ export class TransactionControllers {
     }
   }
 
+  static async findTransaksiDraftCartById(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTransaksiDraftType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const id = res.locals.validatedParams.id;
+
+      // call service
+      const service = await TransactionServices.findTransaksiDraftCartById({
+        id,
+      });
+
+      // response
+      return ResponseResult.success<ResponseTransaksiDraftType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // =========================================================
   // PILIH PELANGGAN
   // =========================================================
 
   static async pilihPelanggan(
-    req: AuthRequest<{}, {}, { pelangganId: number }>,
+    req: AuthRequest<{}, {}, { pelangganId: number; transactionId?: number }>,
     res: Response<ResponseStructure<ResponsePilihPelangganType | null>>,
     next: NextFunction,
   ) {
@@ -446,20 +472,30 @@ export class TransactionControllers {
         return ResponseResult.error(res, 400, "Kasir tidak ditemukan");
       }
 
-      // find transaksi draft
-      const findTransaksiDraft = await TransactionServices.findTransaksiDraft();
-
       let result: ResponsePilihPelangganType | null = null;
 
-      if (findTransaksiDraft) {
+      if (!req.body.transactionId) {
+        // find transaksi draft
+        const findTransaksiDraft =
+          await TransactionServices.findTransaksiDraft();
+
+        if (findTransaksiDraft) {
+          result = await TransactionServices.updatePilihPelanggan({
+            pelangganId,
+            transactionId: findTransaksiDraft.id,
+          });
+        } else {
+          result = await TransactionServices.pilihPelanggan({
+            pelangganId,
+            kasirId,
+          });
+        }
+      }
+
+      if (req.body.transactionId) {
         result = await TransactionServices.updatePilihPelanggan({
+          transactionId: req.body.transactionId,
           pelangganId,
-          transactionId: findTransaksiDraft.id,
-        });
-      } else {
-        result = await TransactionServices.pilihPelanggan({
-          pelangganId,
-          kasirId,
         });
       }
 

@@ -31,7 +31,7 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 export class InvoiceControllers {
   // render invoice print
   static renderInvoicePrint(invoice: InvoiceDataType, res: Response): void {
-    const pages = paginate<InvoiceItem>(invoice.items, 8, 1);
+    const pages = paginate<InvoiceItem>(invoice.items, 14, 9);
     const totalPages = pages.length;
 
     res.render("invoice", {
@@ -55,7 +55,7 @@ export class InvoiceControllers {
     invoice: InvoiceKirimDataType,
     res: Response,
   ): void {
-    const pages = paginate<InvoiceKirimItem>(invoice.items, 8, 3);
+    const pages = paginate<InvoiceKirimItem>(invoice.items, 11, 8);
     const totalPages = pages.length;
 
     res.render("invoice-kirim-barang", {
@@ -77,7 +77,7 @@ export class InvoiceControllers {
     invoice: InvoiceKreditDataType,
     res: Response,
   ): void {
-    const pages = paginateKredit<TempoScheduleItem>(invoice.items, 6);
+    const pages = paginate<TempoScheduleItem>(invoice.items, 14, 7);
 
     const totalPages = pages.length;
 
@@ -106,7 +106,7 @@ export class InvoiceControllers {
     invoice: InvoiceTempoPaymentDataType,
     res: Response,
   ): void {
-    const pages = paginate<PaymentDataType>(invoice.payments, 6, 1);
+    const pages = paginate<PaymentDataType>(invoice.payments, 12, 7);
 
     const totalPages = pages.length;
 
@@ -144,7 +144,7 @@ export class InvoiceControllers {
       Omit<IBarangMasukDetailType, "barangMasukId"> & {
         stokMinimum?: number;
       }
-    >(invoice.detailBarangMasuks, 9, 3);
+    >(invoice.detailBarangMasuks, 14, 9);
 
     const totalPages = pages.length;
 
@@ -163,6 +163,10 @@ export class InvoiceControllers {
       sumary: {
         totalItem: invoice.detailBarangMasuks.reduce(
           (total, item) => total + item.jumlahStok,
+          0,
+        ),
+        totalBox: invoice.detailBarangMasuks.reduce(
+          (total, item) => total + item.jumlahBox,
           0,
         ),
         totalNilai: invoice.totalNilai,
@@ -185,7 +189,7 @@ export class InvoiceControllers {
       Omit<IBarangKeluarDetailType, "barangKeluarId"> & {
         stokMinimum?: number;
       }
-    >(invoice.detailBarangKeluars, 12, 4);
+    >(invoice.detailBarangKeluars, 15, 9);
 
     const totalPages = pages.length;
 

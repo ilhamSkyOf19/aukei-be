@@ -2,11 +2,11 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 @page {
-  size: 9.5in 5.5in;
+  size: 9.5in 6.5in;
   margin: 0;
 }
 
@@ -22,7 +22,7 @@ body {
 
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: flex-start;
 
   gap: 2.5rem;
@@ -36,15 +36,14 @@ body {
   position: relative;
 
   width: 9.5in;
-  height: 5.5in;
+  height: 6.5in;
 
-  padding: 2rem;
-
+  padding: 1.8rem;
   padding-top: 3rem;
 
-  border: 1px dashed #000;
-
   overflow: hidden;
+
+  border: 1px dashed #000;
 
   background: #fff;
 }
@@ -56,12 +55,12 @@ body {
 .page {
   position: absolute;
 
-  top: 20px;
   right: 40px;
+  top: 20px;
 }
 
 .page p {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 /* =========================================================
@@ -70,12 +69,11 @@ body {
 
 .header {
   display: flex;
-
   justify-content: space-between;
   align-items: flex-start;
 
   margin-top: -20px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .left-header {
@@ -84,7 +82,6 @@ body {
 
 .right-header {
   width: 40%;
-
   text-align: left;
 }
 
@@ -94,15 +91,13 @@ body {
 
 .brand {
   display: flex;
-
   align-items: center;
 
-  gap: 14px;
+  gap: 8px;
 
   margin: 0;
 
-  font-size: 24px;
-
+  font-size: 22px;
   font-weight: bold;
 
   letter-spacing: 0.5px;
@@ -111,8 +106,7 @@ body {
 }
 
 .brand-name {
-  font-size: 24px;
-
+  font-size: 22px;
   line-height: 1;
 }
 
@@ -120,8 +114,7 @@ body {
   display: inline-block;
 
   width: 0;
-
-  height: 26px;
+  height: 18px;
 
   border-left: 2px solid #000;
 
@@ -129,8 +122,7 @@ body {
 }
 
 .brand-javafon {
-  font-size: 24px;
-
+  font-size: 22px;
   line-height: 1;
 }
 
@@ -141,27 +133,27 @@ body {
 .ket {
   margin-top: 7px;
 
-  font-size: 15px;
+  font-size: 13px;
+  font-weight: 400;
 
-  font-weight: 500;
-
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .address {
   margin-top: 1px;
+  margin-bottom: 1px;
 
-  font-size: 12px;
+  font-size: 11px;
 
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .tlp {
   margin-top: 1px;
 
-  font-size: 12px;
+  font-size: 11px;
 
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 /* =========================================================
@@ -172,7 +164,6 @@ body {
   margin-top: 1px;
 
   font-size: 18px;
-
   font-weight: bold;
 
   text-align: left;
@@ -186,26 +177,23 @@ body {
 
 .document-info {
   display: flex;
-
   flex-direction: row;
 
   justify-content: space-between;
-
   align-items: flex-start;
 
   gap: 4rem;
 
-  margin-top: 15px;
+  margin-top: 12px;
 
   width: 100%;
 }
 
 .document-info-group {
   display: flex;
-
   flex-direction: column;
 
-  gap: 2.5px;
+  gap: 1px;
 }
 
 .document-info-group:first-child {
@@ -223,7 +211,7 @@ body {
 .info-row {
   display: grid;
 
-  grid-template-columns: 130px 20px 1fr;
+  grid-template-columns: 110px 10px 1fr;
 
   align-items: start;
 }
@@ -231,7 +219,7 @@ body {
 .info-row p {
   margin: 0;
 
-  font-size: 16px;
+  font-size: 14px;
 
   line-height: 1.35;
 }
@@ -259,36 +247,59 @@ body {
 
   border-collapse: collapse;
 
+  margin-top: 8px;
+
   table-layout: fixed;
 
-  margin-top: 8px;
+  font-size: 15px;
+
+  border: none;
 }
 
 /* =========================================================
    TABLE HEADER
 ========================================================= */
 
+.items-table thead {
+  border: none;
+}
+
 .items-table thead tr {
+  border-top: 1.5px solid #000;
   border-bottom: 1.5px solid #000;
 }
 
 .items-table th {
-  padding: 6px 4px;
+  padding: 5px 3px;
 
   font-size: 14px;
-
-  font-weight: bold;
+  font-weight: 600;
 
   text-align: left;
 
-  line-height: 1.15;
+  line-height: 1.2;
 
   vertical-align: middle;
+
+  border: none;
 }
 
 /* =========================================================
    TABLE BODY
 ========================================================= */
+
+.items-table tbody {
+  border: none;
+}
+
+.items-table tbody tr {
+  border-top: none;
+}
+
+/*
+  Baris barang hanya memiliki garis bawah dashed.
+  Tidak ada garis atas.
+*/
 
 .items-table
   tbody
@@ -296,44 +307,53 @@ body {
   border-bottom: 1px dashed #000;
 }
 
-.items-table td {
-  padding: 5px 4px;
+.items-table
+  tbody
+  tr:not(.summary-separator):not(.summary-row):not(.grand-total-row)
+  td {
+  border-top: none;
+}
 
-  font-size: 16px;
+.items-table td {
+  padding: 4px 3px;
+
+  font-size: 15px;
 
   line-height: 1.2;
 
   vertical-align: middle;
 
   overflow-wrap: break-word;
+
+  border-top: none;
 }
 
 /* =========================================================
    COLUMN WIDTH
 ========================================================= */
 
+/*
+  Total = 100%
+*/
+
 .col-no {
-  width: 5%;
+  width: 6%;
 }
 
 .col-kode {
-  width: 16%;
-}
-
-.col-nama {
-  width: 29%;
+  width: 12%;
 }
 
 .col-harga {
-  width: 17%;
+  width: 14%;
 }
 
 .col-item {
-  width: 11%;
+  width: 10%;
 }
 
 .col-nilai {
-  width: 22%;
+  width: 18%;
 }
 
 /* =========================================================
@@ -362,6 +382,8 @@ body {
   height: 4px;
 
   padding: 0;
+
+  border: none;
 }
 
 /* =========================================================
@@ -373,35 +395,16 @@ body {
 }
 
 .summary-row td {
-  padding-top: 3px;
+  padding-top: 2px;
+  padding-bottom: 2px;
 
-  padding-bottom: 3px;
+  font-size: 15px;
 
-  font-size: 14px;
+  line-height: 1.25;
 
-  line-height: 1.3;
-}
+  border: none !important;
 
-.summary-label {
-  text-align: right;
-
-  font-size: 14px;
-
-  font-weight: 600;
-
-  padding-right: 10px !important;
-
-  white-space: nowrap;
-}
-
-.summary-value {
-  text-align: right;
-
-  font-size: 14px;
-
-  font-weight: 600;
-
-  white-space: nowrap;
+  vertical-align: middle;
 }
 
 /* =========================================================
@@ -423,29 +426,69 @@ body {
 .notes-title {
   flex-shrink: 0;
 
-  font-size: 14px;
+  font-size: 15px;
 
-  font-weight: bold;
+  font-weight: 600;
 
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .notes-text {
-  font-size: 14px;
+  font-size: 15px;
 
-  line-height: 1.35;
+  font-weight: 400;
+
+  line-height: 1.3;
 
   word-break: break-word;
 }
 
+/* =========================================================
+   TERBILANG
+========================================================= */
+
 .terbilang {
   margin: 0;
 
-  font-size: 14px;
+  font-size: 15px;
 
   font-style: italic;
 
-  line-height: 1.35;
+  line-height: 1.3;
+}
+
+/* =========================================================
+   SUMMARY LABEL
+========================================================= */
+
+.summary-label {
+  text-align: right;
+
+  padding-right: 8px !important;
+
+  white-space: nowrap;
+
+  font-size: 16px;
+
+  font-weight: 600;
+}
+
+/* =========================================================
+   SUMMARY VALUE
+========================================================= */
+
+.summary-value {
+  width: 18%;
+
+  min-width: 18%;
+
+  text-align: right;
+
+  white-space: nowrap;
+
+  font-size: 16px;
+
+  font-weight: 400;
 }
 
 /* =========================================================
@@ -460,60 +503,71 @@ body {
 
 .grand-total-row td {
   padding-top: 6px;
-
   padding-bottom: 3px;
+
+  border: none !important;
 }
 
 .grand-total-label {
   text-align: right;
 
-  font-size: 14px;
-
-  font-weight: bold;
-
-  padding-right: 10px !important;
+  padding-right: 8px !important;
 
   white-space: nowrap;
+
+  font-size: 16px;
+
+  font-weight: bold;
 }
 
 .grand-total-value {
   text-align: right;
 
-  font-size: 18px;
-
-  font-weight: bold;
-
   white-space: nowrap;
-}
-
-/* =========================================================
-   FOOTER / SIGNATURE
-========================================================= */
-
-.signature {
-  width: 100%;
-
-  display: flex;
-
-  justify-content: space-between;
-
-  align-items: flex-start;
-
-  margin-top: 18px;
-}
-
-.sign-box {
-  width: 200px;
-
-  text-align: center;
 
   font-size: 16px;
 
-  line-height: 1.35;
+  font-weight: bold;
+}
+
+/* =========================================================
+   SMALL TEXT
+========================================================= */
+
+.font-small {
+  font-size: 13px;
+}
+
+.font-italic {
+  font-style: italic;
+}
+
+/* =========================================================
+   SIGNATURE
+========================================================= */
+
+.signature {
+  display: flex;
+
+  justify-content: space-around;
+
+  align-items: flex-start;
+
+  margin-top: 16px;
+}
+
+.sign-box {
+  width: 180px;
+
+  text-align: center;
+
+  font-size: 15px;
+
+  line-height: 1.3;
 }
 
 .sign-space {
-  height: 55px;
+  height: 58px;
 }
 
 .line {
@@ -530,7 +584,6 @@ body {
   html,
   body {
     margin: 0;
-
     padding: 0;
   }
 
@@ -539,14 +592,14 @@ body {
   }
 
   .invoice {
-    page-break-after: always;
+    margin-top: 0;
 
+    page-break-after: always;
     break-after: page;
   }
 
   .invoice:last-child {
     page-break-after: auto;
-
     break-after: auto;
   }
 }

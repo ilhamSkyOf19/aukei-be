@@ -1,6 +1,7 @@
 import prisma from "../libs/prisma";
 import {
   CreateKeranjangForServiceType,
+  CreateKeranjangType,
   ResponseKeranjangType,
   toResponseKeranjang,
   UpdateKeranjangForServiceType,
@@ -58,44 +59,20 @@ export class KeranjangServices {
 
   // create
   static async create(params: {
-    req: CreateKeranjangForServiceType;
+    req: CreateKeranjangType;
   }): Promise<ResponseKeranjangType | null> {
     // get params
     const {
-      req: {
-        details,
-        pelangganId,
-        status,
-        totalBayar,
-        totalDiskon,
-        totalItem,
-        kasirId,
-      },
+      req: { transactionId },
     } = params;
 
     // call db
-    const result = await prisma.transaction.create({
+    const result = await prisma.transaction.update({
+      where: {
+        id: transactionId,
+      },
       data: {
-        pelangganId,
-        totalItem,
-        totalBayar,
-        totalDiskon,
-        status,
-        kasirId,
-        details: {
-          createMany: {
-            data: details.map((item) => ({
-              produkId: item.produkId,
-              hargaJual: item.hargaJual,
-              namaProduk: item.namaProduk,
-              kodeProduk: item.kodeProduk,
-              quantity: item.quantity,
-              totalHarga: item.totalHarga,
-              diskon: item.diskon,
-              subtotal: item.subtotal,
-            })),
-          },
-        },
+        status: TRANSACTION_STATUS_TYPE.CART,
       },
       select: this.selectForKeranjang,
     });

@@ -687,7 +687,7 @@ export class BarangKeluarServices {
 
       totalNilai: Number(data.totalNilai),
 
-      detailBarangKeluars: this.mapDetailResponse([...detailBarangKeluars]),
+      detailBarangKeluars: this.mapDetailResponse(detailBarangKeluars),
     });
   }
 
