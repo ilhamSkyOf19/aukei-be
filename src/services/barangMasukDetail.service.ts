@@ -38,6 +38,11 @@ export class BarangMasukDetailServices {
         jumlahBox: item.jumlahBox,
         hargaBeli: item.hargaBeli,
         isiPerBox: item.isiPerBox,
+        totalItem: item.jumlahStok
+          ? item.jumlahStok
+          : item.jumlahBox
+            ? item.jumlahBox * item.isiPerBox
+            : 0,
       })),
     });
 
@@ -50,14 +55,49 @@ export class BarangMasukDetailServices {
 
   static async updateBarangMasuk(params: {
     id: number;
-    req: UpdateBarangMasukDetailType & {
+
+    req: {
+      jumlahBox?: number;
+      totalItem?: number;
+      produkId?: number;
+      hargaBeli?: number;
       isiPerBox?: number;
     };
   }): Promise<ResponseBarangMasukDetailType | null> {
     const {
       id,
-      req: { jumlahBox, produkId, hargaBeli, isiPerBox },
+      req: { jumlahBox, totalItem, produkId, hargaBeli, isiPerBox },
     } = params;
+
+    // ============================================================
+    // UPDATE DATA
+    // ============================================================
+
+    const data: Prisma.DetailBarangMasukUncheckedUpdateInput = {
+      ...(produkId !== undefined && {
+        produkId,
+      }),
+
+      ...(jumlahBox !== undefined && {
+        jumlahBox,
+      }),
+
+      ...(totalItem !== undefined && {
+        totalItem,
+      }),
+
+      ...(hargaBeli !== undefined && {
+        hargaBeli,
+      }),
+
+      ...(isiPerBox !== undefined && {
+        isiPerBox,
+      }),
+    };
+
+    // ============================================================
+    // UPDATE DATABASE
+    // ============================================================
 
     const result = await prisma.detailBarangMasuk.update({
       where: {
@@ -70,27 +110,12 @@ export class BarangMasukDetailServices {
         },
       },
 
-      data: {
-        ...(produkId !== undefined && {
-          produkId,
-        }),
-
-        ...(jumlahBox !== undefined && {
-          jumlahBox,
-        }),
-
-        ...(hargaBeli !== undefined && {
-          hargaBeli,
-        }),
-
-        ...(isiPerBox !== undefined && {
-          isiPerBox,
-        }),
-      },
+      data,
 
       select: {
         id: true,
         jumlahBox: true,
+        totalItem: true,
         barangMasukId: true,
         createdAt: true,
         updatedAt: true,
@@ -123,10 +148,19 @@ export class BarangMasukDetailServices {
       return null;
     }
 
+    // ============================================================
+    // RESPONSE
+    // ============================================================
+
     return toResponseBarangMasukDetail({
       ...result,
 
-      jumlahStok: result.jumlahBox * result.isiPerBox,
+      /**
+       * jumlahStok adalah stok aktual.
+       * Jangan hitung dari jumlahBox karena
+       * jumlahBox = 0 adalah mode stok langsung.
+       */
+      jumlahStok: result.totalItem,
 
       produk: {
         ...result.produk,

@@ -21,13 +21,14 @@ export class BarangMasukDetailControllers {
     next: NextFunction,
   ) {
     try {
-      const { barangMasukId, jumlahBox, produkId, hargaBeli } = req.body;
+      const { barangMasukId, jumlahBox, produkId, hargaBeli, jumlahStok } =
+        req.body;
 
       // --------------------------------------------------------
       // VALIDASI JUMLAH BOX
       // --------------------------------------------------------
 
-      if (jumlahBox <= 0) {
+      if (jumlahBox && jumlahBox <= 0) {
         return ResponseResult.error(res, 400, "Jumlah box harus lebih dari 0", [
           "invalid_jumlah_box",
         ]);
@@ -93,6 +94,8 @@ export class BarangMasukDetailControllers {
           hargaBeli: hargaBeli ?? produk.hargaBeli,
 
           isiPerBox: produk.isiPerBox,
+
+          jumlahStok: jumlahStok,
         })),
       });
 
@@ -119,7 +122,15 @@ export class BarangMasukDetailControllers {
       const totalNilai = findProduks.reduce((sum, produk) => {
         const harga = hargaBeli ?? produk.hargaBeli;
 
-        const quantity = jumlahBox * produk.isiPerBox;
+        let quantity: number = 0;
+
+        if (jumlahBox && !jumlahStok) {
+          quantity = jumlahBox * produk.isiPerBox;
+        }
+
+        if (jumlahStok && !jumlahBox) {
+          quantity = jumlahStok;
+        }
 
         return sum + harga * quantity;
       }, 0);
@@ -166,9 +177,9 @@ export class BarangMasukDetailControllers {
 
       const status = statusRaw.toUpperCase() as STATUS_INVENTORI_TYPE;
 
-      // --------------------------------------------------------
-      // STATUS VALIDATION
-      // --------------------------------------------------------
+      // ============================================================
+      // VALIDASI STATUS
+      // ============================================================
 
       if (
         status === STATUS_INVENTORI_TYPE.POSTED ||
@@ -181,15 +192,15 @@ export class BarangMasukDetailControllers {
         );
       }
 
-      // --------------------------------------------------------
-      // BODY
-      // --------------------------------------------------------
+      // ============================================================
+      // REQUEST
+      // ============================================================
 
-      const { jumlahBox, produkId, hargaBeli } = req.body;
+      const { jumlahBox, jumlahStok, produkId, hargaBeli } = req.body;
 
-      // --------------------------------------------------------
-      // FIND DETAIL
-      // --------------------------------------------------------
+      // ============================================================
+      // FIND OLD DETAIL
+      // ============================================================
 
       const oldDetail = await BarangMasukDetailServices.findById(id);
 
@@ -201,9 +212,9 @@ export class BarangMasukDetailControllers {
         );
       }
 
-      // --------------------------------------------------------
-      // VALIDASI JUMLAH BOX
-      // --------------------------------------------------------
+      // ============================================================
+      // VALIDASI QUANTITY
+      // ============================================================
 
       if (jumlahBox !== undefined && jumlahBox <= 0) {
         return ResponseResult.error(res, 400, "Jumlah box harus lebih dari 0", [
@@ -211,9 +222,27 @@ export class BarangMasukDetailControllers {
         ]);
       }
 
-      // --------------------------------------------------------
-      // PRODUK BARU
-      // --------------------------------------------------------
+      if (jumlahStok !== undefined && jumlahStok <= 0) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Jumlah stok harus lebih dari 0",
+          ["invalid_jumlah_stok"],
+        );
+      }
+
+      if (jumlahBox !== undefined && jumlahStok !== undefined) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Jumlah box dan jumlah stok tidak boleh diisi bersamaan",
+          ["invalid_quantity"],
+        );
+      }
+
+      // ============================================================
+      // FIND NEW PRODUCT
+      // ============================================================
 
       let newProductData: {
         hargaBeli: number;
@@ -229,7 +258,6 @@ export class BarangMasukDetailControllers {
           return ResponseResult.error(res, 404, "Produk tidak ditemukan");
         }
 
-        // Produk sama tidak boleh digunakan.
         if (oldDetail.produk.id === produkId) {
           return ResponseResult.error(res, 400, "Produk tidak boleh sama", [
             "same_produk",
@@ -243,44 +271,199 @@ export class BarangMasukDetailControllers {
         };
       }
 
-      // --------------------------------------------------------
-      // NILAI LAMA
-      // --------------------------------------------------------
-
-      const oldQuantity = oldDetail.jumlahBox * oldDetail.isiPerBox;
-
-      const oldTotalNilai = oldDetail.hargaBeli * oldQuantity;
-
-      // --------------------------------------------------------
-      // NILAI BARU
-      // --------------------------------------------------------
-
-      const finalJumlahBox = jumlahBox ?? oldDetail.jumlahBox;
+      // ============================================================
+      // FINAL PRODUCT DATA
+      // ============================================================
 
       const finalHargaBeli =
         newProductData?.hargaBeli ?? hargaBeli ?? oldDetail.hargaBeli;
 
       const finalIsiPerBox = newProductData?.isiPerBox ?? oldDetail.isiPerBox;
 
-      const newQuantity = finalJumlahBox * finalIsiPerBox;
+      // ============================================================
+      // OLD TOTAL
+      // ============================================================
 
-      const newTotalNilai = finalHargaBeli * newQuantity;
+      const oldQuantity = oldDetail.jumlahStok;
 
-      // --------------------------------------------------------
-      // UPDATE DETAIL
-      // --------------------------------------------------------
+      const oldTotalNilai = oldDetail.hargaBeli * oldQuantity;
+
+      // ============================================================
+      // DEFAULT
+      // ============================================================
+
+      let finalQuantity = oldQuantity;
+
+      const quantityData: {
+        jumlahBox?: number;
+        totalItem?: number;
+      } = {};
+
+      // ============================================================
+      // UPDATE JUMLAH BOX
+      // ============================================================
+
+      if (jumlahBox !== undefined) {
+        /**
+         * Jika user mengisi jumlahBox,
+         * maka otomatis masuk mode BOX.
+         *
+         * jumlahBox = 2
+         * isiPerBox = 10
+         *
+         * totalItem = 20
+         */
+
+        finalQuantity = jumlahBox * finalIsiPerBox;
+
+        quantityData.jumlahBox = jumlahBox;
+
+        quantityData.totalItem = finalQuantity;
+      }
+
+      // ============================================================
+      // UPDATE JUMLAH STOK
+      // ============================================================
+      else if (jumlahStok !== undefined) {
+        /**
+         * Jika sebelumnya mode STOK:
+         *
+         * jumlahBox = 0
+         *
+         * Maka tidak perlu melakukan
+         * perhitungan box.
+         */
+
+        const oldHasJumlahBox = oldDetail.jumlahBox > 0;
+
+        if (!oldHasJumlahBox) {
+          /**
+           * OLD:
+           * jumlahBox = 0
+           *
+           * NEW:
+           * jumlahStok = 11
+           *
+           * HASIL:
+           * jumlahBox = 0
+           * totalItem = 11
+           */
+
+          finalQuantity = jumlahStok;
+
+          quantityData.jumlahBox = 0;
+
+          quantityData.totalItem = finalQuantity;
+        } else if (jumlahStok % finalIsiPerBox === 0) {
+          /**
+           * Jika sebelumnya mode BOX,
+           * cek apakah stok baru habis dibagi
+           * isiPerBox.
+           */
+          /**
+           * Contoh:
+           *
+           * jumlahStok = 20
+           * isiPerBox = 10
+           *
+           * 20 % 10 = 0
+           *
+           * Maka:
+           * jumlahBox = 2
+           * totalItem = 20
+           */
+
+          const newJumlahBox = jumlahStok / finalIsiPerBox;
+
+          finalQuantity = jumlahStok;
+
+          quantityData.jumlahBox = newJumlahBox;
+
+          quantityData.totalItem = finalQuantity;
+        } else {
+          /**
+           * Jika tidak habis dibagi,
+           * pindah ke mode STOK.
+           */
+          /**
+           * Contoh:
+           *
+           * jumlahStok = 11
+           * isiPerBox = 10
+           *
+           * 11 % 10 = 1
+           *
+           * Maka:
+           * jumlahBox = 0
+           * totalItem = 11
+           */
+
+          finalQuantity = jumlahStok;
+
+          quantityData.jumlahBox = 0;
+
+          quantityData.totalItem = finalQuantity;
+        }
+      }
+
+      // ============================================================
+      // JIKA TIDAK UPDATE QUANTITY
+      // ============================================================
+      else if (oldDetail.jumlahBox > 0) {
+        /**
+         * Tidak ada perubahan quantity.
+         *
+         * Tetapi jika produk berubah,
+         * isiPerBox bisa ikut berubah.
+         *
+         * Contoh:
+         *
+         * old:
+         * jumlahBox = 2
+         * isiPerBox = 10
+         *
+         * new:
+         * isiPerBox = 12
+         *
+         * maka:
+         * totalItem = 2 × 12 = 24
+         */
+
+        finalQuantity = oldDetail.jumlahBox * finalIsiPerBox;
+
+        quantityData.totalItem = finalQuantity;
+      }
+
+      /**
+       * Jika oldDetail.jumlahBox === 0
+       * dan tidak ada jumlahBox/jumlahStok baru,
+       * maka mode STOK dipertahankan.
+       *
+       * totalItem tidak diubah.
+       */
+
+      // ============================================================
+      // NEW TOTAL NILAI
+      // ============================================================
+
+      const newTotalNilai = finalHargaBeli * finalQuantity;
+
+      // ============================================================
+      // UPDATE DATABASE
+      // ============================================================
 
       const service = await BarangMasukDetailServices.updateBarangMasuk({
         id,
 
         req: {
-          jumlahBox,
           produkId,
           hargaBeli,
 
           ...(newProductData && {
             isiPerBox: newProductData.isiPerBox,
           }),
+
+          ...quantityData,
         },
       });
 
@@ -292,25 +475,19 @@ export class BarangMasukDetailControllers {
         );
       }
 
-      // --------------------------------------------------------
-      // UPDATE TOTAL NILAI
-      // --------------------------------------------------------
+      // ============================================================
+      // RECALCULATE TOTAL NILAI BARANG MASUK
+      // ============================================================
 
-      const selisih = newTotalNilai - oldTotalNilai;
+      await BarangMasukServices.recalculateTotalNilai({
+        id: service.barangMasukId,
+      });
 
-      if (selisih > 0) {
-        await BarangMasukServices.incrementTotalNilai({
-          id: service.barangMasukId,
-          totalNilai: selisih,
-        });
-      } else if (selisih < 0) {
-        await BarangMasukServices.decrementTotalNilai({
-          id: service.barangMasukId,
-          totalNilai: Math.abs(selisih),
-        });
-      }
+      // ============================================================
+      // RESPONSE
+      // ============================================================
 
-      return ResponseResult.success<ResponseBarangMasukDetailType | null>(
+      return ResponseResult.success(
         service,
         res,
         200,

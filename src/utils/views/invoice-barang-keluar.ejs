@@ -9,7 +9,7 @@
 
     <link
       rel="stylesheet"
-      href="https://api2.aukei.my.id/css/invoice-barang-keluar.css?v=4"
+      href="https://api2.aukei.my.id/css/invoice-barang-keluar.css?v=5"
     />
 
   </head>
@@ -29,6 +29,9 @@
             (total, page) => total + page.length,
             0
           );
+
+        // Jumlah kolom tabel menyesuaikan hak akses (owner)
+        const totalCols = owner ? 6 : 4;
       %>
 
 
@@ -234,17 +237,25 @@
                 Kode
               </th>
 
+              <% if (owner) { %>
+
               <th class="col-harga right">
-                Harga Beli
+                Hrg. Modal
               </th>
+
+              <% } %>
 
               <th class="col-item center">
                 Total Item
               </th>
 
+              <% if (owner) { %>
+
               <th class="col-nilai right">
                 Total Nilai
               </th>
+
+              <% } %>
 
             </tr>
 
@@ -260,7 +271,7 @@
 
             <% pageItems.forEach(function(item, i) { %>
 
-              <tr>
+              <tr class="<%= i === pageItems.length - 1 ? 'row-akhir' : '' %>">
 
 
                 <!-- NO -->
@@ -271,7 +282,7 @@
 
                   <!-- NAMA BARANG -->
 
-                     <td style="font-size: 18px;">
+                     <td style="font-size: 14px;">
                   <%= item.produk.nama %>
                 </td>
 
@@ -284,9 +295,7 @@
 
 
 
-              
-
-
+              <% if (owner) { %>
 
                 <!-- HARGA MODAL -->
 
@@ -295,6 +304,8 @@
                     item.hargaModalSatuan
                   ) %>
                 </td>
+
+              <% } %>
 
 
 
@@ -308,6 +319,8 @@
 
 
 
+              <% if (owner) { %>
+
                 <!-- TOTAL NILAI -->
 
                 <td class="right">
@@ -318,6 +331,8 @@
                   ) %>
 
                 </td>
+
+              <% } %>
 
 
               </tr>
@@ -339,7 +354,7 @@
 
               <tr class="summary-separator">
 
-                <td colspan="6"></td>
+                <td colspan="<%= totalCols %>"></td>
 
               </tr>
 
@@ -352,7 +367,7 @@
               <tr class="summary-row">
 
 
-                <td colspan="4">
+                <td colspan="<%= owner ? 4 : 2 %>">
 
                   <div class="summary-description">
 
@@ -374,7 +389,7 @@
                 </td>
 
 
-                <td class="summary-value">
+                <td class="summary-value center">
 
                   <%= formatAngka(
                     sumary.totalItem
@@ -386,6 +401,8 @@
               </tr>
 
 
+
+              <% if (owner) { %>
 
               <!-- =========================
                    TOTAL NILAI
@@ -456,6 +473,8 @@
 
 
               </tr>
+
+              <% } %>
 
 
             <% } %>

@@ -72,7 +72,7 @@ const PX_TO_PT = 0.75;
 const px = (value: number): number => value * PX_TO_PT;
 
 const PAGE_WIDTH = 9.5 * 72;
-const PAGE_HEIGHT = 6.5 * 72;
+const PAGE_HEIGHT = 6 * 72;
 
 const PADDING_X = px(28.8);
 const PADDING_TOP = px(48);
@@ -83,19 +83,21 @@ const FONT_BOLD = "Helvetica-Bold";
 const FONT_ITALIC = "Helvetica-Oblique";
 const BLACK = "#000000";
 
-const FS_BASE = px(13);
-const FS_BRAND = px(20);
-const FS_KET = px(12);
-const FS_ADDRESS = px(10);
-const FS_INVOICE = px(15);
-const FS_CUSTOMER = px(12);
-const FS_TABLE_HEADER = px(13);
-const FS_TABLE = px(13);
+const FS_BASE = px(15);
+const FS_INFO = px(14);
+const FS_RIGHT = px(13);
+const FS_BRAND = px(22);
+const FS_KET = px(13);
+const FS_ADDRESS = px(11);
+const FS_INVOICE = px(16);
+const FS_CUSTOMER = px(13);
+const FS_TABLE_HEADER = px(14);
+const FS_TABLE = px(14);
 const FS_PRODUCT_NAME = px(14);
-const FS_SUMMARY = px(13);
-const FS_GRAND_TOTAL = px(14);
-const FS_NOTE = px(9);
-const FS_PAGE = px(9);
+const FS_SUMMARY = px(15);
+const FS_GRAND_TOTAL = px(16);
+const FS_NOTE = px(13);
+const FS_PAGE = px(11);
 
 const LEFT_HEADER_WIDTH = CONTENT_WIDTH * 0.6;
 const RIGHT_HEADER_WIDTH = CONTENT_WIDTH * 0.4;
@@ -103,7 +105,7 @@ const RIGHT_HEADER_WIDTH = CONTENT_WIDTH * 0.4;
 const INFO_LABEL_WIDTH = px(110);
 const INFO_COLON_WIDTH = px(10);
 const KASIR_LABEL_WIDTH = px(50);
-const INFO_LINE_HEIGHT = px(13 * 1.35);
+const INFO_LINE_HEIGHT = px(14 * 1.35);
 const INFO_GAP = px(1);
 
 const TABLE_COLUMNS: TableColumn[] = [
@@ -116,7 +118,7 @@ const TABLE_COLUMNS: TableColumn[] = [
   { key: "jumlah", label: "Jumlah", pct: 18, align: "right" },
 ];
 
-const TABLE_HEADER_HEIGHT = px(25);
+const TABLE_HEADER_HEIGHT = px(26);
 const TABLE_ROW_HEIGHT = px(22);
 const CELL_PAD_X = px(3);
 
@@ -157,14 +159,15 @@ function drawInfoRow(
   value: string,
   labelWidth: number,
   containerWidth: number,
+  fontSize = FS_INFO,
 ): number {
-  doc.font(FONT_BOLD).fontSize(FS_BASE).fillColor(BLACK);
+  doc.font(FONT_BOLD).fontSize(fontSize).fillColor(BLACK);
   doc.text(label, x, y, {
     width: labelWidth,
     lineBreak: false,
   });
 
-  doc.font(FONT_REGULAR).fontSize(FS_BASE);
+  doc.font(FONT_REGULAR).fontSize(fontSize);
   doc.text(":", x + labelWidth, y, {
     width: INFO_COLON_WIDTH,
     align: "center",
@@ -332,7 +335,7 @@ function drawHeader(doc: PDFKit.PDFDocument, data: InvoiceData): number {
 
   rightY = doc.y + px(10);
 
-  doc.font(FONT_BOLD).fontSize(FS_BASE).fillColor(BLACK);
+  doc.font(FONT_BOLD).fontSize(FS_RIGHT).fillColor(BLACK);
 
   doc.text("Kepada Yth.", xRight, rightY, {
     width: RIGHT_HEADER_WIDTH,
@@ -341,7 +344,7 @@ function drawHeader(doc: PDFKit.PDFDocument, data: InvoiceData): number {
 
   rightY = doc.y + px(2);
 
-  doc.font(FONT_BOLD).fontSize(FS_CUSTOMER).fillColor(BLACK);
+  doc.font(FONT_REGULAR).fontSize(FS_CUSTOMER).fillColor(BLACK);
 
   doc.text(data.customer.nama, xRight, rightY, {
     width: RIGHT_HEADER_WIDTH,
@@ -351,7 +354,7 @@ function drawHeader(doc: PDFKit.PDFDocument, data: InvoiceData): number {
   rightY = doc.y + px(13);
 
   if (data.customer.noWa) {
-    doc.font(FONT_REGULAR).fontSize(FS_BASE).fillColor(BLACK);
+    doc.font(FONT_REGULAR).fontSize(FS_RIGHT).fillColor(BLACK);
 
     doc.text(`Tlp. ${data.customer.noWa}`, xRight, rightY, {
       width: RIGHT_HEADER_WIDTH,
@@ -371,6 +374,7 @@ function drawHeader(doc: PDFKit.PDFDocument, data: InvoiceData): number {
     data.kasir.nama,
     KASIR_LABEL_WIDTH,
     RIGHT_HEADER_WIDTH,
+    px(13),
   );
 
   return Math.max(leftY, rightY);
@@ -390,34 +394,32 @@ function getColumnWidth(index: number): number {
   return (TABLE_COLUMNS[index].pct / 100) * CONTENT_WIDTH;
 }
 
-function drawLine(doc: PDFKit.PDFDocument, y: number, dashed = false): void {
-  const path = doc
+function drawLine(
+  doc: PDFKit.PDFDocument,
+  y: number,
+  lineWidth = px(1.5),
+): void {
+  doc
     .save()
-    .lineWidth(dashed ? px(1) : px(1.5))
-    .strokeColor(BLACK);
-
-  if (dashed) {
-    path.dash(px(1.5), {
-      space: px(1.5),
-    });
-  }
-
-  path
+    .lineWidth(lineWidth)
+    .strokeColor(BLACK)
     .moveTo(PADDING_X, y)
     .lineTo(PADDING_X + CONTENT_WIDTH, y)
-    .stroke();
-
-  path.undash().restore();
+    .stroke()
+    .restore();
 }
 
 function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
+  // CSS: the table header has both a top and bottom border.
+  drawLine(doc, y);
+
   TABLE_COLUMNS.forEach((column, index) => {
     const x = getColumnX(index);
     const width = getColumnWidth(index);
 
     doc.font(FONT_BOLD).fontSize(FS_TABLE_HEADER).fillColor(BLACK);
 
-    doc.text(column.label, x + CELL_PAD_X, y + px(4), {
+    doc.text(column.label, x + CELL_PAD_X, y + px(5), {
       width: width - CELL_PAD_X * 2,
       align: column.align,
       lineBreak: false,
@@ -425,7 +427,6 @@ function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
   });
 
   const lineY = y + TABLE_HEADER_HEIGHT;
-
   drawLine(doc, lineY);
 
   return lineY;
@@ -436,6 +437,7 @@ function drawTableRow(
   y: number,
   item: InvoiceItem,
   rowNumber: number,
+  isLastItem = false,
 ): number {
   const values = [
     String(rowNumber),
@@ -456,7 +458,7 @@ function drawTableRow(
       .fontSize(index === 1 ? FS_PRODUCT_NAME : FS_TABLE)
       .fillColor(BLACK);
 
-    doc.text(value, x + CELL_PAD_X, y + px(3), {
+    doc.text(value, x + CELL_PAD_X, y + px(4), {
       width: width - CELL_PAD_X * 2,
       align: TABLE_COLUMNS[index].align,
       lineBreak: false,
@@ -465,7 +467,11 @@ function drawTableRow(
 
   const lineY = y + TABLE_ROW_HEIGHT;
 
-  drawLine(doc, lineY, true);
+  // Product rows have no separator. The last product row has the CSS
+  // .row-akhir bottom border.
+  if (isLastItem) {
+    drawLine(doc, lineY);
+  }
 
   return lineY;
 }
@@ -653,8 +659,10 @@ function drawSummaryRows(
 }
 
 function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
-  const leftX = PADDING_X;
-  const rightX = PADDING_X + CONTENT_WIDTH - SIGNATURE_WIDTH;
+  const freeWidth = CONTENT_WIDTH - SIGNATURE_WIDTH * 2;
+  const edgeGap = freeWidth / 4;
+  const leftX = PADDING_X + edgeGap;
+  const rightX = leftX + SIGNATURE_WIDTH + freeWidth / 2;
 
   const boxes = [
     {
@@ -676,7 +684,7 @@ function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
       lineBreak: false,
     });
 
-    const lineY = y + px(13 * 1.2) + SIGNATURE_SPACE + px(3);
+    const lineY = y + px(15 * 1.2) + SIGNATURE_SPACE + px(3);
 
     doc
       .save()
@@ -707,29 +715,8 @@ function drawPageNumber(
   });
 }
 
-function drawOuterBorder(doc: PDFKit.PDFDocument): void {
-  const x0 = 0.5;
-  const y0 = 0.5;
-  const x1 = PAGE_WIDTH - 0.5;
-  const y1 = PAGE_HEIGHT - 0.5;
-
-  doc
-    .save()
-    .dash(px(3), {
-      space: px(2),
-    })
-    .lineWidth(px(1))
-    .strokeColor(BLACK);
-
-  doc.moveTo(x0, y0).lineTo(x1, y0).stroke();
-
-  doc.moveTo(x1, y0).lineTo(x1, y1).stroke();
-
-  doc.moveTo(x1, y1).lineTo(x0, y1).stroke();
-
-  doc.moveTo(x0, y1).lineTo(x0, y0).stroke();
-
-  doc.undash().restore();
+function drawOuterBorder(_doc: PDFKit.PDFDocument): void {
+  // The current invoice CSS does not render an outer border.
 }
 
 export function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
@@ -753,7 +740,7 @@ export function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
 
       doc.on("error", reject);
 
-      const pages = paginate(data.items, 18, 11);
+      const pages = paginate(data.items, 14, 7);
 
       const totalPages = pages.length;
 
@@ -778,12 +765,17 @@ export function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
         let y = drawTableHeader(doc, headerBottom + px(8));
 
         pageItems.forEach((item, index) => {
-          y = drawTableRow(doc, y, item, rowOffset + index + 1);
+          y = drawTableRow(
+            doc,
+            y,
+            item,
+            rowOffset + index + 1,
+            index === pageItems.length - 1,
+          );
         });
 
         if (isLastPage) {
-          y = drawSummarySeparator(doc, y);
-
+          // The last product row already carries the summary-top line.
           y = drawSummaryRows(doc, y, data);
 
           drawSignature(doc, y + SIGNATURE_MARGIN_TOP);

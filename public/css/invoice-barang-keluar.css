@@ -6,7 +6,7 @@
 }
 
 @page {
-  size: 9.5in 6.5in;
+  size: 9.5in 6in;
   margin: 0;
 }
 
@@ -22,41 +22,39 @@ body {
 
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-start;
 
   gap: 2.5rem;
 }
 
 /* =========================================================
-   INVOICE
-========================================================= */
+    INVOICE
+  ========================================================= */
 
 .invoice {
   position: relative;
 
   width: 9.5in;
-  height: 6.5in;
+  height: 6in;
 
   padding: 1.8rem;
   padding-top: 3rem;
 
   overflow: hidden;
 
-  border: 1px dashed #000;
-
   background: #fff;
 }
 
 /* =========================================================
-   PAGE NUMBER
-========================================================= */
+    PAGE
+  ========================================================= */
 
 .page {
   position: absolute;
 
-  right: 40px;
   top: 20px;
+  right: 40px;
 }
 
 .page p {
@@ -64,11 +62,12 @@ body {
 }
 
 /* =========================================================
-   HEADER
-========================================================= */
+    HEADER
+  ========================================================= */
 
 .header {
   display: flex;
+
   justify-content: space-between;
   align-items: flex-start;
 
@@ -82,12 +81,13 @@ body {
 
 .right-header {
   width: 40%;
+
   text-align: left;
 }
 
 /* =========================================================
-   BRAND
-========================================================= */
+    BRAND
+  ========================================================= */
 
 .brand {
   display: flex;
@@ -107,6 +107,7 @@ body {
 
 .brand-name {
   font-size: 22px;
+
   line-height: 1;
 }
 
@@ -114,7 +115,8 @@ body {
   display: inline-block;
 
   width: 0;
-  height: 18px;
+
+  height: 22px;
 
   border-left: 2px solid #000;
 
@@ -123,20 +125,22 @@ body {
 
 .brand-javafon {
   font-size: 22px;
+
   line-height: 1;
 }
 
 /* =========================================================
-   COMPANY
-========================================================= */
+    COMPANY DESCRIPTION
+  ========================================================= */
 
 .ket {
   margin-top: 7px;
 
   font-size: 13px;
+
   font-weight: 400;
 
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .address {
@@ -145,7 +149,7 @@ body {
 
   font-size: 11px;
 
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .tlp {
@@ -153,17 +157,18 @@ body {
 
   font-size: 11px;
 
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 /* =========================================================
-   DOCUMENT TITLE
-========================================================= */
+    DOCUMENT TITLE
+  ========================================================= */
 
 .document-title {
-  margin-top: 1px;
+  margin-top: 0;
 
-  font-size: 18px;
+  font-size: 16px;
+
   font-weight: bold;
 
   text-align: left;
@@ -172,41 +177,18 @@ body {
 }
 
 /* =========================================================
-   DOCUMENT INFORMATION
-========================================================= */
+    DOCUMENT INFORMATION
+  ========================================================= */
 
 .document-info {
   display: flex;
-  flex-direction: row;
 
-  justify-content: space-between;
-  align-items: flex-start;
-
-  gap: 4rem;
-
-  margin-top: 12px;
-
-  width: 100%;
-}
-
-.document-info-group {
-  display: flex;
   flex-direction: column;
 
-  gap: 1px;
-}
+  gap: 2px;
 
-.document-info-group:first-child {
-  width: 48%;
+  margin-top: 12px;
 }
-
-.document-info-group:last-child {
-  width: 42%;
-}
-
-/* =========================================================
-   INFORMATION ROW
-========================================================= */
 
 .info-row {
   display: grid;
@@ -221,7 +203,7 @@ body {
 
   font-size: 14px;
 
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .label {
@@ -239,29 +221,17 @@ body {
 }
 
 /* =========================================================
-   TABLE
-========================================================= */
+    TABLE
+  ========================================================= */
 
 .items-table {
   width: 100%;
 
   border-collapse: collapse;
 
-  margin-top: 8px;
-
   table-layout: fixed;
 
-  font-size: 15px;
-
-  border: none;
-}
-
-/* =========================================================
-   TABLE HEADER
-========================================================= */
-
-.items-table thead {
-  border: none;
+  margin-top: 8px;
 }
 
 .items-table thead tr {
@@ -273,6 +243,7 @@ body {
   padding: 5px 3px;
 
   font-size: 14px;
+
   font-weight: 600;
 
   text-align: left;
@@ -280,85 +251,76 @@ body {
   line-height: 1.2;
 
   vertical-align: middle;
-
-  border: none;
-}
-
-/* =========================================================
-   TABLE BODY
-========================================================= */
-
-.items-table tbody {
-  border: none;
 }
 
 .items-table tbody tr {
-  border-top: none;
+  border-bottom: none;
 }
 
-/*
-  Baris barang hanya memiliki garis bawah dashed.
-  Tidak ada garis atas.
-*/
-
-.items-table
-  tbody
-  tr:not(.summary-separator):not(.summary-row):not(.grand-total-row) {
-  border-bottom: 1px dashed #000;
-}
-
-.items-table
-  tbody
-  tr:not(.summary-separator):not(.summary-row):not(.grand-total-row)
-  td {
-  border-top: none;
+.items-table tbody tr.row-akhir {
+  border-bottom: 1.5px solid #000;
 }
 
 .items-table td {
   padding: 4px 3px;
 
-  font-size: 15px;
+  font-size: 14px;
 
   line-height: 1.2;
 
   vertical-align: middle;
 
   overflow-wrap: break-word;
-
-  border-top: none;
 }
 
 /* =========================================================
-   COLUMN WIDTH
-========================================================= */
+    COLUMN WIDTH
+  ========================================================= */
 
 /*
   Total = 100%
+
+  No          5%
+  Kode       13%
+  Nama       25%
+  Harga      14%
+  Box         9%
+  Isi         9%
+  Item        9%
+  Nilai      16%
 */
 
 .col-no {
-  width: 6%;
+  width: 5%;
 }
 
 .col-kode {
-  width: 12%;
+  width: 7%;
 }
 
 .col-harga {
   width: 14%;
 }
 
+.col-box {
+  width: 9%;
+}
+
+.col-isi {
+  width: 12%;
+}
+
 .col-item {
-  width: 10%;
+  width: 12%;
 }
 
 .col-nilai {
-  width: 18%;
+  width: 16%;
 }
 
 /* =========================================================
-   ALIGNMENT
-========================================================= */
+    ALIGNMENT
+  ========================================================= */
 
 .center {
   text-align: center !important;
@@ -369,131 +331,95 @@ body {
 }
 
 /* =========================================================
-   SUMMARY SEPARATOR
-========================================================= */
+    SUMMARY SEPARATOR
+  ========================================================= */
 
 .summary-separator {
-  height: 4px;
+  height: 5px;
 
   border-top: 1.5px solid #000;
 }
 
 .summary-separator td {
-  height: 4px;
+  height: 5px;
 
   padding: 0;
-
-  border: none;
 }
 
 /* =========================================================
-   SUMMARY
-========================================================= */
+    SUMMARY
+  ========================================================= */
 
 .summary-row {
   border: none !important;
 }
 
 .summary-row td {
-  padding-top: 2px;
-  padding-bottom: 2px;
+  padding-top: 3px;
+  padding-bottom: 3px;
 
-  font-size: 15px;
-
-  line-height: 1.25;
-
-  border: none !important;
-
-  vertical-align: middle;
-}
-
-/* =========================================================
-   SUMMARY DESCRIPTION
-========================================================= */
-
-.summary-description {
-  display: flex;
-
-  flex-direction: row;
-
-  align-items: flex-start;
-
-  gap: 4px;
-
-  width: 100%;
-}
-
-.notes-title {
-  flex-shrink: 0;
-
-  font-size: 15px;
-
-  font-weight: 600;
+  font-size: 14px;
 
   line-height: 1.3;
 }
-
-.notes-text {
-  font-size: 15px;
-
-  font-weight: 400;
-
-  line-height: 1.3;
-
-  word-break: break-word;
-}
-
-/* =========================================================
-   TERBILANG
-========================================================= */
-
-.terbilang {
-  margin: 0;
-
-  font-size: 15px;
-
-  font-style: italic;
-
-  line-height: 1.3;
-}
-
-/* =========================================================
-   SUMMARY LABEL
-========================================================= */
 
 .summary-label {
   text-align: right;
 
-  padding-right: 8px !important;
-
-  white-space: nowrap;
-
-  font-size: 16px;
+  font-size: 15px;
 
   font-weight: 600;
-}
 
-/* =========================================================
-   SUMMARY VALUE
-========================================================= */
-
-.summary-value {
-  width: 18%;
-
-  min-width: 18%;
-
-  text-align: right;
+  padding-right: 10px !important;
 
   white-space: nowrap;
+}
 
-  font-size: 16px;
+.summary-value {
+  text-align: right;
+
+  font-size: 14px;
 
   font-weight: 400;
+
+  white-space: nowrap;
 }
 
 /* =========================================================
-   GRAND TOTAL
-========================================================= */
+    KETERANGAN
+  ========================================================= */
+
+.notes-title {
+  display: inline;
+
+  font-size: 13px;
+
+  font-weight: bold;
+
+  line-height: 1.35;
+}
+
+.notes-text {
+  display: inline;
+
+  font-size: 13px;
+
+  line-height: 1.35;
+}
+
+.terbilang {
+  margin: 0;
+
+  font-size: 13px;
+
+  font-style: italic;
+
+  line-height: 1.35;
+}
+
+/* =========================================================
+    GRAND TOTAL
+  ========================================================= */
 
 .grand-total-row {
   border: none !important;
@@ -502,58 +428,53 @@ body {
 }
 
 .grand-total-row td {
-  padding-top: 6px;
-  padding-bottom: 3px;
+  padding-top: 5px;
 
-  border: none !important;
+  padding-bottom: 3px;
 }
 
 .grand-total-label {
   text-align: right;
 
-  padding-right: 8px !important;
-
-  white-space: nowrap;
-
   font-size: 16px;
 
   font-weight: bold;
+
+  padding-right: 10px !important;
+
+  white-space: nowrap;
+}
+
+.bold {
+  font-weight: 600;
 }
 
 .grand-total-value {
   text-align: right;
 
-  white-space: nowrap;
-
   font-size: 16px;
 
   font-weight: bold;
+
+  white-space: nowrap;
 }
 
 /* =========================================================
-   SMALL TEXT
-========================================================= */
-
-.font-small {
-  font-size: 13px;
-}
-
-.font-italic {
-  font-style: italic;
-}
-
-/* =========================================================
-   SIGNATURE
-========================================================= */
+    FOOTER
+  ========================================================= */
 
 .signature {
   display: flex;
 
-  justify-content: space-around;
+  justify-content: space-between;
 
   align-items: flex-start;
 
-  margin-top: 16px;
+  width: 70%;
+
+  margin-top: 18px;
+
+  margin-left: 15%;
 }
 
 .sign-box {
@@ -563,7 +484,7 @@ body {
 
   font-size: 15px;
 
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .sign-space {
@@ -577,8 +498,8 @@ body {
 }
 
 /* =========================================================
-   PRINT
-========================================================= */
+    PRINT
+  ========================================================= */
 
 @media print {
   html,
@@ -592,8 +513,6 @@ body {
   }
 
   .invoice {
-    margin-top: 0;
-
     page-break-after: always;
     break-after: page;
   }

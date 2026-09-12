@@ -52,7 +52,7 @@ export class ProdukServices {
       data: {
         kategoriId: req.kategoriId,
         nama: req.nama,
-        kode: req.kode,
+        kode: req.kode && req.kode !== "undefined" ? req.kode : null,
         hargaBeliTerakhir: req.hargaBeli,
         hargaJual: req.hargaJual,
         isiPerBox: req.isiPerBox,
@@ -89,6 +89,7 @@ export class ProdukServices {
       },
       data: {
         ...produk,
+        kode: req.kode && req.kode !== "undefined" ? req.kode : null,
         ...(req.img && { img: req.img }),
         hargaBeliTerakhir: hargaBeli,
         ...(kategoriId && {

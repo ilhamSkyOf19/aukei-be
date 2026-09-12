@@ -6,7 +6,7 @@
 }
 
 @page {
-  size: 9.5in 6.5in;
+  size: 9.5in 6in;
 }
 
 body {
@@ -23,7 +23,7 @@ body {
 
 .invoice {
   width: 9.5in;
-  height: 6.5in;
+  height: 6in;
 
   padding: 1.8rem;
   padding-top: 3rem;
@@ -31,8 +31,6 @@ body {
   overflow: hidden;
 
   position: relative;
-
-  border: 1px dashed #000;
 }
 
 .page {
@@ -295,7 +293,7 @@ tbody tr {
 tbody td {
   padding: 4px 3px;
 
-  font-size: 15px;
+  font-size: 14px;
 
   line-height: 1.2;
 
@@ -305,14 +303,6 @@ tbody td {
     Tidak ada border atas pada cell
   */
   border-top: none;
-}
-
-/*
-  Setiap baris produk hanya memiliki
-  garis bawah putus-putus.
-*/
-tbody tr:not(.summary-tr):not(.summary-top) {
-  border-bottom: 1px dashed #000;
 }
 
 /*
@@ -367,7 +357,7 @@ tbody tr:not(.summary-tr):not(.summary-top) td {
 
   line-height: 1.25;
 
-  font-size: 15px;
+  font-size: 13px;
 }
 
 /* =========================================================
@@ -383,7 +373,7 @@ tbody tr:not(.summary-tr):not(.summary-top) td {
 
   font-weight: 600;
 
-  font-size: 16px;
+  font-size: 15px;
 }
 
 /* =========================================================
@@ -399,7 +389,7 @@ tbody tr:not(.summary-tr):not(.summary-top) td {
 
   white-space: nowrap;
 
-  font-size: 16px;
+  font-size: 14px;
 
   font-weight: 400;
 }
@@ -434,6 +424,10 @@ tbody tr:not(.summary-tr):not(.summary-top) td {
 /* =========================================================
    SIGNATURE
 ========================================================= */
+
+.row-akhir {
+  border-bottom: 1.5px solid #000;
+}
 
 .signature {
   display: flex;

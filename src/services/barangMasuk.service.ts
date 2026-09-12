@@ -33,6 +33,36 @@ export class BarangMasukServices {
     totalNilai: true,
   };
 
+  static async recalculateTotalNilai(params: { id: number }): Promise<number> {
+    const { id } = params;
+
+    const details = await prisma.detailBarangMasuk.findMany({
+      where: {
+        barangMasukId: id,
+      },
+      select: {
+        hargaBeli: true,
+        totalItem: true,
+      },
+    });
+
+    const totalNilai = details.reduce(
+      (total, detail) => total + detail.hargaBeli * detail.totalItem,
+      0,
+    );
+
+    await prisma.barangMasuk.update({
+      where: {
+        id,
+      },
+      data: {
+        totalNilai,
+      },
+    });
+
+    return totalNilai;
+  }
+
   /**
    * ============================================================
    * HELPER
@@ -679,6 +709,7 @@ export class BarangMasukServices {
             updatedAt: true,
             hargaBeli: true,
             isiPerBox: true,
+            totalItem: true,
 
             produk: {
               select: {
@@ -753,10 +784,15 @@ export class BarangMasukServices {
       detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
         ...item,
 
-        jumlahStok: item.jumlahBox * item.isiPerBox,
+        jumlahStok: item.totalItem,
 
         produk: {
           ...item.produk,
+
+          kode:
+            item.produk.kode && item.produk.kode !== "undefined"
+              ? item.produk.kode
+              : "-",
 
           hargaBeli: item.hargaBeli,
 
@@ -1449,6 +1485,7 @@ export class BarangMasukServices {
             updatedAt: true,
             hargaBeli: true,
             isiPerBox: true,
+            totalItem: true,
 
             produk: {
               select: {
@@ -1513,7 +1550,7 @@ export class BarangMasukServices {
 
         stokMinimum: item.produk.stokMinimum,
 
-        jumlahStok: item.jumlahBox * item.isiPerBox,
+        jumlahStok: item.totalItem,
 
         produk: {
           ...item.produk,

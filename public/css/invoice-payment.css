@@ -6,7 +6,7 @@
 }
 
 @page {
-  size: 9.5in 6.5in;
+  size: 9.5in 6in;
   margin: 0;
 }
 
@@ -36,12 +36,10 @@ body {
   position: relative;
 
   width: 9.5in;
-  height: 6.5in;
+  height: 6in;
 
   padding: 1.8rem;
   padding-top: 3rem;
-
-  border: 1px dashed #000;
 
   overflow: hidden;
 
@@ -160,7 +158,7 @@ body {
 .document-title {
   margin-top: 0;
 
-  font-size: 18px;
+  font-size: 16px;
 
   font-weight: bold;
 
@@ -236,7 +234,7 @@ body {
 .kepada-title {
   margin: 0;
 
-  font-size: 14px;
+  font-size: 13px;
 
   font-weight: 600;
 
@@ -246,9 +244,9 @@ body {
 .customer-name {
   margin: 2px 0 0 0;
 
-  font-size: 15px;
+  font-size: 13px;
 
-  font-weight: bold;
+  font-weight: 400;
 
   line-height: 1.4;
 }
@@ -256,7 +254,7 @@ body {
 .customer-phone {
   margin: 0;
 
-  font-size: 14px;
+  font-size: 13px;
 
   font-weight: 400;
 
@@ -341,13 +339,17 @@ body {
 }
 
 .payment-table tbody tr {
-  border-bottom: 1px dashed #000;
+  border-bottom: none;
+}
+
+.payment-table .row-akhir {
+  border-bottom: 1.5px solid #000;
 }
 
 .payment-table td {
   padding: 4px 3px;
 
-  font-size: 16px;
+  font-size: 14px;
 
   line-height: 1.2;
 

@@ -564,11 +564,7 @@ export class StockOpnameServices {
         },
       }),
 
-      riwayat: {
-        some: {
-          authorId,
-        },
-      },
+      adminOpnameId: authorId,
     };
 
     // ==================== TOTAL DATA ====================
@@ -912,7 +908,7 @@ export class StockOpnameServices {
           },
 
           orderBy: {
-            createdAt: "asc",
+            createdAt: "desc",
           },
         },
 

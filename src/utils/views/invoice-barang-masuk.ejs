@@ -9,7 +9,7 @@
 
     <link
       rel="stylesheet"
-      href="https://api2.aukei.my.id/css/invoice-barang-masuk.css?v=4"
+      href="https://api2.aukei.my.id/css/invoice-barang-masuk.css?v=5"
     />
 
 
@@ -30,6 +30,9 @@
             (total, page) => total + page.length,
             0
           );
+
+        // Jumlah kolom tabel menyesuaikan hak akses (owner)
+        const totalCols = owner ? 8 : 6;
       %>
 
 
@@ -190,9 +193,13 @@
               </th>
 
 
+              <% if (owner) { %>
+
               <th class="col-harga right">
-                Harga Beli
+                Hrg. Beli
               </th>
+
+              <% } %>
 
 
               <!-- ISI PER BOX SEBELUM JUMLAH BOX -->
@@ -212,9 +219,13 @@
               </th>
 
 
+              <% if (owner) { %>
+
               <th class="col-nilai right">
                 Total Nilai
               </th>
+
+              <% } %>
 
             </tr>
 
@@ -229,7 +240,7 @@
 
             <% pageItems.forEach(function(item, i) { %>
 
-              <tr>
+              <tr class="<%= i === pageItems.length - 1 ? 'row-akhir' : '' %>">
 
 
                 <!-- NO -->
@@ -241,17 +252,19 @@
 
                 <!-- NAMA BARANG -->
 
-                <td style="font-size: 18px;">
+                <td style="font-size: 14px;">
                   <%= item.produk.nama %>
                 </td>
 
 
                 <!-- KODE BARANG -->
 
-                <td>
-                  <%= item.produk.kode ?? "-" %>
-                </td>
+            <td>
+              <%= item.produk?.kode %>
+            </td>
 
+
+                <% if (owner) { %>
 
                 <!-- HARGA BELI -->
 
@@ -260,6 +273,8 @@
                     item.produk.hargaBeli
                   ) %>
                 </td>
+
+                <% } %>
 
 
                 <!-- ISI PER BOX -->
@@ -289,6 +304,8 @@
                 </td>
 
 
+                <% if (owner) { %>
+
                 <!-- TOTAL NILAI -->
 
                 <td class="right">
@@ -297,6 +314,8 @@
                     Number(item.jumlahStok)
                   ) %>
                 </td>
+
+                <% } %>
 
 
               </tr>
@@ -318,7 +337,7 @@
 
               <tr class="summary-separator">
 
-                <td colspan="8"></td>
+                <td colspan="<%= totalCols %>"></td>
 
               </tr>
 
@@ -332,7 +351,7 @@
 
                 <!-- KETERANGAN -->
 
-                <td colspan="4">
+                <td colspan="<%= owner ? 4 : 3 %>">
 
                   <span class="notes-title">
                     Keterangan :
@@ -373,9 +392,11 @@
                 </td>
 
 
+                <% if (owner) { %>
+
                 <!-- TOTAL NILAI -->
 
-                <td class="summary-value bold" style="font-size: 18px;">
+                <td class="summary-value bold" style="font-size: 16px;">
 
                   <%= formatRupiah(
                     sumary.totalNilai
@@ -383,9 +404,13 @@
 
                 </td>
 
+                <% } %>
+
 
               </tr>
 
+
+              <% if (owner) { %>
 
               <!-- =========================
                    TERBILANG
@@ -395,7 +420,7 @@
 
                 <tr class="summary-row">
 
-                  <td colspan="8">
+                  <td colspan="<%= totalCols %>">
 
                     <p class="terbilang">
                       Terbilang :
@@ -405,6 +430,8 @@
                   </td>
 
                 </tr>
+
+              <% } %>
 
               <% } %>
 

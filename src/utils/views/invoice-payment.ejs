@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Invoice</title>
-    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice-payment.css?v=4" />
+    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice-payment.css?v=5" />
   </head>
 
 
@@ -186,7 +186,7 @@
 
         <% pageItems.forEach(function(item, index){ %>
 
-        <tr>
+        <tr class="<%= index === pageItems.length - 1 ? 'row-akhir' : '' %>">
 
           <td class="center">
             <%= rowOffset + index + 1 %>

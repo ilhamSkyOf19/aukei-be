@@ -15,7 +15,11 @@ import { formatPhoneNumber, formatTanggalPanjang } from "../helpers/helpers";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { ResponseBarangMasukWithDetailType } from "../models/barangMasuk.model";
 import { IBarangMasukDetailType } from "../models/barangMasukDetail.model";
-import { COMPANY_INFO, TRANSACTION_STATUS_TYPE } from "../types/constant.types";
+import {
+  COMPANY_INFO,
+  ROLE_INTERNAL_TYPE,
+  TRANSACTION_STATUS_TYPE,
+} from "../types/constant.types";
 import { terbilang } from "../helpers/terbilang";
 import { ResponseBarangKeluarWithDetailType } from "../models/barangKeluar.model";
 import { IBarangKeluarDetailType } from "../models/barangKeluarDetail.model";
@@ -27,11 +31,12 @@ import invoiceKreditPaymentPdf from "../services/invoiceKreditPaymentPdf.service
 import invoiceBarangKeluarPdf from "../services/invoiceBarangKeluarPdf.service";
 import { formatAngka, formatRupiah } from "../helpers/currency";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
+import { AuthRequest } from "../types/request.type";
 
 export class InvoiceControllers {
   // render invoice print
   static renderInvoicePrint(invoice: InvoiceDataType, res: Response): void {
-    const pages = paginate<InvoiceItem>(invoice.items, 14, 9);
+    const pages = paginate<InvoiceItem>(invoice.items, 14, 7);
     const totalPages = pages.length;
 
     res.render("invoice", {
@@ -55,7 +60,7 @@ export class InvoiceControllers {
     invoice: InvoiceKirimDataType,
     res: Response,
   ): void {
-    const pages = paginate<InvoiceKirimItem>(invoice.items, 11, 8);
+    const pages = paginate<InvoiceKirimItem>(invoice.items, 13, 8);
     const totalPages = pages.length;
 
     res.render("invoice-kirim-barang", {
@@ -77,7 +82,7 @@ export class InvoiceControllers {
     invoice: InvoiceKreditDataType,
     res: Response,
   ): void {
-    const pages = paginate<TempoScheduleItem>(invoice.items, 14, 7);
+    const pages = paginate<TempoScheduleItem>(invoice.items, 11, 6);
 
     const totalPages = pages.length;
 
@@ -106,7 +111,7 @@ export class InvoiceControllers {
     invoice: InvoiceTempoPaymentDataType,
     res: Response,
   ): void {
-    const pages = paginate<PaymentDataType>(invoice.payments, 12, 7);
+    const pages = paginate<PaymentDataType>(invoice.payments, 12, 6);
 
     const totalPages = pages.length;
 
@@ -139,6 +144,7 @@ export class InvoiceControllers {
   static renderInvoiceBarangMasuk(
     invoice: ResponseBarangMasukWithDetailType,
     res: Response,
+    role?: ROLE_INTERNAL_TYPE,
   ): void {
     const pages = paginate<
       Omit<IBarangMasukDetailType, "barangMasukId"> & {
@@ -149,6 +155,7 @@ export class InvoiceControllers {
     const totalPages = pages.length;
 
     res.render("invoice-barang-masuk", {
+      owner: role === ROLE_INTERNAL_TYPE.OWNER,
       meta: {
         kodeReferensi: invoice.kodeReferensi,
         tanggal: invoice.tanggalMasuk,
@@ -184,16 +191,18 @@ export class InvoiceControllers {
   static renderInvoiceBarangKeluar(
     invoice: ResponseBarangKeluarWithDetailType,
     res: Response,
+    role?: ROLE_INTERNAL_TYPE,
   ): void {
     const pages = paginate<
       Omit<IBarangKeluarDetailType, "barangKeluarId"> & {
         stokMinimum?: number;
       }
-    >(invoice.detailBarangKeluars, 15, 9);
+    >(invoice.detailBarangKeluars, 13, 6);
 
     const totalPages = pages.length;
 
     res.render("invoice-barang-keluar", {
+      owner: role === ROLE_INTERNAL_TYPE.OWNER,
       meta: {
         kodeReferensi: invoice.kodeReferensi,
         tanggal: invoice.tanggalKeluar,
@@ -305,11 +314,14 @@ export class InvoiceControllers {
 
   // print invoice barang masuk
   static async printInvoiceBarangMasuk(
-    _req: Request,
+    req: AuthRequest,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
   ) {
     // get id
     const { id } = res.locals.validatedParams;
+
+    // get role
+    const role = req?.data?.role;
 
     // service
     const invoice = await BarangMasukServices.findDetail(id);
@@ -319,16 +331,19 @@ export class InvoiceControllers {
     }
 
     // result
-    return InvoiceControllers.renderInvoiceBarangMasuk(invoice, res);
+    return InvoiceControllers.renderInvoiceBarangMasuk(invoice, res, role);
   }
 
   // print invoice barang keluar
   static async printInvoiceBarangKeluar(
-    _req: Request,
+    req: AuthRequest,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ) {
     // get id
     const { id } = res.locals.validatedParams;
+
+    // get role
+    const role = req?.data?.role;
 
     // service
     const invoice = await BarangKeluarServices.findDetail(id);
@@ -337,7 +352,7 @@ export class InvoiceControllers {
       return res.status(404).json({ message: "Data tidak ditemukan" });
     }
 
-    InvoiceControllers.renderInvoiceBarangKeluar(invoice, res);
+    InvoiceControllers.renderInvoiceBarangKeluar(invoice, res, role);
   }
 
   // PDF DOWNLOAD
@@ -500,11 +515,14 @@ export class InvoiceControllers {
 
   // download invoice barang masuk
   static downloadInvoiceBarangMasukPdf = async (
-    _req: Request,
+    req: AuthRequest,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ): Promise<void> => {
     try {
       const id = res.locals.validatedParams.id;
+
+      // get role
+      const role = req?.data?.role;
 
       // service
       const invoice = await BarangMasukServices.findDetail(id);
@@ -518,6 +536,7 @@ export class InvoiceControllers {
       }
 
       const pdfBuffer = await invoiceBarangMasukPdf({
+        owner: role === ROLE_INTERNAL_TYPE.OWNER,
         company: {
           name: COMPANY_INFO.name,
           address: COMPANY_INFO.address,
@@ -562,11 +581,14 @@ export class InvoiceControllers {
 
   // download invoice barang keluar
   static downloadInvoiceBarangKeluarPdf = async (
-    _req: Request,
+    req: AuthRequest,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ): Promise<void> => {
     try {
       const id = res.locals.validatedParams.id;
+
+      // get role
+      const role = req?.data?.role;
 
       // service
       const invoice = await BarangKeluarServices.findDetail(id);
@@ -580,6 +602,7 @@ export class InvoiceControllers {
       }
 
       const pdfBuffer = await invoiceBarangKeluarPdf({
+        owner: role === ROLE_INTERNAL_TYPE.OWNER,
         company: {
           name: COMPANY_INFO.name,
           address: COMPANY_INFO.address,

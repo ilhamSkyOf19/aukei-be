@@ -5,7 +5,7 @@
  * Layout disamakan dengan invoice-barang-masuk.ejs + CSS terbaru.
  *
  * Ukuran halaman:
- * 9.5in x 6.5in
+ * 9.5in x 6in
  *
  * Pagination:
  * paginate(items, 14, 9)
@@ -62,6 +62,7 @@ interface InvoiceBarangMasukData {
   company: InvoiceCompany;
   meta: BarangMasukMeta;
   items: BarangMasukItem[];
+  owner: boolean;
 
   /**
    * Nama field dipertahankan sesuai EJS.
@@ -88,7 +89,7 @@ const px = (value: number): number => value * PX_TO_PT;
  * ========================================================== */
 
 const PAGE_WIDTH = 9.5 * 72;
-const PAGE_HEIGHT = 6.5 * 72;
+const PAGE_HEIGHT = 6 * 72;
 
 /* ==========================================================
  * INVOICE / PADDING
@@ -99,7 +100,7 @@ const PAGE_HEIGHT = 6.5 * 72;
  *
  * .invoice {
  *   width: 9.5in;
- *   height: 6.5in;
+ *   height: 6in;
  *   padding: 1.8rem;
  *   padding-top: 3rem;
  * }
@@ -141,26 +142,25 @@ const COLOR_BLACK = "#000000";
  * address         11px
  * info            14px
  * table header    14px
- * table body      15px
- * nama barang     18px
- * summary         16px
- * terbilang       15px
+ * table body      14px
+ * nama barang     14px
+ * summary         14px
+ * terbilang       13px
  * signature       15px
  * page            15px
  */
 
-const FS_GLOBAL = px(15);
 const FS_BRAND = px(22);
 const FS_KET = px(13);
 const FS_ADDRESS = px(11);
 const FS_INFO = px(14);
 const FS_TABLE_HEADER = px(14);
-const FS_TABLE_BODY = px(15);
-const FS_ITEM_NAME = px(18);
-const FS_SUMMARY = px(16);
-const FS_TERBILANG = px(15);
+const FS_TABLE_BODY = px(14);
+const FS_ITEM_NAME = px(14);
+const FS_SUMMARY = px(14);
+const FS_TERBILANG = px(13);
 const FS_SIGNATURE = px(15);
-const FS_PAGE = px(15);
+const FS_PAGE = px(11);
 
 /* ==========================================================
  * HEADER
@@ -211,7 +211,6 @@ const TABLE_BODY_PADDING_Y = px(4);
 const TABLE_CELL_PADDING_X = px(3);
 
 const TABLE_HEADER_LINE_WIDTH = 1.125;
-const TABLE_SEPARATOR_LINE_WIDTH = 0.75;
 
 /*
  * Persis dengan CSS EJS:
@@ -228,59 +227,35 @@ const TABLE_SEPARATOR_LINE_WIDTH = 0.75;
  * Total = 100%
  */
 
-const TABLE_COLUMNS: TableColumn[] = [
-  {
-    label: "No",
-    pct: 5,
-    align: "center",
-  },
-  {
-    label: "Nama Barang",
-    pct: 25,
-    align: "left",
-  },
-  {
-    label: "Kode",
-    pct: 7,
-    align: "left",
-  },
-  {
-    label: "Harga Beli",
-    pct: 14,
-    align: "right",
-  },
-  {
-    label: "Isi Box",
-    pct: 12,
-    align: "center",
-  },
-  {
-    label: "Jml. Box",
-    pct: 9,
-    align: "center",
-  },
-  {
-    label: "Total Item",
-    pct: 12,
-    align: "center",
-  },
-  {
-    label: "Total Nilai",
-    pct: 16,
-    align: "right",
-  },
+const TABLE_COLUMNS_OWNER: TableColumn[] = [
+  { label: "No", pct: 5, align: "center" },
+  { label: "Nama Barang", pct: 25, align: "left" },
+  { label: "Kode", pct: 7, align: "left" },
+  { label: "Harga Beli", pct: 14, align: "right" },
+  { label: "Isi Box", pct: 12, align: "center" },
+  { label: "Jml. Box", pct: 9, align: "center" },
+  { label: "Total Item", pct: 12, align: "center" },
+  { label: "Total Nilai", pct: 16, align: "right" },
 ];
 
-const BODY_COLUMN_ALIGN: Array<"left" | "center" | "right"> = [
-  "center",
-  "left",
-  "left",
-  "right",
-  "center",
-  "center",
-  "center",
-  "right",
+const TABLE_COLUMNS_PUBLIC: TableColumn[] = [
+  { label: "No", pct: 5, align: "center" },
+  { label: "Nama Barang", pct: 25, align: "left" },
+  { label: "Kode", pct: 7, align: "left" },
+  { label: "Isi Box", pct: 12, align: "center" },
+  { label: "Jml. Box", pct: 9, align: "center" },
+  { label: "Total Item", pct: 12, align: "center" },
 ];
+
+function getTableColumns(owner: boolean): TableColumn[] {
+  const columns = owner ? TABLE_COLUMNS_OWNER : TABLE_COLUMNS_PUBLIC;
+  const totalPct = columns.reduce((total, column) => total + column.pct, 0);
+
+  return columns.map((column) => ({
+    ...column,
+    pct: (column.pct / totalPct) * 100,
+  }));
+}
 
 const TABLE_HEADER_LINE_HEIGHT = FS_TABLE_HEADER * 1.2;
 const TABLE_BODY_LINE_HEIGHT = FS_TABLE_BODY * 1.2;
@@ -309,7 +284,7 @@ const SUMMARY_LABEL_PADDING_RIGHT = px(10);
  * SIGNATURE
  * ========================================================== */
 
-const SIGNATURE_MARGIN_TOP = px(15);
+const SIGNATURE_MARGIN_TOP = px(18);
 const SIGNATURE_BOX_WIDTH = px(180);
 const SIGNATURE_SPACE_HEIGHT = px(58);
 const SIGNATURE_LINE_WIDTH = 0.75;
@@ -339,7 +314,7 @@ const PAGE_WIDTH_RESERVED = px(80);
  */
 
 const ROWS_PER_PAGE = 14;
-const ROWS_LAST_PAGE = 9;
+const ROWS_LAST_PAGE = 8;
 
 function paginateItems(items: BarangMasukItem[]): BarangMasukItem[][] {
   return paginate(items, ROWS_PER_PAGE, ROWS_LAST_PAGE);
@@ -349,18 +324,18 @@ function paginateItems(items: BarangMasukItem[]): BarangMasukItem[][] {
  * HELPERS
  * ========================================================== */
 
-function getColumnX(colIndex: number): number {
+function getColumnX(colIndex: number, columns: TableColumn[]): number {
   let x = PADDING_X;
 
   for (let i = 0; i < colIndex; i++) {
-    x += (TABLE_COLUMNS[i].pct / 100) * CONTENT_WIDTH;
+    x += (columns[i].pct / 100) * CONTENT_WIDTH;
   }
 
   return x;
 }
 
-function getColumnWidth(colIndex: number): number {
-  return (TABLE_COLUMNS[colIndex].pct / 100) * CONTENT_WIDTH;
+function getColumnWidth(colIndex: number, columns: TableColumn[]): number {
+  return (columns[colIndex].pct / 100) * CONTENT_WIDTH;
 }
 
 function drawOuterBorder(doc: PDFKit.PDFDocument): void {
@@ -577,7 +552,7 @@ function drawHeader(
 
   doc
     .font(FONT_BOLD)
-    .fontSize(px(18))
+    .fontSize(px(16))
     .fillColor(COLOR_BLACK)
     .text("Barang Masuk", xRight, titleY, {
       width: RIGHT_HEADER_WIDTH,
@@ -585,7 +560,7 @@ function drawHeader(
       lineBreak: false,
     });
 
-  const rightBottomY = titleY + px(18) * 1.2;
+  const rightBottomY = titleY + px(16) * 1.2;
 
   return Math.max(leftBottomY, rightBottomY) + HEADER_MARGIN_BOTTOM;
 }
@@ -594,12 +569,16 @@ function drawHeader(
  * TABLE HEADER
  * ========================================================== */
 
-function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
+function drawTableHeader(
+  doc: PDFKit.PDFDocument,
+  y: number,
+  columns: TableColumn[],
+): number {
   doc.font(FONT_BOLD).fontSize(FS_TABLE_HEADER).fillColor(COLOR_BLACK);
 
-  TABLE_COLUMNS.forEach((column, index) => {
-    const x = getColumnX(index);
-    const width = getColumnWidth(index);
+  columns.forEach((column, index) => {
+    const x = getColumnX(index, columns);
+    const width = getColumnWidth(index, columns);
 
     doc.text(
       column.label,
@@ -613,12 +592,16 @@ function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
     );
   });
 
+  const topLineY = y;
   const lineY = y + TABLE_HEADER_HEIGHT;
 
   doc
     .save()
     .lineWidth(TABLE_HEADER_LINE_WIDTH)
     .strokeColor(COLOR_BLACK)
+    .moveTo(PADDING_X, topLineY)
+    .lineTo(PADDING_X + CONTENT_WIDTH, topLineY)
+    .stroke()
     .moveTo(PADDING_X, lineY)
     .lineTo(PADDING_X + CONTENT_WIDTH, lineY)
     .stroke()
@@ -637,21 +620,33 @@ function drawTableRow(
   item: BarangMasukItem,
   rowOffset: number,
   index: number,
+  isLastRow: boolean,
+  owner: boolean,
+  columns: TableColumn[],
 ): number {
   const totalNilai = Number(item.produk.hargaBeli) * Number(item.jumlahStok);
 
   const kodeBarang = item.produk.kode ?? "-";
 
-  const cells = [
-    String(rowOffset + index + 1),
-    item.produk.nama,
-    kodeBarang,
-    formatRupiah(item.produk.hargaBeli),
-    formatAngka(item.produk.isiPerBox),
-    formatAngka(item.jumlahBox),
-    formatAngka(item.jumlahStok),
-    formatRupiah(totalNilai),
-  ];
+  const cells = owner
+    ? [
+        String(rowOffset + index + 1),
+        item.produk.nama,
+        kodeBarang,
+        formatRupiah(item.produk.hargaBeli),
+        formatAngka(item.produk.isiPerBox),
+        formatAngka(item.jumlahBox),
+        formatAngka(item.jumlahStok),
+        formatRupiah(totalNilai),
+      ]
+    : [
+        String(rowOffset + index + 1),
+        item.produk.nama,
+        kodeBarang,
+        formatAngka(item.produk.isiPerBox),
+        formatAngka(item.jumlahBox),
+        formatAngka(item.jumlahStok),
+      ];
 
   /*
    * EJS memiliki font khusus 18px untuk Nama Barang.
@@ -659,12 +654,11 @@ function drawTableRow(
    */
 
   cells.forEach((value, cellIndex) => {
-    const x = getColumnX(cellIndex);
-    const width = getColumnWidth(cellIndex);
+    const x = getColumnX(cellIndex, columns);
+    const width = getColumnWidth(cellIndex, columns);
 
     const fontSize = cellIndex === 1 ? FS_ITEM_NAME : FS_TABLE_BODY;
-
-    let align = BODY_COLUMN_ALIGN[cellIndex];
+    const align = columns[cellIndex].align;
 
     /*
      * Di EJS:
@@ -675,10 +669,6 @@ function drawTableRow(
      *
      * CSS default text-align adalah left.
      */
-
-    if (cellIndex === 2 && item.produk.kode == null) {
-      align = "left";
-    }
 
     doc
       .font(FONT_REGULAR)
@@ -693,16 +683,16 @@ function drawTableRow(
 
   const lineY = y + TABLE_ROW_HEIGHT;
 
-  doc
-    .save()
-    .dash(2, { space: 1.5 })
-    .lineWidth(TABLE_SEPARATOR_LINE_WIDTH)
-    .strokeColor(COLOR_BLACK)
-    .moveTo(PADDING_X, lineY)
-    .lineTo(PADDING_X + CONTENT_WIDTH, lineY)
-    .stroke()
-    .undash()
-    .restore();
+  if (isLastRow) {
+    doc
+      .save()
+      .lineWidth(TABLE_HEADER_LINE_WIDTH)
+      .strokeColor(COLOR_BLACK)
+      .moveTo(PADDING_X, lineY)
+      .lineTo(PADDING_X + CONTENT_WIDTH, lineY)
+      .stroke()
+      .restore();
+  }
 
   return lineY;
 }
@@ -732,21 +722,15 @@ function drawSummaryRow(
   doc: PDFKit.PDFDocument,
   y: number,
   summary: BarangMasukSummary,
+  owner: boolean,
+  columns: TableColumn[],
 ): number {
   const textY = y + SUMMARY_PADDING_TOP;
 
-  /*
-   * EJS:
-   *
-   * td colspan="4" -> Keterangan
-   * td             -> kosong
-   * td             -> totalBox
-   * td             -> totalItem
-   * td             -> totalNilai
-   */
-
+  const notesEndIndex = owner ? 4 : 3;
   const notesX = PADDING_X + TABLE_CELL_PADDING_X;
-  const notesWidth = getColumnX(4) - PADDING_X - TABLE_CELL_PADDING_X * 2;
+  const notesWidth =
+    getColumnX(notesEndIndex, columns) - PADDING_X - TABLE_CELL_PADDING_X * 2;
 
   doc
     .font(FONT_BOLD)
@@ -766,12 +750,11 @@ function drawSummaryRow(
       lineBreak: false,
     });
 
-  /*
-   * Total Box
-   */
+  const boxColumnIndex = owner ? 5 : 4;
+  const itemColumnIndex = owner ? 6 : 5;
 
-  const boxX = getColumnX(5);
-  const boxWidth = getColumnWidth(5);
+  const boxX = getColumnX(boxColumnIndex, columns);
+  const boxWidth = getColumnWidth(boxColumnIndex, columns);
 
   doc
     .font(FONT_BOLD)
@@ -787,12 +770,8 @@ function drawSummaryRow(
       },
     );
 
-  /*
-   * Total Item
-   */
-
-  const itemX = getColumnX(6);
-  const itemWidth = getColumnWidth(6);
+  const itemX = getColumnX(itemColumnIndex, columns);
+  const itemWidth = getColumnWidth(itemColumnIndex, columns);
 
   doc.text(
     formatAngka(summary.totalItem),
@@ -805,26 +784,24 @@ function drawSummaryRow(
     },
   );
 
-  /*
-   * Total Nilai
-   */
+  if (owner) {
+    const nilaiX = getColumnX(7, columns);
+    const nilaiWidth = getColumnWidth(7, columns);
 
-  const nilaiX = getColumnX(7);
-  const nilaiWidth = getColumnWidth(7);
-
-  doc
-    .font(FONT_BOLD)
-    .fontSize(px(18))
-    .text(
-      formatRupiah(summary.totalNilai),
-      nilaiX + TABLE_CELL_PADDING_X,
-      textY,
-      {
-        width: nilaiWidth - TABLE_CELL_PADDING_X * 2,
-        align: "right",
-        lineBreak: false,
-      },
-    );
+    doc
+      .font(FONT_BOLD)
+      .fontSize(px(16))
+      .text(
+        formatRupiah(summary.totalNilai),
+        nilaiX + TABLE_CELL_PADDING_X,
+        textY,
+        {
+          width: nilaiWidth - TABLE_CELL_PADDING_X * 2,
+          align: "right",
+          lineBreak: false,
+        },
+      );
+  }
 
   return y + SUMMARY_ROW_HEIGHT;
 }
@@ -868,8 +845,9 @@ function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
    *   display: flex;
    *   justify-content: space-between;
    *   align-items: flex-start;
-   *   width: 100%;
-   *   margin-top: 15px;
+   *   width: 70%;
+   *   margin-top: 18px;
+   *   margin-left: 15%;
    * }
    *
    * .sign-box {
@@ -882,8 +860,10 @@ function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
    * }
    */
 
-  const leftX = PADDING_X;
-  const rightX = PADDING_X + CONTENT_WIDTH - SIGNATURE_BOX_WIDTH;
+  const signatureWidth = CONTENT_WIDTH * 0.7;
+  const signatureX = PADDING_X + CONTENT_WIDTH * 0.15;
+  const leftX = signatureX;
+  const rightX = signatureX + signatureWidth - SIGNATURE_BOX_WIDTH;
 
   const boxes = [
     {
@@ -994,6 +974,7 @@ export function invoiceBarangMasukPdf(
         }
 
         const isLastPage = pageIndex === totalPages - 1;
+        const columns = getTableColumns(data.owner);
 
         /*
          * Sama persis dengan EJS:
@@ -1032,14 +1013,25 @@ export function invoiceBarangMasukPdf(
          * TABLE HEADER
          * ================================================== */
 
-        let y = drawTableHeader(doc, tableStartY);
+        let y = drawTableHeader(doc, tableStartY, columns);
 
         /* ==================================================
          * TABLE ITEMS
          * ================================================== */
 
         pageItems.forEach((item, index) => {
-          y = drawTableRow(doc, y, item, rowOffset, index);
+          const isLastRow = index === pageItems.length - 1;
+
+          y = drawTableRow(
+            doc,
+            y,
+            item,
+            rowOffset,
+            index,
+            isLastRow,
+            data.owner,
+            columns,
+          );
         });
 
         /* ==================================================
@@ -1058,13 +1050,13 @@ export function invoiceBarangMasukPdf(
            * Summary utama
            */
 
-          y = drawSummaryRow(doc, y, data.sumary);
+          y = drawSummaryRow(doc, y, data.sumary, data.owner, columns);
 
           /*
            * Terbilang
            */
 
-          if (data.sumary.terbilang) {
+          if (data.owner && data.sumary.terbilang) {
             y = drawTerbilang(doc, y, data.sumary.terbilang);
           }
 

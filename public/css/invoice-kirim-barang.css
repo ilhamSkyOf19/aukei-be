@@ -6,7 +6,7 @@
 }
 
 @page {
-  size: 9.5in 6.5in;
+  size: 9.5in 6in;
   margin: 0;
 }
 
@@ -36,12 +36,10 @@ body {
   position: relative;
 
   width: 9.5in;
-  height: 6.5in;
+  height: 6in;
 
   padding: 1.8rem;
   padding-top: 3rem;
-
-  border: 1px dashed #000;
 
   overflow: hidden;
 
@@ -206,29 +204,29 @@ body {
   ========================================================= */
 
 .tipe-invoice {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 
-  font-size: 18px;
+  font-size: 16px;
 
-  font-weight: bold;
+  font-weight: 600;
 
   line-height: 1.2;
 }
 
 .customer-name {
-  margin-bottom: 8px;
+  margin-bottom: 15px;
 
-  font-size: 15px;
+  font-size: 13px;
 
-  font-weight: bold;
+  font-weight: 400;
 
   line-height: 1.35;
 }
 
 .right-header p {
-  margin-bottom: 6px;
+  margin-bottom: 2px;
 
-  font-size: 14px;
+  font-size: 13px;
 
   line-height: 1.35;
 }
@@ -294,7 +292,7 @@ th {
 td {
   padding: 4px 3px;
 
-  font-size: 15px;
+  font-size: 14px;
 
   line-height: 1.2;
 
@@ -303,8 +301,12 @@ td {
   overflow-wrap: break-word;
 }
 
-tbody tr:not(.summary-top) {
-  border-bottom: 1px dashed #000;
+tbody tr {
+  border-bottom: none;
+}
+
+tbody tr.row-akhir {
+  border-bottom: 1.5px solid #000;
 }
 
 /* =========================================================

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title>Invoice Kirim Barang</title>
 
-    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice-kirim-barang.css?v=4" />
+    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice-kirim-barang.css?v=5" />
   </head>
 
   <body>
@@ -114,13 +114,13 @@
             <!-- ================= DETAIL BARANG ================= -->
             <% pageItems.forEach(function(item, i){ %>
 
-              <tr>
+              <tr class="<%= i === pageItems.length - 1 ? 'row-akhir' : '' %>">
 
                 <td>
                   <%= rowOffset + i + 1 %>
                 </td>
 
-                 <td style="font-size: 18px;">
+                 <td style="font-size: 14px;">
                   <%= item.namaBarang %>
                 </td>
 
