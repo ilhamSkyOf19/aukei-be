@@ -419,6 +419,7 @@ export interface ResponseTransaksiDraftType extends Pick<
     Omit<ITransactionDetailType, "createdAt" | "updatedAt" | "hpp" | "laba"> & {
       hargaJualTerakhir: number;
       stokTersisa: number;
+      hargaJualOld: number;
     }
   >;
 

@@ -28,6 +28,7 @@ import stockOpnameRoute from "./stockOpname.route";
 import stockOpnameDetailRoute from "./stockOpnameDetail.route";
 import pengajuanStockOpnameRoute from "./pengajuanStockOpname.route";
 import riwayatStockOpnameRoute from "./riwayatStockOpname.route";
+import transactionDetailOldRoute from "./transactionDetailOld.route";
 
 const appRoute: Router = Router();
 
@@ -117,6 +118,9 @@ appRoute.use("/api/pengajuan-stock-opname", pengajuanStockOpnameRoute);
 
 // export riwayat stock opname
 appRoute.use("/api/riwayat-stock-opname", riwayatStockOpnameRoute);
+
+// export transaction detail old
+appRoute.use("/api/transaction-detail-old", transactionDetailOldRoute);
 
 // global route
 // appRoute.use("/", (_req, res) => {

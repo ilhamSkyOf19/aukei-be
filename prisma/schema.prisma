@@ -835,3 +835,35 @@ model RiwayatStockOpname {
   @@index([authorId])
   @@map("riwayat_stock_opname")
 }
+
+// transaction detail pending 
+model TransactionDetailOld {
+  id Int @id @default(autoincrement())
+
+  transactionDetailId Int
+
+  transactionId Int
+  produkId      Int
+
+  namaProduk String
+  kodeProduk String?
+
+  quantity Int
+
+  hargaJual  Decimal @db.Decimal(15, 2)
+  totalHarga Decimal @db.Decimal(15, 2)
+  diskon     Decimal @default(0) @db.Decimal(15, 2)
+  subtotal   Decimal @db.Decimal(15, 2)
+
+  // Snapshot HPP saat barang benar-benar keluar/terkirim.
+  hpp Decimal? @db.Decimal(15, 2)
+
+  // Snapshot laba saat barang benar-benar keluar/terkirim.
+  laba Decimal? @db.Decimal(15, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([transactionId, produkId])
+  @@map("transaction_details_old")
+}

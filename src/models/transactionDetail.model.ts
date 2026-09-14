@@ -55,3 +55,7 @@ export interface UpdateHargaAndDiskonForServiceType {
   laba: number;
   totalHarga: number;
 }
+
+export type UpdateTransactionDetailOldType = {
+  transactionId: number;
+};

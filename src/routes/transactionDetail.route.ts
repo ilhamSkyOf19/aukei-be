@@ -21,4 +21,12 @@ transactionDetailRoute.patch(
   TransactionDetailControllers.updateHargaAndDiskon,
 );
 
+// update
+transactionDetailRoute.patch(
+  "/old/:id",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  TransactionDetailControllers.updateOld,
+);
+
 export default transactionDetailRoute;

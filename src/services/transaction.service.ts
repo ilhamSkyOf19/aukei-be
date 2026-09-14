@@ -773,7 +773,44 @@ export class TransactionServices {
       where: {
         id,
       },
-      select: this.selectFull,
+      select: {
+        ...this.selectFull,
+        details: {
+          orderBy: {
+            createdAt: "desc",
+          },
+          select: {
+            hpp: true,
+            laba: true,
+            id: true,
+            produk: {
+              select: {
+                id: true,
+                img: true,
+                hargaModalRataRata: true,
+                hargaPpn: true,
+              },
+            },
+            namaProduk: true,
+            kodeProduk: true,
+            hargaJual: true,
+            quantity: true,
+            totalHarga: true,
+            diskon: true,
+            subtotal: true,
+            returnDetails: {
+              where: {
+                returnTransaction: {
+                  status: RETURN_STATUS.APPROVED,
+                },
+              },
+              select: {
+                quantityReturn: true,
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!result) return null;
@@ -3132,21 +3169,6 @@ export class TransactionServices {
       }
 
       // ==============================================
-      // HANYA TRANSAKSI YANG MASIH BISA DIEDIT
-      // ==============================================
-
-      const canDelete =
-        transaction.status === TRANSACTION_STATUS_TYPE.DRAFT ||
-        transaction.status === TRANSACTION_STATUS_TYPE.CART;
-
-      if (!canDelete) {
-        throw new AppError(
-          "Produk tidak dapat dihapus dari transaksi yang sudah diproses",
-          400,
-        );
-      }
-
-      // ==============================================
       // DELETE DETAIL
       // ==============================================
 
@@ -3395,11 +3417,9 @@ export class TransactionServices {
       where: {
         status: TRANSACTION_STATUS_TYPE.DRAFT,
       },
-
       orderBy: {
         createdAt: "desc",
       },
-
       select: {
         id: true,
         nomorTransaksi: true,
@@ -3427,6 +3447,11 @@ export class TransactionServices {
                 id: true,
                 img: true,
                 stok: true,
+
+                // Harga master produk.
+                // Digunakan sebagai referensi harga sebenarnya.
+                hargaJual: true,
+
                 hargaModalRataRata: true,
                 hargaPpn: true,
               },
@@ -3434,7 +3459,10 @@ export class TransactionServices {
 
             namaProduk: true,
             kodeProduk: true,
+
+            // Harga yang benar-benar digunakan pada transaksi.
             hargaJual: true,
+
             quantity: true,
             totalHarga: true,
             diskon: true,
@@ -3453,10 +3481,6 @@ export class TransactionServices {
         totalItem: true,
         totalBayar: true,
         totalDiskon: true,
-
-        // ==============================
-        // TEMPO
-        // ==============================
 
         tempo: {
           select: {
@@ -3482,10 +3506,6 @@ export class TransactionServices {
           },
         },
 
-        // ==============================
-        // PAYMENT TRANSACTION
-        // ==============================
-
         transactionPayments: {
           select: {
             id: true,
@@ -3499,7 +3519,6 @@ export class TransactionServices {
         createdAt: true,
         updatedAt: true,
         status: true,
-
         ongkir: true,
       },
     });
@@ -3508,9 +3527,17 @@ export class TransactionServices {
       return null;
     }
 
-    // ==================================================
-    // HARGA JUAL TERAKHIR BERDASARKAN PELANGGAN
-    // ==================================================
+    /*
+     * ============================================================
+     * HARGA JUAL TERAKHIR CUSTOMER
+     * ============================================================
+     *
+     * hargaJualTerakhir:
+     * - bukan harga master Produk
+     * - bukan harga transaksi draft
+     * - merupakan harga yang terakhir digunakan untuk produk
+     *   tersebut pada transaksi customer yang sudah COMPLETED.
+     */
 
     const produkIds = result.details.map((item) => item.produk.id);
 
@@ -3526,7 +3553,6 @@ export class TransactionServices {
 
               transaction: {
                 pelangganId: pelangganIdDraft,
-
                 status: TRANSACTION_STATUS_TYPE.COMPLETED,
               },
             },
@@ -3550,10 +3576,11 @@ export class TransactionServices {
           })
         : [];
 
-    // ==================================================
-    // MAP HARGA JUAL TERAKHIR
-    // ==================================================
-
+    /*
+     * Karena query diurutkan berdasarkan completedAt DESC,
+     * data pertama untuk setiap produk adalah harga transaksi
+     * terakhir customer tersebut.
+     */
     const hargaJualTerakhirMap = new Map<number, number>();
 
     for (const item of lastHargaJual) {
@@ -3562,9 +3589,11 @@ export class TransactionServices {
       }
     }
 
-    // ==================================================
-    // RESPONSE DETAILS
-    // ==================================================
+    /*
+     * ============================================================
+     * RESPONSE DETAILS
+     * ============================================================
+     */
 
     const responseDetails = result.details.map((item) => ({
       id: item.id,
@@ -3582,26 +3611,58 @@ export class TransactionServices {
         hargaPpn: Number(item.produk.hargaPpn),
 
         nama: item.namaProduk,
-
         kode: item.kodeProduk,
       },
 
-      namaProduk: item.namaProduk,
+      /*
+       * ==========================================================
+       * HARGA MASTER / REFERENSI
+       * ==========================================================
+       *
+       * Ini berasal dari Produk.hargaJual.
+       *
+       * Tujuannya sebagai referensi harga sebenarnya/master
+       * ketika user ingin mengubah harga transaksi.
+       *
+       * TIDAK digunakan sebagai harga transaksi.
+       */
+      hargaJualOld: Number(item.produk.hargaJual),
 
+      namaProduk: item.namaProduk,
       kodeProduk: item.kodeProduk,
 
       quantity: Number(item.quantity),
 
+      /*
+       * ==========================================================
+       * HARGA TRANSAKSI
+       * ==========================================================
+       *
+       * Ini adalah harga aktual yang tersimpan pada
+       * TransactionDetail.
+       *
+       * Misalnya:
+       *
+       * Produk.hargaJual       = 50.000
+       * TransactionDetail      = 45.000
+       *
+       * maka hargaJualOld = 50.000
+       * dan hargaJual        = 45.000
+       */
       harga: Number(item.hargaJual),
-
       hargaJual: Number(item.hargaJual),
 
+      /*
+       * ==========================================================
+       * HARGA TRANSAKSI TERAKHIR CUSTOMER
+       * ==========================================================
+       *
+       * Diambil dari transaksi customer terakhir yang COMPLETED.
+       */
       hargaJualTerakhir: hargaJualTerakhirMap.get(item.produk.id) ?? 0,
 
       totalHarga: Number(item.totalHarga),
-
       diskon: Number(item.diskon),
-
       subtotal: Number(item.subtotal),
 
       totalRetur: 0,
@@ -3609,32 +3670,33 @@ export class TransactionServices {
       stokTersisa: Number(item.produk.stok),
     }));
 
-    // ==================================================
-    // PELANGGAN
-    // ==================================================
+    /*
+     * ============================================================
+     * RESPONSE PELANGGAN
+     * ============================================================
+     */
 
-    const pelanggan = result.pelanggan
+    const responsePelanggan = result.pelanggan
       ? {
           id: result.pelanggan.id,
-
           nama: result.pelanggan.nama,
-
           noWa: result.pelanggan.noWa,
+          isActive: result.pelanggan.isActive,
         }
       : null;
 
-    // ==================================================
-    // TEMPO
-    // ==================================================
+    /*
+     * ============================================================
+     * RESPONSE TEMPO
+     * ============================================================
+     */
 
     let responseTempo: Omit<ResponseTempoWithInstallment, "diskon"> | null =
       null;
 
     if (result.tempo) {
       let totalTagihanLunas = 0;
-
       let totalTagihanBelumLunas = 0;
-
       let sisaCicilanBelumSelesai = 0;
 
       const installments: ResponseInstallmentType[] = [];
@@ -3642,72 +3704,44 @@ export class TransactionServices {
       for (const installment of result.tempo.installments) {
         const nominal = Number(installment.nominal);
 
-        // ==============================================
-        // STATUS CICILAN
-        // ==============================================
-
         if (installment.status !== INSTALLMENT_STATUS_TYPE.PAID) {
           sisaCicilanBelumSelesai++;
-
           totalTagihanBelumLunas += nominal;
         } else {
           totalTagihanLunas += nominal;
         }
 
-        // ==============================================
-        // RESPONSE CICILAN
-        // ==============================================
-
         installments.push({
           id: installment.id,
-
           cicilanKe: installment.cicilanKe,
-
           jatuhTempo: installment.jatuhTempo,
-
           nominal,
-
           status: installment.status as INSTALLMENT_STATUS_TYPE,
-
           tanggalLunas: installment.tanggalLunas,
-
           diBayar: 0,
         });
       }
 
-      // ==================================================
-      // RESPONSE TEMPO
-      // ==================================================
-
       responseTempo = {
         transactionId: result.id,
-
         nomorTransaksi: result.nomorTransaksi,
-
         tanggalTransaksi: result.tempo.createdAt,
 
         pelanggan: result.pelanggan
           ? {
               id: result.pelanggan.id,
-
               nama: result.pelanggan.nama,
-
               noWa: result.pelanggan.noWa,
-
               isActive: result.pelanggan.isActive,
             }
           : {
               id: 0,
-
               nama: "",
-
               noWa: "",
-
               isActive: false,
             },
 
         periode: result.tempo.periode,
-
         jumlahCicilan: result.tempo.jumlahCicilan,
 
         uangMuka:
@@ -3725,47 +3759,48 @@ export class TransactionServices {
 
         installments,
 
-        paymentTransactions: result.transactionPayments.map((item) => ({
-          diBayar: Number(item.dibayar),
-
-          kembalian: Number(item.kembalian),
-
-          metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
-
-          nominal: Number(item.nominal),
+        paymentTransactions: result.transactionPayments.map((payment) => ({
+          diBayar: Number(payment.dibayar),
+          kembalian: Number(payment.kembalian),
+          metodePembayaran: payment.metodePembayaran as PAYMENT_METHOD_TYPE,
+          nominal: Number(payment.nominal),
         })),
       };
     }
 
-    // ==================================================
-    // RESPONSE FINAL
-    // ==================================================
+    /*
+     * ============================================================
+     * FINAL RESPONSE
+     * ============================================================
+     */
 
     return {
       id: result.id,
-
-      ongkir: Number(result.ongkir),
-
-      status: result.status as TRANSACTION_STATUS_TYPE,
-
-      totalBayar: Number(result.totalBayar),
-
-      totalDiskon: Number(result.totalDiskon),
-
-      totalItem: result.totalItem,
-
       metodePembayaran: result.metodePembayaran as PAYMENT_METHOD_TYPE,
+
+      pelanggan: responsePelanggan,
 
       details: responseDetails,
 
-      pelanggan,
+      kasir: {
+        id: result.kasir.id,
+        nama: result.kasir.nama,
+        username: result.kasir.username,
+      },
 
-      kasir: result.kasir,
+      totalItem: Number(result.totalItem),
+      totalBayar: Number(result.totalBayar),
+      totalDiskon: Number(result.totalDiskon),
 
       tempo: responseTempo,
+
+      status: result.status as TRANSACTION_STATUS_TYPE,
+
+      ongkir: Number(result.ongkir) !== null ? Number(result.ongkir) : 0,
     };
   }
 
+  // find transaksi draft crat by id
   static async findTransaksiDraftCartById(params: {
     id: number;
   }): Promise<ResponseTransaksiDraftType | null> {
@@ -3798,6 +3833,7 @@ export class TransactionServices {
           orderBy: {
             createdAt: "desc",
           },
+
           select: {
             id: true,
 
@@ -3806,6 +3842,11 @@ export class TransactionServices {
                 id: true,
                 img: true,
                 stok: true,
+
+                // Harga master produk.
+                // Hanya sebagai referensi.
+                hargaJual: true,
+
                 hargaModalRataRata: true,
                 hargaPpn: true,
               },
@@ -3813,7 +3854,10 @@ export class TransactionServices {
 
             namaProduk: true,
             kodeProduk: true,
+
+            // Harga aktual transaksi.
             hargaJual: true,
+
             quantity: true,
             totalHarga: true,
             diskon: true,
@@ -3887,16 +3931,24 @@ export class TransactionServices {
       return null;
     }
 
-    // ==================================================
-    // HARGA JUAL TERAKHIR BERDASARKAN PELANGGAN
-    // ==================================================
+    /*
+     * ============================================================
+     * HARGA JUAL TERAKHIR CUSTOMER
+     * ============================================================
+     *
+     * hargaJualTerakhir:
+     * - bukan harga master Produk
+     * - bukan harga transaksi CART
+     * - merupakan harga terakhir yang digunakan customer
+     *   pada transaksi COMPLETED.
+     */
 
     const produkIds = result.details.map((item) => item.produk.id);
 
-    const pelangganIdDraft = result.pelanggan?.id;
+    const pelangganIdCart = result.pelanggan?.id;
 
     const lastHargaJual =
-      pelangganIdDraft && produkIds.length > 0
+      pelangganIdCart && produkIds.length > 0
         ? await prisma.transactionDetail.findMany({
             where: {
               produkId: {
@@ -3904,7 +3956,411 @@ export class TransactionServices {
               },
 
               transaction: {
-                pelangganId: pelangganIdDraft,
+                pelangganId: pelangganIdCart,
+                status: TRANSACTION_STATUS_TYPE.COMPLETED,
+              },
+            },
+
+            orderBy: {
+              transaction: {
+                completedAt: "desc",
+              },
+            },
+
+            select: {
+              produkId: true,
+              hargaJual: true,
+
+              transaction: {
+                select: {
+                  completedAt: true,
+                },
+              },
+            },
+          })
+        : [];
+
+    /*
+     * ============================================================
+     * MAP HARGA JUAL TERAKHIR
+     * ============================================================
+     */
+
+    const hargaJualTerakhirMap = new Map<number, number>();
+
+    for (const item of lastHargaJual) {
+      if (!hargaJualTerakhirMap.has(item.produkId)) {
+        hargaJualTerakhirMap.set(item.produkId, Number(item.hargaJual));
+      }
+    }
+
+    /*
+     * ============================================================
+     * RESPONSE DETAILS
+     * ============================================================
+     */
+
+    const responseDetails = result.details.map((item) => ({
+      id: item.id,
+
+      produk: {
+        ...item.produk,
+
+        img: generateImgUrl({
+          filename: item.produk.img,
+          folderPath: "produk",
+        }),
+
+        stok: Number(item.produk.stok),
+
+        /*
+         * Harga master Produk.
+         * Digunakan sebagai harga referensi.
+         */
+
+        hargaModalRataRata: Number(item.produk.hargaModalRataRata),
+
+        hargaPpn: Number(item.produk.hargaPpn),
+
+        nama: item.namaProduk,
+
+        kode: item.kodeProduk,
+      },
+
+      hargaJualOld: Number(item.produk.hargaJual),
+
+      namaProduk: item.namaProduk,
+
+      kodeProduk: item.kodeProduk,
+
+      quantity: Number(item.quantity),
+
+      /*
+       * Harga aktual yang digunakan dalam transaksi.
+       *
+       * Jangan menggunakan Produk.hargaJual di sini.
+       */
+      harga: Number(item.hargaJual),
+
+      hargaJual: Number(item.hargaJual),
+
+      /*
+       * Harga transaksi terakhir customer
+       * pada transaksi COMPLETED.
+       */
+      hargaJualTerakhir: hargaJualTerakhirMap.get(item.produk.id) ?? 0,
+
+      totalHarga: Number(item.totalHarga),
+
+      diskon: Number(item.diskon),
+
+      subtotal: Number(item.subtotal),
+
+      totalRetur: 0,
+
+      stokTersisa: Number(item.produk.stok),
+    }));
+
+    /*
+     * ============================================================
+     * RESPONSE PELANGGAN
+     * ============================================================
+     */
+
+    const pelanggan = result.pelanggan
+      ? {
+          id: result.pelanggan.id,
+          nama: result.pelanggan.nama,
+          noWa: result.pelanggan.noWa,
+        }
+      : null;
+
+    /*
+     * ============================================================
+     * RESPONSE TEMPO
+     * ============================================================
+     */
+
+    let responseTempo: Omit<ResponseTempoWithInstallment, "diskon"> | null =
+      null;
+
+    if (result.tempo) {
+      let totalTagihanLunas = 0;
+      let totalTagihanBelumLunas = 0;
+      let sisaCicilanBelumSelesai = 0;
+
+      const installments: ResponseInstallmentType[] = [];
+
+      for (const installment of result.tempo.installments) {
+        const nominal = Number(installment.nominal);
+
+        // ==============================================
+        // STATUS CICILAN
+        // ==============================================
+
+        if (installment.status !== INSTALLMENT_STATUS_TYPE.PAID) {
+          sisaCicilanBelumSelesai++;
+
+          totalTagihanBelumLunas += nominal;
+        } else {
+          totalTagihanLunas += nominal;
+        }
+
+        // ==============================================
+        // RESPONSE CICILAN
+        // ==============================================
+
+        installments.push({
+          id: installment.id,
+
+          cicilanKe: installment.cicilanKe,
+
+          jatuhTempo: installment.jatuhTempo,
+
+          nominal,
+
+          status: installment.status as INSTALLMENT_STATUS_TYPE,
+
+          tanggalLunas: installment.tanggalLunas,
+
+          diBayar: 0,
+        });
+      }
+
+      // ==================================================
+      // RESPONSE TEMPO
+      // ==================================================
+
+      responseTempo = {
+        transactionId: result.id,
+
+        nomorTransaksi: result.nomorTransaksi,
+
+        tanggalTransaksi: result.tempo.createdAt,
+
+        pelanggan: result.pelanggan
+          ? {
+              id: result.pelanggan.id,
+
+              nama: result.pelanggan.nama,
+
+              noWa: result.pelanggan.noWa,
+
+              isActive: result.pelanggan.isActive,
+            }
+          : {
+              id: 0,
+
+              nama: "",
+
+              noWa: "",
+
+              isActive: false,
+            },
+
+        periode: result.tempo.periode,
+
+        jumlahCicilan: result.tempo.jumlahCicilan,
+
+        uangMuka:
+          result.tempo.uangMuka !== null ? Number(result.tempo.uangMuka) : null,
+
+        statusTempo: result.tempo.status as TEMPO_STATUS_TYPE,
+
+        sisaCicilanBelumSelesai,
+
+        totalTagihan: Number(result.tempo.totalTagihan),
+
+        totalTagihanLunas,
+
+        sisaTagihan: totalTagihanBelumLunas,
+
+        installments,
+
+        paymentTransactions: result.transactionPayments.map((item) => ({
+          diBayar: Number(item.dibayar),
+
+          kembalian: Number(item.kembalian),
+
+          metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
+
+          nominal: Number(item.nominal),
+        })),
+      };
+    }
+
+    /*
+     * ============================================================
+     * RESPONSE FINAL
+     * ============================================================
+     */
+
+    return {
+      id: result.id,
+
+      metodePembayaran: result.metodePembayaran as PAYMENT_METHOD_TYPE,
+
+      pelanggan: pelanggan,
+
+      details: responseDetails,
+
+      kasir: result.kasir,
+
+      totalItem: Number(result.totalItem),
+
+      totalBayar: Number(result.totalBayar),
+
+      totalDiskon: Number(result.totalDiskon),
+
+      tempo: responseTempo,
+
+      status: result.status as TRANSACTION_STATUS_TYPE,
+
+      ongkir: result.ongkir !== null ? Number(result.ongkir) : 0,
+    };
+  }
+
+  // find transaksi complate by id
+  static async findTransaksiComplateById(params: {
+    id: number;
+  }): Promise<ResponseTransaksiDraftType | null> {
+    const result = await prisma.transaction.findFirst({
+      where: {
+        id: params.id,
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+      },
+
+      orderBy: {
+        createdAt: "desc",
+      },
+
+      select: {
+        id: true,
+        nomorTransaksi: true,
+        completedAt: true,
+        metodePembayaran: true,
+
+        pelanggan: {
+          select: {
+            id: true,
+            nama: true,
+            noWa: true,
+            isActive: true,
+          },
+        },
+
+        details: {
+          orderBy: {
+            createdAt: "desc",
+          },
+
+          select: {
+            id: true,
+
+            produk: {
+              select: {
+                id: true,
+                img: true,
+                stok: true,
+                hargaJual: true,
+                hargaModalRataRata: true,
+                hargaPpn: true,
+              },
+            },
+
+            namaProduk: true,
+            kodeProduk: true,
+            quantity: true,
+            hargaJual: true,
+            totalHarga: true,
+            diskon: true,
+            subtotal: true,
+          },
+        },
+
+        kasir: {
+          select: {
+            id: true,
+            nama: true,
+            username: true,
+          },
+        },
+
+        totalItem: true,
+        totalBayar: true,
+        totalDiskon: true,
+
+        // ==============================
+        // TEMPO
+        // ==============================
+
+        tempo: {
+          select: {
+            id: true,
+            transactionId: true,
+            totalTagihan: true,
+            periode: true,
+            jumlahCicilan: true,
+            uangMuka: true,
+            status: true,
+            createdAt: true,
+
+            installments: {
+              select: {
+                id: true,
+                cicilanKe: true,
+                jatuhTempo: true,
+                nominal: true,
+                status: true,
+                tanggalLunas: true,
+              },
+            },
+          },
+        },
+
+        // ==============================
+        // PAYMENT TRANSACTION
+        // ==============================
+
+        transactionPayments: {
+          select: {
+            id: true,
+            nominal: true,
+            dibayar: true,
+            kembalian: true,
+            metodePembayaran: true,
+          },
+        },
+
+        createdAt: true,
+        updatedAt: true,
+        status: true,
+        ongkir: true,
+      },
+    });
+
+    if (!result) {
+      return null;
+    }
+
+    // ==================================================
+    // HARGA JUAL TERAKHIR BERDASARKAN PELANGGAN
+    // ==================================================
+
+    const produkIds = result.details.map((item) => item.produk.id);
+
+    const pelangganId = result.pelanggan?.id;
+
+    const lastHargaJual =
+      pelangganId && produkIds.length > 0
+        ? await prisma.transactionDetail.findMany({
+            where: {
+              produkId: {
+                in: produkIds,
+              },
+
+              transaction: {
+                pelangganId,
 
                 status: TRANSACTION_STATUS_TYPE.COMPLETED,
               },
@@ -3971,10 +4427,15 @@ export class TransactionServices {
 
       quantity: Number(item.quantity),
 
+      // Harga transaksi saat ini
       harga: Number(item.hargaJual),
 
       hargaJual: Number(item.hargaJual),
 
+      // Harga master produk
+      hargaJualOld: Number(item.produk.hargaJual),
+
+      // Harga transaksi terakhir customer
       hargaJualTerakhir: hargaJualTerakhirMap.get(item.produk.id) ?? 0,
 
       totalHarga: Number(item.totalHarga),
@@ -3995,9 +4456,7 @@ export class TransactionServices {
     const pelanggan = result.pelanggan
       ? {
           id: result.pelanggan.id,
-
           nama: result.pelanggan.nama,
-
           noWa: result.pelanggan.noWa,
         }
       : null;
@@ -4123,7 +4582,7 @@ export class TransactionServices {
     return {
       id: result.id,
 
-      ongkir: Number(result.ongkir),
+      ongkir: result.ongkir !== null ? Number(result.ongkir) : 0,
 
       status: result.status as TRANSACTION_STATUS_TYPE,
 

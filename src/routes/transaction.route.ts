@@ -31,6 +31,14 @@ transactionRoute.get(
 
 // find transaksi draft
 transactionRoute.get(
+  "/:id/complate",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  TransactionControllers.findTransactionComplateForUpdateById,
+);
+
+// find transaksi draft
+transactionRoute.get(
   "/:id/draft-cart",
   [authMiddleware],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
@@ -182,6 +190,17 @@ transactionRoute.post(
     TransactionValidation.TAMBAH_PRODUK_DETAIL,
   ),
   TransactionControllers.tambahProdukDetail,
+);
+
+// tambah produk by id transaction
+transactionRoute.post(
+  "/tambah-produk/:id",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validation<Pick<TambahProdukDetailForReqeustType, "detail">>(
+    TransactionValidation.TAMBAH_PRODUK_DETAIL,
+  ),
+  TransactionControllers.tambahProdukByTransactionId,
 );
 
 // update produk detail

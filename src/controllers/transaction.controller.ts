@@ -414,6 +414,7 @@ export class TransactionControllers {
     }
   }
 
+  // find draft cart by id
   static async findTransaksiDraftCartById(
     _req: Request,
     res: Response<
@@ -427,6 +428,33 @@ export class TransactionControllers {
 
       // call service
       const service = await TransactionServices.findTransaksiDraftCartById({
+        id,
+      });
+
+      // response
+      return ResponseResult.success<ResponseTransaksiDraftType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find transaction complate for update by id
+  static async findTransactionComplateForUpdateById(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseTransaksiDraftType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const id = res.locals.validatedParams.id;
+
+      // call service
+      const service = await TransactionServices.findTransaksiComplateById({
         id,
       });
 
@@ -663,6 +691,66 @@ export class TransactionControllers {
        */
       const result = await TransactionServices.tambahProdukDetail({
         transactionId: transaction.id,
+        detail: dataDetail,
+      });
+
+      if (!result) {
+        return ResponseResult.error(res, 400, "Produk gagal ditambahkan");
+      }
+
+      return ResponseResult.success<ResponseProdukDetailType | null>(
+        result,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // tambah produk detail by transaction id
+  static async tambahProdukByTransactionId(
+    req: Request<
+      {},
+      {},
+      Omit<TambahProdukDetailForReqeustType, "transactionId">
+    >,
+    res: Response<
+      ResponseStructure<ResponseProdukDetailType | null>,
+      {
+        validatedParams: { id: number };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { detail } = req.body;
+
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // calculated
+      const calculated = await TransactionControllers.details({
+        statusTransaction: TRANSACTION_STATUS_TYPE.COMPLETED,
+        details: [
+          {
+            produkId: Number(detail.produkId),
+            quantity: Number(detail.quantity),
+            hargaJual: Number(detail.hargaJual),
+            diskon: Number(detail.diskon ?? 0),
+          },
+        ],
+      });
+
+      const dataDetail = calculated.dataDetails[0];
+
+      /*
+       * Simpan hasil kalkulasi ke service.
+       *
+       * Service tidak perlu percaya hasil perhitungan
+       * dari frontend.
+       */
+      const result = await TransactionServices.tambahProdukDetail({
+        transactionId: id,
         detail: dataDetail,
       });
 

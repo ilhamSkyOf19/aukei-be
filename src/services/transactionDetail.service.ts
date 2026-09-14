@@ -3,12 +3,12 @@ import {
   ResponseTransactionDetailType,
   toResponseTransactionDetail,
   UpdateHargaAndDiskonForServiceType,
+  UpdateTransactionDetailOldType,
 } from "../models/transactionDetail.model";
 import {
   RETURN_STATUS,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
-import { generateImgUrl } from "../utils/utils";
 
 export class TransactionDetailServices {
   // update
@@ -291,5 +291,207 @@ export class TransactionDetailServices {
       transactionDetailId: item.id,
       quantity: item.quantity,
     }));
+  }
+
+  // UPDATE OLD
+  // UPDATE OLD
+  static async updateOld(
+    req: UpdateTransactionDetailOldType,
+  ): Promise<ResponseTransactionDetailType[]> {
+    const { transactionId } = req;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const oldDetails = await tx.transactionDetailOld.findMany({
+        where: {
+          transactionId,
+        },
+      });
+
+      if (!oldDetails.length) {
+        return [];
+      }
+
+      const transactionDetails = [];
+
+      for (const oldDetail of oldDetails) {
+        const existingDetail = await tx.transactionDetail.findUnique({
+          where: {
+            id: oldDetail.transactionDetailId,
+          },
+        });
+
+        let transactionDetail;
+
+        if (existingDetail) {
+          // UPDATE jika detail lama masih ada
+          transactionDetail = await tx.transactionDetail.update({
+            where: {
+              id: oldDetail.transactionDetailId,
+            },
+            data: {
+              namaProduk: oldDetail.namaProduk,
+              kodeProduk: oldDetail.kodeProduk,
+              quantity: oldDetail.quantity,
+              hargaJual: oldDetail.hargaJual,
+              totalHarga: oldDetail.totalHarga,
+              diskon: oldDetail.diskon,
+              subtotal: oldDetail.subtotal,
+              hpp: oldDetail.hpp,
+              laba: oldDetail.laba,
+            },
+            select: {
+              id: true,
+              diskon: true,
+              hargaJual: true,
+              hpp: true,
+              kodeProduk: true,
+              laba: true,
+              namaProduk: true,
+              quantity: true,
+              totalHarga: true,
+              subtotal: true,
+              returnDetails: {
+                where: {
+                  returnTransaction: {
+                    status: RETURN_STATUS.APPROVED,
+                  },
+                },
+                select: {
+                  quantityReturn: true,
+                },
+              },
+              produk: {
+                select: {
+                  id: true,
+                  img: true,
+                  hargaModalRataRata: true,
+                  hargaPpn: true,
+                },
+              },
+            },
+          });
+        } else {
+          // CREATE jika detail lama sudah dihapus user
+          transactionDetail = await tx.transactionDetail.create({
+            data: {
+              transactionId: oldDetail.transactionId,
+              produkId: oldDetail.produkId,
+              namaProduk: oldDetail.namaProduk,
+              kodeProduk: oldDetail.kodeProduk,
+              quantity: oldDetail.quantity,
+              hargaJual: oldDetail.hargaJual,
+              totalHarga: oldDetail.totalHarga,
+              diskon: oldDetail.diskon,
+              subtotal: oldDetail.subtotal,
+              hpp: oldDetail.hpp,
+              laba: oldDetail.laba,
+            },
+            select: {
+              id: true,
+              diskon: true,
+              hargaJual: true,
+              hpp: true,
+              kodeProduk: true,
+              laba: true,
+              namaProduk: true,
+              quantity: true,
+              totalHarga: true,
+              subtotal: true,
+              returnDetails: {
+                where: {
+                  returnTransaction: {
+                    status: RETURN_STATUS.APPROVED,
+                  },
+                },
+                select: {
+                  quantityReturn: true,
+                },
+              },
+              produk: {
+                select: {
+                  id: true,
+                  img: true,
+                  hargaModalRataRata: true,
+                  hargaPpn: true,
+                },
+              },
+            },
+          });
+        }
+
+        transactionDetails.push(transactionDetail);
+      }
+
+      // get current transaction details
+      // Digunakan untuk menghitung ulang total transaksi
+      const currentDetails = await tx.transactionDetail.findMany({
+        where: {
+          transactionId,
+        },
+        select: {
+          quantity: true,
+          diskon: true,
+          subtotal: true,
+        },
+      });
+
+      // calculate transaction total
+      let totalItem = 0;
+      let totalDiskon = 0;
+      let totalBayar = 0;
+
+      for (const item of currentDetails) {
+        totalItem += item.quantity;
+        totalDiskon += Number(item.diskon);
+        totalBayar += Number(item.subtotal);
+      }
+
+      // update transaction
+      await tx.transaction.update({
+        where: {
+          id: transactionId,
+        },
+        data: {
+          totalItem,
+          totalDiskon,
+          totalBayar,
+        },
+      });
+
+      // Snapshot hanya sementara.
+      // Hapus setelah seluruh proses restore dan update transaction berhasil.
+      await tx.transactionDetailOld.deleteMany({
+        where: {
+          transactionId,
+        },
+      });
+
+      return transactionDetails;
+    });
+
+    return result.map((item) =>
+      toResponseTransactionDetail({
+        id: item.id,
+        diskon: Number(item.diskon),
+        hpp: item.hpp !== null ? Number(item.hpp) : null,
+        laba: item.laba !== null ? Number(item.laba) : null,
+        quantity: item.quantity,
+        subtotal: Number(item.subtotal),
+        totalHarga: Number(item.totalHarga),
+        hargaJual: Number(item.hargaJual),
+        totalRetur: item.returnDetails.reduce(
+          (prev, curr) => prev + curr.quantityReturn,
+          0,
+        ),
+        produk: {
+          id: item.produk.id,
+          img: item.produk.img,
+          kode: item.kodeProduk,
+          nama: item.namaProduk,
+          hargaModalRataRata: Number(item.produk.hargaModalRataRata),
+          hargaPpn: Number(item.produk.hargaPpn),
+        },
+      }),
+    );
   }
 }
