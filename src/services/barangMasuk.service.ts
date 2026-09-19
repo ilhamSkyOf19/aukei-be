@@ -78,12 +78,6 @@ export class BarangMasukServices {
    * Quantity stok berasal dari:
    * jumlahBox × isiPerBox
    */
-  private static getQuantityBarangMasuk(detail: {
-    jumlahBox: number;
-    isiPerBox: number;
-  }): number {
-    return detail.jumlahBox * detail.isiPerBox;
-  }
 
   /**
    * ============================================================
@@ -917,8 +911,7 @@ export class BarangMasukServices {
               id: true,
               produkId: true,
               hargaBeli: true,
-              jumlahBox: true,
-              isiPerBox: true,
+              totalItem: true,
             },
           },
         },
@@ -952,9 +945,7 @@ export class BarangMasukServices {
        * --------------------------------------------------------
        */
       for (const detail of barangMasuk.detailBarangMasuks) {
-        const quantityMasuk = this.getQuantityBarangMasuk(detail);
-
-        if (quantityMasuk <= 0) {
+        if (detail.totalItem <= 0) {
           continue;
         }
 
@@ -983,12 +974,12 @@ export class BarangMasukServices {
         const hargaModalRataRata = this.calculateWeightedAverageCost({
           currentStock: produk.stok,
           currentAverageCost,
-          incomingQuantity: quantityMasuk,
+          incomingQuantity: detail.totalItem,
           incomingUnitCost: detail.hargaBeli,
         });
 
         /**
-         * harga beli terakhir harus mengikuti barang masuk
+         * harga beli harus mengikuti barang masuk
          * terakhir yang diposting.
          */
         await tx.produk.update({
@@ -998,7 +989,7 @@ export class BarangMasukServices {
 
           data: {
             stok: {
-              increment: quantityMasuk,
+              increment: detail.totalItem,
             },
 
             hargaBeliTerakhir: detail.hargaBeli,
@@ -1144,8 +1135,7 @@ export class BarangMasukServices {
             id: true,
             produkId: true,
             hargaBeli: true,
-            jumlahBox: true,
-            isiPerBox: true,
+            totalItem: true,
           },
         },
       },
@@ -1179,9 +1169,7 @@ export class BarangMasukServices {
      * --------------------------------------------------------
      */
     for (const detail of barangMasuk.detailBarangMasuks) {
-      const quantityMasuk = this.getQuantityBarangMasuk(detail);
-
-      if (quantityMasuk <= 0) {
+      if (detail.totalItem <= 0) {
         continue;
       }
 
@@ -1208,7 +1196,7 @@ export class BarangMasukServices {
       const hargaModalRataRata = this.calculateWeightedAverageCost({
         currentStock: produk.stok,
         currentAverageCost: Number(produk.hargaModalRataRata),
-        incomingQuantity: quantityMasuk,
+        incomingQuantity: detail.totalItem,
         incomingUnitCost: detail.hargaBeli,
       });
 
@@ -1219,7 +1207,7 @@ export class BarangMasukServices {
 
         data: {
           stok: {
-            increment: quantityMasuk,
+            increment: detail.totalItem,
           },
 
           hargaBeliTerakhir: detail.hargaBeli,
@@ -1362,8 +1350,7 @@ export class BarangMasukServices {
         id: true,
         produkId: true,
         hargaBeli: true,
-        jumlahBox: true,
-        isiPerBox: true,
+        totalItem: true,
 
         produk: {
           select: {
@@ -1396,19 +1383,17 @@ export class BarangMasukServices {
     >();
 
     for (const detail of details) {
-      const quantity = this.getQuantityBarangMasuk(detail);
-
-      const nilaiBarangMasuk = quantity * detail.hargaBeli;
+      const nilaiBarangMasuk = detail.totalItem * detail.hargaBeli;
 
       const existing = produkMap.get(detail.produkId);
 
       if (existing) {
-        existing.totalQuantity += quantity;
+        existing.totalQuantity += detail.totalItem;
         existing.totalNilaiBarangMasuk += nilaiBarangMasuk;
       } else {
         produkMap.set(detail.produkId, {
           produkId: detail.produkId,
-          totalQuantity: quantity,
+          totalQuantity: detail.totalItem,
           totalNilaiBarangMasuk: nilaiBarangMasuk,
           stokSekarang: detail.produk.stok,
           hargaModalRataRata: Number(detail.produk.hargaModalRataRata),
@@ -1591,8 +1576,7 @@ export class BarangMasukServices {
         id: true,
         produkId: true,
         hargaBeli: true,
-        jumlahBox: true,
-        isiPerBox: true,
+        totalItem: true,
 
         produk: {
           select: {
@@ -1625,19 +1609,17 @@ export class BarangMasukServices {
     >();
 
     for (const detail of details) {
-      const quantity = this.getQuantityBarangMasuk(detail);
-
-      const nilaiBarangMasuk = quantity * detail.hargaBeli;
+      const nilaiBarangMasuk = detail.totalItem * detail.hargaBeli;
 
       const existing = produkMap.get(detail.produkId);
 
       if (existing) {
-        existing.totalQuantity += quantity;
+        existing.totalQuantity += detail.totalItem;
         existing.totalNilaiBarangMasuk += nilaiBarangMasuk;
       } else {
         produkMap.set(detail.produkId, {
           produkId: detail.produkId,
-          totalQuantity: quantity,
+          totalQuantity: detail.totalItem,
           totalNilaiBarangMasuk: nilaiBarangMasuk,
           stokSekarang: detail.produk.stok,
           hargaModalRataRata: Number(detail.produk.hargaModalRataRata),

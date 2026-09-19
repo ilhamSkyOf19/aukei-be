@@ -80,11 +80,12 @@ export class ProdukValidation {
     .strict() satisfies z.ZodType<UpdateStatusType>;
 
   // query search
-  static readonly QUERY_SEARCH = z
+  static readonly QUERY_SEARCH_AND_KATEGORI = z
     .object({
       search: z.string(),
+      kategori: z.coerce.number().max(2147483647).optional(),
     })
-    .strict() satisfies z.ZodType<{ search: string }>;
+    .strict() satisfies z.ZodType<{ search: string; kategori?: number }>;
 
   // query for kasir
   static readonly QUERY_FOR_KASIR = z

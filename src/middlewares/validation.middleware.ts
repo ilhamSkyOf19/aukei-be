@@ -17,6 +17,8 @@ export const validation = <T>(schema: ZodType<T>) => {
       // cek validasi
       const data = schema.parse(req.body);
 
+      console.log(data);
+
       // set body
       req.body = data;
 

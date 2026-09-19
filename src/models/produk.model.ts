@@ -64,6 +64,13 @@ export interface ResponseProdukForChooseType {
   hargaModalRataRata: number;
 }
 
+export interface ResponseProdukForChooseWithMetaType {
+  meta: MetaType & {
+    hasNextPage: boolean;
+  };
+  data: ResponseProdukForChooseType[];
+}
+
 // response produk for kasir
 interface ResponseProdukForKasirType extends Pick<
   IProduk,

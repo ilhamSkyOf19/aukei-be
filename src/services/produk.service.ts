@@ -8,13 +8,17 @@ import {
   ResponseGetModalType,
   ResponsePantauStokWithMetaType,
   ResponseProdukForChooseType,
+  ResponseProdukForChooseWithMetaType,
   ResponseProdukForKasirWithMetaType,
   ResponseProdukWithMetaType,
   STATUS_PERGERAKAN,
   toProdukResponse,
   UpdateProdukType,
 } from "../models/produk.model";
-import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
+import {
+  ROLE_INTERNAL_TYPE,
+  TRANSACTION_STATUS_TYPE,
+} from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
 import { AppError } from "../types/response.type";
 import { sortNamaProduk } from "../helpers/sort";
@@ -200,10 +204,15 @@ export class ProdukServices {
   }
 
   // find all for choose
-  static async findAllForChoose(query: {
+  static async findAllForChoose(params: {
     search: string;
+    kategori: number;
+    role: ROLE_INTERNAL_TYPE;
   }): Promise<ResponseProdukForChooseType[] | null> {
-    const { search } = query;
+    const { search, kategori, role } = params;
+
+    // is owner
+    const isOwner: boolean = role === ROLE_INTERNAL_TYPE.OWNER;
 
     // ================================
     // CONDITIONAL
@@ -226,6 +235,8 @@ export class ProdukServices {
           },
         ],
       }),
+
+      ...(kategori && { kategoriId: kategori }),
     };
 
     // ================================
@@ -281,8 +292,149 @@ export class ProdukServices {
       ...item,
       kategori: item.kategori.nama,
       hargaBeli: item.hargaBeliTerakhir,
-      hargaModalRataRata: Number(item.hargaModalRataRata),
+      hargaModalRataRata: isOwner
+        ? Number(item.hargaModalRataRata) > 0
+          ? Number(item.hargaModalRataRata)
+          : Number(item.hargaBeliTerakhir)
+        : 0,
     }));
+  }
+
+  static async findAllForChooseInfinity(
+    params: PaginationType & {
+      kategori?: number;
+      role: ROLE_INTERNAL_TYPE;
+    },
+  ): Promise<ResponseProdukForChooseWithMetaType> {
+    const { page = 1, limit = 28, search, kategori, role } = params;
+
+    // ================================
+    // PAGINATION
+    // ================================
+    const currentPage = Math.max(Number(page) || 1, 1);
+    const currentLimit = Math.max(Number(limit) || 28, 1);
+
+    const skip = (currentPage - 1) * currentLimit;
+
+    // ================================
+    // IS OWNER
+    // ================================
+    const isOwner: boolean = role === ROLE_INTERNAL_TYPE.OWNER;
+
+    // ================================
+    // CONDITIONAL
+    // ================================
+    const conditional: Prisma.ProdukWhereInput = {
+      isActive: true,
+
+      ...(search?.trim() && {
+        OR: [
+          {
+            nama: {
+              contains: search.trim(),
+            },
+          },
+          {
+            kode: {
+              contains: search.trim(),
+            },
+          },
+        ],
+      }),
+
+      ...(kategori && {
+        kategoriId: kategori,
+      }),
+    };
+
+    // ================================
+    // GET DATA + TOTAL
+    // ================================
+    const [result, total] = await prisma.$transaction([
+      prisma.produk.findMany({
+        where: conditional,
+
+        skip,
+
+        take: currentLimit,
+
+        orderBy: {
+          nama: "asc",
+        },
+
+        select: {
+          id: true,
+          nama: true,
+          kode: true,
+          img: true,
+          stok: true,
+
+          kategori: {
+            select: {
+              nama: true,
+            },
+          },
+
+          hargaBeliTerakhir: true,
+          hargaModalRataRata: true,
+        },
+      }),
+
+      prisma.produk.count({
+        where: conditional,
+      }),
+    ]);
+
+    // ================================
+    // PAGINATION META
+    // ================================
+    const totalPages = Math.ceil(total / currentLimit);
+
+    const hasNextPage = currentPage < totalPages;
+
+    // ================================
+    // GENERATE IMAGE URL
+    // ================================
+    result.forEach((item) => {
+      if (item.img) {
+        item.img = generateImgUrl({
+          filename: item.img,
+          folderPath: "produk",
+        });
+      }
+    });
+
+    // ================================
+    // RESPONSE DATA
+    // ================================
+    const data: ResponseProdukForChooseType[] = result.map((item) => ({
+      ...item,
+
+      kategori: item.kategori.nama,
+
+      hargaBeli: item.hargaBeliTerakhir,
+
+      hargaModalRataRata: isOwner
+        ? Number(item.hargaModalRataRata) > 0
+          ? Number(item.hargaModalRataRata)
+          : Number(item.hargaBeliTerakhir)
+        : 0,
+    }));
+
+    // ================================
+    // RESPONSE
+    // ================================
+    return {
+      data,
+
+      meta: {
+        currentPage,
+        limit: currentLimit,
+        totalData: total,
+        totalPage: totalPages,
+        hasNextPage,
+      },
+    };
   }
 
   static async findById(params: {

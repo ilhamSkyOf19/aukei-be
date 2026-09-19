@@ -222,24 +222,6 @@ export class BarangMasukDetailControllers {
         ]);
       }
 
-      if (jumlahStok !== undefined && jumlahStok <= 0) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Jumlah stok harus lebih dari 0",
-          ["invalid_jumlah_stok"],
-        );
-      }
-
-      if (jumlahBox !== undefined && jumlahStok !== undefined) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Jumlah box dan jumlah stok tidak boleh diisi bersamaan",
-          ["invalid_quantity"],
-        );
-      }
-
       // ============================================================
       // FIND NEW PRODUCT
       // ============================================================

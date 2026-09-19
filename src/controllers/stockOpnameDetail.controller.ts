@@ -1,8 +1,8 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
+  CreateStockOpnameDetailArrayType,
   ResponseStockOpnameDetailType,
-  CreateStockOpnameDetailType,
   UpdateStockOpnameDetailType,
 } from "../models/stokOpnameDetail.model";
 import { StockOpnameServices } from "../services/stockOpname.service";
@@ -19,20 +19,16 @@ export class StockOpnameDetailControllers {
   // ============================================================
 
   static async create(
-    req: Request<{}, {}, CreateStockOpnameDetailType>,
-
-    res: Response<ResponseStructure<ResponseStockOpnameDetailType | null>>,
-
+    req: Request<{}, {}, CreateStockOpnameDetailArrayType>,
+    res: Response<ResponseStructure<ResponseStockOpnameDetailType[] | null>>,
     next: NextFunction,
   ) {
     try {
-      const {
-        stockOpnameId,
-        produkId,
-        stokFisik,
-        jenisPenyesuaian,
-        keteranganPenyesuaian,
-      } = req.body;
+      const { stockOpnameId, details } = req.body;
+
+      // ============================================================
+      // CEK STOCK OPNAME
+      // ============================================================
 
       const status = await StockOpnameServices.getStatusById(stockOpnameId);
 
@@ -51,52 +47,131 @@ export class StockOpnameDetailControllers {
         );
       }
 
-      const produk = await ProdukServices.findById({
-        id: produkId,
-      });
+      // ============================================================
+      // CEK DETAIL
+      // ============================================================
 
-      if (!produk) {
-        return ResponseResult.error(res, 404, "Produk tidak ditemukan");
-      }
-
-      const duplicate =
-        await StockOpnameDetailServices.findByStockOpnameAndProduk({
-          stockOpnameId,
-          produkId,
-        });
-
-      if (duplicate) {
+      if (!details.length) {
         return ResponseResult.error(
           res,
           400,
-          "Produk sudah ditambahkan ke stock opname",
+          "Detail stock opname tidak boleh kosong",
+        );
+      }
+
+      // ============================================================
+      // AMBIL PRODUK ID
+      // ============================================================
+
+      const produkIds = details.map((item) => item.produkId);
+
+      // ============================================================
+      // CEK DUPLICATE DI DALAM REQUEST
+      // ============================================================
+
+      const uniqueProdukIds = new Set(produkIds);
+
+      if (uniqueProdukIds.size !== produkIds.length) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Terdapat produk yang duplikat dalam detail stock opname",
           ["duplicate_produk"],
         );
       }
 
-      const service = await StockOpnameDetailServices.create({
-        req: {
+      // ============================================================
+      // CEK PRODUK YANG SUDAH ADA DI STOCK OPNAME
+      // ============================================================
+
+      const existingProdukIds =
+        await StockOpnameDetailServices.findByStockOpnameAndProduks({
+          stockOpnameId,
+          produkId: produkIds,
+        });
+
+      if (existingProdukIds.length > 0) {
+        return ResponseResult.error(
+          res,
+          409,
+          "Terdapat produk yang sudah ditambahkan ke stock opname",
+          ["duplicate_produk", `${existingProdukIds.join(", ")}`],
+        );
+      }
+
+      // ============================================================
+      // AMBIL SEMUA PRODUK
+      // ============================================================
+
+      const produkList = await Promise.all(
+        produkIds.map((produkId) =>
+          ProdukServices.findById({
+            id: produkId,
+          }),
+        ),
+      );
+
+      // ============================================================
+      // CEK PRODUK TIDAK DITEMUKAN
+      // ============================================================
+
+      const produkTidakDitemukan = produkList
+        .map((produk, index) => ({
+          produk,
+          produkId: produkIds[index],
+        }))
+        .filter((item) => !item.produk)
+        .map((item) => item.produkId);
+
+      if (produkTidakDitemukan.length > 0) {
+        return ResponseResult.error(
+          res,
+          404,
+          "Terdapat produk yang tidak ditemukan",
+          ["produk_not_found", `${produkTidakDitemukan.join(", ")}`],
+        );
+      }
+
+      // ============================================================
+      // MAPPING DATA
+      // ============================================================
+
+      const data = details.map((detail, index) => {
+        const produk = produkList[index]!;
+
+        return {
           stockOpnameId,
 
-          produkId,
+          produkId: detail.produkId,
 
-          stokFisik,
+          stokFisik: detail.stokFisik,
 
-          jenisPenyesuaian,
+          jenisPenyesuaian: detail.jenisPenyesuaian,
 
-          keteranganPenyesuaian,
+          keteranganPenyesuaian: detail.keteranganPenyesuaian,
 
           stokSistem: produk.stok,
 
-          hargaModalSatuan: Number(produk.hargaModalRataRata),
-        },
+          hargaModalSatuan:
+            produk.hargaModalRataRata > 0
+              ? produk.hargaModalRataRata
+              : produk.hargaBeli,
+        };
       });
 
-      return ResponseResult.success(
+      // ============================================================
+      // CREATE MANY
+      // ============================================================
+
+      const service = await StockOpnameDetailServices.createMany({
+        req: data,
+      });
+
+      return ResponseResult.success<ResponseStockOpnameDetailType[]>(
         service,
         res,
         201,
-        "Success create stock opname detail",
+        "Success create stock opname details",
       );
     } catch (error) {
       next(error);
@@ -115,7 +190,6 @@ export class StockOpnameDetailControllers {
       {
         validatedParams: {
           id: number;
-          status: Lowercase<STATUS_STOCK_OPNAME_TYPE>;
         };
       }
     >,
@@ -123,20 +197,10 @@ export class StockOpnameDetailControllers {
     next: NextFunction,
   ) {
     try {
-      const { id, status: statusRaw } = res.locals.validatedParams;
+      const { id } = res.locals.validatedParams;
 
-      const status = statusRaw.toUpperCase() as STATUS_STOCK_OPNAME_TYPE;
-
-      if (
-        status !== STATUS_STOCK_OPNAME_TYPE.DRAFT &&
-        status !== STATUS_STOCK_OPNAME_TYPE.REJECTED
-      ) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Detail stock opname tidak dapat diubah pada status ini",
-        );
-      }
+      const { jenisPenyesuaian, keteranganPenyesuaian, produkId, stokFisik } =
+        req.body;
 
       const old = await StockOpnameDetailServices.findById(id);
 
@@ -152,12 +216,9 @@ export class StockOpnameDetailControllers {
 
       let hargaModalSatuan: number | undefined;
 
-      if (
-        req.body.produkId !== undefined &&
-        req.body.produkId !== old.produk.id
-      ) {
+      if (produkId !== undefined && produkId !== old.produk.id) {
         const produk = await ProdukServices.findById({
-          id: req.body.produkId,
+          id: produkId,
         });
 
         if (!produk) {
@@ -189,11 +250,17 @@ export class StockOpnameDetailControllers {
         id,
 
         req: {
-          ...req.body,
+          keteranganPenyesuaian,
+
+          produkId,
+
+          stokFisik,
 
           stokSistem,
 
           hargaModalSatuan,
+
+          jenisPenyesuaian: req.body.jenisPenyesuaian,
         },
       });
 

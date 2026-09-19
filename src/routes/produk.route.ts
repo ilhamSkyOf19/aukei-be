@@ -54,8 +54,22 @@ produkRoute.get(
 produkRoute.get(
   "/for-choose",
   authMiddleware,
-  validationQuery<{ search: string }>(ProdukValidation.QUERY_SEARCH),
+  validationQuery<{ search: string; kategori?: number }>(
+    ProdukValidation.QUERY_SEARCH_AND_KATEGORI,
+  ),
   ProdukControllers.findAllForChoose,
+);
+
+// find all for choose
+produkRoute.get(
+  "/for-choose-infinity",
+  authMiddleware,
+  validationQuery<
+    PaginationType & {
+      kategori?: number;
+    }
+  >(ProdukValidation.QUERY_WITH_KATEGORI),
+  ProdukControllers.findAllForChooseInfinity,
 );
 
 // find by pelanggan

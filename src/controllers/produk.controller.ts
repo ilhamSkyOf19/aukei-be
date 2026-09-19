@@ -5,6 +5,7 @@ import {
   ResponseGetModalType,
   ResponsePantauStokWithMetaType,
   ResponseProdukForChooseType,
+  ResponseProdukForChooseWithMetaType,
   ResponseProdukForKasirWithMetaType,
   ResponseProdukWithMetaType,
   ResponseUpdateHargaPpnType,
@@ -17,6 +18,7 @@ import { PaginationType } from "../models/pagination.model";
 import { FileService } from "../services/file.service";
 import { validationFormData } from "../validations/validationFormData.validation";
 import { ProdukValidation } from "../validations/produk.validation";
+import { AuthRequest } from "../types/request.type";
 
 export class ProdukControllers {
   static async create(
@@ -182,23 +184,62 @@ export class ProdukControllers {
 
   // find all for choose
   static async findAllForChoose(
-    _req: Request,
+    req: AuthRequest,
     res: Response<
       ResponseStructure<ResponseProdukForChooseType[] | null>,
       {
-        validatedQuery: { search: string };
+        validatedQuery: { search: string; kategori: number };
       }
     >,
     next: NextFunction,
   ) {
     try {
-      const { search } = res.locals.validatedQuery;
+      const { search, kategori } = res.locals.validatedQuery;
+
+      // get role
+      const role = req?.data?.role;
 
       const service = await ProdukServices.findAllForChoose({
         search,
+        kategori,
+        role: role!,
       });
 
       return ResponseResult.success<ResponseProdukForChooseType[] | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async findAllForChooseInfinity(
+    req: AuthRequest,
+    res: Response<
+      ResponseStructure<ResponseProdukForChooseWithMetaType | null>,
+      {
+        validatedQuery: PaginationType & { kategori?: number };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { search, kategori, limit, page, sort } = res.locals.validatedQuery;
+
+      // get role
+      const role = req?.data?.role;
+
+      const service = await ProdukServices.findAllForChooseInfinity({
+        search,
+        kategori,
+        role: role!,
+        limit,
+        page,
+        sort,
+      });
+
+      return ResponseResult.success<ResponseProdukForChooseWithMetaType | null>(
         service,
         res,
       );

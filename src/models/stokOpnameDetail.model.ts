@@ -39,13 +39,17 @@ export interface IStockOpnameDetailType {
 // CREATE STOCK OPNAME DETAIL
 // ==================================================
 
-export interface CreateStockOpnameDetailType {
-  stockOpnameId: number;
+export type CreateStockOpnameDetailItemType = {
   produkId: number;
   stokFisik: number;
   jenisPenyesuaian?: JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE;
   keteranganPenyesuaian?: string;
-}
+};
+
+export type CreateStockOpnameDetailArrayType = {
+  stockOpnameId: number;
+  details: CreateStockOpnameDetailItemType[];
+};
 
 // ==================================================
 // UPDATE STOCK OPNAME DETAIL

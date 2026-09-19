@@ -1,7 +1,7 @@
 import prisma from "../libs/prisma";
 import { Prisma } from "../../generated/prisma/client";
 import {
-  CreateStockOpnameDetailType,
+  CreateStockOpnameDetailItemType,
   FindStockOpnameDetailType,
   ResponseStockOpnameDetailType,
   UpdateStockOpnameDetailType,
@@ -278,61 +278,77 @@ export class StockOpnameDetailServices {
     });
   }
 
+  static async findByStockOpnameAndProduks(params: {
+    stockOpnameId: number;
+    produkId: number[];
+  }): Promise<number[]> {
+    const result = await prisma.stockOpnameDetail.findMany({
+      where: {
+        stockOpnameId: params.stockOpnameId,
+        produkId: {
+          in: params.produkId,
+        },
+      },
+      select: {
+        produkId: true,
+      },
+    });
+
+    return result.map((item) => item.produkId);
+  }
+
   // ============================================================
   // CREATE
   // ============================================================
-  static async create(params: {
-    req: CreateStockOpnameDetailType & {
-      stokSistem: number;
-      hargaModalSatuan: number;
-    };
-  }): Promise<ResponseStockOpnameDetailType> {
-    const {
-      stockOpnameId,
-      produkId,
-      stokFisik,
-      stokSistem,
-      hargaModalSatuan,
-      jenisPenyesuaian,
-      keteranganPenyesuaian,
-    } = params.req;
+  static async createMany(params: {
+    req: Array<
+      CreateStockOpnameDetailItemType & {
+        stockOpnameId: number;
+        stokSistem: number;
+        hargaModalSatuan: number;
+      }
+    >;
+  }): Promise<ResponseStockOpnameDetailType[]> {
+    const results = await prisma.$transaction(
+      params.req.map((item) => {
+        const {
+          stockOpnameId,
+          produkId,
+          stokFisik,
+          stokSistem,
+          hargaModalSatuan,
+          jenisPenyesuaian,
+          keteranganPenyesuaian,
+        } = item;
 
-    const calculated = this.calculate({
-      stokSistem,
-      stokFisik,
-      hargaModalSatuan,
-      jenisPenyesuaian,
-    });
+        const calculated = this.calculate({
+          stokSistem,
+          stokFisik,
+          hargaModalSatuan,
+          jenisPenyesuaian,
+        });
 
-    const result = await prisma.stockOpnameDetail.create({
-      data: {
-        stockOpnameId,
+        return prisma.stockOpnameDetail.create({
+          data: {
+            stockOpnameId,
+            produkId,
+            stokSistem,
+            stokFisik,
+            selisih: calculated.selisih,
+            status: calculated.status,
+            jenisPenyesuaian: calculated.jenisPenyesuaian,
+            hargaModalSatuan,
+            totalKerugian: calculated.totalKerugian,
+            keteranganPenyesuaian: calculated.jenisPenyesuaian
+              ? keteranganPenyesuaian
+              : null,
+          },
+          select: this.select,
+        });
+      }),
+    );
 
-        produkId,
-
-        stokSistem,
-
-        stokFisik,
-
-        selisih: calculated.selisih,
-
-        status: calculated.status,
-
-        jenisPenyesuaian: calculated.jenisPenyesuaian,
-
-        hargaModalSatuan,
-
-        totalKerugian: calculated.totalKerugian,
-
-        keteranganPenyesuaian: calculated.jenisPenyesuaian
-          ? keteranganPenyesuaian
-          : null,
-      },
-
-      select: this.select,
-    });
-
-    return {
+    return results.map((result) => ({
       ...result,
 
       status: result.status as STATUS_DETAIL_STOCK_OPNAME_TYPE,
@@ -349,13 +365,15 @@ export class StockOpnameDetailServices {
 
       produk: {
         ...result.produk,
+
         img: generateImgUrl({
           filename: result.produk.img,
           folderPath: "produk",
         }),
+
         hargaModalRataRata: Number(result.produk.hargaModalRataRata),
       },
-    };
+    }));
   }
 
   static async update(params: {
@@ -442,6 +460,7 @@ export class StockOpnameDetailServices {
      * 7. HITUNG
      * --------------------------------------------------------
      */
+
     const calculated = this.calculate({
       stokSistem,
 
@@ -458,6 +477,7 @@ export class StockOpnameDetailServices {
      * 8. UPDATE
      * --------------------------------------------------------
      */
+
     const result = await prisma.stockOpnameDetail.update({
       where: {
         id: params.id,
@@ -493,8 +513,7 @@ export class StockOpnameDetailServices {
 
       status: result.status as STATUS_DETAIL_STOCK_OPNAME_TYPE,
 
-      jenisPenyesuaian:
-        result.jenisPenyesuaian as JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE | null,
+      jenisPenyesuaian: null,
 
       hargaModalSatuan:
         result.hargaModalSatuan !== null

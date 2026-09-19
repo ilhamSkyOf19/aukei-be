@@ -194,7 +194,7 @@ transactionRoute.post(
 
 // tambah produk by id transaction
 transactionRoute.post(
-  "/tambah-produk/:id",
+  "/tambah-produk-by-transaction/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   validation<Pick<TambahProdukDetailForReqeustType, "detail">>(

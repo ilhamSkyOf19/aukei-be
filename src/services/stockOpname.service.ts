@@ -22,7 +22,6 @@ import {
 } from "../types/constant.types";
 import prisma from "../libs/prisma";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
-import { FindStockOpnameDetailType } from "../models/stokOpnameDetail.model";
 import { AppError } from "../types/response.type";
 import { NotifikasiProdukServices } from "./notifikasiProduk.service";
 import { generateImgUrl } from "../utils/utils";

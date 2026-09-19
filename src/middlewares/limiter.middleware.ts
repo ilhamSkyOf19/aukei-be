@@ -40,7 +40,7 @@ export default class LimiterMiddleware {
   static apiRegular() {
     return rateLimit({
       windowMs: 60 * 60 * 1000, // 1 hour
-      max: 2000,
+      max: 5000,
       standardHeaders: true,
       legacyHeaders: false,
       handler: (_req: Request, res: Response<ResponseStructure<null>>) => {

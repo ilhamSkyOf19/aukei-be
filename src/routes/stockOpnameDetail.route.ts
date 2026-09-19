@@ -4,6 +4,7 @@ import { authMiddleware } from "../middlewares/auth.middleware";
 import { aclMiddleware } from "../middlewares/acl.middleware";
 
 import {
+  JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE,
   ROLE_INTERNAL_TYPE,
   STATUS_STOCK_OPNAME_TYPE,
 } from "../types/constant.types";
@@ -16,7 +17,7 @@ import { StockOpnameDetailControllers } from "../controllers/stockOpnameDetail.c
 
 import { validationParams } from "../middlewares/validationParams.middleware";
 import {
-  CreateStockOpnameDetailType,
+  CreateStockOpnameDetailArrayType,
   UpdateStockOpnameDetailType,
 } from "../models/stokOpnameDetail.model";
 
@@ -29,7 +30,9 @@ const stockOpnameDetailRoute: Router = Router();
 stockOpnameDetailRoute.post(
   "/",
   authMiddleware,
-  validation<CreateStockOpnameDetailType>(StockOpnameDetailValidation.CREATE),
+  validation<CreateStockOpnameDetailArrayType>(
+    StockOpnameDetailValidation.CREATE,
+  ),
   StockOpnameDetailControllers.create,
 );
 
@@ -42,7 +45,7 @@ stockOpnameDetailRoute.patch(
   authMiddleware,
   validationParams<{
     id: number;
-    status: Lowercase<STATUS_STOCK_OPNAME_TYPE>;
+    status: Lowercase<Extract<STATUS_STOCK_OPNAME_TYPE, "DRAFT" | "REJECTED">>;
   }>(StockOpnameDetailValidation.PARAMS_ID_AND_STATUS),
   validation<UpdateStockOpnameDetailType>(StockOpnameDetailValidation.UPDATE),
   StockOpnameDetailControllers.update,

@@ -96,7 +96,7 @@ const FS_TABLE = px(14);
 const FS_PRODUCT_NAME = px(14);
 const FS_SUMMARY = px(15);
 const FS_GRAND_TOTAL = px(16);
-const FS_NOTE = px(13);
+const FS_NOTE = px(11);
 const FS_PAGE = px(11);
 
 const LEFT_HEADER_WIDTH = CONTENT_WIDTH * 0.6;
