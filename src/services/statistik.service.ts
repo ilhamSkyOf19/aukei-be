@@ -13,6 +13,10 @@ import {
   PAYMENT_METHODS,
   ResponseChartMetodePembayaranType,
   ResponseChartType,
+  ResponseDaftarLaporanProdukByKategoriType,
+  ResponseDaftarLaporanProdukDetailByKategoriType,
+  ResponseLaporanProdukByKategoriType,
+  ResponseLaporanProdukDetailByKategoriType,
   ResponseRingkasanStatistikType,
   ResponseStatistikKategoriStokType,
   ResponseStatistikPantauanStokType,
@@ -27,6 +31,22 @@ import {
 import { PaginationType } from "../models/pagination.model";
 import { generateImgUrl } from "../utils/utils";
 import { Decimal } from "@prisma/client/runtime/client";
+
+// =========================================================
+// TYPE RETURN
+// =========================================================
+
+type ReturnDetailStatistic = {
+  quantityReturn: number;
+  totalRefundDetail: number;
+};
+
+type ReturnStatistic = {
+  totalRefund: number;
+  totalRefundDetailAll: number;
+  details: Map<number, ReturnDetailStatistic>;
+};
+
 export class StatistikServices {
   // statistik
   static async statistik(query: {
@@ -2515,21 +2535,6 @@ export class StatistikServices {
       },
     });
 
-    // =========================================================
-    // TYPE RETURN
-    // =========================================================
-
-    type ReturnDetailStatistic = {
-      quantityReturn: number;
-      totalRefundDetail: number;
-    };
-
-    type ReturnStatistic = {
-      totalRefund: number;
-      totalRefundDetailAll: number;
-      details: Map<number, ReturnDetailStatistic>;
-    };
-
     const returnByTransaction = new Map<number, ReturnStatistic>();
 
     // =========================================================
@@ -2842,6 +2847,10 @@ export class StatistikServices {
             ? Number(((item.totalOmzet / totalOmzet) * 100).toFixed(2))
             : 0;
 
+        const rankQty = rankQtyMap.get(item.produkId);
+        const rankOmzet = rankOmzetMap.get(item.produkId);
+        const rankKategori = rankKategoriMap.get(item.produkId);
+
         return {
           id: item.produkId,
 
@@ -2863,13 +2872,15 @@ export class StatistikServices {
           totalOmzet: item.totalOmzet,
 
           // Ranking seluruh produk
-          rankQty: rankQtyMap.get(item.produkId) ?? null,
+          rankQty: rankQty !== undefined && rankQty <= 5 ? rankQty : null,
 
-          // Ranking seluruh produk berdasarkan omzet
-          rankOmzet: rankOmzetMap.get(item.produkId) ?? null,
+          rankOmzet:
+            rankOmzet !== undefined && rankOmzet <= 5 ? rankOmzet : null,
 
-          // Ranking produk di dalam kategorinya
-          rankKategori: rankKategoriMap.get(item.produkId) ?? null,
+          rankKategori:
+            rankKategori !== undefined && rankKategori <= 5
+              ? rankKategori
+              : null,
 
           value: persentaseOmzet,
         };
@@ -2886,6 +2897,7 @@ export class StatistikServices {
       },
     };
   }
+
   // statistik pantauan stok
   static async statistikPantauanStok(query: {
     kategori?: number;
@@ -3142,6 +3154,691 @@ export class StatistikServices {
       totalModal,
       totalEstimasiOmzet,
 
+      produk,
+    };
+  }
+
+  // laporan penjualan produk
+  static async laporanPenjualanProduk(query: {
+    startDate?: string | Date;
+    endDate?: string | Date;
+    sortQty?: "asc" | "desc";
+    sortOmzet?: "asc" | "desc";
+    sortLaba?: "asc" | "desc";
+  }): Promise<ResponseLaporanProdukByKategoriType | null> {
+    const { startDate, endDate, sortQty, sortOmzet, sortLaba } = query;
+
+    // =========================================================
+    // TRANSACTION
+    // =========================================================
+
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        ...(startDate || endDate
+          ? {
+              completedAt: {
+                ...(startDate && {
+                  gte: new Date(startDate),
+                }),
+                ...(endDate && {
+                  lte: new Date(endDate),
+                }),
+              },
+            }
+          : {}),
+      },
+
+      select: {
+        id: true,
+
+        details: {
+          select: {
+            id: true,
+            produkId: true,
+            quantity: true,
+            subtotal: true,
+            hpp: true,
+
+            produk: {
+              select: {
+                kategori: {
+                  select: {
+                    id: true,
+                    nama: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (transactions.length === 0) {
+      return null;
+    }
+
+    // =========================================================
+    // RETURN
+    // =========================================================
+
+    const transactionIds = transactions.map((transaction) => transaction.id);
+
+    const returns = await prisma.returnTransaction.findMany({
+      where: {
+        status: RETURN_STATUS.APPROVED,
+        transactionId: {
+          in: transactionIds,
+        },
+      },
+
+      select: {
+        transactionId: true,
+        totalRefundAll: true,
+
+        details: {
+          select: {
+            transactionDetailId: true,
+            quantityReturn: true,
+            totalRefund: true,
+          },
+        },
+      },
+    });
+
+    /**
+     * Return di-group berdasarkan:
+     *
+     * transactionId
+     *    -> transactionDetailId
+     *
+     * Digunakan untuk menghitung quantity net
+     * dan alokasi refund ke masing-masing detail.
+     */
+    const returnByTransaction = new Map<
+      number,
+      {
+        totalRefund: number;
+        totalRefundDetailAll: number;
+        details: Map<
+          number,
+          {
+            quantityReturn: number;
+            totalRefundDetail: number;
+          }
+        >;
+      }
+    >();
+
+    for (const retur of returns) {
+      const existingTransaction = returnByTransaction.get(
+        retur.transactionId,
+      ) ?? {
+        totalRefund: 0,
+        totalRefundDetailAll: 0,
+        details: new Map(),
+      };
+
+      existingTransaction.totalRefund += Number(retur.totalRefundAll ?? 0);
+
+      for (const detail of retur.details) {
+        const existingDetail = existingTransaction.details.get(
+          detail.transactionDetailId,
+        );
+
+        if (existingDetail) {
+          existingDetail.quantityReturn += detail.quantityReturn;
+
+          existingDetail.totalRefundDetail += Number(detail.totalRefund ?? 0);
+        } else {
+          existingTransaction.details.set(detail.transactionDetailId, {
+            quantityReturn: detail.quantityReturn,
+            totalRefundDetail: Number(detail.totalRefund ?? 0),
+          });
+        }
+
+        existingTransaction.totalRefundDetailAll += Number(
+          detail.totalRefund ?? 0,
+        );
+      }
+
+      returnByTransaction.set(retur.transactionId, existingTransaction);
+    }
+
+    // =========================================================
+    // KATEGORI MAP
+    // =========================================================
+
+    const kategoriMap = new Map<
+      number,
+      {
+        kategoriId: number;
+        namaKategori: string;
+
+        /**
+         * Digunakan untuk menghitung jumlah produk unik
+         * yang benar-benar terjual pada kategori tersebut.
+         */
+        produkIds: Set<number>;
+
+        totalQtyTerjual: number;
+        totalOmzet: number;
+        totalLaba: number;
+      }
+    >();
+
+    /**
+     * Global Set untuk total produk unik yang terjual.
+     */
+    const produkIdsTerjual = new Set<number>();
+
+    // =========================================================
+    // AGGREGATION
+    // =========================================================
+
+    for (const transaction of transactions) {
+      const returnTransaction = returnByTransaction.get(transaction.id);
+
+      for (const detail of transaction.details) {
+        const kategori = detail.produk.kategori;
+
+        // Produk tanpa kategori tidak masuk laporan kategori.
+        if (!kategori) {
+          continue;
+        }
+
+        const returnDetail = returnTransaction?.details.get(detail.id);
+
+        const quantityReturn = returnDetail?.quantityReturn ?? 0;
+
+        /**
+         * Quantity yang benar-benar terjual.
+         */
+        const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
+
+        /**
+         * Kalau seluruh quantity diretur,
+         * detail tidak dihitung sebagai penjualan.
+         */
+        if (quantityNet <= 0) {
+          continue;
+        }
+
+        // =====================================================
+        // OMZET
+        // =====================================================
+
+        const subtotal = Number(detail.subtotal);
+
+        const totalRefund = Number(returnDetail?.totalRefundDetail ?? 0);
+
+        const omzetNet = Math.max(subtotal - totalRefund, 0);
+
+        // =====================================================
+        // HPP
+        // =====================================================
+
+        const hpp = Number(detail.hpp ?? 0);
+
+        const hppNet =
+          detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
+
+        // =====================================================
+        // LABA
+        // =====================================================
+
+        const labaNet = omzetNet - hppNet;
+
+        // =====================================================
+        // SET PRODUK
+        // =====================================================
+
+        produkIdsTerjual.add(detail.produkId);
+
+        // =====================================================
+        // MAP KATEGORI
+        // =====================================================
+
+        const existingKategori = kategoriMap.get(kategori.id);
+
+        if (existingKategori) {
+          existingKategori.produkIds.add(detail.produkId);
+
+          existingKategori.totalQtyTerjual += quantityNet;
+
+          existingKategori.totalOmzet += omzetNet;
+
+          existingKategori.totalLaba += labaNet;
+        } else {
+          kategoriMap.set(kategori.id, {
+            kategoriId: kategori.id,
+            namaKategori: kategori.nama,
+
+            produkIds: new Set([detail.produkId]),
+
+            totalQtyTerjual: quantityNet,
+            totalOmzet: omzetNet,
+            totalLaba: labaNet,
+          });
+        }
+      }
+    }
+
+    // =========================================================
+    // MAPPING RESPONSE KATEGORI
+    // =========================================================
+
+    const kategori: ResponseLaporanProdukDetailByKategoriType[] = [
+      ...kategoriMap.values(),
+    ].map((item) => ({
+      kategoriId: item.kategoriId,
+      namaKategori: item.namaKategori,
+
+      totalProdukTerjual: item.produkIds.size,
+
+      totalQtyTerjual: item.totalQtyTerjual,
+
+      totalOmzet: item.totalOmzet,
+
+      totalLaba: item.totalLaba,
+    }));
+
+    // =========================================================
+    // SORT
+    // =========================================================
+
+    /**
+     * Jika sortQty dan sortOmzet sama-sama dikirim,
+     * sortQty memiliki prioritas.
+     *
+     * Ini mengikuti pola sorting statistikTopProduk().
+     */
+    const sortedKategori = kategori.sort((a, b) => {
+      // Sort berdasarkan quantity
+      if (sortQty) {
+        return sortQty === "desc"
+          ? b.totalQtyTerjual - a.totalQtyTerjual
+          : a.totalQtyTerjual - b.totalQtyTerjual;
+      }
+
+      // Sort berdasarkan omzet
+      if (sortOmzet) {
+        return sortOmzet === "desc"
+          ? b.totalOmzet - a.totalOmzet
+          : a.totalOmzet - b.totalOmzet;
+      }
+
+      // Sort berdasarkan laba
+      if (sortLaba) {
+        return sortLaba === "desc"
+          ? b.totalLaba - a.totalLaba
+          : a.totalLaba - b.totalLaba;
+      }
+
+      // Default: quantity terbesar
+      return b.totalQtyTerjual - a.totalQtyTerjual;
+    });
+
+    // =========================================================
+    // TOTAL
+    // =========================================================
+
+    const totalQtyTerjual = sortedKategori.reduce(
+      (total, item) => total + item.totalQtyTerjual,
+      0,
+    );
+
+    const totalOmzet = sortedKategori.reduce(
+      (total, item) => total + item.totalOmzet,
+      0,
+    );
+
+    const totalLaba = sortedKategori.reduce(
+      (total, item) => total + item.totalLaba,
+      0,
+    );
+
+    // =========================================================
+    // RESPONSE
+    // =========================================================
+
+    return {
+      totalProdukTerjual: produkIdsTerjual.size,
+
+      totalQtyTerjual,
+
+      totalLaba,
+
+      totalOmzet,
+
+      kategori: sortedKategori,
+    };
+  }
+
+  // daftar laporan penjualan produk
+  static async laporanPenjualanProdukByKategori(params: {
+    kategoriId: number;
+    startDate?: string | Date;
+    endDate?: string | Date;
+    sortQty?: "asc" | "desc";
+    sortOmzet?: "asc" | "desc";
+    sortLaba?: "asc" | "desc";
+  }): Promise<ResponseDaftarLaporanProdukByKategoriType | null> {
+    const { kategoriId, startDate, endDate, sortQty, sortOmzet, sortLaba } =
+      params;
+
+    // =========================================================
+    // TRANSACTION
+    // =========================================================
+
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        ...(startDate || endDate
+          ? {
+              completedAt: {
+                ...(startDate && {
+                  gte: new Date(startDate),
+                }),
+
+                ...(endDate && {
+                  lte: new Date(endDate),
+                }),
+              },
+            }
+          : {}),
+      },
+
+      select: {
+        id: true,
+
+        details: {
+          where: {
+            produk: {
+              kategoriId,
+            },
+          },
+
+          select: {
+            id: true,
+            produkId: true,
+            quantity: true,
+            subtotal: true,
+            hpp: true,
+
+            produk: {
+              select: {
+                id: true,
+                nama: true,
+                kode: true,
+                img: true,
+                kategoriId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // Tidak ada transaksi
+    if (transactions.length === 0) {
+      return null;
+    }
+
+    // =========================================================
+    // RETURN
+    // =========================================================
+
+    const transactionIds = transactions.map((transaction) => transaction.id);
+
+    const returns = await prisma.returnTransaction.findMany({
+      where: {
+        status: RETURN_STATUS.APPROVED,
+
+        transactionId: {
+          in: transactionIds,
+        },
+      },
+
+      select: {
+        transactionId: true,
+
+        details: {
+          select: {
+            transactionDetailId: true,
+            quantityReturn: true,
+            totalRefund: true,
+          },
+        },
+      },
+    });
+
+    // =========================================================
+    // RETURN MAP
+    // =========================================================
+
+    /**
+     * Struktur:
+     *
+     * transactionId
+     *    ↓
+     * Map<transactionDetailId, returnDetail>
+     *
+     * Digunakan supaya ketika melakukan mapping transaksi,
+     * kita bisa langsung mencari retur berdasarkan detail.id.
+     */
+    const returnByTransaction = new Map<
+      number,
+      Map<
+        number,
+        {
+          quantityReturn: number;
+          totalRefund: number;
+        }
+      >
+    >();
+
+    for (const retur of returns) {
+      const detailMap =
+        returnByTransaction.get(retur.transactionId) ??
+        new Map<
+          number,
+          {
+            quantityReturn: number;
+            totalRefund: number;
+          }
+        >();
+
+      for (const detail of retur.details) {
+        const existing = detailMap.get(detail.transactionDetailId);
+
+        if (existing) {
+          existing.quantityReturn += detail.quantityReturn;
+          existing.totalRefund += Number(detail.totalRefund ?? 0);
+        } else {
+          detailMap.set(detail.transactionDetailId, {
+            quantityReturn: detail.quantityReturn,
+            totalRefund: Number(detail.totalRefund ?? 0),
+          });
+        }
+      }
+
+      returnByTransaction.set(retur.transactionId, detailMap);
+    }
+
+    // =========================================================
+    // PRODUK MAP
+    // =========================================================
+
+    const produkMap = new Map<
+      number,
+      {
+        id: number;
+        nama: string;
+        kode: string | null;
+        img: string;
+
+        totalQtyTerjual: number;
+        totalOmzet: number;
+        totalLaba: number;
+      }
+    >();
+
+    // =========================================================
+    // MAPPING TRANSACTION
+    // =========================================================
+
+    for (const transaction of transactions) {
+      const returnDetails = returnByTransaction.get(transaction.id);
+
+      for (const detail of transaction.details) {
+        const produk = detail.produk;
+
+        // -----------------------------------------------------
+        // RETURN
+        // -----------------------------------------------------
+
+        const returnDetail = returnDetails?.get(detail.id);
+
+        const quantityReturn = returnDetail?.quantityReturn ?? 0;
+
+        const totalRefund = returnDetail?.totalRefund ?? 0;
+
+        // -----------------------------------------------------
+        // QUANTITY NET
+        // -----------------------------------------------------
+
+        const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
+
+        // Jika seluruh barang diretur,
+        // tidak perlu masuk ke laporan penjualan.
+        if (quantityNet <= 0) {
+          continue;
+        }
+
+        // -----------------------------------------------------
+        // OMZET NET
+        // -----------------------------------------------------
+
+        const omzetNet = Math.max(Number(detail.subtotal) - totalRefund, 0);
+
+        // -----------------------------------------------------
+        // HPP NET
+        // -----------------------------------------------------
+
+        const hpp = Number(detail.hpp ?? 0);
+
+        const hppNet =
+          detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
+
+        // -----------------------------------------------------
+        // LABA NET
+        // -----------------------------------------------------
+
+        const labaNet = omzetNet - hppNet;
+
+        // -----------------------------------------------------
+        // PRODUK MAP
+        // -----------------------------------------------------
+
+        const existingProduk = produkMap.get(produk.id);
+
+        if (existingProduk) {
+          existingProduk.totalQtyTerjual += quantityNet;
+
+          existingProduk.totalOmzet += omzetNet;
+
+          existingProduk.totalLaba += labaNet;
+        } else {
+          produkMap.set(produk.id, {
+            id: produk.id,
+            nama: produk.nama,
+            kode: produk.kode,
+
+            img: generateImgUrl({
+              filename: produk.img,
+              folderPath: "produk",
+            }),
+
+            totalQtyTerjual: quantityNet,
+            totalOmzet: omzetNet,
+            totalLaba: labaNet,
+          });
+        }
+      }
+    }
+
+    // =========================================================
+    // PRODUK
+    // =========================================================
+
+    const produk: ResponseDaftarLaporanProdukDetailByKategoriType[] = [
+      ...produkMap.values(),
+    ];
+
+    // Jika tidak ada produk yang benar-benar terjual
+    // setelah dikurangi retur.
+    if (produk.length === 0) {
+      return null;
+    }
+
+    // =========================================================
+    // SORT
+    // =========================================================
+
+    produk.sort((a, b) => {
+      // Prioritas 1: Quantity
+      if (sortQty) {
+        return sortQty === "desc"
+          ? b.totalQtyTerjual - a.totalQtyTerjual
+          : a.totalQtyTerjual - b.totalQtyTerjual;
+      }
+
+      // Prioritas 2: Omzet
+      if (sortOmzet) {
+        return sortOmzet === "desc"
+          ? b.totalOmzet - a.totalOmzet
+          : a.totalOmzet - b.totalOmzet;
+      }
+
+      // Prioritas 3: Laba
+      if (sortLaba) {
+        return sortLaba === "desc"
+          ? b.totalLaba - a.totalLaba
+          : a.totalLaba - b.totalLaba;
+      }
+
+      // Default
+      return b.totalQtyTerjual - a.totalQtyTerjual;
+    });
+
+    // =========================================================
+    // GLOBAL KATEGORI
+    // =========================================================
+
+    const totalQtyTerjual = produk.reduce(
+      (total, item) => total + item.totalQtyTerjual,
+      0,
+    );
+
+    const totalOmzet = produk.reduce(
+      (total, item) => total + item.totalOmzet,
+      0,
+    );
+
+    const totalLaba = produk.reduce((total, item) => total + item.totalLaba, 0);
+
+    // =========================================================
+    // RESPONSE
+    // =========================================================
+
+    return {
+      totalQtyTerjual,
+      totalOmzet,
+      totalLaba,
       produk,
     };
   }

@@ -197,6 +197,33 @@ statistikRoute.get(
 );
 
 statistikRoute.get(
+  "/laporan-penjualan-produk",
+  [authMiddleware],
+  validationQuery<{
+    sortQty?: "desc" | "asc";
+    sortOmzet?: "desc" | "asc";
+    sortLaba?: "desc" | "asc";
+    startDate?: string;
+    endDate?: string;
+  }>(StatistikValidations.QUERY_STATISTIK_PENJUALAN_PRODUK),
+  StatistikControllers.laporanPenjualanProduk,
+);
+
+statistikRoute.get(
+  "/laporan-penjualan-produk/kategori/:id",
+  [authMiddleware],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationQuery<{
+    sortQty?: "desc" | "asc";
+    sortOmzet?: "desc" | "asc";
+    sortLaba?: "desc" | "asc";
+    startDate?: string;
+    endDate?: string;
+  }>(StatistikValidations.QUERY_STATISTIK_PENJUALAN_PRODUK),
+  StatistikControllers.laporanPenjualanProdukByKategori,
+);
+
+statistikRoute.get(
   "/stok-modal/kategori/:id",
   [authMiddleware],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),

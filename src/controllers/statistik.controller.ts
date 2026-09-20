@@ -8,6 +8,8 @@ import { endOfDay, startOfDay } from "date-fns";
 import {
   ResponseChartMetodePembayaranType,
   ResponseChartType,
+  ResponseDaftarLaporanProdukByKategoriType,
+  ResponseLaporanProdukByKategoriType,
   ResponseRingkasanStatistikType,
   ResponseStatistikPantauanStokType,
   ResponseStatistikStokDetailKategoriType,
@@ -853,6 +855,94 @@ export class StatistikControllers {
 
       return ResponseResult.success<ResponseStatistikStokDetailKategoriType | null>(
         result,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // laporan penjualan produk
+  static async laporanPenjualanProduk(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseLaporanProdukByKategoriType | null>,
+      {
+        validatedQuery: {
+          startDate?: string;
+          endDate?: string;
+          sortQty?: "asc" | "desc";
+          sortOmzet?: "asc" | "desc";
+          sortLaba?: "asc" | "desc";
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { startDate, endDate, sortQty, sortOmzet, sortLaba } =
+        res.locals.validatedQuery;
+
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
+
+      const service = await StatistikServices.laporanPenjualanProduk({
+        startDate: startDateTime,
+        endDate: endDateTime,
+        sortQty,
+        sortOmzet,
+        sortLaba,
+      });
+
+      return ResponseResult.success<ResponseLaporanProdukByKategoriType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async laporanPenjualanProdukByKategori(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseDaftarLaporanProdukByKategoriType | null>,
+      {
+        validatedParams: {
+          id: number;
+        };
+        validatedQuery: {
+          startDate?: string;
+          endDate?: string;
+          sortQty?: "asc" | "desc";
+          sortOmzet?: "asc" | "desc";
+          sortLaba?: "asc" | "desc";
+        };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id: kategoriId } = res.locals.validatedParams;
+
+      const { startDate, endDate, sortQty, sortOmzet, sortLaba } =
+        res.locals.validatedQuery;
+
+      const { startDate: startDateTime, endDate: endDateTime } =
+        formatRangeDate({ startDate, endDate });
+
+      const service = await StatistikServices.laporanPenjualanProdukByKategori({
+        kategoriId,
+        startDate: startDateTime,
+        endDate: endDateTime,
+        sortQty,
+        sortOmzet,
+        sortLaba,
+      });
+
+      return ResponseResult.success<ResponseDaftarLaporanProdukByKategoriType | null>(
+        service,
         res,
       );
     } catch (error) {

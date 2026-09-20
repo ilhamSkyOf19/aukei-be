@@ -117,10 +117,14 @@ export function generateTopProdukPDF(
   drawHeader(doc, payload.startDate, payload.endDate);
 
   if (payload.produk && payload.produk.length > 0) {
+    const HEADER_HEIGHT = 24;
+    const ROW_HEIGHT = 26;
+    const minRows = Math.min(payload.produk.length, 3);
+
     drawSectionTitle(
       doc,
       "Top Produk Terlaris",
-      24 + payload.produk.length * 26,
+      HEADER_HEIGHT + minRows * ROW_HEIGHT,
     );
 
     drawProdukTable(doc, payload.produk);
@@ -203,50 +207,15 @@ function drawHeader(
 
 function buildProdukCols() {
   return {
-    no: {
-      x: 0,
-      w: 26,
-    },
-
-    kode: {
-      x: 26,
-      w: 55,
-    },
-
-    nama: {
-      x: 81,
-      w: 95,
-    },
-
-    kategori: {
-      x: 176,
-      w: 62,
-    },
-
-    totalTerjual: {
-      x: 238,
-      w: 68,
-    },
-
-    totalOmzet: {
-      x: 306,
-      w: 95,
-    },
-
-    rankQty: {
-      x: 401,
-      w: 55,
-    },
-
-    rankOmzet: {
-      x: 456,
-      w: 58,
-    },
-
-    topKategori: {
-      x: 514,
-      w: CONTENT_WIDTH - 514, // sekarang jadi ~51pt, dari sebelumnya cuma ~25pt
-    },
+    no: { x: 0, w: 22 },
+    kode: { x: 22, w: 45 },
+    nama: { x: 67, w: 130 },
+    kategori: { x: 197, w: 82 },
+    totalTerjual: { x: 279, w: 50 },
+    totalOmzet: { x: 329, w: 84 },
+    rankQty: { x: 413, w: 50 },
+    rankOmzet: { x: 463, w: 54 },
+    topKategori: { x: 517, w: CONTENT_WIDTH - 517 }, // ~48pt
   };
 }
 
@@ -308,34 +277,42 @@ function drawProdukTable(doc: PDFKit.PDFDocument, produk: TopProdukItem[]) {
         lineBreak: false,
         ellipsis: true,
       });
+    // NAMA (maks 2 baris, rata tengah vertikal)
+    const TEXT_MAX_HEIGHT = 20;
 
-    // =========================
-    // NAMA
-    // =========================
+    doc.fontSize(8).font("Helvetica-Bold");
+    const namaHeight = Math.min(
+      doc.heightOfString(p.nama, { width: cols.nama.w }),
+      TEXT_MAX_HEIGHT,
+    );
 
     doc
-      .fontSize(8.5)
-      .font("Helvetica-Bold")
       .fillColor(COLORS.textDark)
-      .text(p.nama, baseX + cols.nama.x, rowY, {
+      .text(p.nama, baseX + cols.nama.x, y + (rowHeight - namaHeight) / 2, {
         width: cols.nama.w,
-        lineBreak: false,
+        height: TEXT_MAX_HEIGHT,
         ellipsis: true,
       });
 
-    // =========================
-    // KATEGORI
-    // =========================
+    // KATEGORI (maks 2 baris, rata tengah vertikal)
+    doc.fontSize(8).font("Helvetica");
+    const kategoriHeight = Math.min(
+      doc.heightOfString(p.kategori, { width: cols.kategori.w }),
+      TEXT_MAX_HEIGHT,
+    );
 
     doc
-      .fontSize(8)
-      .font("Helvetica")
       .fillColor(COLORS.textDark)
-      .text(p.kategori, baseX + cols.kategori.x, rowY, {
-        width: cols.kategori.w,
-        lineBreak: false,
-        ellipsis: true,
-      });
+      .text(
+        p.kategori,
+        baseX + cols.kategori.x,
+        y + (rowHeight - kategoriHeight) / 2,
+        {
+          width: cols.kategori.w,
+          height: TEXT_MAX_HEIGHT,
+          ellipsis: true,
+        },
+      );
 
     // =========================
     // TOTAL TERJUAL
