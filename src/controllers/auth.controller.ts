@@ -73,7 +73,7 @@ export class AuthControllers {
       //   httpOnly: true,
       //   secure: process.env.NODE_ENV === "production",
       //   sameSite: "none",
-      //   maxAge: COOKIE_MAX_AGE,
+      //   maxAge: COOKIE_MAX_AGE,k
       //   path: "/api",
       // });
 

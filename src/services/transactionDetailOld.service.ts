@@ -92,6 +92,7 @@ export class TransactiondetailOldServices {
         select: {
           id: true,
           totalDiBayar: true,
+          ongkir: true,
         },
       });
 
@@ -231,7 +232,7 @@ export class TransactiondetailOldServices {
         data: {
           totalItem,
           totalDiskon,
-          totalBayar,
+          totalBayar: totalBayar + Number(transaction.ongkir ?? 0),
         },
       });
 

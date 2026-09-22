@@ -76,6 +76,8 @@ export interface ResponseStatistikType {
   totalRefund: number;
 
   totalItemDiretur: number;
+
+  totalOngkir: number;
 }
 
 export interface ResponseRingkasanStatistikType {
@@ -114,6 +116,9 @@ export interface ResponseStatistikWithPersentaseType {
 
   /** Jumlah transaksi yang sudah selesai */
   totalTransaksiSelesai: StatistikTrendType;
+
+  // ongkir
+  totalOngkir: StatistikTrendType;
 
   /** Omzet dari transaksi selesai */
   totalOmzetSelesai: StatistikTrendType;

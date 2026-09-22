@@ -289,6 +289,12 @@ export class TransactionValidation {
     })
     .strict();
 
+  static readonly UPDATE_PEMBAYARAN = z
+    .object({
+      nominal: z.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{ nominal: number }>;
+
   // tambah produk detail
   static readonly TAMBAH_PRODUK_DETAIL = z
     .object({

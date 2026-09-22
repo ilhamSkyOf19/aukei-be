@@ -182,6 +182,15 @@ transactionRoute.patch(
   TransactionControllers.updatePilihPelanggan,
 );
 
+// update pembayaran transaction complete
+transactionRoute.patch(
+  "/:id/update-pembayaran",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validation<{ nominal: number }>(TransactionValidation.UPDATE_PEMBAYARAN),
+  TransactionControllers.updatePembayaran,
+);
+
 // tambah produk detail
 transactionRoute.post(
   "/tambah-produk",
@@ -206,7 +215,7 @@ transactionRoute.post(
 // update produk detail
 transactionRoute.patch(
   "/:id/metode-pembayaran",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   validation<{ metodePembayaran: PAYMENT_METHOD_TYPE }>(
     TransactionValidation.UPDATE_METODE_PEMBAYARAN,

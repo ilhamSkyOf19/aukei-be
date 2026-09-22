@@ -365,6 +365,7 @@ export class StatistikServices {
     let totalDpBooking = 0;
     let totalSisaTagihanBooking = 0;
     let totalItemBooking = 0;
+    let totalOngkir = 0;
 
     const produkIdsBookingSet = new Set<number>();
 
@@ -424,7 +425,9 @@ export class StatistikServices {
 
         const totalItemReturn = retur?.totalItemReturn ?? 0;
 
-        const totalOngkir = Number(trx.ongkir);
+        const ongkir = Number(trx.ongkir);
+
+        totalOngkir += ongkir;
 
         // -----------------------------------------------------
         // OMZET BERSIH
@@ -621,6 +624,8 @@ export class StatistikServices {
     // =========================================================
 
     return {
+      totalOngkir,
+
       totalKasMasuk: totalKasMasukBersih,
 
       totalTransaksiSelesai,
@@ -2290,7 +2295,7 @@ export class StatistikServices {
     [...pelangganMap.values()]
       .sort((a, b) => b.totalTransaksi - a.totalTransaksi)
       .forEach((item, index) => {
-        rankTransaksiMap.set(item.pelangganId, index + 1);
+        rankTransaksiMap.set(item.pelangganId, index < 5 ? index + 1 : 0);
       });
 
     // =========================================================
@@ -2302,7 +2307,7 @@ export class StatistikServices {
     [...pelangganMap.values()]
       .sort((a, b) => b.totalNilaiTransaksi - a.totalNilaiTransaksi)
       .forEach((item, index) => {
-        rankNilaiTransaksiMap.set(item.pelangganId, index + 1);
+        rankNilaiTransaksiMap.set(item.pelangganId, index < 5 ? index + 1 : 0);
       });
 
     // =========================================================

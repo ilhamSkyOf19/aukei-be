@@ -206,6 +206,7 @@ export interface ResponseRiwayatTransactionType {
     totalLaba: number;
     totalKasMasuk: number;
     totalPiutang: number;
+    totalOngkir: number;
   };
 }
 
@@ -428,4 +429,11 @@ export interface ResponseTransaksiDraftType extends Pick<
   kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username">;
 
   tempo?: Omit<ResponseTempoWithInstallment, "diskon"> | null;
+}
+
+// update pembayaran
+
+export interface UpdatePembayaran {
+  nominal: number;
+  ongkir?: number;
 }

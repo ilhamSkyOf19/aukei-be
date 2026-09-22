@@ -122,6 +122,8 @@ appRoute.use("/api/riwayat-stock-opname", riwayatStockOpnameRoute);
 // export transaction detail old
 appRoute.use("/api/transaction-detail-old", transactionDetailOldRoute);
 
+// export pembayaran new
+
 // global route
 // appRoute.use("/", (_req, res) => {
 //   res.json({

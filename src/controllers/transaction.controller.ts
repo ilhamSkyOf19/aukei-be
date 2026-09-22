@@ -15,6 +15,7 @@ import {
   ResponseTransaksiBookingWithPelangganWithMetaType,
   ResponseTransaksiDraftType,
   TambahProdukDetailForReqeustType,
+  UpdatePembayaran,
   UpdateProdukDetail,
 } from "../models/transaction.model";
 import { PelangganServices } from "../services/pelanggan.service";
@@ -1328,6 +1329,40 @@ export class TransactionControllers {
       return ResponseResult.success<{
         transactionId: number;
         ongkir: number;
+      } | null>(result, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // update pembayaran
+  static async updatePembayaran(
+    req: Request<{}, {}, UpdatePembayaran>,
+    res: Response<
+      ResponseStructure<{
+        nominal: number;
+      } | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get transaction id
+      const transactionId = res.locals.validatedParams.id;
+
+      const { nominal } = req.body;
+
+      const result = await TransactionServices.updatePembayaran({
+        transactionId,
+        nominal,
+      });
+
+      if (!result) {
+        return ResponseResult.error(res, 400, "Gagal mengubah ongkir");
+      }
+
+      return ResponseResult.success<{
+        nominal: number;
       } | null>(result, res);
     } catch (error) {
       next(error);

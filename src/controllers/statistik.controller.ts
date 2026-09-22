@@ -243,6 +243,14 @@ export class StatistikControllers {
           previous.totalRefund,
         ),
       },
+
+      totalOngkir: {
+        total: current.totalOngkir,
+        ...StatistikControllers.calculateChange(
+          current.totalOngkir,
+          previous.totalOngkir,
+        ),
+      },
     };
   }
 

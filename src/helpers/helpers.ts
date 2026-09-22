@@ -214,3 +214,13 @@ export const formatRangeDate = (params: {
     endDate: endDateTime,
   };
 };
+
+export const isMoreThanDays = (date: Date | string, days: number): boolean => {
+  const targetDate = new Date(date);
+  const now = new Date();
+
+  const diffTime = now.getTime() - targetDate.getTime();
+  const diffDays = days * 24 * 60 * 60 * 1000;
+
+  return diffTime > diffDays;
+};
