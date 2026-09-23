@@ -29,6 +29,8 @@ import stockOpnameDetailRoute from "./stockOpnameDetail.route";
 import pengajuanStockOpnameRoute from "./pengajuanStockOpname.route";
 import riwayatStockOpnameRoute from "./riwayatStockOpname.route";
 import transactionDetailOldRoute from "./transactionDetailOld.route";
+import shadowTransactionRoute from "./shadowTransaction.route";
+import shadowFeatureRoute from "./shadowFeature.route";
 
 const appRoute: Router = Router();
 
@@ -121,6 +123,12 @@ appRoute.use("/api/riwayat-stock-opname", riwayatStockOpnameRoute);
 
 // export transaction detail old
 appRoute.use("/api/transaction-detail-old", transactionDetailOldRoute);
+
+// export shadow transaction
+appRoute.use("/api/shadow-transaction", shadowTransactionRoute);
+
+// export shadow feature
+appRoute.use("/api/shadow-feature", shadowFeatureRoute);
 
 // export pembayaran new
 

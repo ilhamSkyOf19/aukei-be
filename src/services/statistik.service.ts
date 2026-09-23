@@ -425,7 +425,7 @@ export class StatistikServices {
 
         const totalItemReturn = retur?.totalItemReturn ?? 0;
 
-        const ongkir = Number(trx.ongkir);
+        const ongkir = Number(trx.ongkir ?? 0);
 
         totalOngkir += ongkir;
 
@@ -433,10 +433,7 @@ export class StatistikServices {
         // OMZET BERSIH
         // -----------------------------------------------------
 
-        const omzetNet = Math.max(
-          totalBayar - totalRefundRetur - totalOngkir,
-          0,
-        );
+        const omzetNet = Math.max(totalBayar - totalRefundRetur - ongkir, 0);
 
         totalOmzetSelesai += omzetNet;
 

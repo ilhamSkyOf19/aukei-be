@@ -130,6 +130,14 @@ export enum STATUS_STOCK_OPNAME_TYPE {
 }
 
 // ==================================================
+// SHADOW VALUE TYPE
+// ==================================================
+export enum SHADOW_VALUE_TYPE {
+  PERCENTAGE = "PERCENTAGE",
+  FIXED = "FIXED",
+}
+
+// ==================================================
 // STATUS DETAIL STOCK OPNAME
 // ==================================================
 
