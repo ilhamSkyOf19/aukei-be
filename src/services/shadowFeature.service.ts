@@ -4,7 +4,6 @@ import {
   ResponseShadowFeatureType,
   UpdateIsActiveShadowFeatureType,
 } from "../models/shadowFeature.model";
-import { AppError } from "../types/response.type";
 
 export class ShadowFeatureServices {
   // create
@@ -62,8 +61,16 @@ export class ShadowFeatureServices {
         id,
       },
       data: {
-        activatedAt: activedAt ?? null,
-        deactivatedAt: deactivedAt ?? null,
+        ...(activedAt && {
+          isActive: true,
+          activatedAt: new Date(),
+          deactivatedAt: null,
+        }),
+        ...(deactivedAt && {
+          isActive: false,
+          deactivatedAt: new Date(),
+          activatedAt: null,
+        }),
       },
       select: {
         id: true,
@@ -108,7 +115,7 @@ export class ShadowFeatureServices {
       },
     });
 
-    if (!result) throw new AppError("Feature not found");
+    if (!result) return null;
 
     return {
       id: result.id,

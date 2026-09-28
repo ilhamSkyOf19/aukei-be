@@ -87,14 +87,23 @@ export class ProdukControllers {
     next: NextFunction,
   ) {
     try {
-      const { hargaBeli, hargaJual, isiPerBox, kategoriId, stokMinimum } =
-        req.body;
+      const {
+        hargaBeli,
+        hargaJual,
+        isiPerBox,
+        kategoriId,
+        stokMinimum,
+        hargaModalRataRata,
+      } = req.body;
 
       // validation form data
       const validatedBody = validationFormData<UpdateProdukType>(
         ProdukValidation.UPDATE,
         {
           ...req.body,
+          ...(hargaModalRataRata && {
+            hargaModalRataRata: Number(hargaModalRataRata),
+          }),
           ...(hargaBeli && { hargaBeli: Number(hargaBeli) }),
           ...(hargaJual && { hargaJual: Number(hargaJual) }),
           ...(isiPerBox && { isiPerBox: Number(isiPerBox) }),

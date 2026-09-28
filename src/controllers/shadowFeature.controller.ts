@@ -57,10 +57,16 @@ export class ShadowFeatureControllers {
       //   check
       if (activedAt) {
         const findIsActive = await ShadowFeatureServices.findActive();
-        if (findIsActive)
-          return ResponseResult.error(res, 400, "Feature already active", [
-            "feature_already_active",
-          ]);
+
+        // deactived
+        if (findIsActive) {
+          await ShadowFeatureServices.updateIsActive({
+            id: findIsActive.id,
+            req: {
+              deactivedAt: true,
+            },
+          });
+        }
       }
 
       // service

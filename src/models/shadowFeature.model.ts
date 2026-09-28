@@ -5,8 +5,8 @@ export interface CreateShadowFeatureType {
 
 // update is active
 export interface UpdateIsActiveShadowFeatureType {
-  activedAt?: Date;
-  deactivedAt?: Date;
+  activedAt?: boolean;
+  deactivedAt?: boolean;
 }
 
 // response

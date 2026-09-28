@@ -14,6 +14,7 @@ import {
   startOfMonth,
   startOfWeek,
   startOfYear,
+  subMonths,
 } from "date-fns";
 import { JENIS_NOTIFIKASI_PRODUK_TYPE } from "../types/constant.types";
 import { id } from "date-fns/locale";
@@ -191,27 +192,18 @@ export const formatPhoneNumber = (phone?: string | null): string => {
 };
 
 export const formatRangeDate = (params: {
-  startDate?: string;
-  endDate?: string;
+  startDate?: string | Date;
+  endDate?: string | Date;
 }): { startDate: Date; endDate: Date } => {
-  const { endDate, startDate } = params;
-  const startDateTime = startOfDay(
-    startDate ||
-      format(
-        new Date(
-          new Date().getFullYear(),
-          new Date().getMonth() - 1,
-          new Date().getDate(),
-        ),
-        "yyyy-MM-dd",
-      ),
-  );
+  const { startDate, endDate } = params;
 
-  const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
+  const defaultStartDate = format(subMonths(new Date(), 1), "yyyy-MM-dd");
+
+  const defaultEndDate = format(new Date(), "yyyy-MM-dd");
 
   return {
-    startDate: startDateTime,
-    endDate: endDateTime,
+    startDate: startOfDay(startDate || defaultStartDate),
+    endDate: endOfDay(endDate || defaultEndDate),
   };
 };
 
@@ -223,4 +215,23 @@ export const isMoreThanDays = (date: Date | string, days: number): boolean => {
   const diffDays = days * 24 * 60 * 60 * 1000;
 
   return diffTime > diffDays;
+};
+
+export const getPreviousPeriod = (startDate: Date, endDate: Date) => {
+  const MS_PER_DAY = 1000 * 60 * 60 * 24;
+
+  const totalDays =
+    Math.floor((endDate.getTime() - startDate.getTime()) / MS_PER_DAY) + 1;
+
+  const previousEndDate = new Date(startDate);
+  previousEndDate.setDate(previousEndDate.getDate() - 1);
+
+  const previousStartDate = new Date(previousEndDate);
+
+  previousStartDate.setDate(previousStartDate.getDate() - totalDays + 1);
+
+  return {
+    previousStartDate: startOfDay(previousStartDate),
+    previousEndDate: endOfDay(previousEndDate),
+  };
 };

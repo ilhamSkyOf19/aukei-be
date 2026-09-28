@@ -33,6 +33,14 @@ export class BarangMasukServices {
     totalNilai: true,
   };
 
+  private static isSameNumber(
+    a: number,
+    b: number,
+    tolerance = 0.000001,
+  ): boolean {
+    return Math.abs(a - b) < tolerance;
+  }
+
   static async recalculateTotalNilai(params: { id: number }): Promise<number> {
     const { id } = params;
 
@@ -63,154 +71,38 @@ export class BarangMasukServices {
     return totalNilai;
   }
 
-  /**
-   * ============================================================
-   * HELPER
-   * ============================================================
-   *
-   * Menghitung quantity stok dari detail barang masuk.
-   *
-   * Tidak lagi menggunakan:
-   * - jumlahStok sebagai field database
-   * - sisaStok
-   * - batch FIFO
-   *
-   * Quantity stok berasal dari:
-   * jumlahBox × isiPerBox
-   */
-
-  /**
-   * ============================================================
-   * RECALCULATE WEIGHTED AVERAGE COST
-   * ============================================================
-   *
-   * Digunakan ketika barang masuk POSTED.
-   *
-   * Formula:
-   *
-   * nilaiStokLama = stokLama × hargaModalRataRataLama
-   * nilaiBarangMasuk = hargaBeli × quantityMasuk
-   *
-   * hargaModalRataRataBaru =
-   * (nilaiStokLama + nilaiBarangMasuk)
-   * /
-   * (stokLama + quantityMasuk)
-   *
-   * FIFO tidak digunakan.
-   */
   private static calculateWeightedAverageCost(params: {
-    currentStock: number;
-    currentAverageCost: number;
-    incomingQuantity: number;
-    incomingUnitCost: number;
+    details: Array<{
+      hargaBeli: number | Prisma.Decimal;
+      totalItem: number;
+    }>;
   }): number {
-    const {
-      currentStock,
-      currentAverageCost,
-      incomingQuantity,
-      incomingUnitCost,
-    } = params;
+    const { details } = params;
 
-    if (incomingQuantity <= 0) {
-      return currentAverageCost;
+    if (details.length === 0) {
+      return 0;
     }
 
-    const currentStockValue =
-      currentStock > 0 ? currentStock * currentAverageCost : 0;
+    let totalStock = 0;
+    let totalStockValue = 0;
 
-    const incomingStockValue = incomingQuantity * incomingUnitCost;
+    for (const detail of details) {
+      if (detail.totalItem <= 0) {
+        continue;
+      }
 
-    const totalStock = currentStock + incomingQuantity;
+      const hargaBeli = Number(detail.hargaBeli);
+
+      totalStock += detail.totalItem;
+
+      totalStockValue += detail.totalItem * hargaBeli;
+    }
 
     if (totalStock <= 0) {
       return 0;
     }
 
-    return (currentStockValue + incomingStockValue) / totalStock;
-  }
-
-  /**
-   * ============================================================
-   * RECALCULATE AFTER CANCEL POSTED
-   * ============================================================
-   *
-   * Karena costing sekarang weighted average, pembatalan barang
-   * masuk tidak mencari batch.
-   *
-   * Nilai inventory saat ini:
-   *
-   * currentStock × currentAverageCost
-   *
-   * Kemudian nilai barang masuk yang dibatalkan dikurangi:
-   *
-   * nilaiBarangMasuk = hargaBeli × quantity
-   *
-   * Formula:
-   *
-   * nilaiStokSetelahCancel =
-   * nilaiStokSekarang - nilaiBarangMasuk
-   *
-   * stokSetelahCancel =
-   * stokSekarang - quantityBarangMasuk
-   *
-   * averageCostBaru =
-   * nilaiStokSetelahCancel / stokSetelahCancel
-   *
-   * Ini tidak bergantung pada batch FIFO.
-   */
-  private static calculateWeightedAverageAfterCancel(params: {
-    currentStock: number;
-    currentAverageCost: number;
-    cancelledQuantity: number;
-    cancelledUnitCost: number;
-  }): {
-    stock: number;
-    averageCost: number;
-  } {
-    const {
-      currentStock,
-      currentAverageCost,
-      cancelledQuantity,
-      cancelledUnitCost,
-    } = params;
-
-    const newStock = currentStock - cancelledQuantity;
-
-    if (newStock < 0) {
-      throw new AppError(
-        "Stok produk tidak mencukupi untuk membatalkan barang masuk.",
-        400,
-        ["stok_tidak_mencukupi"],
-      );
-    }
-
-    if (newStock === 0) {
-      return {
-        stock: 0,
-        averageCost: 0,
-      };
-    }
-
-    const currentStockValue =
-      currentStock > 0 ? currentStock * currentAverageCost : 0;
-
-    const cancelledStockValue = cancelledQuantity * cancelledUnitCost;
-
-    const newStockValue = currentStockValue - cancelledStockValue;
-
-    /**
-     * Proteksi terhadap floating point / data lama yang sedikit
-     * berbeda karena pembulatan.
-     */
-    const normalizedStockValue =
-      newStockValue > 0 && newStockValue < 0.01 ? 0 : newStockValue;
-
-    const averageCost = normalizedStockValue / newStock;
-
-    return {
-      stock: newStock,
-      averageCost: Math.max(0, averageCost),
-    };
+    return totalStockValue / totalStock;
   }
 
   /**
@@ -941,7 +833,14 @@ export class BarangMasukServices {
 
       /**
        * --------------------------------------------------------
-       * 3. UPDATE PRODUK + WEIGHTED AVERAGE
+       * 3. UPDATE PRODUK
+       * --------------------------------------------------------
+       *
+       * hargaModalRataRata dihitung ulang berdasarkan seluruh
+       * histori BarangMasuk yang sudah POSTED.
+       *
+       * hargaModalRataRata lama TIDAK digunakan sebagai
+       * referensi perhitungan.
        * --------------------------------------------------------
        */
       for (const detail of barangMasuk.detailBarangMasuks) {
@@ -949,6 +848,14 @@ export class BarangMasukServices {
           continue;
         }
 
+        /**
+         * ------------------------------------------------------
+         * Ambil produk.
+         *
+         * hargaModalRataRata lama hanya diambil untuk
+         * membandingkan hasil akhir.
+         * ------------------------------------------------------
+         */
         const produk = await tx.produk.findUnique({
           where: {
             id: detail.produkId,
@@ -969,18 +876,65 @@ export class BarangMasukServices {
           );
         }
 
-        const currentAverageCost = Number(produk.hargaModalRataRata);
+        /**
+         * ------------------------------------------------------
+         * Ambil seluruh histori BarangMasuk yang POSTED.
+         *
+         * BarangMasuk saat ini sudah diubah menjadi POSTED,
+         * sehingga otomatis ikut dihitung.
+         * ------------------------------------------------------
+         */
+        const postedDetails = await tx.detailBarangMasuk.findMany({
+          where: {
+            produkId: detail.produkId,
 
-        const hargaModalRataRata = this.calculateWeightedAverageCost({
-          currentStock: produk.stok,
-          currentAverageCost,
-          incomingQuantity: detail.totalItem,
-          incomingUnitCost: detail.hargaBeli,
+            barangMasuk: {
+              status: STATUS_INVENTORI_TYPE.POSTED,
+            },
+          },
+
+          select: {
+            hargaBeli: true,
+            totalItem: true,
+          },
         });
 
         /**
-         * harga beli harus mengikuti barang masuk
-         * terakhir yang diposting.
+         * ------------------------------------------------------
+         * HITUNG ULANG WEIGHTED AVERAGE
+         * ------------------------------------------------------
+         */
+        const hargaModalRataRataBaru = this.calculateWeightedAverageCost({
+          details: postedDetails,
+        });
+
+        /**
+         * ------------------------------------------------------
+         * CEK APAKAH HARGA MODAL BERUBAH
+         * ------------------------------------------------------
+         *
+         * Nilai lama tidak digunakan dalam perhitungan.
+         *
+         * Hanya digunakan untuk membandingkan hasil.
+         * ------------------------------------------------------
+         */
+        const hargaModalLama = Number(produk.hargaModalRataRata);
+
+        const hargaModalBerubah = !this.isSameNumber(
+          hargaModalLama,
+          hargaModalRataRataBaru,
+        );
+
+        /**
+         * ------------------------------------------------------
+         * UPDATE PRODUK
+         * ------------------------------------------------------
+         *
+         * Stok dan hargaBeliTerakhir tetap di-update.
+         *
+         * hargaModalRataRata hanya di-update apabila nilainya
+         * benar-benar berubah.
+         * ------------------------------------------------------
          */
         await tx.produk.update({
           where: {
@@ -994,7 +948,9 @@ export class BarangMasukServices {
 
             hargaBeliTerakhir: detail.hargaBeli,
 
-            hargaModalRataRata,
+            ...(hargaModalBerubah && {
+              hargaModalRataRata: hargaModalRataRataBaru,
+            }),
           },
         });
       }
@@ -1074,6 +1030,11 @@ export class BarangMasukServices {
       return null;
     }
 
+    /**
+     * --------------------------------------------------------
+     * 6. TRANSFORM RESPONSE
+     * --------------------------------------------------------
+     */
     return toResponseBarangMasukWithDetail({
       ...result,
 
@@ -1151,6 +1112,10 @@ export class BarangMasukServices {
      * --------------------------------------------------------
      * 2. UPDATE STATUS
      * --------------------------------------------------------
+     *
+     * BarangMasuk diubah menjadi POSTED terlebih dahulu
+     * supaya transaksi ini ikut masuk ke histori perhitungan.
+     * --------------------------------------------------------
      */
     await tx.barangMasuk.update({
       where: {
@@ -1165,7 +1130,7 @@ export class BarangMasukServices {
 
     /**
      * --------------------------------------------------------
-     * 3. UPDATE STOK + WEIGHTED AVERAGE
+     * 3. UPDATE STOK + HITUNG ULANG WEIGHTED AVERAGE
      * --------------------------------------------------------
      */
     for (const detail of barangMasuk.detailBarangMasuks) {
@@ -1173,6 +1138,14 @@ export class BarangMasukServices {
         continue;
       }
 
+      /**
+       * ------------------------------------------------------
+       * Ambil produk.
+       *
+       * hargaModalRataRata lama hanya digunakan sebagai
+       * pembanding, BUKAN sebagai dasar perhitungan.
+       * ------------------------------------------------------
+       */
       const produk = await tx.produk.findUnique({
         where: {
           id: detail.produkId,
@@ -1193,13 +1166,66 @@ export class BarangMasukServices {
         );
       }
 
-      const hargaModalRataRata = this.calculateWeightedAverageCost({
-        currentStock: produk.stok,
-        currentAverageCost: Number(produk.hargaModalRataRata),
-        incomingQuantity: detail.totalItem,
-        incomingUnitCost: detail.hargaBeli,
+      /**
+       * ------------------------------------------------------
+       * 4. AMBIL SELURUH HISTORI POSTED
+       * ------------------------------------------------------
+       *
+       * Karena status BarangMasuk sudah diubah menjadi POSTED,
+       * BarangMasuk saat ini otomatis ikut dalam perhitungan.
+       * ------------------------------------------------------
+       */
+      const postedDetails = await tx.detailBarangMasuk.findMany({
+        where: {
+          produkId: detail.produkId,
+
+          barangMasuk: {
+            status: STATUS_INVENTORI_TYPE.POSTED,
+          },
+        },
+
+        select: {
+          hargaBeli: true,
+          totalItem: true,
+        },
       });
 
+      /**
+       * ------------------------------------------------------
+       * 5. HITUNG ULANG WEIGHTED AVERAGE
+       * ------------------------------------------------------
+       *
+       * Tidak menggunakan hargaModalRataRata lama.
+       * ------------------------------------------------------
+       */
+      const hargaModalRataRataBaru = this.calculateWeightedAverageCost({
+        details: postedDetails,
+      });
+
+      /**
+       * ------------------------------------------------------
+       * 6. CEK APAKAH HARGA MODAL BERUBAH
+       * ------------------------------------------------------
+       */
+      const hargaModalLama = Number(produk.hargaModalRataRata);
+
+      const hargaModalBerubah = !this.isSameNumber(
+        hargaModalLama,
+        hargaModalRataRataBaru,
+      );
+
+      /**
+       * ------------------------------------------------------
+       * 7. UPDATE PRODUK
+       * ------------------------------------------------------
+       *
+       * Stok tetap bertambah.
+       * hargaBeliTerakhir tetap mengikuti barang masuk.
+       *
+       * hargaModalRataRata hanya di-update apabila hasil
+       * perhitungan memang berbeda dari nilai sebelumnya.
+       * ------------------------------------------------------
+       */
       await tx.produk.update({
         where: {
           id: produk.id,
@@ -1212,14 +1238,16 @@ export class BarangMasukServices {
 
           hargaBeliTerakhir: detail.hargaBeli,
 
-          hargaModalRataRata,
+          ...(hargaModalBerubah && {
+            hargaModalRataRata: hargaModalRataRataBaru,
+          }),
         },
       });
     }
 
     /**
      * --------------------------------------------------------
-     * 4. AMBIL DATA TERBARU
+     * 8. AMBIL DATA TERBARU
      * --------------------------------------------------------
      */
     const findBarangMasuk = await tx.barangMasuk.findUnique({
@@ -1273,7 +1301,7 @@ export class BarangMasukServices {
 
     /**
      * --------------------------------------------------------
-     * 5. GENERATE IMAGE URL
+     * 9. GENERATE IMAGE URL
      * --------------------------------------------------------
      */
     findBarangMasuk.detailBarangMasuks.forEach((item) => {
@@ -1285,6 +1313,11 @@ export class BarangMasukServices {
       }
     });
 
+    /**
+     * --------------------------------------------------------
+     * 10. RESPONSE
+     * --------------------------------------------------------
+     */
     return toResponseBarangMasukWithDetail({
       ...findBarangMasuk,
 
@@ -1338,7 +1371,7 @@ export class BarangMasukServices {
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     /**
      * --------------------------------------------------------
-     * 1. AMBIL BARANG MASUK
+     * 1. AMBIL BARANG MASUK + DETAIL
      * --------------------------------------------------------
      */
     const details = await tx.detailBarangMasuk.findMany({
@@ -1350,6 +1383,7 @@ export class BarangMasukServices {
         id: true,
         produkId: true,
         hargaBeli: true,
+        hargaBeliSebelumnya: true,
         totalItem: true,
 
         produk: {
@@ -1370,40 +1404,62 @@ export class BarangMasukServices {
      * --------------------------------------------------------
      * 2. GROUP PRODUK
      * --------------------------------------------------------
+     *
+     * Satu BarangMasuk dapat mempunyai beberapa detail dengan
+     * produk yang sama.
+     *
+     * Selain quantity, kita simpan hargaBeliSebelumnya untuk
+     * menentukan hargaBeliTerakhir setelah cancel.
+     * --------------------------------------------------------
      */
     const produkMap = new Map<
       number,
       {
         produkId: number;
         totalQuantity: number;
-        totalNilaiBarangMasuk: number;
         stokSekarang: number;
-        hargaModalRataRata: number;
+        hargaModalRataRataLama: number;
+        hargaBeliSebelumnya: number | null;
       }
     >();
 
     for (const detail of details) {
-      const nilaiBarangMasuk = detail.totalItem * detail.hargaBeli;
+      if (detail.totalItem <= 0) {
+        continue;
+      }
 
       const existing = produkMap.get(detail.produkId);
 
       if (existing) {
         existing.totalQuantity += detail.totalItem;
-        existing.totalNilaiBarangMasuk += nilaiBarangMasuk;
+
+        /**
+         * Kalau terdapat beberapa detail dengan produk yang sama,
+         * gunakan hargaBeliSebelumnya yang tersedia.
+         */
+        if (
+          existing.hargaBeliSebelumnya === null &&
+          detail.hargaBeliSebelumnya !== null
+        ) {
+          existing.hargaBeliSebelumnya = Number(detail.hargaBeliSebelumnya);
+        }
       } else {
         produkMap.set(detail.produkId, {
           produkId: detail.produkId,
           totalQuantity: detail.totalItem,
-          totalNilaiBarangMasuk: nilaiBarangMasuk,
           stokSekarang: detail.produk.stok,
-          hargaModalRataRata: Number(detail.produk.hargaModalRataRata),
+          hargaModalRataRataLama: Number(detail.produk.hargaModalRataRata),
+          hargaBeliSebelumnya:
+            detail.hargaBeliSebelumnya !== null
+              ? Number(detail.hargaBeliSebelumnya)
+              : null,
         });
       }
     }
 
     /**
      * --------------------------------------------------------
-     * 3. VALIDASI + ROLLBACK WEIGHTED AVERAGE
+     * 3. VALIDASI STOK
      * --------------------------------------------------------
      */
     for (const item of produkMap.values()) {
@@ -1414,49 +1470,117 @@ export class BarangMasukServices {
           ["stok_tidak_mencukupi"],
         );
       }
+    }
 
-      const result = this.calculateWeightedAverageAfterCancel({
-        currentStock: item.stokSekarang,
+    /**
+     * --------------------------------------------------------
+     * 4. UPDATE STATUS BARANG MASUK
+     * --------------------------------------------------------
+     *
+     * BarangMasuk dikeluarkan dari histori POSTED terlebih dahulu.
+     */
+    const newStatus = status
+      ? STATUS_INVENTORI_TYPE.PENDING
+      : STATUS_INVENTORI_TYPE.DRAFT;
 
-        currentAverageCost: item.hargaModalRataRata,
+    await tx.barangMasuk.update({
+      where: {
+        id: barangMasukId,
+      },
 
-        cancelledQuantity: item.totalQuantity,
+      data: {
+        status: newStatus,
+        postedAt: null,
+      },
+    });
 
-        cancelledUnitCost:
-          item.totalQuantity > 0
-            ? item.totalNilaiBarangMasuk / item.totalQuantity
-            : 0,
+    /**
+     * --------------------------------------------------------
+     * 5. UPDATE STOK + HITUNG ULANG MODAL
+     * --------------------------------------------------------
+     */
+    for (const item of produkMap.values()) {
+      /**
+       * ------------------------------------------------------
+       * Ambil seluruh histori POSTED yang masih tersisa.
+       * ------------------------------------------------------
+       */
+      const postedDetails = await tx.detailBarangMasuk.findMany({
+        where: {
+          produkId: item.produkId,
+
+          barangMasuk: {
+            status: STATUS_INVENTORI_TYPE.POSTED,
+          },
+        },
+
+        select: {
+          hargaBeli: true,
+          totalItem: true,
+        },
       });
 
+      /**
+       * ------------------------------------------------------
+       * Hitung ulang weighted average.
+       *
+       * Tidak menggunakan hargaModalRataRata lama.
+       * ------------------------------------------------------
+       */
+      const hargaModalRataRataBaru = this.calculateWeightedAverageCost({
+        details: postedDetails,
+      });
+
+      /**
+       * ------------------------------------------------------
+       * Cek apakah harga modal berubah.
+       * ------------------------------------------------------
+       */
+      const hargaModalBerubah = !this.isSameNumber(
+        item.hargaModalRataRataLama,
+        hargaModalRataRataBaru,
+      );
+
+      /**
+       * ------------------------------------------------------
+       * UPDATE PRODUK
+       * ------------------------------------------------------
+       *
+       * Stok selalu dikurangi.
+       *
+       * hargaModalRataRata hanya di-update jika berubah.
+       *
+       * hargaBeliTerakhir dikembalikan menggunakan
+       * hargaBeliSebelumnya.
+       * ------------------------------------------------------
+       */
       await tx.produk.update({
         where: {
           id: item.produkId,
         },
 
         data: {
-          stok: result.stock,
+          stok: {
+            decrement: item.totalQuantity,
+          },
 
-          hargaModalRataRata: result.averageCost,
+          hargaBeliTerakhir: item.hargaBeliSebelumnya ?? 0,
+
+          ...(hargaModalBerubah && {
+            hargaModalRataRata: hargaModalRataRataBaru,
+          }),
         },
       });
     }
 
     /**
      * --------------------------------------------------------
-     * 4. UPDATE BARANG MASUK
+     * 6. AMBIL DATA BARANG MASUK TERBARU
      * --------------------------------------------------------
      */
-    const result = await tx.barangMasuk.update({
+    const result = await tx.barangMasuk.findUnique({
       where: {
         id: barangMasukId,
-      },
-
-      data: {
-        status: status
-          ? STATUS_INVENTORI_TYPE.PENDING
-          : STATUS_INVENTORI_TYPE.DRAFT,
-
-        postedAt: null,
       },
 
       select: {
@@ -1469,6 +1593,7 @@ export class BarangMasukServices {
             createdAt: true,
             updatedAt: true,
             hargaBeli: true,
+            hargaBeliSebelumnya: true,
             isiPerBox: true,
             totalItem: true,
 
@@ -1506,7 +1631,7 @@ export class BarangMasukServices {
 
     /**
      * --------------------------------------------------------
-     * 5. GENERATE IMAGE URL
+     * 7. GENERATE IMAGE URL
      * --------------------------------------------------------
      */
     result.detailBarangMasuks.forEach((item) => {
@@ -1520,7 +1645,7 @@ export class BarangMasukServices {
 
     /**
      * --------------------------------------------------------
-     * 6. RESPONSE
+     * 8. RESPONSE
      * --------------------------------------------------------
      */
     return toResponseBarangMasukWithDetail({
@@ -1576,6 +1701,7 @@ export class BarangMasukServices {
         id: true,
         produkId: true,
         hargaBeli: true,
+        hargaBeliSebelumnya: true,
         totalItem: true,
 
         produk: {
@@ -1596,40 +1722,69 @@ export class BarangMasukServices {
      * --------------------------------------------------------
      * 2. GROUP PRODUK
      * --------------------------------------------------------
+     *
+     * Satu BarangMasuk dapat mempunyai beberapa detail
+     * dengan produk yang sama.
+     *
+     * Quantity dijumlahkan berdasarkan produk.
+     *
+     * hargaBeliSebelumnya digunakan untuk mengembalikan
+     * hargaBeliTerakhir produk ke kondisi sebelum BarangMasuk
+     * ini diposting.
+     * --------------------------------------------------------
      */
     const produkMap = new Map<
       number,
       {
         produkId: number;
         totalQuantity: number;
-        totalNilaiBarangMasuk: number;
         stokSekarang: number;
-        hargaModalRataRata: number;
+        hargaModalRataRataLama: number;
+        hargaBeliSebelumnya: number | null;
       }
     >();
 
     for (const detail of details) {
-      const nilaiBarangMasuk = detail.totalItem * detail.hargaBeli;
+      if (detail.totalItem <= 0) {
+        continue;
+      }
 
       const existing = produkMap.get(detail.produkId);
 
       if (existing) {
         existing.totalQuantity += detail.totalItem;
-        existing.totalNilaiBarangMasuk += nilaiBarangMasuk;
+
+        /**
+         * Jika belum mempunyai hargaBeliSebelumnya,
+         * ambil dari detail yang tersedia.
+         */
+        if (
+          existing.hargaBeliSebelumnya === null &&
+          detail.hargaBeliSebelumnya !== null
+        ) {
+          existing.hargaBeliSebelumnya = Number(detail.hargaBeliSebelumnya);
+        }
       } else {
         produkMap.set(detail.produkId, {
           produkId: detail.produkId,
           totalQuantity: detail.totalItem,
-          totalNilaiBarangMasuk: nilaiBarangMasuk,
           stokSekarang: detail.produk.stok,
-          hargaModalRataRata: Number(detail.produk.hargaModalRataRata),
+          hargaModalRataRataLama: Number(detail.produk.hargaModalRataRata),
+          hargaBeliSebelumnya:
+            detail.hargaBeliSebelumnya !== null
+              ? Number(detail.hargaBeliSebelumnya)
+              : null,
         });
       }
     }
 
     /**
      * --------------------------------------------------------
-     * 3. ROLLBACK WEIGHTED AVERAGE
+     * 3. VALIDASI STOK
+     * --------------------------------------------------------
+     *
+     * Pastikan stok masih cukup untuk mengeluarkan quantity
+     * BarangMasuk yang akan dibatalkan.
      * --------------------------------------------------------
      */
     for (const item of produkMap.values()) {
@@ -1640,41 +1795,19 @@ export class BarangMasukServices {
           ["stok_tidak_mencukupi"],
         );
       }
-
-      const cancelledUnitCost =
-        item.totalQuantity > 0
-          ? item.totalNilaiBarangMasuk / item.totalQuantity
-          : 0;
-
-      const result = this.calculateWeightedAverageAfterCancel({
-        currentStock: item.stokSekarang,
-
-        currentAverageCost: item.hargaModalRataRata,
-
-        cancelledQuantity: item.totalQuantity,
-
-        cancelledUnitCost,
-      });
-
-      await tx.produk.update({
-        where: {
-          id: item.produkId,
-        },
-
-        data: {
-          stok: result.stock,
-
-          hargaModalRataRata: result.averageCost,
-        },
-      });
     }
 
     /**
      * --------------------------------------------------------
-     * 4. UPDATE BARANG MASUK
+     * 4. UPDATE STATUS BARANG MASUK
+     * --------------------------------------------------------
+     *
+     * BarangMasuk dikeluarkan dari histori POSTED terlebih dahulu.
+     * Dengan begitu transaksi ini tidak ikut dalam perhitungan
+     * weighted average.
      * --------------------------------------------------------
      */
-    const resultUpdate = await tx.barangMasuk.update({
+    await tx.barangMasuk.update({
       where: {
         id: barangMasukId,
       },
@@ -1683,6 +1816,97 @@ export class BarangMasukServices {
         status,
 
         postedAt: null,
+      },
+    });
+
+    /**
+     * --------------------------------------------------------
+     * 5. UPDATE STOK + HITUNG ULANG WEIGHTED AVERAGE
+     * --------------------------------------------------------
+     */
+    for (const item of produkMap.values()) {
+      /**
+       * ------------------------------------------------------
+       * Ambil seluruh histori POSTED yang masih tersisa.
+       * ------------------------------------------------------
+       */
+      const postedDetails = await tx.detailBarangMasuk.findMany({
+        where: {
+          produkId: item.produkId,
+
+          barangMasuk: {
+            status: STATUS_INVENTORI_TYPE.POSTED,
+          },
+        },
+
+        select: {
+          hargaBeli: true,
+          totalItem: true,
+        },
+      });
+
+      /**
+       * ------------------------------------------------------
+       * Hitung ulang weighted average.
+       *
+       * Tidak menggunakan hargaModalRataRata lama sebagai
+       * sumber perhitungan.
+       * ------------------------------------------------------
+       */
+      const hargaModalRataRataBaru = this.calculateWeightedAverageCost({
+        details: postedDetails,
+      });
+
+      /**
+       * ------------------------------------------------------
+       * Cek apakah harga modal berubah.
+       * ------------------------------------------------------
+       */
+      const hargaModalBerubah = !this.isSameNumber(
+        item.hargaModalRataRataLama,
+        hargaModalRataRataBaru,
+      );
+
+      /**
+       * ------------------------------------------------------
+       * UPDATE PRODUK
+       * ------------------------------------------------------
+       *
+       * 1. Stok selalu dikurangi.
+       *
+       * 2. hargaBeliTerakhir dikembalikan menggunakan
+       *    hargaBeliSebelumnya yang sudah tersimpan di detail.
+       *
+       * 3. hargaModalRataRata hanya di-update jika berubah.
+       * ------------------------------------------------------
+       */
+      await tx.produk.update({
+        where: {
+          id: item.produkId,
+        },
+
+        data: {
+          stok: {
+            decrement: item.totalQuantity,
+          },
+
+          hargaBeliTerakhir: item.hargaBeliSebelumnya ?? 0,
+
+          ...(hargaModalBerubah && {
+            hargaModalRataRata: hargaModalRataRataBaru,
+          }),
+        },
+      });
+    }
+
+    /**
+     * --------------------------------------------------------
+     * 6. AMBIL DATA BARANG MASUK TERBARU
+     * --------------------------------------------------------
+     */
+    const resultUpdate = await tx.barangMasuk.findUnique({
+      where: {
+        id: barangMasukId,
       },
 
       select: {
@@ -1695,6 +1919,7 @@ export class BarangMasukServices {
             createdAt: true,
             updatedAt: true,
             hargaBeli: true,
+            hargaBeliSebelumnya: true,
             isiPerBox: true,
 
             produk: {
@@ -1731,7 +1956,7 @@ export class BarangMasukServices {
 
     /**
      * --------------------------------------------------------
-     * 5. GENERATE IMAGE URL
+     * 7. GENERATE IMAGE URL
      * --------------------------------------------------------
      */
     resultUpdate.detailBarangMasuks.forEach((item) => {
@@ -1745,7 +1970,7 @@ export class BarangMasukServices {
 
     /**
      * --------------------------------------------------------
-     * 6. RESPONSE
+     * 8. RESPONSE
      * --------------------------------------------------------
      */
     return toResponseBarangMasukWithDetail({

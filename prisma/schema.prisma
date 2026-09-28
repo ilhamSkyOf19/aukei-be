@@ -273,6 +273,8 @@ model DetailBarangMasuk {
   // Tetap menjadi histori harga beli.
   hargaBeli Int
 
+  hargaBeliSebelumnya Int @default(0)
+
   isiPerBox Int
   jumlahBox Int @default(0)
   totalItem Int @default(0)
@@ -1083,7 +1085,7 @@ model ShadowTempoPayment {
   keterangan   String?
 
   createdAt DateTime @default(now())
-  updatedAt DateTime
+  updatedAt DateTime @updatedAt
 
   @@index([shadowTempoInstallmentId])
   @@index([tempoPaymentId])

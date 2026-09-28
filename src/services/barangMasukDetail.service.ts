@@ -19,6 +19,7 @@ export class BarangMasukDetailServices {
         produkId: number;
         hargaBeli: number;
         isiPerBox: number;
+        hargaBeliSebelumnya: number;
       }
     >;
     tx?: Prisma.TransactionClient;
@@ -38,6 +39,7 @@ export class BarangMasukDetailServices {
         jumlahBox: item.jumlahBox,
         hargaBeli: item.hargaBeli,
         isiPerBox: item.isiPerBox,
+        hargaBeliSebelumnya: item.hargaBeliSebelumnya,
         totalItem: item.jumlahStok
           ? item.jumlahStok
           : item.jumlahBox
@@ -62,11 +64,19 @@ export class BarangMasukDetailServices {
       produkId?: number;
       hargaBeli?: number;
       isiPerBox?: number;
+      hargaBeliSebelumnya?: number;
     };
   }): Promise<ResponseBarangMasukDetailType | null> {
     const {
       id,
-      req: { jumlahBox, totalItem, produkId, hargaBeli, isiPerBox },
+      req: {
+        jumlahBox,
+        totalItem,
+        produkId,
+        hargaBeli,
+        isiPerBox,
+        hargaBeliSebelumnya,
+      },
     } = params;
 
     // ============================================================
@@ -92,6 +102,10 @@ export class BarangMasukDetailServices {
 
       ...(isiPerBox !== undefined && {
         isiPerBox,
+      }),
+
+      ...(hargaBeliSebelumnya !== undefined && {
+        hargaBeliSebelumnya,
       }),
     };
 

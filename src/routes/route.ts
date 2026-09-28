@@ -31,6 +31,8 @@ import riwayatStockOpnameRoute from "./riwayatStockOpname.route";
 import transactionDetailOldRoute from "./transactionDetailOld.route";
 import shadowTransactionRoute from "./shadowTransaction.route";
 import shadowFeatureRoute from "./shadowFeature.route";
+import shadowStatistikRoute from "./shadowStatistik.route";
+import shadowTempoRoute from "./shadowTempo.route";
 
 const appRoute: Router = Router();
 
@@ -129,6 +131,12 @@ appRoute.use("/api/shadow-transaction", shadowTransactionRoute);
 
 // export shadow feature
 appRoute.use("/api/shadow-feature", shadowFeatureRoute);
+
+// export shadow statistik
+appRoute.use("/api/shadow-tempo", shadowTempoRoute);
+
+// export shadow statistik
+appRoute.use("/api/shadow-statistik", shadowStatistikRoute);
 
 // export pembayaran new
 

@@ -25,6 +25,23 @@ export type ShadowTransactionDetailResponseType = {
   shadowLaba: number | null;
 };
 
+export type ShadowTempoResponseType = {
+  id: number;
+  tempoId: number;
+
+  originalTotalTagihan: number;
+  originalUangMuka: number;
+
+  shadowTotalTagihan: number;
+  shadowUangMuka: number;
+
+  periode: number;
+  jumlahCicilan: number;
+  status: string;
+
+  installments: ShadowTempoInstallmentResponseType[];
+};
+
 export type ShadowTransactionPaymentResponseType = {
   id: number;
   transactionPaymentId: number;
@@ -41,9 +58,36 @@ export type ShadowTransactionPaymentResponseType = {
   shadowNominal: number;
 };
 
+export type ShadowTempoInstallmentResponseType = {
+  id: number;
+  tempoInstallmentId: number;
+
+  cicilanKe: number;
+  jatuhTempo: Date;
+
+  originalNominal: number;
+  shadowNominal: number;
+
+  status: string;
+  tanggalLunas: Date | null;
+
+  payments: ShadowTempoPaymentResponseType[];
+};
+
+export type ShadowTempoPaymentResponseType = {
+  id: number;
+  tempoPaymentId: number;
+
+  originalNominal: number;
+  shadowNominal: number;
+
+  metodePembayaran: string;
+  tanggalBayar: Date;
+  keterangan: string | null;
+};
+
 export type ShadowTransactionResponseType = {
   id: number;
-
   transactionId: number;
   shadowFeatureId: number;
 
@@ -58,10 +102,10 @@ export type ShadowTransactionResponseType = {
   ongkir: number;
 
   details: ShadowTransactionDetailResponseType[];
-
   payments: ShadowTransactionPaymentResponseType[];
-};
 
+  tempo: ShadowTempoResponseType | null;
+};
 export type ResponseCreateShadowTransactionType = {
   shadowFeatureId: number;
 

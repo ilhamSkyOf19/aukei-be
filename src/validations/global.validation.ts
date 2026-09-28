@@ -74,6 +74,28 @@ export class GlobalValidation {
     })
     .strict() satisfies z.ZodType<{ id: number }>;
 
+  static readonly PARAMS_KATEGORI_ID_AND_SHADOW_ID = z
+    .object({
+      kategoriId: z.coerce.number().int().positive().max(2147483647),
+      shadowId: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{ kategoriId: number; shadowId: number }>;
+
+  static readonly PARAMS_ID_AND_SHADOW_ID = z
+    .object({
+      id: z.coerce.number().int().positive().max(2147483647),
+      shadowId: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{ id: number; shadowId: number }>;
+
+  // params transaction id & shadow id
+  static readonly PARAMS_TRANSACTION_ID_AND_SHADOW_ID = z
+    .object({
+      transactionId: z.coerce.number().int().positive().max(2147483647),
+      shadowId: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{ transactionId: number; shadowId: number }>;
+
   // params id
   static readonly PARAMS_ID_WITH_PELANGGAN_ID = z
     .object({
@@ -88,6 +110,13 @@ export class GlobalValidation {
       pelangganId: z.coerce.number().int().positive().max(2147483647),
     })
     .strict() satisfies z.ZodType<{ pelangganId: number }>;
+
+  static readonly PARAMS_PELANGGAN_ID_AND_SHADOW_ID = z
+    .object({
+      pelangganId: z.coerce.number().int().positive().max(2147483647),
+      shadowId: z.coerce.number().int().positive().max(2147483647),
+    })
+    .strict() satisfies z.ZodType<{ pelangganId: number; shadowId: number }>;
 
   // params keranjnag id
   static readonly PARAMS_KERANJANG_ID = z

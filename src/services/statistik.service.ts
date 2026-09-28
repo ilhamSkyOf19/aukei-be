@@ -1917,6 +1917,7 @@ export class StatistikServices {
 
     return result;
   }
+
   // chart barang hilang
   static async chartBarangHilang(
     startDate: Date,

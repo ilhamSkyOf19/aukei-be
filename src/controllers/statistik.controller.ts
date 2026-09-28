@@ -22,7 +22,8 @@ import { StatistikServices } from "../services/statistik.service";
 import { ResponseStatistikKebutuhanBarangWithMetaType } from "../models/transaction.model";
 import { PaginationType } from "../models/pagination.model";
 import { TransactionServices } from "../services/transaction.service";
-import { formatRangeDate } from "../helpers/helpers";
+import { formatRangeDate, getPreviousPeriod } from "../helpers/helpers";
+import { ShadowStatistikServices } from "../services/shadowStatistik.service";
 
 export class StatistikControllers {
   private static calculateChange(
@@ -49,43 +50,47 @@ export class StatistikControllers {
     };
   }
 
-  private static getPreviousPeriod(startDate: Date, endDate: Date) {
-    const MS_PER_DAY = 1000 * 60 * 60 * 24;
-
-    const totalDays =
-      Math.floor((endDate.getTime() - startDate.getTime()) / MS_PER_DAY) + 1;
-
-    const previousEndDate = new Date(startDate);
-    previousEndDate.setDate(previousEndDate.getDate() - 1);
-
-    const previousStartDate = new Date(previousEndDate);
-
-    previousStartDate.setDate(previousStartDate.getDate() - totalDays + 1);
-
-    return {
-      previousStartDate: startOfDay(previousStartDate),
-      previousEndDate: endOfDay(previousEndDate),
-    };
-  }
-
   // get statistik with persentase
   static async getStatistikWithPersentase(
     startDate: Date,
     endDate: Date,
+    shadowFeatureId?: number,
   ): Promise<ResponseStatistikWithPersentaseType | null> {
-    const { previousStartDate, previousEndDate } =
-      StatistikControllers.getPreviousPeriod(startDate, endDate);
+    const { previousStartDate, previousEndDate } = getPreviousPeriod(
+      startDate,
+      endDate,
+    );
 
-    const [current, previous] = await Promise.all([
-      StatistikServices.statistik({
-        startDate,
-        endDate,
-      }),
-      StatistikServices.statistik({
-        startDate: previousStartDate,
-        endDate: previousEndDate,
-      }),
-    ]);
+    let current;
+    let previous;
+
+    if (shadowFeatureId !== undefined) {
+      [current, previous] = await Promise.all([
+        ShadowStatistikServices.statistik({
+          shadowFeatureId,
+          startDate,
+          endDate,
+        }),
+
+        ShadowStatistikServices.statistik({
+          shadowFeatureId,
+          startDate: previousStartDate,
+          endDate: previousEndDate,
+        }),
+      ]);
+    } else {
+      [current, previous] = await Promise.all([
+        StatistikServices.statistik({
+          startDate,
+          endDate,
+        }),
+
+        StatistikServices.statistik({
+          startDate: previousStartDate,
+          endDate: previousEndDate,
+        }),
+      ]);
+    }
 
     if (!current || !previous) {
       return null;
@@ -323,30 +328,19 @@ export class StatistikControllers {
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
 
-      const { previousStartDate, previousEndDate } =
-        StatistikControllers.getPreviousPeriod(startDateTime, endDateTime);
-
-      const [current, previous] = await Promise.all([
-        StatistikServices.statistik({
-          startDate: startDateTime,
-          endDate: endDateTime,
-        }),
-        StatistikServices.statistik({
-          startDate: previousStartDate,
-          endDate: previousEndDate,
-        }),
-      ]);
-
-      if (!current || !previous) {
-        return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
-      }
-
       const result = await StatistikControllers.getStatistikWithPersentase(
         startDateTime,
         endDateTime,
       );
 
-      return ResponseResult.success(result, res);
+      if (result === null) {
+        return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
+      }
+
+      return ResponseResult.success<ResponseStatistikWithPersentaseType | null>(
+        result,
+        res,
+      );
     } catch (error) {
       next(error);
     }

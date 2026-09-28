@@ -42,7 +42,7 @@ shadowFeatureRoute.patch(
 // find
 shadowFeatureRoute.get(
   "/is-active",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   ShadowFeatureControllers.findActive,
 );
 

@@ -45,6 +45,8 @@ export class ProdukValidation {
 
       hargaJual: this.numberSchema().optional(),
 
+      hargaModalRataRata: this.numberSchema().optional(),
+
       isiPerBox: z.coerce.number().int().positive().optional(),
 
       stokMinimum: this.numberSchema().optional(),

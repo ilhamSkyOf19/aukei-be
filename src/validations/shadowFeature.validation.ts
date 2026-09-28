@@ -1,6 +1,5 @@
 import z from "zod";
 
-import { CreateShadowTransactionType } from "../models/shadowTransaction.model";
 import {
   CreateShadowFeatureType,
   UpdateIsActiveShadowFeatureType,
@@ -21,20 +20,8 @@ export class ShadowFeatureValidation {
   // update is active
   static readonly UPDATE_IS_ACTIVE = z
     .object({
-      activedAt: z
-        .string()
-        .transform((val) => new Date(val))
-        .refine((date) => !isNaN(date.getTime()), {
-          message: "activedAt harus berupa tanggal valid",
-        })
-        .optional(),
-      deactivedAt: z
-        .string()
-        .transform((val) => new Date(val))
-        .refine((date) => !isNaN(date.getTime()), {
-          message: "deactivedAt harus berupa tanggal valid",
-        })
-        .optional(),
+      activedAt: z.boolean().optional(),
+      deactivedAt: z.boolean().optional(),
     })
     .superRefine((data, ctx) => {
       const hasActivedAt = data.activedAt !== undefined;

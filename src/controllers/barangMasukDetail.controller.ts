@@ -96,6 +96,8 @@ export class BarangMasukDetailControllers {
           isiPerBox: produk.isiPerBox,
 
           jumlahStok: jumlahStok,
+
+          hargaBeliSebelumnya: produk.hargaBeli,
         })),
       });
 
@@ -229,6 +231,8 @@ export class BarangMasukDetailControllers {
       let newProductData: {
         hargaBeli: number;
         isiPerBox: number;
+
+        hargaBeliSebelumnya?: number;
       } | null = null;
 
       if (produkId !== undefined) {
@@ -250,6 +254,8 @@ export class BarangMasukDetailControllers {
           hargaBeli: hargaBeli ?? newProduk.hargaBeli,
 
           isiPerBox: newProduk.isiPerBox,
+
+          hargaBeliSebelumnya: newProduk.hargaBeli,
         };
       }
 
@@ -267,8 +273,6 @@ export class BarangMasukDetailControllers {
       // ============================================================
 
       const oldQuantity = oldDetail.jumlahStok;
-
-      const oldTotalNilai = oldDetail.hargaBeli * oldQuantity;
 
       // ============================================================
       // DEFAULT
@@ -425,12 +429,6 @@ export class BarangMasukDetailControllers {
        */
 
       // ============================================================
-      // NEW TOTAL NILAI
-      // ============================================================
-
-      const newTotalNilai = finalHargaBeli * finalQuantity;
-
-      // ============================================================
       // UPDATE DATABASE
       // ============================================================
 
@@ -443,6 +441,7 @@ export class BarangMasukDetailControllers {
 
           ...(newProductData && {
             isiPerBox: newProductData.isiPerBox,
+            hargaBeliSebelumnya: newProductData.hargaBeli,
           }),
 
           ...quantityData,

@@ -50,7 +50,7 @@ statistikRoute.get(
   StatistikControllers.chartOmzet,
 );
 
-// chart omzet
+// chart kas masuk
 statistikRoute.get(
   "/chart-kas-masuk",
   [authMiddleware],
