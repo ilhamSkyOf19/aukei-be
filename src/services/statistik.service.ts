@@ -48,34 +48,14 @@ type ReturnStatistic = {
 };
 
 export class StatistikServices {
-  // statistik
-  static async statistik(query: {
-    startDate?: string | Date;
-    endDate?: string | Date;
-  }): Promise<ResponseStatistikType | null> {
-    const { startDate, endDate } = query;
-
-    // =========================================================
-    // TRANSACTION
-    // =========================================================
-
-    const conditional: Prisma.TransactionWhereInput = {
-      ...(startDate || endDate
-        ? {
-            sortDate: {
-              ...(startDate && { gte: startDate }),
-              ...(endDate && { lte: endDate }),
-            },
-          }
-        : {}),
-
-      status: {
-        in: [
-          TRANSACTION_STATUS_TYPE.COMPLETED,
-          TRANSACTION_STATUS_TYPE.BOOKING,
-        ],
-      },
-    };
+  static async getStatistikTransaction(
+    conditional: Prisma.TransactionWhereInput,
+    params: {
+      startDate?: string | Date;
+      endDate?: string | Date;
+    },
+  ): Promise<ResponseStatistikType | null> {
+    const { startDate, endDate } = params;
 
     const result = await prisma.transaction.findMany({
       where: conditional,
@@ -119,37 +99,15 @@ export class StatistikServices {
       },
     });
 
-    // =========================================================
+    // ============================================================
     // TRANSACTION IDS
-    // =========================================================
-    //
-    // Transaksi sudah ditentukan berdasarkan sortDate.
-    //
-    // Retur nantinya dicari berdasarkan transactionId dari
-    // transaksi-transaksi ini.
-    //
-    // Jadi tanggalReturn TIDAK digunakan sebagai filter di sini.
-    //
-    // =========================================================
+    // ============================================================
 
-    const transactionIds = result.map((item) => item.id);
+    const transactionIds = result.map((transaction) => transaction.id);
 
-    // =========================================================
+    // ============================================================
     // RETURN APPROVED
-    // =========================================================
-    //
-    // Hanya retur APPROVED yang memengaruhi statistik.
-    //
-    // totalRefundAll:
-    //   sumber nilai refund aktual.
-    //
-    // quantityReturn:
-    //   sumber jumlah item yang diretur.
-    //
-    // Retur diambil berdasarkan transactionId karena statistik
-    // penjualan menggunakan transaksi sebagai dasar periode.
-    //
-    // =========================================================
+    // ============================================================
 
     const resultReturn =
       transactionIds.length > 0
@@ -177,9 +135,9 @@ export class StatistikServices {
           })
         : [];
 
-    // =========================================================
+    // ============================================================
     // BARANG KELUAR
-    // =========================================================
+    // ============================================================
 
     const resultBarangKeluar = await prisma.barangKeluar.findMany({
       where: {
@@ -217,9 +175,9 @@ export class StatistikServices {
       },
     });
 
-    // =========================================================
-    // HELPER PAYMENT
-    // =========================================================
+    // ============================================================
+    // PAYMENT HELPER
+    // ============================================================
 
     const hitungTransactionPayment = (
       payments: {
@@ -244,7 +202,9 @@ export class StatistikServices {
         }[];
       } | null,
     ): number => {
-      if (!tempo) return 0;
+      if (!tempo) {
+        return 0;
+      }
 
       let total = 0;
 
@@ -257,30 +217,9 @@ export class StatistikServices {
       return total;
     };
 
-    // =========================================================
-    // AGREGASI RETURN
-    // =========================================================
-
-    /**
-     * Satu transaksi dapat memiliki beberapa ReturnTransaction.
-     *
-     * Contoh:
-     *
-     * Transaction ID = 10
-     *
-     * Return #1:
-     * refund = 30.000
-     * qty     = 1
-     *
-     * Return #2:
-     * refund = 20.000
-     * qty     = 2
-     *
-     * Hasil:
-     *
-     * totalRefund = 50.000
-     * totalItemReturn = 3
-     */
+    // ============================================================
+    // RETURN AGGREGATION
+    // ============================================================
 
     const returnByTransaction = new Map<number, ReturnStatistik>();
 
@@ -298,17 +237,9 @@ export class StatistikServices {
         details: new Map<number, number>(),
       };
 
-      // -------------------------------------------------------
-      // TOTAL REFUND
-      // -------------------------------------------------------
-
       returnStatistic.totalRefund += refund;
 
       totalRefund += refund;
-
-      // -------------------------------------------------------
-      // DETAIL RETURN
-      // -------------------------------------------------------
 
       for (const detail of retur.details) {
         const quantityReturn = detail.quantityReturn;
@@ -327,38 +258,22 @@ export class StatistikServices {
       returnByTransaction.set(retur.transactionId, returnStatistic);
     }
 
-    // =========================================================
-    // KEUANGAN
-    // =========================================================
+    // ============================================================
+    // FINANCIAL
+    // ============================================================
 
     let totalKasMasuk = 0;
 
-    // =========================================================
-    // TRANSAKSI SELESAI
-    // =========================================================
-
     let totalTransaksiSelesai = 0;
-
-    /**
-     * Omzet setelah dikurangi refund aktual.
-     */
     let totalOmzetSelesai = 0;
-
-    /**
-     * HPP setelah disesuaikan dengan quantity retur.
-     */
     let totalModalSelesai = 0;
-
-    /**
-     * Item terjual setelah dikurangi item retur.
-     */
     let totalItemTerjual = 0;
 
     const produkIdsSelesaiSet = new Set<number>();
 
-    // =========================================================
+    // ============================================================
     // BOOKING
-    // =========================================================
+    // ============================================================
 
     let totalBookingAktif = 0;
     let totalPotensiOmzetBooking = 0;
@@ -369,55 +284,35 @@ export class StatistikServices {
 
     const produkIdsBookingSet = new Set<number>();
 
-    // =========================================================
+    // ============================================================
     // PIUTANG
-    // =========================================================
+    // ============================================================
 
     let totalPiutang = 0;
 
-    // =========================================================
-    // SINGLE PASS TRANSACTION
-    // =========================================================
+    // ============================================================
+    // TRANSACTION AGGREGATION
+    // ============================================================
 
     for (const trx of result) {
       const totalBayar = Number(trx.totalBayar);
-
-      // =======================================================
-      // PAYMENT TRANSACTION
-      // =======================================================
 
       const transactionPaymentSum = hitungTransactionPayment(
         trx.transactionPayments,
       );
 
-      // =======================================================
-      // PAYMENT TEMPO
-      // =======================================================
-
       const tempoPaymentSum = hitungTempoPayment(trx.tempo);
-
-      // =======================================================
-      // TOTAL PAYMENT
-      // =======================================================
 
       const totalPembayaran = transactionPaymentSum + tempoPaymentSum;
 
-      // =======================================================
-      // KAS MASUK KOTOR
-      // =======================================================
-
       totalKasMasuk += totalPembayaran;
 
-      // =======================================================
+      // ==========================================================
       // COMPLETED
-      // =======================================================
+      // ==========================================================
 
       if (trx.status === TRANSACTION_STATUS_TYPE.COMPLETED) {
         totalTransaksiSelesai += 1;
-
-        // -----------------------------------------------------
-        // RETURN TRANSAKSI
-        // -----------------------------------------------------
 
         const retur = returnByTransaction.get(trx.id);
 
@@ -429,50 +324,22 @@ export class StatistikServices {
 
         totalOngkir += ongkir;
 
-        // -----------------------------------------------------
-        // OMZET BERSIH
-        // -----------------------------------------------------
-
         const omzetNet = Math.max(totalBayar - totalRefundRetur - ongkir, 0);
 
         totalOmzetSelesai += omzetNet;
-
-        // -----------------------------------------------------
-        // ITEM TERJUAL BERSIH
-        // -----------------------------------------------------
 
         const totalItemNet = Math.max(trx.totalItem - totalItemReturn, 0);
 
         totalItemTerjual += totalItemNet;
 
-        // -----------------------------------------------------
-        // DETAIL TRANSAKSI
-        // -----------------------------------------------------
-
         for (const detail of trx.details) {
-          // ---------------------------------------------------
-          // QUANTITY RETURN DETAIL
-          // ---------------------------------------------------
-
           const quantityReturn = retur?.details.get(detail.id) ?? 0;
 
-          // ---------------------------------------------------
-          // QUANTITY NET
-          // ---------------------------------------------------
-
           const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
-
-          // ---------------------------------------------------
-          // PRODUK TERJUAL
-          // ---------------------------------------------------
 
           if (quantityNet > 0) {
             produkIdsSelesaiSet.add(detail.produkId);
           }
-
-          // ---------------------------------------------------
-          // HPP NET
-          // ---------------------------------------------------
 
           const hpp = Number(detail.hpp ?? 0);
 
@@ -483,9 +350,9 @@ export class StatistikServices {
         }
       }
 
-      // =======================================================
+      // ==========================================================
       // BOOKING
-      // =======================================================
+      // ==========================================================
       else if (trx.status === TRANSACTION_STATUS_TYPE.BOOKING) {
         totalBookingAktif += 1;
 
@@ -505,58 +372,41 @@ export class StatistikServices {
         }
       }
 
-      // =======================================================
-      // PIUTANG TEMPO
-      // =======================================================
+      // ==========================================================
+      // TEMPO PIUTANG
+      // ==========================================================
 
       if (trx.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO) {
-        const retur = returnByTransaction.get(trx.id);
-
-        const totalRefundRetur = retur?.totalRefund ?? 0;
-
-        // -----------------------------------------------------
-        // TAGIHAN BERSIH
-        // -----------------------------------------------------
-
-        const totalTagihanBersih = Math.max(totalBayar - totalRefundRetur, 0);
-
-        // -----------------------------------------------------
-        // PIUTANG
-        // -----------------------------------------------------
+        const totalTagihanBersih = Math.max(totalBayar, 0);
 
         totalPiutang += Math.max(totalTagihanBersih - totalPembayaran, 0);
       }
     }
 
-    // =========================================================
-    // PRODUK
-    // =========================================================
+    // ============================================================
+    // PRODUCT
+    // ============================================================
 
     const totalProdukTerjual = produkIdsSelesaiSet.size;
 
     const totalProdukBooking = produkIdsBookingSet.size;
 
-    // =========================================================
-    // RATA-RATA TRANSAKSI
-    // =========================================================
+    // ============================================================
+    // AVERAGE TRANSACTION
+    // ============================================================
 
     const rataRataTransaksiSelesai =
       totalTransaksiSelesai > 0 ? totalOmzetSelesai / totalTransaksiSelesai : 0;
 
-    // =========================================================
-    // KAS MASUK BERSIH
-    // =========================================================
-    //
-    // Payment masuk
-    // -
-    // refund aktual
-    //
+    // ============================================================
+    // NET CASH IN
+    // ============================================================
 
     const totalKasMasukBersih = totalKasMasuk - totalRefund;
 
-    // =========================================================
-    // KERUGIAN BARANG KELUAR
-    // =========================================================
+    // ============================================================
+    // BARANG KELUAR
+    // ============================================================
 
     let totalKerugianBarangKeluar = 0;
 
@@ -569,56 +419,35 @@ export class StatistikServices {
       const namaJenis = barang.jenisKeluar.nama.toLowerCase();
 
       if (namaJenis === "rusak") {
-        totalBarangRusak += barang.detailBarangKeluars.reduce((prev, curr) => {
-          return prev + curr.jumlahStok;
-        }, 0);
+        totalBarangRusak += barang.detailBarangKeluars.reduce(
+          (prev, curr) => prev + curr.jumlahStok,
+          0,
+        );
       } else if (namaJenis === "hilang") {
-        totalBarangHilang += barang.detailBarangKeluars.reduce((prev, curr) => {
-          return prev + curr.jumlahStok;
-        }, 0);
+        totalBarangHilang += barang.detailBarangKeluars.reduce(
+          (prev, curr) => prev + curr.jumlahStok,
+          0,
+        );
       }
     }
 
-    // =========================================================
+    // ============================================================
     // TOTAL KERUGIAN
-    // =========================================================
-    //
-    // Kerugian berasal dari:
-    //
-    // 1. Barang Keluar
-    //    - Barang Rusak
-    //    - Barang Hilang
-    //
-    // 2. Stock Opname
-    //    - DetailStockOpname.totalKerugian
-    //
+    // ============================================================
 
     const totalKerugian = totalKerugianBarangKeluar;
 
-    // =========================================================
-    // LABA BERSIH
-    // =========================================================
-    //
-    // omzet bersih
-    // -
-    // HPP bersih
-    // =
-    // laba kotor bersih
-    //
-    // laba kotor bersih
-    // -
-    // total kerugian
-    // =
-    // laba bersih
-    //
+    // ============================================================
+    // LABA
+    // ============================================================
 
     const totalLabaKotorSelesai = totalOmzetSelesai - totalModalSelesai;
 
     const totalLabaSelesai = totalLabaKotorSelesai - totalKerugian;
 
-    // =========================================================
+    // ============================================================
     // RESPONSE
-    // =========================================================
+    // ============================================================
 
     return {
       totalOngkir,
@@ -665,104 +494,16 @@ export class StatistikServices {
     };
   }
 
-  static async ringkasanStatistikTransaction(query: {
-    startDate?: string | Date;
-    endDate?: string | Date;
-    metodePembayaran?: PAYMENT_METHOD_TYPE;
-    statusTempo?: TEMPO_STATUS_TYPE;
-    statusTransaction?: TRANSACTION_STATUS_TYPE;
-  }): Promise<ResponseRingkasanStatistikType | null> {
-    const {
-      startDate,
-      endDate,
-      metodePembayaran,
-      statusTempo,
-      statusTransaction,
-    } = query;
-
-    // =========================================================
-    // FILTER TRANSACTION
-    // =========================================================
-
-    const andConditions: Prisma.TransactionWhereInput[] = [];
-
-    // ---------------------------------------------------------
-    // STATUS TEMPO
-    // ---------------------------------------------------------
-
-    if (statusTempo) {
-      andConditions.push({
-        tempo: {
-          status: statusTempo,
-        },
-      });
-    }
-
-    // ---------------------------------------------------------
-    // METODE PEMBAYARAN
-    // ---------------------------------------------------------
-
-    if (metodePembayaran) {
-      andConditions.push({
-        metodePembayaran,
-      });
-    }
-
-    // ---------------------------------------------------------
-    // STATUS TRANSACTION
-    // ---------------------------------------------------------
-
-    if (statusTransaction) {
-      andConditions.push({
-        status: statusTransaction,
-      });
-    }
-
-    // ---------------------------------------------------------
-    // FILTER TANGGAL
-    // ---------------------------------------------------------
-
-    if (startDate || endDate) {
-      const dateCondition = {
-        ...(startDate && {
-          gte: startDate,
-        }),
-
-        ...(endDate && {
-          lte: endDate,
-        }),
-      };
-
-      if (statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING) {
-        andConditions.push({
-          status: TRANSACTION_STATUS_TYPE.BOOKING,
-          createdAt: dateCondition,
-        });
-      } else if (statusTransaction) {
-        andConditions.push({
-          completedAt: dateCondition,
-        });
-      } else {
-        andConditions.push({
-          OR: [
-            {
-              status: TRANSACTION_STATUS_TYPE.BOOKING,
-              createdAt: dateCondition,
-            },
-            {
-              status: {
-                not: TRANSACTION_STATUS_TYPE.BOOKING,
-              },
-              completedAt: dateCondition,
-            },
-          ],
-        });
-      }
-    }
-
-    const conditional: Prisma.TransactionWhereInput = {
-      AND: andConditions,
-    };
+  // get ringkasan statistik
+  static async getRingkasanStatistikTransaction(
+    conditional: Prisma.TransactionWhereInput,
+    params: {
+      metodePembayaran?: PAYMENT_METHOD_TYPE;
+      startDate?: string | Date;
+      endDate?: string | Date;
+    },
+  ): Promise<ResponseRingkasanStatistikType | null> {
+    const { metodePembayaran } = params;
 
     // =========================================================
     // TRANSACTION
@@ -849,18 +590,7 @@ export class StatistikServices {
         : [];
 
     // =========================================================
-    // STOCK OPNAME
-    // =========================================================
-    //
-    // Kerugian Stock Opname diambil langsung dari
-    // DetailStockOpname.totalKerugian.
-    //
-    // Field tersebut menjadi single source of truth.
-    //
-    // =========================================================
-
-    // =========================================================
-    // HELPER RETURN
+    // RETURN AGGREGATION
     // =========================================================
 
     type ReturnStatistic = {
@@ -880,15 +610,7 @@ export class StatistikServices {
         details: new Map<number, number>(),
       };
 
-      // -------------------------------------------------------
-      // TOTAL REFUND
-      // -------------------------------------------------------
-
       statistic.totalRefund += Number(retur.totalRefundAll);
-
-      // -------------------------------------------------------
-      // DETAIL RETURN
-      // -------------------------------------------------------
 
       for (const detail of retur.details) {
         statistic.totalItemReturn += detail.quantityReturn;
@@ -1082,37 +804,11 @@ export class StatistikServices {
     // =========================================================
     // TOTAL KERUGIAN STOCK OPNAME
     // =========================================================
-    //
-    // Menggunakan DetailStockOpname.totalKerugian
-    // secara langsung.
-    //
-    // Tidak menghitung ulang:
-    //
-    // selisih × harga modal
-    //
-    // karena totalKerugian sudah menjadi hasil akhir
-    // dari proses bisnis Stock Opname.
-    //
-    // =========================================================
 
     let totalKerugian = 0;
 
     // =========================================================
     // LABA
-    // =========================================================
-    //
-    // Laba kotor:
-    //
-    // omzet bersih
-    // -
-    // HPP bersih
-    //
-    // Laba bersih:
-    //
-    // laba kotor
-    // -
-    // kerugian Stock Opname
-    //
     // =========================================================
 
     const totalLabaKotor = totalOmzet - totalModal;
@@ -1161,12 +857,24 @@ export class StatistikServices {
     };
   }
 
-  // chart omzet
-  static async chartOmzet(
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ResponseChartType[] | null> {
+  // get chart omzet
+  static async getChartOmzet(params: {
+    transactionIds?: number[];
+    startDate: Date;
+    endDate: Date;
+  }): Promise<ResponseChartType[] | null> {
+    const { transactionIds, startDate, endDate } = params;
+
     const periods = getChartPeriods(startDate, endDate);
+
+    // Jika transactionIds diberikan tetapi kosong,
+    // berarti tidak ada transaksi yang perlu dihitung.
+    if (transactionIds !== undefined && transactionIds.length === 0) {
+      return periods.map((period) => ({
+        date: period.date,
+        value: 0,
+      }));
+    }
 
     const result = await Promise.all(
       periods.map(async (period) => {
@@ -1176,6 +884,12 @@ export class StatistikServices {
 
         const transactions = await prisma.transaction.findMany({
           where: {
+            ...(transactionIds !== undefined && {
+              id: {
+                in: transactionIds,
+              },
+            }),
+
             status: TRANSACTION_STATUS_TYPE.COMPLETED,
 
             completedAt: {
@@ -1195,18 +909,18 @@ export class StatistikServices {
         // RETURN APPROVED
         // =====================================================
 
-        const transactionIds = transactions.map(
+        const transactionIdsForPeriod = transactions.map(
           (transaction) => transaction.id,
         );
 
         const returns =
-          transactionIds.length > 0
+          transactionIdsForPeriod.length > 0
             ? await prisma.returnTransaction.findMany({
                 where: {
                   status: RETURN_STATUS.APPROVED,
 
                   transactionId: {
-                    in: transactionIds,
+                    in: transactionIdsForPeriod,
                   },
                 },
 
@@ -1258,12 +972,22 @@ export class StatistikServices {
     return result;
   }
 
-  // chart kas masuk (updated)
-  static async chartKasMasuk(
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ResponseChartType[] | null> {
+  static async getChartKasMasuk(params: {
+    startDate: Date;
+    endDate: Date;
+    transactionIds?: number[];
+  }): Promise<ResponseChartType[] | null> {
+    const { startDate, endDate, transactionIds } = params;
+
     const periods = getChartPeriods(startDate, endDate);
+
+    // Shadow tidak memiliki transaksi
+    if (transactionIds !== undefined && transactionIds.length === 0) {
+      return periods.map((period) => ({
+        date: period.date,
+        value: 0,
+      }));
+    }
 
     const result = await Promise.all(
       periods.map(async (period) => {
@@ -1273,6 +997,12 @@ export class StatistikServices {
 
         const transactions = await prisma.transaction.findMany({
           where: {
+            ...(transactionIds !== undefined && {
+              id: {
+                in: transactionIds,
+              },
+            }),
+
             status: {
               in: [
                 TRANSACTION_STATUS_TYPE.COMPLETED,
@@ -1316,28 +1046,17 @@ export class StatistikServices {
         // =====================================================
         // RETURN APPROVED
         // =====================================================
-        //
-        // Retur dicari berdasarkan transactionId.
-        //
-        // Tidak menggunakan tanggalReturn karena periode chart
-        // mengikuti periode transaksi.
-        //
-        // Hanya retur APPROVED yang memengaruhi kas.
-        //
-        // =====================================================
 
-        const transactionIds = transactions.map(
-          (transaction) => transaction.id,
-        );
+        const ids = transactions.map((transaction) => transaction.id);
 
         const returns =
-          transactionIds.length > 0
+          ids.length > 0
             ? await prisma.returnTransaction.findMany({
                 where: {
                   status: RETURN_STATUS.APPROVED,
 
                   transactionId: {
-                    in: transactionIds,
+                    in: ids,
                   },
                 },
 
@@ -1350,17 +1069,6 @@ export class StatistikServices {
 
         // =====================================================
         // TOTAL REFUND PER TRANSACTION
-        // =====================================================
-        //
-        // Satu transaksi bisa mempunyai beberapa retur.
-        //
-        // Contoh:
-        //
-        // return #1 = 50.000
-        // return #2 = 25.000
-        //
-        // total refund = 75.000
-        //
         // =====================================================
 
         const refundByTransaction = new Map<number, number>();
@@ -1407,7 +1115,7 @@ export class StatistikServices {
             ) ?? 0;
 
           // -------------------------------------------------
-          // TOTAL UANG YANG MASUK
+          // TOTAL PEMBAYARAN
           // -------------------------------------------------
 
           const totalPembayaran = totalTransactionPayment + totalTempoPayment;
@@ -1420,15 +1128,6 @@ export class StatistikServices {
 
           // -------------------------------------------------
           // KAS MASUK BERSIH
-          // -------------------------------------------------
-          //
-          // Payment customer
-          // -
-          // refund aktual
-          //
-          // totalRefundAll digunakan karena ini adalah
-          // nominal refund aktual setelah kebijakan refund.
-          //
           // -------------------------------------------------
 
           const kasMasukBersih = Math.max(totalPembayaran - totalRefund, 0);
@@ -1446,111 +1145,39 @@ export class StatistikServices {
     return result;
   }
 
-  // (check)
-  static async chartKerugian(
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ResponseChartType[] | null> {
+  static async getChartModal(params: {
+    startDate: Date;
+    endDate: Date;
+    transactionIds?: number[];
+  }): Promise<ResponseChartType[] | null> {
+    const { startDate, endDate, transactionIds } = params;
+
     const periods = getChartPeriods(startDate, endDate);
+
+    // Shadow tidak memiliki transaksi
+    if (transactionIds !== undefined && transactionIds.length === 0) {
+      return periods.map((period) => ({
+        date: period.date,
+        value: 0,
+      }));
+    }
 
     const result = await Promise.all(
       periods.map(async (period) => {
-        // =======================================================
-        // BARANG KELUAR
-        // =======================================================
-
-        const totalBarangKeluar = await prisma.barangKeluar.aggregate({
-          where: {
-            status: STATUS_INVENTORI_TYPE.POSTED,
-
-            tanggalKeluar: {
-              gte: period.startDate,
-              lte: period.endDate,
-            },
-          },
-
-          _sum: {
-            totalNilai: true,
-          },
-        });
-
-        // =======================================================
-        // STOCK OPNAME
-        // =======================================================
-        //
-        // totalKerugian pada DetailStockOpname menjadi
-        // single source of truth.
-        //
-        // Tidak menghitung ulang berdasarkan selisih stok
-        // maupun harga modal.
-        //
-        // =======================================================
-
-        const totalStockOpname = await prisma.stockOpnameDetail.aggregate({
-          where: {
-            stockOpname: {
-              status: STATUS_STOCK_OPNAME_TYPE.APPROVED,
-
-              tanggalOpname: {
-                gte: period.startDate,
-                lte: period.endDate,
-              },
-            },
-          },
-
-          _sum: {
-            totalKerugian: true,
-          },
-        });
-
-        // =======================================================
-        // TOTAL KERUGIAN
-        // =======================================================
-        //
-        // Kerugian =
-        //
-        // Barang Keluar
-        // +
-        // Stock Opname
-        //
-
-        const totalKerugianBarangKeluar = Number(
-          totalBarangKeluar._sum.totalNilai ?? 0,
-        );
-
-        const totalKerugianStockOpname = Number(
-          totalStockOpname._sum.totalKerugian ?? 0,
-        );
-
-        const totalKerugian =
-          totalKerugianBarangKeluar + totalKerugianStockOpname;
-
-        return {
-          date: period.date,
-          value: totalKerugian,
-        };
-      }),
-    );
-
-    return result;
-  }
-
-  // chart modal (check)
-  static async chartModal(
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ResponseChartType[] | null> {
-    const periods = getChartPeriods(startDate, endDate);
-
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        // =========================================================
+        // =====================================================
         // TRANSAKSI COMPLETED
-        // =========================================================
+        // =====================================================
 
         const transactions = await prisma.transaction.findMany({
           where: {
+            ...(transactionIds !== undefined && {
+              id: {
+                in: transactionIds,
+              },
+            }),
+
             status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
             sortDate: {
               gte: period.startDate,
               lte: period.endDate,
@@ -1570,21 +1197,20 @@ export class StatistikServices {
           },
         });
 
-        const transactionIds = transactions.map(
-          (transaction) => transaction.id,
-        );
+        const ids = transactions.map((transaction) => transaction.id);
 
-        // =========================================================
+        // =====================================================
         // RETURN
-        // =========================================================
+        // =====================================================
 
         const returns =
-          transactionIds.length > 0
+          ids.length > 0
             ? await prisma.returnTransaction.findMany({
                 where: {
                   status: RETURN_STATUS.APPROVED,
+
                   transactionId: {
-                    in: transactionIds,
+                    in: ids,
                   },
                 },
 
@@ -1601,9 +1227,9 @@ export class StatistikServices {
               })
             : [];
 
-        // =========================================================
+        // =====================================================
         // MAP RETURN
-        // =========================================================
+        // =====================================================
 
         const returnByTransaction = new Map<number, Map<number, number>>();
 
@@ -1623,9 +1249,9 @@ export class StatistikServices {
           returnByTransaction.set(retur.transactionId, detailMap);
         }
 
-        // =========================================================
+        // =====================================================
         // HITUNG HPP NET
-        // =========================================================
+        // =====================================================
 
         let totalModal = 0;
 
@@ -1656,22 +1282,39 @@ export class StatistikServices {
     return result;
   }
 
-  // chart laba (updated)
-  static async chartLaba(
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ResponseChartType[] | null> {
+  static async getChartLaba(params: {
+    startDate: Date;
+    endDate: Date;
+    transactionIds?: number[];
+  }): Promise<ResponseChartType[] | null> {
+    const { startDate, endDate, transactionIds } = params;
+
     const periods = getChartPeriods(startDate, endDate);
+
+    // Shadow tidak memiliki transaksi
+    if (transactionIds !== undefined && transactionIds.length === 0) {
+      return periods.map((period) => ({
+        date: period.date,
+        value: 0,
+      }));
+    }
 
     const result = await Promise.all(
       periods.map(async (period) => {
-        // =========================================================
+        // =====================================================
         // TRANSAKSI COMPLETED
-        // =========================================================
+        // =====================================================
 
         const transactions = await prisma.transaction.findMany({
           where: {
+            ...(transactionIds !== undefined && {
+              id: {
+                in: transactionIds,
+              },
+            }),
+
             status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
             sortDate: {
               gte: period.startDate,
               lte: period.endDate,
@@ -1692,19 +1335,20 @@ export class StatistikServices {
           },
         });
 
-        const transactionIds = transactions.map((item) => item.id);
+        const ids = transactions.map((transaction) => transaction.id);
 
-        // =========================================================
+        // =====================================================
         // RETURN
-        // =========================================================
+        // =====================================================
 
         const returns =
-          transactionIds.length > 0
+          ids.length > 0
             ? await prisma.returnTransaction.findMany({
                 where: {
                   status: RETURN_STATUS.APPROVED,
+
                   transactionId: {
-                    in: transactionIds,
+                    in: ids,
                   },
                 },
 
@@ -1722,9 +1366,9 @@ export class StatistikServices {
               })
             : [];
 
-        // =========================================================
+        // =====================================================
         // AGREGASI RETURN
-        // =========================================================
+        // =====================================================
 
         const returnByTransaction = new Map<
           number,
@@ -1757,33 +1401,33 @@ export class StatistikServices {
           returnByTransaction.set(retur.transactionId, returnStatistic);
         }
 
-        // =========================================================
+        // =====================================================
         // HITUNG OMZET & MODAL NET
-        // =========================================================
+        // =====================================================
 
         let totalOmzetSelesai = 0;
         let totalModalSelesai = 0;
 
-        for (const trx of transactions) {
-          const totalBayar = Number(trx.totalBayar);
+        for (const transaction of transactions) {
+          const totalBayar = Number(transaction.totalBayar);
 
-          const retur = returnByTransaction.get(trx.id);
+          const retur = returnByTransaction.get(transaction.id);
 
           const totalRefundRetur = retur?.totalRefund ?? 0;
 
-          // =======================================================
+          // ===================================================
           // OMZET NET
-          // =======================================================
+          // ===================================================
 
           const omzetNet = Math.max(totalBayar - totalRefundRetur, 0);
 
           totalOmzetSelesai += omzetNet;
 
-          // =======================================================
+          // ===================================================
           // HPP NET
-          // =======================================================
+          // ===================================================
 
-          for (const detail of trx.details) {
+          for (const detail of transaction.details) {
             const quantityReturn = retur?.details.get(detail.id) ?? 0;
 
             const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
@@ -1797,9 +1441,9 @@ export class StatistikServices {
           }
         }
 
-        // =========================================================
+        // =====================================================
         // BARANG KELUAR / KERUGIAN
-        // =========================================================
+        // =====================================================
 
         const resultBarangKeluar = await prisma.barangKeluar.aggregate({
           _sum: {
@@ -1808,6 +1452,7 @@ export class StatistikServices {
 
           where: {
             status: STATUS_INVENTORI_TYPE.POSTED,
+
             tanggalKeluar: {
               gte: period.startDate,
               lte: period.endDate,
@@ -1817,9 +1462,9 @@ export class StatistikServices {
 
         const totalKerugian = Number(resultBarangKeluar._sum.totalNilai ?? 0);
 
-        // =========================================================
+        // =====================================================
         // LABA
-        // =========================================================
+        // =====================================================
 
         const totalLabaKotorSelesai = totalOmzetSelesai - totalModalSelesai;
 
@@ -1835,8 +1480,1697 @@ export class StatistikServices {
     return result;
   }
 
-  // chart produk
-  static async chartProduk(
+  static async getChartProduk(params: {
+    startDate: Date;
+    endDate: Date;
+    transactionIds?: number[];
+  }): Promise<ResponseChartType[] | null> {
+    const { startDate, endDate, transactionIds } = params;
+
+    const periods = getChartPeriods(startDate, endDate);
+
+    // Shadow tidak memiliki transaksi
+    if (transactionIds !== undefined && transactionIds.length === 0) {
+      return periods.map((period) => ({
+        date: period.date,
+        value: 0,
+      }));
+    }
+
+    const result = await Promise.all(
+      periods.map(async (period) => {
+        const transactionDetails = await prisma.transactionDetail.findMany({
+          where: {
+            ...(transactionIds !== undefined && {
+              transactionId: {
+                in: transactionIds,
+              },
+            }),
+
+            transaction: {
+              status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+              completedAt: {
+                gte: period.startDate,
+                lte: period.endDate,
+              },
+            },
+          },
+
+          select: {
+            produkId: true,
+          },
+        });
+
+        const produkUnique = [
+          ...new Set(transactionDetails.map((item) => item.produkId)),
+        ];
+
+        return {
+          date: period.date,
+          value: produkUnique.length,
+        };
+      }),
+    );
+
+    return result;
+  }
+
+  static async getChartItem(params: {
+    startDate: Date;
+    endDate: Date;
+    transactionIds?: number[];
+  }): Promise<ResponseChartType[] | null> {
+    const { startDate, endDate, transactionIds } = params;
+
+    const periods = getChartPeriods(startDate, endDate);
+
+    // Shadow tidak memiliki transaksi
+    if (transactionIds !== undefined && transactionIds.length === 0) {
+      return periods.map((period) => ({
+        date: period.date,
+        value: 0,
+      }));
+    }
+
+    const result = await Promise.all(
+      periods.map(async (period) => {
+        // =====================================================
+        // TRANSAKSI COMPLETED
+        // =====================================================
+
+        const transactions = await prisma.transaction.findMany({
+          where: {
+            ...(transactionIds !== undefined && {
+              id: {
+                in: transactionIds,
+              },
+            }),
+
+            status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+            sortDate: {
+              gte: period.startDate,
+              lte: period.endDate,
+            },
+          },
+
+          select: {
+            id: true,
+            totalItem: true,
+          },
+        });
+
+        const ids = transactions.map((transaction) => transaction.id);
+
+        // =====================================================
+        // RETURN
+        // =====================================================
+
+        const returns =
+          ids.length > 0
+            ? await prisma.returnTransaction.findMany({
+                where: {
+                  status: RETURN_STATUS.APPROVED,
+
+                  transactionId: {
+                    in: ids,
+                  },
+                },
+
+                select: {
+                  transactionId: true,
+
+                  details: {
+                    select: {
+                      quantityReturn: true,
+                    },
+                  },
+                },
+              })
+            : [];
+
+        // =====================================================
+        // HITUNG TOTAL ITEM RETURN
+        // =====================================================
+
+        const returnByTransaction = new Map<number, number>();
+
+        for (const retur of returns) {
+          const totalItemReturn = retur.details.reduce(
+            (total, detail) => total + detail.quantityReturn,
+            0,
+          );
+
+          returnByTransaction.set(
+            retur.transactionId,
+            (returnByTransaction.get(retur.transactionId) ?? 0) +
+              totalItemReturn,
+          );
+        }
+
+        // =====================================================
+        // HITUNG ITEM NET
+        // =====================================================
+
+        let totalItem = 0;
+
+        for (const transaction of transactions) {
+          const totalItemReturn = returnByTransaction.get(transaction.id) ?? 0;
+
+          const totalItemNet = Math.max(
+            transaction.totalItem - totalItemReturn,
+            0,
+          );
+
+          totalItem += totalItemNet;
+        }
+
+        return {
+          date: period.date,
+          value: totalItem,
+        };
+      }),
+    );
+
+    return result;
+  }
+
+  static async getChartMetodePembayaran(params: {
+    startDate: Date;
+    endDate: Date;
+    transactionIds?: number[];
+  }): Promise<ResponseChartMetodePembayaranType[] | null> {
+    const { startDate, endDate, transactionIds } = params;
+
+    // =====================================================
+    // SHADOW TIDAK MEMILIKI TRANSAKSI
+    // =====================================================
+
+    if (transactionIds !== undefined && transactionIds.length === 0) {
+      return PAYMENT_METHODS.map((item) => ({
+        label: item,
+        value: 0,
+        persentase: 0,
+      }));
+    }
+
+    // =====================================================
+    // TRANSACTION
+    // =====================================================
+
+    const result = await prisma.transaction.groupBy({
+      by: ["metodePembayaran"],
+
+      where: {
+        ...(transactionIds !== undefined && {
+          id: {
+            in: transactionIds,
+          },
+        }),
+
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        completedAt: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+
+      _count: {
+        id: true,
+      },
+    });
+
+    // =====================================================
+    // TOTAL TRANSAKSI
+    // =====================================================
+
+    const totalTransaksi = result.reduce(
+      (total, item) => total + item._count.id,
+      0,
+    );
+
+    // =====================================================
+    // MAP PAYMENT METHOD
+    // =====================================================
+
+    const countMap = new Map(
+      result.map((item) => [item.metodePembayaran, item._count.id]),
+    );
+
+    // =====================================================
+    // FINAL RESULT
+    // =====================================================
+
+    return PAYMENT_METHODS.map((item) => {
+      const value = countMap.get(item) ?? 0;
+
+      return {
+        label: item,
+        value,
+
+        persentase:
+          totalTransaksi === 0
+            ? 0
+            : Number(((value / totalTransaksi) * 100).toFixed(2)),
+      };
+    });
+  }
+
+  static async getStatistikTopPelanggan(params: {
+    query: Pick<PaginationType, "limit" | "page" | "search"> & {
+      startDate?: Date;
+      endDate?: Date;
+      sortTotalTransaksi?: "desc" | "asc";
+      sortTotalNilaiTransaksi?: "desc" | "asc";
+    };
+    noLimit?: boolean;
+    transactionIds?: number[];
+  }): Promise<ResponseStatistikTopPelangganWithMetaType | null> {
+    const { query, noLimit = false, transactionIds } = params;
+
+    const {
+      page = 1,
+      limit = 8,
+      search,
+      startDate,
+      endDate,
+      sortTotalNilaiTransaksi,
+      sortTotalTransaksi,
+    } = query;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    // =========================================================
+    // TRANSACTION
+    // =========================================================
+
+    const conditional: Prisma.TransactionWhereInput = {
+      ...(transactionIds !== undefined && {
+        id: {
+          in: transactionIds,
+        },
+      }),
+
+      status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+      ...(startDate || endDate
+        ? {
+            completedAt: {
+              ...(startDate && {
+                gte: startDate,
+              }),
+
+              ...(endDate && {
+                lte: endDate,
+              }),
+            },
+          }
+        : {}),
+
+      ...(search
+        ? {
+            pelanggan: {
+              OR: [
+                {
+                  nama: {
+                    contains: search,
+                  },
+                },
+                {
+                  noWa: {
+                    contains: search,
+                  },
+                },
+              ],
+            },
+          }
+        : {}),
+    };
+
+    const transactions = await prisma.transaction.findMany({
+      where: conditional,
+
+      select: {
+        id: true,
+        pelangganId: true,
+        totalBayar: true,
+      },
+    });
+
+    // =========================================================
+    // RETURN APPROVED
+    // =========================================================
+
+    const ids = transactions.map((item) => item.id);
+
+    const returns =
+      ids.length > 0
+        ? await prisma.returnTransaction.findMany({
+            where: {
+              status: RETURN_STATUS.APPROVED,
+
+              transactionId: {
+                in: ids,
+              },
+            },
+
+            select: {
+              transactionId: true,
+              totalRefundAll: true,
+            },
+          })
+        : [];
+
+    // =========================================================
+    // REFUND PER TRANSACTION
+    // =========================================================
+
+    const refundByTransaction = new Map<number, number>();
+
+    for (const retur of returns) {
+      refundByTransaction.set(
+        retur.transactionId,
+        (refundByTransaction.get(retur.transactionId) ?? 0) +
+          Number(retur.totalRefundAll),
+      );
+    }
+
+    // =========================================================
+    // AGREGASI PELANGGAN
+    // =========================================================
+
+    const pelangganMap = new Map<
+      number,
+      {
+        pelangganId: number;
+        totalTransaksi: number;
+        totalNilaiTransaksi: number;
+      }
+    >();
+
+    for (const transaction of transactions) {
+      if (!transaction.pelangganId) {
+        continue;
+      }
+
+      const totalRefund = refundByTransaction.get(transaction.id) ?? 0;
+
+      const totalNilaiTransaksi = Math.max(
+        Number(transaction.totalBayar) - totalRefund,
+        0,
+      );
+
+      const existing = pelangganMap.get(transaction.pelangganId);
+
+      if (existing) {
+        existing.totalTransaksi += 1;
+        existing.totalNilaiTransaksi += totalNilaiTransaksi;
+      } else {
+        pelangganMap.set(transaction.pelangganId, {
+          pelangganId: transaction.pelangganId,
+          totalTransaksi: 1,
+          totalNilaiTransaksi,
+        });
+      }
+    }
+
+    // =========================================================
+    // TOTAL DATA
+    // =========================================================
+
+    const totalData = pelangganMap.size;
+
+    if (totalData === 0) {
+      return null;
+    }
+
+    // =========================================================
+    // RANKING TRANSAKSI
+    // =========================================================
+
+    const rankTransaksiMap = new Map<number, number>();
+
+    [...pelangganMap.values()]
+      .sort((a, b) => b.totalTransaksi - a.totalTransaksi)
+      .forEach((item, index) => {
+        rankTransaksiMap.set(item.pelangganId, index < 5 ? index + 1 : 0);
+      });
+
+    // =========================================================
+    // RANKING NILAI TRANSAKSI
+    // =========================================================
+
+    const rankNilaiTransaksiMap = new Map<number, number>();
+
+    [...pelangganMap.values()]
+      .sort((a, b) => b.totalNilaiTransaksi - a.totalNilaiTransaksi)
+      .forEach((item, index) => {
+        rankNilaiTransaksiMap.set(item.pelangganId, index < 5 ? index + 1 : 0);
+      });
+
+    // =========================================================
+    // SORT
+    // =========================================================
+
+    const sortedData = [...pelangganMap.values()].sort((a, b) => {
+      if (sortTotalTransaksi) {
+        return sortTotalTransaksi === "desc"
+          ? b.totalTransaksi - a.totalTransaksi
+          : a.totalTransaksi - b.totalTransaksi;
+      }
+
+      if (sortTotalNilaiTransaksi) {
+        return sortTotalNilaiTransaksi === "desc"
+          ? b.totalNilaiTransaksi - a.totalNilaiTransaksi
+          : a.totalNilaiTransaksi - b.totalNilaiTransaksi;
+      }
+
+      return b.totalTransaksi - a.totalTransaksi;
+    });
+
+    // =========================================================
+    // PAGINATION
+    // =========================================================
+
+    const totalPage = noLimit ? 1 : Math.ceil(totalData / limit);
+
+    const paginatedData = noLimit
+      ? sortedData
+      : sortedData.slice((currentPage - 1) * limit, currentPage * limit);
+
+    // =========================================================
+    // PELANGGAN
+    // =========================================================
+
+    const pelanggan = await prisma.pelanggan.findMany({
+      where: {
+        id: {
+          in: paginatedData.map((item) => item.pelangganId),
+        },
+      },
+
+      select: {
+        id: true,
+        nama: true,
+        noWa: true,
+        isActive: true,
+      },
+    });
+
+    const pelangganMapResponse = new Map(
+      pelanggan.map((item) => [item.id, item]),
+    );
+
+    // =========================================================
+    // RESPONSE
+    // =========================================================
+
+    return {
+      data: paginatedData.map((item) => {
+        const pelanggan = pelangganMapResponse.get(item.pelangganId);
+
+        return {
+          id: item.pelangganId,
+          nama: pelanggan?.nama ?? "-",
+          noWa: pelanggan?.noWa ?? "-",
+          isActive: pelanggan?.isActive ?? false,
+
+          totalTransaksi: item.totalTransaksi,
+
+          totalNilaiTransaksi: item.totalNilaiTransaksi,
+
+          rankTransaksi: rankTransaksiMap.get(item.pelangganId) ?? null,
+
+          rankNilaiTransaksi:
+            rankNilaiTransaksiMap.get(item.pelangganId) ?? null,
+        };
+      }),
+
+      meta: {
+        totalData,
+        totalPage,
+        currentPage: noLimit ? 1 : currentPage,
+        limit: noLimit ? totalData : limit,
+      },
+    };
+  }
+
+  static async getStatistikTopProduk(params: {
+    query: Pick<PaginationType, "limit" | "page" | "search"> & {
+      startDate?: Date;
+      endDate?: Date;
+      kategori?: number;
+      sortQty?: "desc" | "asc";
+      sortOmzet?: "desc" | "asc";
+    };
+    noLimit?: boolean;
+    transactionIds?: number[];
+  }): Promise<ResponseStatistikTopProdukWithMetaType | null> {
+    const { query, noLimit = false, transactionIds } = params;
+
+    const {
+      page = 1,
+      limit = 8,
+      search,
+      startDate,
+      endDate,
+      kategori,
+      sortQty,
+      sortOmzet,
+    } = query;
+
+    const currentPage = page < 1 ? 1 : page;
+
+    // =========================================================
+    // FILTER TRANSACTION DETAIL
+    // =========================================================
+
+    const conditional: Prisma.TransactionDetailWhereInput = {
+      transaction: {
+        ...(transactionIds !== undefined && {
+          id: {
+            in: transactionIds,
+          },
+        }),
+
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        ...(startDate || endDate
+          ? {
+              completedAt: {
+                ...(startDate && {
+                  gte: startDate,
+                }),
+
+                ...(endDate && {
+                  lte: endDate,
+                }),
+              },
+            }
+          : {}),
+      },
+
+      produk: {
+        ...(kategori
+          ? {
+              kategoriId: kategori,
+            }
+          : {}),
+
+        ...(search
+          ? {
+              OR: [
+                {
+                  nama: {
+                    contains: search,
+                  },
+                },
+                {
+                  kode: {
+                    contains: search,
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
+    };
+
+    // =========================================================
+    // TRANSACTION DETAIL
+    // =========================================================
+
+    const transactionDetails = await prisma.transactionDetail.findMany({
+      where: conditional,
+
+      select: {
+        id: true,
+        produkId: true,
+        quantity: true,
+        subtotal: true,
+
+        transaction: {
+          select: {
+            id: true,
+          },
+        },
+      },
+    });
+
+    if (transactionDetails.length === 0) {
+      return null;
+    }
+
+    const transactionIdsForReturn = [
+      ...new Set(transactionDetails.map((item) => item.transaction.id)),
+    ];
+
+    // =========================================================
+    // RETURN APPROVED
+    // =========================================================
+
+    const returns = await prisma.returnTransaction.findMany({
+      where: {
+        status: RETURN_STATUS.APPROVED,
+
+        transactionId: {
+          in: transactionIdsForReturn,
+        },
+      },
+
+      select: {
+        transactionId: true,
+        totalRefundAll: true,
+
+        details: {
+          select: {
+            transactionDetailId: true,
+            quantityReturn: true,
+            totalRefund: true,
+          },
+        },
+      },
+    });
+
+    // =========================================================
+    // AGREGASI RETURN
+    // =========================================================
+
+    const returnByTransaction = new Map<number, ReturnStatistic>();
+
+    for (const retur of returns) {
+      let statistic = returnByTransaction.get(retur.transactionId);
+
+      if (!statistic) {
+        statistic = {
+          totalRefund: 0,
+          totalRefundDetailAll: 0,
+          details: new Map<number, ReturnDetailStatistic>(),
+        };
+
+        returnByTransaction.set(retur.transactionId, statistic);
+      }
+
+      statistic.totalRefund += Number(retur.totalRefundAll);
+
+      for (const detail of retur.details) {
+        const refundDetail = Number(detail.totalRefund);
+
+        statistic.totalRefundDetailAll += refundDetail;
+
+        const existing = statistic.details.get(detail.transactionDetailId);
+
+        if (existing) {
+          existing.quantityReturn += detail.quantityReturn;
+
+          existing.totalRefundDetail += refundDetail;
+        } else {
+          statistic.details.set(detail.transactionDetailId, {
+            quantityReturn: detail.quantityReturn,
+
+            totalRefundDetail: refundDetail,
+          });
+        }
+      }
+    }
+
+    // =========================================================
+    // AGREGASI PRODUK
+    // =========================================================
+
+    const produkMap = new Map<
+      number,
+      {
+        produkId: number;
+        totalQty: number;
+        totalOmzet: number;
+      }
+    >();
+
+    for (const detail of transactionDetails) {
+      const retur = returnByTransaction.get(detail.transaction.id);
+
+      const returnDetail = retur?.details.get(detail.id);
+
+      const quantityReturn = returnDetail?.quantityReturn ?? 0;
+
+      const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
+
+      const subtotal = Number(detail.subtotal);
+
+      // =======================================================
+      // ALOKASI REFUND
+      // =======================================================
+
+      let refundAllocated = 0;
+
+      if (retur && returnDetail && retur.totalRefundDetailAll > 0) {
+        refundAllocated =
+          (returnDetail.totalRefundDetail / retur.totalRefundDetailAll) *
+          retur.totalRefund;
+      }
+
+      // =======================================================
+      // OMZET NET
+      // =======================================================
+
+      const omzetNet = Math.max(subtotal - refundAllocated, 0);
+
+      const existing = produkMap.get(detail.produkId);
+
+      if (existing) {
+        existing.totalQty += quantityNet;
+        existing.totalOmzet += omzetNet;
+      } else {
+        produkMap.set(detail.produkId, {
+          produkId: detail.produkId,
+          totalQty: quantityNet,
+          totalOmzet: omzetNet,
+        });
+      }
+    }
+
+    // =========================================================
+    // TOTAL DATA
+    // =========================================================
+
+    const totalData = produkMap.size;
+
+    if (totalData === 0) {
+      return null;
+    }
+
+    const totalPage = noLimit ? 1 : Math.ceil(totalData / limit);
+
+    // =========================================================
+    // RANK QTY
+    // =========================================================
+
+    const rankQtyMap = new Map<number, number>();
+
+    [...produkMap.values()]
+      .sort((a, b) => b.totalQty - a.totalQty)
+      .forEach((item, index) => {
+        rankQtyMap.set(item.produkId, index + 1);
+      });
+
+    // =========================================================
+    // RANK OMZET
+    // =========================================================
+
+    const rankOmzetMap = new Map<number, number>();
+
+    [...produkMap.values()]
+      .sort((a, b) => b.totalOmzet - a.totalOmzet)
+      .forEach((item, index) => {
+        rankOmzetMap.set(item.produkId, index + 1);
+      });
+
+    // =========================================================
+    // PRODUK + KATEGORI
+    // =========================================================
+
+    const produkKategori = await prisma.produk.findMany({
+      where: {
+        id: {
+          in: [...produkMap.keys()],
+        },
+      },
+
+      select: {
+        id: true,
+        nama: true,
+        kode: true,
+        img: true,
+
+        kategori: {
+          select: {
+            id: true,
+            nama: true,
+          },
+        },
+      },
+    });
+
+    const produkMapResponse = new Map(
+      produkKategori.map((item) => [item.id, item]),
+    );
+
+    // =========================================================
+    // PRODUK -> KATEGORI
+    // =========================================================
+
+    const kategoriByProduk = new Map<number, number>();
+
+    for (const produk of produkKategori) {
+      kategoriByProduk.set(produk.id, produk.kategori.id);
+    }
+
+    // =========================================================
+    // GROUP BERDASARKAN KATEGORI
+    // =========================================================
+
+    const produkByKategori = new Map<
+      number,
+      Array<{
+        produkId: number;
+        totalQty: number;
+        totalOmzet: number;
+      }>
+    >();
+
+    for (const produk of produkMap.values()) {
+      const kategoriId = kategoriByProduk.get(produk.produkId);
+
+      if (kategoriId === undefined) {
+        continue;
+      }
+
+      const existing = produkByKategori.get(kategoriId) ?? [];
+
+      existing.push(produk);
+
+      produkByKategori.set(kategoriId, existing);
+    }
+
+    // =========================================================
+    // RANK KATEGORI
+    // =========================================================
+
+    const rankKategoriMap = new Map<number, number>();
+
+    for (const produkList of produkByKategori.values()) {
+      const topProduk = produkList.sort((a, b) => b.totalQty - a.totalQty)[0];
+
+      if (topProduk) {
+        rankKategoriMap.set(topProduk.produkId, 1);
+      }
+    }
+
+    // =========================================================
+    // SORT
+    // =========================================================
+
+    const sortedData = [...produkMap.values()].sort((a, b) => {
+      if (sortQty) {
+        return sortQty === "desc"
+          ? b.totalQty - a.totalQty
+          : a.totalQty - b.totalQty;
+      }
+
+      if (sortOmzet) {
+        return sortOmzet === "desc"
+          ? b.totalOmzet - a.totalOmzet
+          : a.totalOmzet - b.totalOmzet;
+      }
+
+      return b.totalQty - a.totalQty;
+    });
+
+    // =========================================================
+    // PAGINATION
+    // =========================================================
+
+    const paginatedData = noLimit
+      ? sortedData
+      : sortedData.slice((currentPage - 1) * limit, currentPage * limit);
+
+    // =========================================================
+    // TOTAL OMZET
+    // =========================================================
+
+    const totalOmzet = [...produkMap.values()].reduce(
+      (total, item) => total + item.totalOmzet,
+      0,
+    );
+
+    // =========================================================
+    // RESPONSE
+    // =========================================================
+
+    return {
+      data: paginatedData.map((item) => {
+        const produk = produkMapResponse.get(item.produkId);
+
+        const persentaseOmzet =
+          totalOmzet > 0
+            ? Number(((item.totalOmzet / totalOmzet) * 100).toFixed(2))
+            : 0;
+
+        const rankQty = rankQtyMap.get(item.produkId);
+
+        const rankOmzet = rankOmzetMap.get(item.produkId);
+
+        const rankKategori = rankKategoriMap.get(item.produkId);
+
+        return {
+          id: item.produkId,
+
+          nama: produk?.nama ?? "-",
+
+          kode: produk?.kode ?? "-",
+
+          kategori: produk?.kategori?.nama ?? "-",
+
+          img: produk?.img
+            ? generateImgUrl({
+                filename: produk.img,
+                folderPath: "produk",
+              })
+            : "-",
+
+          totalTerjual: item.totalQty,
+
+          totalOmzet: item.totalOmzet,
+
+          rankQty: rankQty !== undefined && rankQty <= 5 ? rankQty : null,
+
+          rankOmzet:
+            rankOmzet !== undefined && rankOmzet <= 5 ? rankOmzet : null,
+
+          rankKategori:
+            rankKategori !== undefined && rankKategori <= 5
+              ? rankKategori
+              : null,
+
+          value: persentaseOmzet,
+        };
+      }),
+
+      meta: {
+        totalData,
+        totalPage,
+
+        currentPage: noLimit ? 1 : currentPage,
+
+        limit: noLimit ? totalData : limit,
+      },
+    };
+  }
+
+  static async getLaporanPenjualanProduk(params: {
+    startDate?: string | Date;
+    endDate?: string | Date;
+    sortQty?: "asc" | "desc";
+    sortOmzet?: "asc" | "desc";
+    sortLaba?: "asc" | "desc";
+    transactionIds?: number[];
+  }): Promise<ResponseLaporanProdukByKategoriType | null> {
+    const { startDate, endDate, sortQty, sortOmzet, sortLaba, transactionIds } =
+      params;
+
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        ...(transactionIds !== undefined && {
+          id: {
+            in: transactionIds,
+          },
+        }),
+
+        ...(startDate || endDate
+          ? {
+              completedAt: {
+                ...(startDate && {
+                  gte: new Date(startDate),
+                }),
+                ...(endDate && {
+                  lte: new Date(endDate),
+                }),
+              },
+            }
+          : {}),
+      },
+
+      select: {
+        id: true,
+
+        details: {
+          select: {
+            id: true,
+            produkId: true,
+            quantity: true,
+            subtotal: true,
+            hpp: true,
+
+            produk: {
+              select: {
+                kategori: {
+                  select: {
+                    id: true,
+                    nama: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (transactions.length === 0) {
+      return null;
+    }
+
+    const transactionIdsResult = transactions.map(
+      (transaction) => transaction.id,
+    );
+
+    const returns = await prisma.returnTransaction.findMany({
+      where: {
+        status: RETURN_STATUS.APPROVED,
+        transactionId: {
+          in: transactionIdsResult,
+        },
+      },
+
+      select: {
+        transactionId: true,
+        totalRefundAll: true,
+
+        details: {
+          select: {
+            transactionDetailId: true,
+            quantityReturn: true,
+            totalRefund: true,
+          },
+        },
+      },
+    });
+
+    const returnByTransaction = new Map<
+      number,
+      {
+        totalRefund: number;
+        totalRefundDetailAll: number;
+        details: Map<
+          number,
+          {
+            quantityReturn: number;
+            totalRefundDetail: number;
+          }
+        >;
+      }
+    >();
+
+    for (const retur of returns) {
+      const existingTransaction = returnByTransaction.get(
+        retur.transactionId,
+      ) ?? {
+        totalRefund: 0,
+        totalRefundDetailAll: 0,
+        details: new Map(),
+      };
+
+      existingTransaction.totalRefund += Number(retur.totalRefundAll ?? 0);
+
+      for (const detail of retur.details) {
+        const existingDetail = existingTransaction.details.get(
+          detail.transactionDetailId,
+        );
+
+        if (existingDetail) {
+          existingDetail.quantityReturn += detail.quantityReturn;
+
+          existingDetail.totalRefundDetail += Number(detail.totalRefund ?? 0);
+        } else {
+          existingTransaction.details.set(detail.transactionDetailId, {
+            quantityReturn: detail.quantityReturn,
+            totalRefundDetail: Number(detail.totalRefund ?? 0),
+          });
+        }
+
+        existingTransaction.totalRefundDetailAll += Number(
+          detail.totalRefund ?? 0,
+        );
+      }
+
+      returnByTransaction.set(retur.transactionId, existingTransaction);
+    }
+
+    const kategoriMap = new Map<
+      number,
+      {
+        kategoriId: number;
+        namaKategori: string;
+        produkIds: Set<number>;
+        totalQtyTerjual: number;
+        totalOmzet: number;
+        totalLaba: number;
+      }
+    >();
+
+    const produkIdsTerjual = new Set<number>();
+
+    for (const transaction of transactions) {
+      const returnTransaction = returnByTransaction.get(transaction.id);
+
+      for (const detail of transaction.details) {
+        const kategori = detail.produk.kategori;
+
+        if (!kategori) {
+          continue;
+        }
+
+        const returnDetail = returnTransaction?.details.get(detail.id);
+
+        const quantityReturn = returnDetail?.quantityReturn ?? 0;
+
+        const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
+
+        if (quantityNet <= 0) {
+          continue;
+        }
+
+        const subtotal = Number(detail.subtotal);
+
+        const totalRefund = Number(returnDetail?.totalRefundDetail ?? 0);
+
+        const omzetNet = Math.max(subtotal - totalRefund, 0);
+
+        const hpp = Number(detail.hpp ?? 0);
+
+        const hppNet =
+          detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
+
+        const labaNet = omzetNet - hppNet;
+
+        produkIdsTerjual.add(detail.produkId);
+
+        const existingKategori = kategoriMap.get(kategori.id);
+
+        if (existingKategori) {
+          existingKategori.produkIds.add(detail.produkId);
+
+          existingKategori.totalQtyTerjual += quantityNet;
+
+          existingKategori.totalOmzet += omzetNet;
+
+          existingKategori.totalLaba += labaNet;
+        } else {
+          kategoriMap.set(kategori.id, {
+            kategoriId: kategori.id,
+            namaKategori: kategori.nama,
+            produkIds: new Set([detail.produkId]),
+            totalQtyTerjual: quantityNet,
+            totalOmzet: omzetNet,
+            totalLaba: labaNet,
+          });
+        }
+      }
+    }
+
+    const kategori: ResponseLaporanProdukDetailByKategoriType[] = [
+      ...kategoriMap.values(),
+    ].map((item) => ({
+      kategoriId: item.kategoriId,
+      namaKategori: item.namaKategori,
+      totalProdukTerjual: item.produkIds.size,
+      totalQtyTerjual: item.totalQtyTerjual,
+      totalOmzet: item.totalOmzet,
+      totalLaba: item.totalLaba,
+    }));
+
+    const sortedKategori = kategori.sort((a, b) => {
+      if (sortQty) {
+        return sortQty === "desc"
+          ? b.totalQtyTerjual - a.totalQtyTerjual
+          : a.totalQtyTerjual - b.totalQtyTerjual;
+      }
+
+      if (sortOmzet) {
+        return sortOmzet === "desc"
+          ? b.totalOmzet - a.totalOmzet
+          : a.totalOmzet - b.totalOmzet;
+      }
+
+      if (sortLaba) {
+        return sortLaba === "desc"
+          ? b.totalLaba - a.totalLaba
+          : a.totalLaba - b.totalLaba;
+      }
+
+      return b.totalQtyTerjual - a.totalQtyTerjual;
+    });
+
+    const totalQtyTerjual = sortedKategori.reduce(
+      (total, item) => total + item.totalQtyTerjual,
+      0,
+    );
+
+    const totalOmzet = sortedKategori.reduce(
+      (total, item) => total + item.totalOmzet,
+      0,
+    );
+
+    const totalLaba = sortedKategori.reduce(
+      (total, item) => total + item.totalLaba,
+      0,
+    );
+
+    return {
+      totalProdukTerjual: produkIdsTerjual.size,
+      totalQtyTerjual,
+      totalLaba,
+      totalOmzet,
+      kategori: sortedKategori,
+    };
+  }
+
+  static async getLaporanPenjualanProdukByKategori(params: {
+    kategoriId: number;
+    startDate?: string | Date;
+    endDate?: string | Date;
+    sortQty?: "asc" | "desc";
+    sortOmzet?: "asc" | "desc";
+    sortLaba?: "asc" | "desc";
+    transactionIds?: number[];
+  }): Promise<ResponseDaftarLaporanProdukByKategoriType | null> {
+    const {
+      kategoriId,
+      startDate,
+      endDate,
+      sortQty,
+      sortOmzet,
+      sortLaba,
+      transactionIds,
+    } = params;
+
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        ...(transactionIds !== undefined && {
+          id: {
+            in: transactionIds,
+          },
+        }),
+
+        ...(startDate || endDate
+          ? {
+              completedAt: {
+                ...(startDate && {
+                  gte: new Date(startDate),
+                }),
+                ...(endDate && {
+                  lte: new Date(endDate),
+                }),
+              },
+            }
+          : {}),
+      },
+
+      select: {
+        id: true,
+
+        details: {
+          where: {
+            produk: {
+              kategoriId,
+            },
+          },
+
+          select: {
+            id: true,
+            produkId: true,
+            quantity: true,
+            subtotal: true,
+            hpp: true,
+
+            produk: {
+              select: {
+                id: true,
+                nama: true,
+                kode: true,
+                img: true,
+                kategoriId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (transactions.length === 0) {
+      return null;
+    }
+
+    const transactionIdsResult = transactions.map(
+      (transaction) => transaction.id,
+    );
+
+    const returns = await prisma.returnTransaction.findMany({
+      where: {
+        status: RETURN_STATUS.APPROVED,
+
+        transactionId: {
+          in: transactionIdsResult,
+        },
+      },
+
+      select: {
+        transactionId: true,
+
+        details: {
+          select: {
+            transactionDetailId: true,
+            quantityReturn: true,
+            totalRefund: true,
+          },
+        },
+      },
+    });
+
+    const returnByTransaction = new Map<
+      number,
+      Map<
+        number,
+        {
+          quantityReturn: number;
+          totalRefund: number;
+        }
+      >
+    >();
+
+    for (const retur of returns) {
+      const detailMap =
+        returnByTransaction.get(retur.transactionId) ??
+        new Map<
+          number,
+          {
+            quantityReturn: number;
+            totalRefund: number;
+          }
+        >();
+
+      for (const detail of retur.details) {
+        const existing = detailMap.get(detail.transactionDetailId);
+
+        if (existing) {
+          existing.quantityReturn += detail.quantityReturn;
+
+          existing.totalRefund += Number(detail.totalRefund ?? 0);
+        } else {
+          detailMap.set(detail.transactionDetailId, {
+            quantityReturn: detail.quantityReturn,
+            totalRefund: Number(detail.totalRefund ?? 0),
+          });
+        }
+      }
+
+      returnByTransaction.set(retur.transactionId, detailMap);
+    }
+
+    const produkMap = new Map<
+      number,
+      {
+        id: number;
+        nama: string;
+        kode: string | null;
+        img: string;
+        totalQtyTerjual: number;
+        totalOmzet: number;
+        totalLaba: number;
+      }
+    >();
+
+    for (const transaction of transactions) {
+      const returnDetails = returnByTransaction.get(transaction.id);
+
+      for (const detail of transaction.details) {
+        const produk = detail.produk;
+
+        const returnDetail = returnDetails?.get(detail.id);
+
+        const quantityReturn = returnDetail?.quantityReturn ?? 0;
+
+        const totalRefund = returnDetail?.totalRefund ?? 0;
+
+        const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
+
+        if (quantityNet <= 0) {
+          continue;
+        }
+
+        const omzetNet = Math.max(Number(detail.subtotal) - totalRefund, 0);
+
+        const hpp = Number(detail.hpp ?? 0);
+
+        const hppNet =
+          detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
+
+        const labaNet = omzetNet - hppNet;
+
+        const existingProduk = produkMap.get(produk.id);
+
+        if (existingProduk) {
+          existingProduk.totalQtyTerjual += quantityNet;
+
+          existingProduk.totalOmzet += omzetNet;
+
+          existingProduk.totalLaba += labaNet;
+        } else {
+          produkMap.set(produk.id, {
+            id: produk.id,
+            nama: produk.nama,
+            kode: produk.kode,
+
+            img: generateImgUrl({
+              filename: produk.img,
+              folderPath: "produk",
+            }),
+
+            totalQtyTerjual: quantityNet,
+            totalOmzet: omzetNet,
+            totalLaba: labaNet,
+          });
+        }
+      }
+    }
+
+    const produk: ResponseDaftarLaporanProdukDetailByKategoriType[] = [
+      ...produkMap.values(),
+    ];
+
+    if (produk.length === 0) {
+      return null;
+    }
+
+    produk.sort((a, b) => {
+      if (sortQty) {
+        return sortQty === "desc"
+          ? b.totalQtyTerjual - a.totalQtyTerjual
+          : a.totalQtyTerjual - b.totalQtyTerjual;
+      }
+
+      if (sortOmzet) {
+        return sortOmzet === "desc"
+          ? b.totalOmzet - a.totalOmzet
+          : a.totalOmzet - b.totalOmzet;
+      }
+
+      if (sortLaba) {
+        return sortLaba === "desc"
+          ? b.totalLaba - a.totalLaba
+          : a.totalLaba - b.totalLaba;
+      }
+
+      return b.totalQtyTerjual - a.totalQtyTerjual;
+    });
+
+    const totalQtyTerjual = produk.reduce(
+      (total, item) => total + item.totalQtyTerjual,
+      0,
+    );
+
+    const totalOmzet = produk.reduce(
+      (total, item) => total + item.totalOmzet,
+      0,
+    );
+
+    const totalLaba = produk.reduce((total, item) => total + item.totalLaba, 0);
+
+    return {
+      totalQtyTerjual,
+      totalOmzet,
+      totalLaba,
+      produk,
+    };
+  }
+
+  // statistik
+  static async statistik(query: {
+    startDate?: string | Date;
+    endDate?: string | Date;
+  }): Promise<ResponseStatistikType | null> {
+    const { startDate, endDate } = query;
+
+    const conditional: Prisma.TransactionWhereInput = {
+      ...(startDate || endDate
+        ? {
+            sortDate: {
+              ...(startDate && {
+                gte: startDate,
+              }),
+
+              ...(endDate && {
+                lte: endDate,
+              }),
+            },
+          }
+        : {}),
+
+      status: {
+        in: [
+          TRANSACTION_STATUS_TYPE.COMPLETED,
+          TRANSACTION_STATUS_TYPE.BOOKING,
+        ],
+      },
+    };
+
+    return this.getStatistikTransaction(conditional, {
+      startDate,
+      endDate,
+    });
+  }
+
+  static async ringkasanStatistikTransaction(query: {
+    startDate?: string | Date;
+    endDate?: string | Date;
+    metodePembayaran?: PAYMENT_METHOD_TYPE;
+    statusTempo?: TEMPO_STATUS_TYPE;
+    statusTransaction?: TRANSACTION_STATUS_TYPE;
+  }): Promise<ResponseRingkasanStatistikType | null> {
+    const {
+      startDate,
+      endDate,
+      metodePembayaran,
+      statusTempo,
+      statusTransaction,
+    } = query;
+
+    // =========================================================
+    // FILTER TRANSACTION
+    // =========================================================
+
+    const andConditions: Prisma.TransactionWhereInput[] = [];
+
+    // =========================================================
+    // STATUS TEMPO
+    // =========================================================
+
+    if (statusTempo) {
+      andConditions.push({
+        tempo: {
+          status: statusTempo,
+        },
+      });
+    }
+
+    // =========================================================
+    // METODE PEMBAYARAN
+    // =========================================================
+
+    if (metodePembayaran) {
+      andConditions.push({
+        metodePembayaran,
+      });
+    }
+
+    // =========================================================
+    // STATUS TRANSACTION
+    // =========================================================
+
+    if (statusTransaction) {
+      andConditions.push({
+        status: statusTransaction,
+      });
+    }
+
+    // =========================================================
+    // FILTER TANGGAL
+    // =========================================================
+
+    if (startDate || endDate) {
+      const dateCondition = {
+        ...(startDate && {
+          gte: startDate,
+        }),
+
+        ...(endDate && {
+          lte: endDate,
+        }),
+      };
+
+      if (statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING) {
+        andConditions.push({
+          status: TRANSACTION_STATUS_TYPE.BOOKING,
+
+          createdAt: dateCondition,
+        });
+      } else if (statusTransaction) {
+        andConditions.push({
+          completedAt: dateCondition,
+        });
+      } else {
+        andConditions.push({
+          OR: [
+            {
+              status: TRANSACTION_STATUS_TYPE.BOOKING,
+
+              createdAt: dateCondition,
+            },
+
+            {
+              status: {
+                not: TRANSACTION_STATUS_TYPE.BOOKING,
+              },
+
+              completedAt: dateCondition,
+            },
+          ],
+        });
+      }
+    }
+
+    const conditional: Prisma.TransactionWhereInput = {
+      AND: andConditions,
+    };
+
+    return this.getRingkasanStatistikTransaction(conditional, {
+      startDate,
+      endDate,
+      metodePembayaran,
+    });
+  }
+
+  // chart omzet
+  static async chartOmzet(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseChartType[] | null> {
+    return StatistikServices.getChartOmzet({
+      startDate,
+      endDate,
+    });
+  }
+
+  // chart kas masuk (updated)
+  static async chartKasMasuk(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseChartType[] | null> {
+    return StatistikServices.getChartKasMasuk({
+      startDate,
+      endDate,
+    });
+  }
+
+  // (check)
+  static async chartKerugian(
     startDate: Date,
     endDate: Date,
   ): Promise<ResponseChartType[] | null> {
@@ -1844,28 +3178,81 @@ export class StatistikServices {
 
     const result = await Promise.all(
       periods.map(async (period) => {
-        const result = await prisma.transactionDetail.findMany({
+        // =======================================================
+        // BARANG KELUAR
+        // =======================================================
+
+        const totalBarangKeluar = await prisma.barangKeluar.aggregate({
           where: {
-            transaction: {
-              status: TRANSACTION_STATUS_TYPE.COMPLETED,
-              completedAt: {
-                gte: period.startDate,
-                lte: period.endDate,
-              },
+            status: STATUS_INVENTORI_TYPE.POSTED,
+
+            tanggalKeluar: {
+              gte: period.startDate,
+              lte: period.endDate,
             },
+          },
+
+          _sum: {
+            totalNilai: true,
           },
         });
 
-        const produkUniqe = [...new Set(result.map((item) => item.produkId))];
+        // =======================================================
+        // TOTAL KERUGIAN
+        // =======================================================
+        //
+        // Kerugian =
+        //
+        // Barang Keluar
+        // +
+        // Stock Opname
+        //
+
+        const totalKerugianBarangKeluar = Number(
+          totalBarangKeluar._sum.totalNilai ?? 0,
+        );
 
         return {
           date: period.date,
-          value: produkUniqe.length,
+          value: totalKerugianBarangKeluar,
         };
       }),
     );
 
     return result;
+  }
+
+  // chart modal (check)
+  static async chartModal(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseChartType[] | null> {
+    return StatistikServices.getChartModal({
+      startDate,
+      endDate,
+    });
+  }
+
+  // chart laba (updated)
+  static async chartLaba(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseChartType[] | null> {
+    return StatistikServices.getChartLaba({
+      startDate,
+      endDate,
+    });
+  }
+
+  // chart produk
+  static async chartProduk(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ResponseChartType[] | null> {
+    return StatistikServices.getChartProduk({
+      startDate,
+      endDate,
+    });
   }
 
   // chart barang rusak
@@ -1973,102 +3360,10 @@ export class StatistikServices {
     startDate: Date,
     endDate: Date,
   ): Promise<ResponseChartType[] | null> {
-    const periods = getChartPeriods(startDate, endDate);
-
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        // =========================================================
-        // TRANSAKSI COMPLETED
-        // =========================================================
-
-        const transactions = await prisma.transaction.findMany({
-          where: {
-            status: TRANSACTION_STATUS_TYPE.COMPLETED,
-            sortDate: {
-              gte: period.startDate,
-              lte: period.endDate,
-            },
-          },
-
-          select: {
-            id: true,
-            totalItem: true,
-          },
-        });
-
-        const transactionIds = transactions.map(
-          (transaction) => transaction.id,
-        );
-
-        // =========================================================
-        // RETURN
-        // =========================================================
-
-        const returns =
-          transactionIds.length > 0
-            ? await prisma.returnTransaction.findMany({
-                where: {
-                  status: RETURN_STATUS.APPROVED,
-                  transactionId: {
-                    in: transactionIds,
-                  },
-                },
-
-                select: {
-                  transactionId: true,
-                  details: {
-                    select: {
-                      quantityReturn: true,
-                    },
-                  },
-                },
-              })
-            : [];
-
-        // =========================================================
-        // HITUNG TOTAL ITEM RETURN
-        // =========================================================
-
-        const returnByTransaction = new Map<number, number>();
-
-        for (const retur of returns) {
-          const totalItemReturn = retur.details.reduce(
-            (total, detail) => total + detail.quantityReturn,
-            0,
-          );
-
-          returnByTransaction.set(
-            retur.transactionId,
-            (returnByTransaction.get(retur.transactionId) ?? 0) +
-              totalItemReturn,
-          );
-        }
-
-        // =========================================================
-        // HITUNG ITEM NET
-        // =========================================================
-
-        let totalItem = 0;
-
-        for (const transaction of transactions) {
-          const totalItemReturn = returnByTransaction.get(transaction.id) ?? 0;
-
-          const totalItemNet = Math.max(
-            transaction.totalItem - totalItemReturn,
-            0,
-          );
-
-          totalItem += totalItemNet;
-        }
-
-        return {
-          date: period.date,
-          value: totalItem,
-        };
-      }),
-    );
-
-    return result;
+    return StatistikServices.getChartItem({
+      startDate,
+      endDate,
+    });
   }
 
   // chart metode pembayaran
@@ -2076,51 +3371,11 @@ export class StatistikServices {
     startDate: Date,
     endDate: Date,
   ): Promise<ResponseChartMetodePembayaranType[] | null> {
-    const result = await prisma.transaction.groupBy({
-      by: ["metodePembayaran"],
-      where: {
-        status: TRANSACTION_STATUS_TYPE.COMPLETED,
-        completedAt: {
-          gte: startDate,
-          lte: endDate,
-        },
-      },
-      _count: {
-        id: true,
-      },
+    return StatistikServices.getChartMetodePembayaran({
+      startDate,
+      endDate,
     });
-
-    const totalTransaksi = result.reduce(
-      (total, item) => total + item._count.id,
-      0,
-    );
-
-    const countMap = new Map(
-      result.map((item) => [item.metodePembayaran, item._count.id]),
-    );
-
-    const finalResult = PAYMENT_METHODS.map((item) => {
-      const value = countMap.get(item) ?? 0;
-
-      return {
-        label: item,
-        value,
-        persentase:
-          totalTransaksi === 0
-            ? 0
-            : Number(((value / totalTransaksi) * 100).toFixed(2)),
-      };
-    });
-
-    console.log("final", finalResult);
-
-    return finalResult.map((item) => ({
-      label: item.label,
-      value: item.value,
-      persentase: item.persentase,
-    }));
   }
-
   // statistik top pelanggan
   static async statistikTopPelanggan(
     query: Pick<PaginationType, "limit" | "page" | "search"> & {
@@ -2131,278 +3386,10 @@ export class StatistikServices {
     },
     noLimit?: boolean,
   ): Promise<ResponseStatistikTopPelangganWithMetaType | null> {
-    const {
-      page = 1,
-      limit = 10,
-      search,
-      startDate,
-      endDate,
-      sortTotalNilaiTransaksi,
-      sortTotalTransaksi,
-    } = query;
-
-    const currentPage = page < 1 ? 1 : page;
-
-    // =========================================================
-    // TRANSACTION
-    // =========================================================
-
-    const conditional: Prisma.TransactionWhereInput = {
-      status: TRANSACTION_STATUS_TYPE.COMPLETED,
-
-      ...(startDate || endDate
-        ? {
-            completedAt: {
-              ...(startDate && {
-                gte: startDate,
-              }),
-
-              ...(endDate && {
-                lte: endDate,
-              }),
-            },
-          }
-        : {}),
-
-      ...(search
-        ? {
-            pelanggan: {
-              OR: [
-                {
-                  nama: {
-                    contains: search,
-                  },
-                },
-                {
-                  noWa: {
-                    contains: search,
-                  },
-                },
-              ],
-            },
-          }
-        : {}),
-    };
-
-    const transactions = await prisma.transaction.findMany({
-      where: conditional,
-
-      select: {
-        id: true,
-        pelangganId: true,
-        totalBayar: true,
-      },
+    return StatistikServices.getStatistikTopPelanggan({
+      query,
+      noLimit,
     });
-
-    // =========================================================
-    // RETURN APPROVED
-    // =========================================================
-
-    const transactionIds = transactions.map((item) => item.id);
-
-    const returns =
-      transactionIds.length > 0
-        ? await prisma.returnTransaction.findMany({
-            where: {
-              status: RETURN_STATUS.APPROVED,
-
-              transactionId: {
-                in: transactionIds,
-              },
-            },
-
-            select: {
-              transactionId: true,
-              totalRefundAll: true,
-            },
-          })
-        : [];
-
-    // =========================================================
-    // REFUND PER TRANSACTION
-    // =========================================================
-
-    const refundByTransaction = new Map<number, number>();
-
-    for (const retur of returns) {
-      refundByTransaction.set(
-        retur.transactionId,
-        (refundByTransaction.get(retur.transactionId) ?? 0) +
-          Number(retur.totalRefundAll),
-      );
-    }
-
-    // =========================================================
-    // AGREGASI PELANGGAN
-    // =========================================================
-
-    const pelangganMap = new Map<
-      number,
-      {
-        pelangganId: number;
-        totalTransaksi: number;
-        totalNilaiTransaksi: number;
-      }
-    >();
-
-    for (const transaction of transactions) {
-      if (!transaction.pelangganId) {
-        continue;
-      }
-
-      const totalRefund = refundByTransaction.get(transaction.id) ?? 0;
-
-      const totalNilaiTransaksi = Math.max(
-        Number(transaction.totalBayar) - totalRefund,
-        0,
-      );
-
-      const existing = pelangganMap.get(transaction.pelangganId);
-
-      if (existing) {
-        existing.totalTransaksi += 1;
-
-        existing.totalNilaiTransaksi += totalNilaiTransaksi;
-      } else {
-        pelangganMap.set(transaction.pelangganId, {
-          pelangganId: transaction.pelangganId,
-
-          totalTransaksi: 1,
-
-          totalNilaiTransaksi,
-        });
-      }
-    }
-
-    // =========================================================
-    // TOTAL DATA
-    // =========================================================
-
-    const totalData = pelangganMap.size;
-
-    if (totalData === 0) {
-      return null;
-    }
-
-    // =========================================================
-    // RANKING TRANSAKSI
-    // =========================================================
-
-    const rankTransaksiMap = new Map<number, number>();
-
-    [...pelangganMap.values()]
-      .sort((a, b) => b.totalTransaksi - a.totalTransaksi)
-      .forEach((item, index) => {
-        rankTransaksiMap.set(item.pelangganId, index < 5 ? index + 1 : 0);
-      });
-
-    // =========================================================
-    // RANKING NILAI TRANSAKSI
-    // =========================================================
-
-    const rankNilaiTransaksiMap = new Map<number, number>();
-
-    [...pelangganMap.values()]
-      .sort((a, b) => b.totalNilaiTransaksi - a.totalNilaiTransaksi)
-      .forEach((item, index) => {
-        rankNilaiTransaksiMap.set(item.pelangganId, index < 5 ? index + 1 : 0);
-      });
-
-    // =========================================================
-    // SORT
-    // =========================================================
-
-    const sortedData = [...pelangganMap.values()].sort((a, b) => {
-      if (sortTotalTransaksi) {
-        return sortTotalTransaksi === "desc"
-          ? b.totalTransaksi - a.totalTransaksi
-          : a.totalTransaksi - b.totalTransaksi;
-      }
-
-      if (sortTotalNilaiTransaksi) {
-        return sortTotalNilaiTransaksi === "desc"
-          ? b.totalNilaiTransaksi - a.totalNilaiTransaksi
-          : a.totalNilaiTransaksi - b.totalNilaiTransaksi;
-      }
-
-      return b.totalTransaksi - a.totalTransaksi;
-    });
-
-    // =========================================================
-    // PAGINATION
-    // =========================================================
-
-    const totalPage = noLimit ? 1 : Math.ceil(totalData / limit);
-
-    const paginatedData = noLimit
-      ? sortedData
-      : sortedData.slice(
-          (currentPage - 1) * limit,
-
-          currentPage * limit,
-        );
-
-    // =========================================================
-    // PELANGGAN
-    // =========================================================
-
-    const pelanggan = await prisma.pelanggan.findMany({
-      where: {
-        id: {
-          in: paginatedData.map((item) => item.pelangganId),
-        },
-      },
-
-      select: {
-        id: true,
-        nama: true,
-        noWa: true,
-        isActive: true,
-      },
-    });
-
-    const pelangganMapResponse = new Map(
-      pelanggan.map((item) => [item.id, item]),
-    );
-
-    // =========================================================
-    // RESPONSE
-    // =========================================================
-
-    return {
-      data: paginatedData.map((item) => {
-        const pelanggan = pelangganMapResponse.get(item.pelangganId);
-
-        return {
-          id: item.pelangganId,
-
-          nama: pelanggan?.nama ?? "-",
-
-          noWa: pelanggan?.noWa ?? "-",
-
-          isActive: pelanggan?.isActive ?? false,
-
-          totalTransaksi: item.totalTransaksi,
-
-          totalNilaiTransaksi: item.totalNilaiTransaksi,
-
-          rankTransaksi: rankTransaksiMap.get(item.pelangganId) ?? null,
-
-          rankNilaiTransaksi:
-            rankNilaiTransaksiMap.get(item.pelangganId) ?? null,
-        };
-      }),
-
-      meta: {
-        totalData,
-
-        totalPage,
-
-        currentPage: noLimit ? 1 : currentPage,
-
-        limit: noLimit ? totalData : limit,
-      },
-    };
   }
 
   // statistik top produk
@@ -2418,7 +3405,7 @@ export class StatistikServices {
   ): Promise<ResponseStatistikTopProdukWithMetaType | null> {
     const {
       page = 1,
-      limit = 10,
+      limit = 8,
       search,
       startDate,
       endDate,
@@ -3169,355 +4156,7 @@ export class StatistikServices {
     sortOmzet?: "asc" | "desc";
     sortLaba?: "asc" | "desc";
   }): Promise<ResponseLaporanProdukByKategoriType | null> {
-    const { startDate, endDate, sortQty, sortOmzet, sortLaba } = query;
-
-    // =========================================================
-    // TRANSACTION
-    // =========================================================
-
-    const transactions = await prisma.transaction.findMany({
-      where: {
-        status: TRANSACTION_STATUS_TYPE.COMPLETED,
-
-        ...(startDate || endDate
-          ? {
-              completedAt: {
-                ...(startDate && {
-                  gte: new Date(startDate),
-                }),
-                ...(endDate && {
-                  lte: new Date(endDate),
-                }),
-              },
-            }
-          : {}),
-      },
-
-      select: {
-        id: true,
-
-        details: {
-          select: {
-            id: true,
-            produkId: true,
-            quantity: true,
-            subtotal: true,
-            hpp: true,
-
-            produk: {
-              select: {
-                kategori: {
-                  select: {
-                    id: true,
-                    nama: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (transactions.length === 0) {
-      return null;
-    }
-
-    // =========================================================
-    // RETURN
-    // =========================================================
-
-    const transactionIds = transactions.map((transaction) => transaction.id);
-
-    const returns = await prisma.returnTransaction.findMany({
-      where: {
-        status: RETURN_STATUS.APPROVED,
-        transactionId: {
-          in: transactionIds,
-        },
-      },
-
-      select: {
-        transactionId: true,
-        totalRefundAll: true,
-
-        details: {
-          select: {
-            transactionDetailId: true,
-            quantityReturn: true,
-            totalRefund: true,
-          },
-        },
-      },
-    });
-
-    /**
-     * Return di-group berdasarkan:
-     *
-     * transactionId
-     *    -> transactionDetailId
-     *
-     * Digunakan untuk menghitung quantity net
-     * dan alokasi refund ke masing-masing detail.
-     */
-    const returnByTransaction = new Map<
-      number,
-      {
-        totalRefund: number;
-        totalRefundDetailAll: number;
-        details: Map<
-          number,
-          {
-            quantityReturn: number;
-            totalRefundDetail: number;
-          }
-        >;
-      }
-    >();
-
-    for (const retur of returns) {
-      const existingTransaction = returnByTransaction.get(
-        retur.transactionId,
-      ) ?? {
-        totalRefund: 0,
-        totalRefundDetailAll: 0,
-        details: new Map(),
-      };
-
-      existingTransaction.totalRefund += Number(retur.totalRefundAll ?? 0);
-
-      for (const detail of retur.details) {
-        const existingDetail = existingTransaction.details.get(
-          detail.transactionDetailId,
-        );
-
-        if (existingDetail) {
-          existingDetail.quantityReturn += detail.quantityReturn;
-
-          existingDetail.totalRefundDetail += Number(detail.totalRefund ?? 0);
-        } else {
-          existingTransaction.details.set(detail.transactionDetailId, {
-            quantityReturn: detail.quantityReturn,
-            totalRefundDetail: Number(detail.totalRefund ?? 0),
-          });
-        }
-
-        existingTransaction.totalRefundDetailAll += Number(
-          detail.totalRefund ?? 0,
-        );
-      }
-
-      returnByTransaction.set(retur.transactionId, existingTransaction);
-    }
-
-    // =========================================================
-    // KATEGORI MAP
-    // =========================================================
-
-    const kategoriMap = new Map<
-      number,
-      {
-        kategoriId: number;
-        namaKategori: string;
-
-        /**
-         * Digunakan untuk menghitung jumlah produk unik
-         * yang benar-benar terjual pada kategori tersebut.
-         */
-        produkIds: Set<number>;
-
-        totalQtyTerjual: number;
-        totalOmzet: number;
-        totalLaba: number;
-      }
-    >();
-
-    /**
-     * Global Set untuk total produk unik yang terjual.
-     */
-    const produkIdsTerjual = new Set<number>();
-
-    // =========================================================
-    // AGGREGATION
-    // =========================================================
-
-    for (const transaction of transactions) {
-      const returnTransaction = returnByTransaction.get(transaction.id);
-
-      for (const detail of transaction.details) {
-        const kategori = detail.produk.kategori;
-
-        // Produk tanpa kategori tidak masuk laporan kategori.
-        if (!kategori) {
-          continue;
-        }
-
-        const returnDetail = returnTransaction?.details.get(detail.id);
-
-        const quantityReturn = returnDetail?.quantityReturn ?? 0;
-
-        /**
-         * Quantity yang benar-benar terjual.
-         */
-        const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
-
-        /**
-         * Kalau seluruh quantity diretur,
-         * detail tidak dihitung sebagai penjualan.
-         */
-        if (quantityNet <= 0) {
-          continue;
-        }
-
-        // =====================================================
-        // OMZET
-        // =====================================================
-
-        const subtotal = Number(detail.subtotal);
-
-        const totalRefund = Number(returnDetail?.totalRefundDetail ?? 0);
-
-        const omzetNet = Math.max(subtotal - totalRefund, 0);
-
-        // =====================================================
-        // HPP
-        // =====================================================
-
-        const hpp = Number(detail.hpp ?? 0);
-
-        const hppNet =
-          detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
-
-        // =====================================================
-        // LABA
-        // =====================================================
-
-        const labaNet = omzetNet - hppNet;
-
-        // =====================================================
-        // SET PRODUK
-        // =====================================================
-
-        produkIdsTerjual.add(detail.produkId);
-
-        // =====================================================
-        // MAP KATEGORI
-        // =====================================================
-
-        const existingKategori = kategoriMap.get(kategori.id);
-
-        if (existingKategori) {
-          existingKategori.produkIds.add(detail.produkId);
-
-          existingKategori.totalQtyTerjual += quantityNet;
-
-          existingKategori.totalOmzet += omzetNet;
-
-          existingKategori.totalLaba += labaNet;
-        } else {
-          kategoriMap.set(kategori.id, {
-            kategoriId: kategori.id,
-            namaKategori: kategori.nama,
-
-            produkIds: new Set([detail.produkId]),
-
-            totalQtyTerjual: quantityNet,
-            totalOmzet: omzetNet,
-            totalLaba: labaNet,
-          });
-        }
-      }
-    }
-
-    // =========================================================
-    // MAPPING RESPONSE KATEGORI
-    // =========================================================
-
-    const kategori: ResponseLaporanProdukDetailByKategoriType[] = [
-      ...kategoriMap.values(),
-    ].map((item) => ({
-      kategoriId: item.kategoriId,
-      namaKategori: item.namaKategori,
-
-      totalProdukTerjual: item.produkIds.size,
-
-      totalQtyTerjual: item.totalQtyTerjual,
-
-      totalOmzet: item.totalOmzet,
-
-      totalLaba: item.totalLaba,
-    }));
-
-    // =========================================================
-    // SORT
-    // =========================================================
-
-    /**
-     * Jika sortQty dan sortOmzet sama-sama dikirim,
-     * sortQty memiliki prioritas.
-     *
-     * Ini mengikuti pola sorting statistikTopProduk().
-     */
-    const sortedKategori = kategori.sort((a, b) => {
-      // Sort berdasarkan quantity
-      if (sortQty) {
-        return sortQty === "desc"
-          ? b.totalQtyTerjual - a.totalQtyTerjual
-          : a.totalQtyTerjual - b.totalQtyTerjual;
-      }
-
-      // Sort berdasarkan omzet
-      if (sortOmzet) {
-        return sortOmzet === "desc"
-          ? b.totalOmzet - a.totalOmzet
-          : a.totalOmzet - b.totalOmzet;
-      }
-
-      // Sort berdasarkan laba
-      if (sortLaba) {
-        return sortLaba === "desc"
-          ? b.totalLaba - a.totalLaba
-          : a.totalLaba - b.totalLaba;
-      }
-
-      // Default: quantity terbesar
-      return b.totalQtyTerjual - a.totalQtyTerjual;
-    });
-
-    // =========================================================
-    // TOTAL
-    // =========================================================
-
-    const totalQtyTerjual = sortedKategori.reduce(
-      (total, item) => total + item.totalQtyTerjual,
-      0,
-    );
-
-    const totalOmzet = sortedKategori.reduce(
-      (total, item) => total + item.totalOmzet,
-      0,
-    );
-
-    const totalLaba = sortedKategori.reduce(
-      (total, item) => total + item.totalLaba,
-      0,
-    );
-
-    // =========================================================
-    // RESPONSE
-    // =========================================================
-
-    return {
-      totalProdukTerjual: produkIdsTerjual.size,
-
-      totalQtyTerjual,
-
-      totalLaba,
-
-      totalOmzet,
-
-      kategori: sortedKategori,
-    };
+    return StatistikServices.getLaporanPenjualanProduk(query);
   }
 
   // daftar laporan penjualan produk
@@ -3529,320 +4168,6 @@ export class StatistikServices {
     sortOmzet?: "asc" | "desc";
     sortLaba?: "asc" | "desc";
   }): Promise<ResponseDaftarLaporanProdukByKategoriType | null> {
-    const { kategoriId, startDate, endDate, sortQty, sortOmzet, sortLaba } =
-      params;
-
-    // =========================================================
-    // TRANSACTION
-    // =========================================================
-
-    const transactions = await prisma.transaction.findMany({
-      where: {
-        status: TRANSACTION_STATUS_TYPE.COMPLETED,
-
-        ...(startDate || endDate
-          ? {
-              completedAt: {
-                ...(startDate && {
-                  gte: new Date(startDate),
-                }),
-
-                ...(endDate && {
-                  lte: new Date(endDate),
-                }),
-              },
-            }
-          : {}),
-      },
-
-      select: {
-        id: true,
-
-        details: {
-          where: {
-            produk: {
-              kategoriId,
-            },
-          },
-
-          select: {
-            id: true,
-            produkId: true,
-            quantity: true,
-            subtotal: true,
-            hpp: true,
-
-            produk: {
-              select: {
-                id: true,
-                nama: true,
-                kode: true,
-                img: true,
-                kategoriId: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    // Tidak ada transaksi
-    if (transactions.length === 0) {
-      return null;
-    }
-
-    // =========================================================
-    // RETURN
-    // =========================================================
-
-    const transactionIds = transactions.map((transaction) => transaction.id);
-
-    const returns = await prisma.returnTransaction.findMany({
-      where: {
-        status: RETURN_STATUS.APPROVED,
-
-        transactionId: {
-          in: transactionIds,
-        },
-      },
-
-      select: {
-        transactionId: true,
-
-        details: {
-          select: {
-            transactionDetailId: true,
-            quantityReturn: true,
-            totalRefund: true,
-          },
-        },
-      },
-    });
-
-    // =========================================================
-    // RETURN MAP
-    // =========================================================
-
-    /**
-     * Struktur:
-     *
-     * transactionId
-     *    ↓
-     * Map<transactionDetailId, returnDetail>
-     *
-     * Digunakan supaya ketika melakukan mapping transaksi,
-     * kita bisa langsung mencari retur berdasarkan detail.id.
-     */
-    const returnByTransaction = new Map<
-      number,
-      Map<
-        number,
-        {
-          quantityReturn: number;
-          totalRefund: number;
-        }
-      >
-    >();
-
-    for (const retur of returns) {
-      const detailMap =
-        returnByTransaction.get(retur.transactionId) ??
-        new Map<
-          number,
-          {
-            quantityReturn: number;
-            totalRefund: number;
-          }
-        >();
-
-      for (const detail of retur.details) {
-        const existing = detailMap.get(detail.transactionDetailId);
-
-        if (existing) {
-          existing.quantityReturn += detail.quantityReturn;
-          existing.totalRefund += Number(detail.totalRefund ?? 0);
-        } else {
-          detailMap.set(detail.transactionDetailId, {
-            quantityReturn: detail.quantityReturn,
-            totalRefund: Number(detail.totalRefund ?? 0),
-          });
-        }
-      }
-
-      returnByTransaction.set(retur.transactionId, detailMap);
-    }
-
-    // =========================================================
-    // PRODUK MAP
-    // =========================================================
-
-    const produkMap = new Map<
-      number,
-      {
-        id: number;
-        nama: string;
-        kode: string | null;
-        img: string;
-
-        totalQtyTerjual: number;
-        totalOmzet: number;
-        totalLaba: number;
-      }
-    >();
-
-    // =========================================================
-    // MAPPING TRANSACTION
-    // =========================================================
-
-    for (const transaction of transactions) {
-      const returnDetails = returnByTransaction.get(transaction.id);
-
-      for (const detail of transaction.details) {
-        const produk = detail.produk;
-
-        // -----------------------------------------------------
-        // RETURN
-        // -----------------------------------------------------
-
-        const returnDetail = returnDetails?.get(detail.id);
-
-        const quantityReturn = returnDetail?.quantityReturn ?? 0;
-
-        const totalRefund = returnDetail?.totalRefund ?? 0;
-
-        // -----------------------------------------------------
-        // QUANTITY NET
-        // -----------------------------------------------------
-
-        const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
-
-        // Jika seluruh barang diretur,
-        // tidak perlu masuk ke laporan penjualan.
-        if (quantityNet <= 0) {
-          continue;
-        }
-
-        // -----------------------------------------------------
-        // OMZET NET
-        // -----------------------------------------------------
-
-        const omzetNet = Math.max(Number(detail.subtotal) - totalRefund, 0);
-
-        // -----------------------------------------------------
-        // HPP NET
-        // -----------------------------------------------------
-
-        const hpp = Number(detail.hpp ?? 0);
-
-        const hppNet =
-          detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
-
-        // -----------------------------------------------------
-        // LABA NET
-        // -----------------------------------------------------
-
-        const labaNet = omzetNet - hppNet;
-
-        // -----------------------------------------------------
-        // PRODUK MAP
-        // -----------------------------------------------------
-
-        const existingProduk = produkMap.get(produk.id);
-
-        if (existingProduk) {
-          existingProduk.totalQtyTerjual += quantityNet;
-
-          existingProduk.totalOmzet += omzetNet;
-
-          existingProduk.totalLaba += labaNet;
-        } else {
-          produkMap.set(produk.id, {
-            id: produk.id,
-            nama: produk.nama,
-            kode: produk.kode,
-
-            img: generateImgUrl({
-              filename: produk.img,
-              folderPath: "produk",
-            }),
-
-            totalQtyTerjual: quantityNet,
-            totalOmzet: omzetNet,
-            totalLaba: labaNet,
-          });
-        }
-      }
-    }
-
-    // =========================================================
-    // PRODUK
-    // =========================================================
-
-    const produk: ResponseDaftarLaporanProdukDetailByKategoriType[] = [
-      ...produkMap.values(),
-    ];
-
-    // Jika tidak ada produk yang benar-benar terjual
-    // setelah dikurangi retur.
-    if (produk.length === 0) {
-      return null;
-    }
-
-    // =========================================================
-    // SORT
-    // =========================================================
-
-    produk.sort((a, b) => {
-      // Prioritas 1: Quantity
-      if (sortQty) {
-        return sortQty === "desc"
-          ? b.totalQtyTerjual - a.totalQtyTerjual
-          : a.totalQtyTerjual - b.totalQtyTerjual;
-      }
-
-      // Prioritas 2: Omzet
-      if (sortOmzet) {
-        return sortOmzet === "desc"
-          ? b.totalOmzet - a.totalOmzet
-          : a.totalOmzet - b.totalOmzet;
-      }
-
-      // Prioritas 3: Laba
-      if (sortLaba) {
-        return sortLaba === "desc"
-          ? b.totalLaba - a.totalLaba
-          : a.totalLaba - b.totalLaba;
-      }
-
-      // Default
-      return b.totalQtyTerjual - a.totalQtyTerjual;
-    });
-
-    // =========================================================
-    // GLOBAL KATEGORI
-    // =========================================================
-
-    const totalQtyTerjual = produk.reduce(
-      (total, item) => total + item.totalQtyTerjual,
-      0,
-    );
-
-    const totalOmzet = produk.reduce(
-      (total, item) => total + item.totalOmzet,
-      0,
-    );
-
-    const totalLaba = produk.reduce((total, item) => total + item.totalLaba, 0);
-
-    // =========================================================
-    // RESPONSE
-    // =========================================================
-
-    return {
-      totalQtyTerjual,
-      totalOmzet,
-      totalLaba,
-      produk,
-    };
+    return StatistikServices.getLaporanPenjualanProdukByKategori(params);
   }
 }

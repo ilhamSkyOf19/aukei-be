@@ -466,9 +466,8 @@ model TransactionPayment {
   nominal    Decimal @db.Decimal(15, 2)
   keterangan String?
 
-  createdAt                 DateTime                   @default(now())
-  updatedAt                 DateTime                   @updatedAt
-  shadowTransactionPayments ShadowTransactionPayment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([transactionId])
   @@index([kasirId])
@@ -507,8 +506,7 @@ model TransactionDetail {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  returnDetails            ReturnDetail[]
-  shadowTransactionDetails ShadowTransactionDetail[]
+  returnDetails ReturnDetail[]
 
   @@unique([transactionId, produkId])
   @@map("transaction_details")
@@ -536,7 +534,6 @@ model Tempo {
   updatedAt DateTime @updatedAt
 
   notifikasiTempos NotifikasiTempo[]
-  shadowTempos     ShadowTempo[]
 
   @@map("tempos")
 }
@@ -560,9 +557,8 @@ model TempoInstallment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tempoPayments           TempoPayment[]
-  notifikasiTempos        NotifikasiTempo[]
-  shadowTempoInstallments ShadowTempoInstallment[]
+  tempoPayments    TempoPayment[]
+  notifikasiTempos NotifikasiTempo[]
 
   @@unique([tempoId, cicilanKe])
   @@map("tempo_installments")
@@ -586,9 +582,8 @@ model TempoPayment {
   keterangan       String?
   metodePembayaran PaymentMethod
 
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-  shadowTempoPayments ShadowTempoPayment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("tempo_payments")
 }
@@ -881,9 +876,9 @@ model ShadowFeature {
 
   nama String?
 
-  nilai Decimal @db.Decimal(15, 2)
-
   isActive Boolean @default(false)
+
+  isShowNavigation Boolean @default(false)
 
   activatedAt   DateTime?
   deactivatedAt DateTime?
@@ -901,33 +896,13 @@ model ShadowTransaction {
   id Int @id @default(autoincrement())
 
   shadowFeatureId Int
-  shadowFeature   ShadowFeature @relation(fields: [shadowFeatureId], references: [id])
+  transactionId   Int
 
-  transactionId Int
-  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  shadowFeature ShadowFeature @relation(fields: [shadowFeatureId], references: [id])
 
-  // =========================
-  // SNAPSHOT NILAI ASLI
-  // =========================
-
-  originalTotalDiskon  Decimal @db.Decimal(15, 2)
-  originalTotalBayar   Decimal @db.Decimal(15, 2)
-  originalTotalDiBayar Decimal @db.Decimal(15, 2)
-
-  // =========================
-  // NILAI SHADOW
-  // =========================
-
-  shadowTotalDiskon  Decimal @db.Decimal(15, 2)
-  shadowTotalBayar   Decimal @db.Decimal(15, 2)
-  shadowTotalDiBayar Decimal @db.Decimal(15, 2)
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  details  ShadowTransactionDetail[]
-  payments ShadowTransactionPayment[]
-  tempo    ShadowTempo?
 
   @@unique([shadowFeatureId, transactionId])
   @@index([transactionId])
@@ -935,159 +910,14 @@ model ShadowTransaction {
   @@map("shadow_transactions")
 }
 
-model ShadowTransactionDetail {
+// periode shadow 
+model PeriodeShadow {
   id Int @id @default(autoincrement())
 
-  shadowTransactionId Int
-  shadowTransaction   ShadowTransaction @relation(fields: [shadowTransactionId], references: [id], onDelete: Cascade)
+  tahun Int @unique
+  nilai Int
 
-  transactionDetailId Int
-  transactionDetail   TransactionDetail @relation(fields: [transactionDetailId], references: [id], onDelete: Cascade)
+  lastGenerate DateTime?
 
-  produkId Int
-
-  quantity Int
-
-  // =========================
-  // NILAI ASLI
-  // =========================
-
-  originalHargaJual  Decimal @db.Decimal(15, 2)
-  originalTotalHarga Decimal @db.Decimal(15, 2)
-  originalDiskon     Decimal @db.Decimal(15, 2)
-  originalSubtotal   Decimal @db.Decimal(15, 2)
-
-  // =========================
-  // NILAI SHADOW
-  // =========================
-
-  shadowHargaJual  Decimal @db.Decimal(15, 2)
-  shadowTotalHarga Decimal @db.Decimal(15, 2)
-  shadowDiskon     Decimal @db.Decimal(15, 2)
-  shadowSubtotal   Decimal @db.Decimal(15, 2)
-
-  // HPP tetap berdasarkan transaksi asli
-  hpp Decimal? @db.Decimal(15, 2)
-
-  // Laba berdasarkan harga shadow
-  shadowLaba Decimal? @db.Decimal(15, 2)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([shadowTransactionId, transactionDetailId])
-  @@index([transactionDetailId])
-  @@index([produkId])
-  @@map("shadow_transaction_details")
-}
-
-model ShadowTransactionPayment {
-  id Int @id @default(autoincrement())
-
-  shadowTransactionId Int
-  shadowTransaction   ShadowTransaction @relation(fields: [shadowTransactionId], references: [id], onDelete: Cascade)
-
-  transactionPaymentId Int
-  transactionPayment   TransactionPayment @relation(fields: [transactionPaymentId], references: [id], onDelete: Cascade)
-
-  jenis            TransactionPaymentStatus
-  metodePembayaran PaymentMethod
-
-  originalDibayar   Decimal @db.Decimal(15, 2)
-  originalKembalian Decimal @db.Decimal(15, 2)
-  originalNominal   Decimal @db.Decimal(15, 2)
-
-  shadowDibayar   Decimal @db.Decimal(15, 2)
-  shadowKembalian Decimal @db.Decimal(15, 2)
-  shadowNominal   Decimal @db.Decimal(15, 2)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([shadowTransactionId])
-  @@index([transactionPaymentId])
-  @@map("shadow_transaction_payments")
-}
-
-model ShadowTempo {
-  id Int @id @default(autoincrement())
-
-  shadowTransactionId Int               @unique
-  shadowTransaction   ShadowTransaction @relation(fields: [shadowTransactionId], references: [id], onDelete: Cascade)
-
-  tempoId Int
-  tempo   Tempo @relation(fields: [tempoId], references: [id], onDelete: Cascade)
-
-  originalTotalTagihan Decimal @db.Decimal(15, 2)
-  originalUangMuka     Decimal @db.Decimal(15, 2)
-
-  shadowTotalTagihan Decimal @db.Decimal(15, 2)
-  shadowUangMuka     Decimal @db.Decimal(15, 2)
-
-  periode       Int
-  jumlahCicilan Int
-
-  status TempoStatus
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  installments ShadowTempoInstallment[]
-
-  @@index([tempoId])
-  @@map("shadow_tempos")
-}
-
-model ShadowTempoInstallment {
-  id Int @id @default(autoincrement())
-
-  shadowTempoId Int
-  shadowTempo   ShadowTempo @relation(fields: [shadowTempoId], references: [id], onDelete: Cascade)
-
-  tempoInstallmentId Int
-  tempoInstallment   TempoInstallment @relation(fields: [tempoInstallmentId], references: [id], onDelete: Cascade)
-
-  cicilanKe  Int
-  jatuhTempo DateTime
-
-  originalNominal Decimal @db.Decimal(15, 2)
-  shadowNominal   Decimal @db.Decimal(15, 2)
-
-  status InstallmentStatus
-
-  tanggalLunas DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  payments ShadowTempoPayment[]
-
-  @@unique([shadowTempoId, tempoInstallmentId])
-  @@index([tempoInstallmentId])
-  @@map("shadow_tempo_installments")
-}
-
-model ShadowTempoPayment {
-  id Int @id @default(autoincrement())
-
-  shadowTempoInstallmentId Int
-  shadowTempoInstallment   ShadowTempoInstallment @relation(fields: [shadowTempoInstallmentId], references: [id], onDelete: Cascade)
-
-  tempoPaymentId Int
-  tempoPayment   TempoPayment @relation(fields: [tempoPaymentId], references: [id], onDelete: Cascade)
-
-  originalNominal Decimal @db.Decimal(15, 2)
-  shadowNominal   Decimal @db.Decimal(15, 2)
-
-  metodePembayaran PaymentMethod
-
-  tanggalBayar DateTime
-  keterangan   String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([shadowTempoInstallmentId])
-  @@index([tempoPaymentId])
-  @@map("shadow_tempo_payments")
+  @@map("periode_shadow")
 }

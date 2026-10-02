@@ -13,7 +13,7 @@ import {
 
 import { validation } from "../middlewares/validation.middleware";
 
-import { CreateShadowTransactionType } from "../models/shadowTransaction.model";
+import { CreateShadowCutTransactionType } from "../models/shadowTransaction.model";
 
 import { ShadowTransactionValidation } from "../validations/shadowTransaction.validation";
 
@@ -31,17 +31,19 @@ const shadowTransactionRoute: Router = Router();
 // =========================================================
 
 shadowTransactionRoute.post(
-  "/",
+  "/cut-all",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
 
-  validation<CreateShadowTransactionType>(ShadowTransactionValidation.CREATE),
+  validation<CreateShadowCutTransactionType>(
+    ShadowTransactionValidation.CUT_ALL,
+  ),
 
-  ShadowTransactionControllers.create,
+  ShadowTransactionControllers.cutAll,
 );
 
 shadowTransactionRoute.get(
   "/riwayat-transaction/shadow/:id",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
 
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
 
@@ -59,17 +61,8 @@ shadowTransactionRoute.get(
 );
 
 shadowTransactionRoute.get(
-  "/transaction/:transactionId/shadow/:shadowId",
-  [authMiddleware],
-  validationParams<{ transactionId: number; shadowId: number }>(
-    GlobalValidation.PARAMS_TRANSACTION_ID_AND_SHADOW_ID,
-  ),
-  ShadowTransactionControllers.findShadowTransactionByTransactionId,
-);
-
-shadowTransactionRoute.get(
   "/transaction-completed/pelanggan/:pelangganId/shadow/:shadowId",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ pelangganId: number; shadowId: number }>(
     GlobalValidation.PARAMS_PELANGGAN_ID_AND_SHADOW_ID,
   ),
@@ -82,6 +75,14 @@ shadowTransactionRoute.get(
     }
   >(TransactionValidation.QUERY_COMPLETED),
   ShadowTransactionControllers.findAllByPelanggan,
+);
+
+shadowTransactionRoute.get(
+  "/pelanggan-with-riwayat/shadow/:id",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  ShadowTransactionControllers.findAllWithRiwayat,
 );
 
 export default shadowTransactionRoute;

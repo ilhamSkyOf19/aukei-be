@@ -1,10 +1,13 @@
 import z from "zod";
 
-import { CreateShadowTransactionType } from "../models/shadowTransaction.model";
+import {
+  CreateShadowCutTransactionType,
+  CreateShadowTransactionType,
+} from "../models/shadowTransaction.model";
 
 export class ShadowTransactionValidation {
-  private static idSchema() {
-    return z.number().int().positive();
+  private static numberSchema() {
+    return z.number().int().positive().max(2147483647);
   }
 
   private static dateSchema() {
@@ -17,7 +20,7 @@ export class ShadowTransactionValidation {
 
   static readonly CREATE = z
     .object({
-      shadowFeatureId: this.idSchema(),
+      shadowFeatureId: this.numberSchema(),
 
       startDate: this.dateSchema(),
 
@@ -28,4 +31,14 @@ export class ShadowTransactionValidation {
       message: "startDate tidak boleh lebih besar dari endDate",
       path: ["startDate"],
     }) satisfies z.ZodType<CreateShadowTransactionType>;
+
+  static readonly CUT_ALL = z
+    .object({
+      shadowFeatureId: this.numberSchema(),
+
+      periode: this.numberSchema(),
+
+      customOmzet: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    })
+    .strict() satisfies z.ZodType<CreateShadowCutTransactionType>;
 }

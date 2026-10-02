@@ -23,9 +23,10 @@ import {
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
 import { ITempoInstallmentType } from "../models/tempoInstallment.model";
+import { hitungStatistikTempo } from "../utils/tempoStatistik";
 
 export class TempoServices {
-  static getTotalPayment(
+  static async getTotalPayment(
     payments: {
       nominal: Prisma.Decimal;
     }[],
@@ -34,7 +35,98 @@ export class TempoServices {
       return sum + Number(payment.nominal);
     }, 0);
   }
-  // create
+
+  static async getStatistikTempo(params: {
+    pelangganId?: number;
+    transactionIds?: number[];
+  }): Promise<ResponseStatistikTempo> {
+    const result = await prisma.tempo.findMany({
+      where: {
+        ...(params.pelangganId !== undefined && {
+          transaction: {
+            pelangganId: params.pelangganId,
+          },
+        }),
+
+        ...(params.transactionIds !== undefined && {
+          transactionId: {
+            in: params.transactionIds,
+          },
+        }),
+      },
+
+      select: {
+        transaction: {
+          select: {
+            pelangganId: true,
+          },
+        },
+
+        installments: {
+          select: {
+            status: true,
+            nominal: true,
+
+            tempoPayments: {
+              select: {
+                nominal: true,
+                metodePembayaran: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const totalPelanggan = new Set(
+      result.map((item) => item.transaction.pelangganId),
+    ).size;
+
+    const totalTransaksiKredit = result.length;
+
+    const installments = result.flatMap((tempo) =>
+      tempo.installments.map((installment) => {
+        const totalDibayar = installment.tempoPayments.reduce(
+          (sum, payment) => sum + Number(payment.nominal),
+          0,
+        );
+
+        const nominal = Number(installment.nominal);
+
+        return {
+          status: installment.status,
+          nominal,
+          totalDibayar,
+          sisa: Math.max(0, nominal - totalDibayar),
+        };
+      }),
+    );
+
+    const totalTagihanSelesai = installments.reduce(
+      (sum, item) => sum + item.totalDibayar,
+      0,
+    );
+
+    const totalTagihanBelumSelesai = installments.reduce(
+      (sum, item) => sum + item.sisa,
+      0,
+    );
+
+    const totalTagihanJatuhTempo = installments.reduce(
+      (sum, item) =>
+        item.status === INSTALLMENT_STATUS_TYPE.OVERDUE ? sum + item.sisa : sum,
+      0,
+    );
+
+    return {
+      totalPelanggan,
+      totalTransaksiKredit,
+      totalTagihanBelumSelesai,
+      totalTagihanSelesai,
+      totalTagihanJatuhTempo,
+    };
+  }
+
   // create
   static async create(
     data: CreateTempoForServiceType,
@@ -436,81 +528,7 @@ export class TempoServices {
   static async statistik(params: {
     pelangganId?: number;
   }): Promise<ResponseStatistikTempo> {
-    const result = await prisma.tempo.findMany({
-      where: {
-        ...(params.pelangganId !== undefined && {
-          transaction: {
-            pelangganId: params.pelangganId,
-          },
-        }),
-      },
-      select: {
-        transaction: {
-          select: {
-            pelangganId: true,
-          },
-        },
-
-        installments: {
-          select: {
-            status: true,
-            nominal: true,
-            tempoPayments: {
-              select: {
-                nominal: true,
-                metodePembayaran: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    const totalPelanggan = new Set(
-      result.map((item) => item.transaction.pelangganId),
-    ).size;
-
-    const totalTransaksiKredit = result.length;
-
-    const installments = result.flatMap((tempo) =>
-      tempo.installments.map((installment) => {
-        const totalDibayar = installment.tempoPayments.reduce(
-          (sum, payment) => sum + Number(payment.nominal),
-          0,
-        );
-
-        return {
-          status: installment.status,
-          nominal: Number(installment.nominal),
-          totalDibayar,
-          sisa: Math.max(0, Number(installment.nominal) - totalDibayar),
-        };
-      }),
-    );
-
-    const totalTagihanSelesai = installments.reduce(
-      (sum, item) => sum + item.totalDibayar,
-      0,
-    );
-
-    const totalTagihanBelumSelesai = installments.reduce(
-      (sum, item) => sum + item.sisa,
-      0,
-    );
-
-    const totalTagihanJatuhTempo = installments.reduce(
-      (sum, item) =>
-        item.status === INSTALLMENT_STATUS_TYPE.OVERDUE ? sum + item.sisa : sum,
-      0,
-    );
-
-    return {
-      totalPelanggan,
-      totalTransaksiKredit,
-      totalTagihanBelumSelesai,
-      totalTagihanSelesai,
-      totalTagihanJatuhTempo,
-    };
+    return TempoServices.getStatistikTempo(params);
   }
 
   // find with pelanggan
@@ -523,10 +541,6 @@ export class TempoServices {
 
     const currentPage = page < 1 ? 1 : page;
 
-    // ============================================================
-    // CONDITIONAL TRANSACTION
-    // 1 ROW = 1 TRANSAKSI TEMPO
-    // ============================================================
     const conditional: Prisma.TransactionWhereInput = {
       metodePembayaran: PAYMENT_METHOD_TYPE.TEMPO,
 
@@ -561,18 +575,12 @@ export class TempoServices {
       }),
     };
 
-    // ============================================================
-    // TOTAL DATA
-    // ============================================================
     const totalData = await prisma.transaction.count({
       where: conditional,
     });
 
     const totalPage = Math.ceil(totalData / limit);
 
-    // ============================================================
-    // GET TRANSACTIONS
-    // ============================================================
     const result = await prisma.transaction.findMany({
       where: conditional,
 
@@ -616,15 +624,10 @@ export class TempoServices {
       },
     });
 
-    // ============================================================
-    // CHECK RESULT
-    // ============================================================
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
-    // ============================================================
-    // MAPPING
-    // 1 TRANSACTION = 1 DATA
-    // ============================================================
     const data: DataTempoForResponseType[] = result
       .filter(
         (
@@ -636,45 +639,16 @@ export class TempoServices {
       .map((transaction) => {
         const tempo = transaction.tempo;
 
-        let tagihanBelumLunas = 0;
-        let tagihanLunas = 0;
+        const statistik = hitungStatistikTempo(
+          tempo.installments.map((installment) => ({
+            status: installment.status,
+            nominal: Number(installment.nominal),
+            jatuhTempo: installment.jatuhTempo,
+          })),
+        );
 
-        let jatuhTempoTerdekat: Date | undefined;
-
-        // ========================================================
-        // HITUNG TAGIHAN BERDASARKAN INSTALLMENT
-        // ========================================================
-        for (const installment of tempo.installments) {
-          const nominal = Number(installment.nominal);
-
-          if (installment.status === "PAID") {
-            tagihanLunas += nominal;
-          } else if (
-            installment.status === "UNPAID" ||
-            installment.status === "OVERDUE"
-          ) {
-            tagihanBelumLunas += nominal;
-          }
-
-          // Ambil jatuh tempo terdekat yang belum lunas
-          if (
-            installment.status !== "PAID" &&
-            (!jatuhTempoTerdekat || installment.jatuhTempo < jatuhTempoTerdekat)
-          ) {
-            jatuhTempoTerdekat = installment.jatuhTempo;
-          }
-        }
-
-        // ========================================================
-        // STATUS TRANSAKSI INI
-        // ========================================================
-        const transactionStatus = tempo.status;
-
-        // ========================================================
-        // RESPONSE
-        // ========================================================
         return {
-          id: transaction.tempo.id,
+          id: tempo.id,
 
           pelanggan: {
             id: transaction.pelanggan.id,
@@ -684,21 +658,16 @@ export class TempoServices {
 
           totalTransaksiTempo: 1,
 
-          tagihanBelumLunas,
+          tagihanBelumLunas: statistik.tagihanBelumLunas,
 
-          tagihanLunas,
+          tagihanLunas: statistik.tagihanLunas,
 
-          jatuhTempoTerdekat,
+          jatuhTempoTerdekat: statistik.jatuhTempoTerdekat,
 
-          // Prisma's TempoStatus and the response model use equivalent values
-          // but are distinct TypeScript enum types.
-          status: transactionStatus as TEMPO_STATUS_TYPE,
+          status: tempo.status as TEMPO_STATUS_TYPE,
         };
       });
 
-    // ============================================================
-    // RETURN
-    // ============================================================
     return {
       data,
 

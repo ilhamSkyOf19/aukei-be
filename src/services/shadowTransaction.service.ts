@@ -1,8 +1,11 @@
-import { endOfDay, startOfDay } from "date-fns";
+import { endOfDay, endOfYear, startOfDay, startOfYear } from "date-fns";
 
 import {
+  CandidateTransaction,
   CreateShadowTransactionType,
+  CustomShadowTransactionResponseType,
   ResponseCreateShadowTransactionType,
+  SelectedTransaction,
   ShadowTempoInstallmentResponseType,
   ShadowTempoPaymentResponseType,
   ShadowTempoResponseType,
@@ -17,6 +20,7 @@ import {
   INSTALLMENT_STATUS_TYPE,
   PAYMENT_METHOD_TYPE,
   RETURN_STATUS,
+  STATUS_INVENTORI_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_PAYMENT_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
@@ -29,852 +33,26 @@ import {
 } from "../models/transaction.model";
 import { Prisma } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
+import { formatRupiah, getDateKey } from "../helpers/helpers";
+import { ReturnStatistik } from "../models/statistik.model";
+import { Decimal } from "@prisma/client/runtime/client";
+import { getTransactionStatistics } from "./transaction.service";
+import {
+  getApprovedReturns,
+  getBarangKeluarStatistics,
+  hitungStatistikTransaction,
+} from "../utils/hitungStatistikTransaction";
+import {
+  hitungStatistikRiwayatPelanggan,
+  toRiwayatPelangganStatisticItem,
+} from "../utils/statistikTransactionPelanggan";
+import { ResponsePelangganWithRiwayatAndMetaType } from "../models/pelanggan.model";
+
+// ============================================================
+// TYPE
+// ============================================================
 
 export class ShadowTransactionServices {
-  static async create(
-    params: CreateShadowTransactionType,
-  ): Promise<ResponseCreateShadowTransactionType> {
-    const { shadowFeatureId, startDate, endDate } = params;
-
-    return await prisma.$transaction(async (tx) => {
-      // =========================================================
-      // GET SHADOW FEATURE
-      // =========================================================
-
-      const shadowFeature = await tx.shadowFeature.findUnique({
-        where: {
-          id: shadowFeatureId,
-        },
-      });
-
-      if (!shadowFeature) {
-        throw new AppError("Shadow feature tidak ditemukan");
-      }
-
-      if (!shadowFeature.isActive) {
-        throw new AppError("Shadow feature sedang tidak aktif");
-      }
-
-      // =========================================================
-      // SHADOW PERCENTAGE
-      // =========================================================
-
-      const shadowPercentage = Number(shadowFeature.nilai);
-
-      if (
-        Number.isNaN(shadowPercentage) ||
-        shadowPercentage < 0 ||
-        shadowPercentage > 100
-      ) {
-        throw new AppError(
-          "Nilai shadow percentage harus berada di antara 0 sampai 100",
-        );
-      }
-
-      // Contoh:
-      // shadow 20%
-      // laba yang dipertahankan = 80%
-
-      const profitFactor = (100 - shadowPercentage) / 100;
-
-      // =========================================================
-      // DATE RANGE
-      // =========================================================
-
-      const startDateTime = startOfDay(new Date(startDate));
-
-      const endDateTime = endOfDay(new Date(endDate));
-
-      // =========================================================
-      // GET COMPLETED TRANSACTIONS
-      //
-      // SEKARANG:
-      // - NON-TEMPO tetap diproses seperti sebelumnya
-      // - TEMPO ikut diproses
-      //
-      // TEMPO akan memiliki:
-      // transaction
-      //   -> tempo
-      //      -> installments
-      //         -> tempoPayments
-      // =========================================================
-
-      const transactions = await tx.transaction.findMany({
-        where: {
-          status: "COMPLETED",
-
-          completedAt: {
-            gte: startDateTime,
-            lte: endDateTime,
-          },
-        },
-
-        include: {
-          details: true,
-
-          transactionPayments: true,
-
-          tempo: {
-            include: {
-              installments: {
-                include: {
-                  tempoPayments: true,
-                },
-
-                orderBy: {
-                  cicilanKe: "asc",
-                },
-              },
-            },
-          },
-        },
-
-        orderBy: {
-          completedAt: "asc",
-        },
-      });
-
-      // =========================================================
-      // TOTAL TRANSACTION
-      // =========================================================
-
-      const totalTransaction = transactions.length;
-
-      if (transactions.length === 0) {
-        return {
-          shadowFeatureId,
-          startDate: startDateTime,
-          endDate: endDateTime,
-          totalTransaction: 0,
-          totalCreated: 0,
-          totalSkipped: 0,
-          transactions: [],
-        };
-      }
-
-      // =========================================================
-      // GET TRANSACTION IDS
-      // =========================================================
-
-      const transactionIds = transactions.map((transaction) => transaction.id);
-
-      // =========================================================
-      // CEK SHADOW YANG SUDAH ADA
-      //
-      // Jika transaction + feature sudah pernah dibuat,
-      // jangan dibuat ulang.
-      // =========================================================
-
-      const existingShadows = await tx.shadowTransaction.findMany({
-        where: {
-          shadowFeatureId,
-
-          transactionId: {
-            in: transactionIds,
-          },
-        },
-
-        select: {
-          transactionId: true,
-        },
-      });
-
-      const existingShadowIds = new Set(
-        existingShadows.map((shadow) => shadow.transactionId),
-      );
-
-      // =========================================================
-      // FILTER TRANSACTION YANG BELUM MEMILIKI SHADOW
-      // =========================================================
-
-      const transactionsToCreate = transactions.filter(
-        (transaction) => !existingShadowIds.has(transaction.id),
-      );
-
-      const totalSkipped = transactions.length - transactionsToCreate.length;
-
-      // =========================================================
-      // RESPONSE
-      // =========================================================
-
-      const shadowResponses: ShadowTransactionResponseType[] = [];
-
-      // =========================================================
-      // PROCESS TRANSACTION
-      // =========================================================
-
-      for (const transaction of transactionsToCreate) {
-        // =======================================================
-        // ORIGINAL TRANSACTION VALUE
-        // =======================================================
-
-        const originalTotalDiskon = Number(transaction.totalDiskon);
-
-        const originalTotalBayar = Number(transaction.totalBayar);
-
-        const originalTotalDiBayar = Number(transaction.totalDiBayar);
-
-        // =======================================================
-        // ONGKIR
-        //
-        // Ongkir:
-        // - bukan omzet produk
-        // - tidak terkena shadow
-        // - tetap masuk total bayar
-        // =======================================================
-
-        const ongkir = Number(transaction.ongkir ?? 0);
-
-        // =======================================================
-        // CREATE SHADOW TRANSACTION
-        // =======================================================
-
-        const shadowTransaction = await tx.shadowTransaction.create({
-          data: {
-            shadowFeatureId,
-
-            transactionId: transaction.id,
-
-            originalTotalDiskon,
-
-            originalTotalBayar,
-
-            originalTotalDiBayar,
-
-            // Akan dihitung setelah detail selesai
-            shadowTotalDiskon: 0,
-
-            shadowTotalBayar: 0,
-
-            shadowTotalDiBayar: 0,
-          },
-        });
-
-        // =======================================================
-        // SHADOW DETAILS
-        // =======================================================
-
-        const shadowDetails: ShadowTransactionDetailResponseType[] = [];
-
-        for (const detail of transaction.details) {
-          // =====================================================
-          // ORIGINAL DATA
-          // =====================================================
-
-          const originalHargaJual = Number(detail.hargaJual);
-
-          const originalTotalHarga = Number(detail.totalHarga);
-
-          const originalDiskon = Number(detail.diskon);
-
-          const originalSubtotal = Number(detail.subtotal);
-
-          // =====================================================
-          // HPP
-          // =====================================================
-
-          const hpp = detail.hpp !== null ? Number(detail.hpp) : null;
-
-          if (hpp === null) {
-            throw new AppError(
-              `HPP tidak ditemukan untuk transaction detail ID ${detail.id}`,
-            );
-          }
-
-          // =====================================================
-          // ORIGINAL LABA
-          //
-          // Gunakan detail.laba karena nilai tersebut
-          // sudah merupakan laba sebenarnya dari transaksi.
-          //
-          // Jangan menggunakan:
-          //
-          // originalSubtotal - hpp
-          // =====================================================
-
-          const originalLaba =
-            detail.laba !== null ? Number(detail.laba) : null;
-
-          if (originalLaba === null) {
-            throw new AppError(
-              `Laba tidak ditemukan untuk transaction detail ID ${detail.id}`,
-            );
-          }
-
-          // =====================================================
-          // SHADOW LABA
-          //
-          // Contoh:
-          //
-          // laba asli = 500.000
-          // shadow = 20%
-          //
-          // 500.000 × 80%
-          // = 400.000
-          // =====================================================
-
-          const shadowLaba = Math.max(originalLaba * profitFactor, 0);
-
-          // =====================================================
-          // SHADOW SUBTOTAL
-          //
-          // HPP tidak berubah.
-          //
-          // Shadow subtotal =
-          // HPP + shadow laba
-          // =====================================================
-
-          const shadowSubtotal = hpp + shadowLaba;
-
-          // =====================================================
-          // SHADOW DISKON
-          //
-          // Diskon asli tetap dipertahankan.
-          // =====================================================
-
-          const shadowDiskon = originalDiskon;
-
-          // =====================================================
-          // SHADOW TOTAL HARGA
-          // =====================================================
-
-          const shadowTotalHarga = shadowSubtotal + shadowDiskon;
-
-          // =====================================================
-          // SHADOW HARGA JUAL
-          // =====================================================
-
-          const shadowHargaJual =
-            detail.quantity > 0
-              ? shadowTotalHarga / detail.quantity
-              : shadowTotalHarga;
-
-          // =====================================================
-          // SHADOW LABA FINAL
-          // =====================================================
-
-          const shadowLabaFinal = shadowSubtotal - hpp;
-
-          // =====================================================
-          // CREATE SHADOW DETAIL
-          // =====================================================
-
-          const shadowDetail = await tx.shadowTransactionDetail.create({
-            data: {
-              shadowTransactionId: shadowTransaction.id,
-
-              transactionDetailId: detail.id,
-
-              produkId: detail.produkId,
-
-              quantity: detail.quantity,
-
-              // ORIGINAL
-              originalHargaJual,
-
-              originalTotalHarga,
-
-              originalDiskon,
-
-              originalSubtotal,
-
-              // SHADOW
-              shadowHargaJual,
-
-              shadowTotalHarga,
-
-              shadowDiskon,
-
-              shadowSubtotal,
-
-              // HPP
-              hpp,
-
-              // LABA SHADOW
-              shadowLaba: shadowLabaFinal,
-            },
-          });
-
-          // =====================================================
-          // PUSH RESPONSE
-          // =====================================================
-
-          shadowDetails.push({
-            id: shadowDetail.id,
-
-            transactionDetailId: shadowDetail.transactionDetailId,
-
-            produkId: shadowDetail.produkId,
-
-            quantity: shadowDetail.quantity,
-
-            originalHargaJual,
-
-            originalTotalHarga,
-
-            originalDiskon,
-
-            originalSubtotal,
-
-            shadowHargaJual,
-
-            shadowTotalHarga,
-
-            shadowDiskon,
-
-            shadowSubtotal,
-
-            hpp,
-
-            shadowLaba: shadowLabaFinal,
-          });
-        }
-
-        // =======================================================
-        // TOTAL PRODUK SHADOW
-        //
-        // INI ADALAH OMZET PRODUK SHADOW
-        //
-        // Ongkir tidak masuk.
-        // =======================================================
-
-        const shadowTotalProduk = shadowDetails.reduce(
-          (total, detail) => total + detail.shadowSubtotal,
-          0,
-        );
-
-        // =======================================================
-        // SHADOW TOTAL BAYAR
-        //
-        // shadow omzet produk + ongkir
-        // =======================================================
-
-        const shadowTotalBayar = shadowTotalProduk + ongkir;
-
-        // =======================================================
-        // SHADOW TOTAL DISKON
-        // =======================================================
-
-        const shadowTotalDiskon = shadowDetails.reduce(
-          (total, detail) => total + detail.shadowDiskon,
-          0,
-        );
-
-        // =======================================================
-        // PAYMENT FACTOR
-        //
-        // Faktor ini menjadi dasar manipulasi:
-        //
-        // - total dibayar
-        // - transaction payment
-        // - Tempo
-        // - DP Tempo
-        // - installment
-        // - Tempo payment
-        // =======================================================
-
-        const paymentFactor =
-          originalTotalBayar > 0 ? shadowTotalBayar / originalTotalBayar : 0;
-
-        // =======================================================
-        // SHADOW TOTAL DIBAYAR
-        // =======================================================
-
-        const shadowTotalDiBayar = originalTotalDiBayar * paymentFactor;
-
-        // =======================================================
-        // UPDATE SHADOW TRANSACTION
-        // =======================================================
-
-        const updatedShadowTransaction = await tx.shadowTransaction.update({
-          where: {
-            id: shadowTransaction.id,
-          },
-
-          data: {
-            shadowTotalDiskon,
-
-            shadowTotalBayar,
-
-            shadowTotalDiBayar,
-          },
-        });
-
-        // =======================================================
-        // SHADOW TRANSACTION PAYMENTS
-        // =======================================================
-
-        const shadowPayments: ShadowTransactionPaymentResponseType[] = [];
-
-        for (const payment of transaction.transactionPayments) {
-          // =====================================================
-          // ORIGINAL PAYMENT
-          // =====================================================
-
-          const originalDibayar = Number(payment.dibayar);
-
-          const originalKembalian = Number(payment.kembalian);
-
-          const originalNominal = Number(payment.nominal);
-
-          // =====================================================
-          // SHADOW PAYMENT
-          //
-          // Tetap menggunakan paymentFactor
-          // seperti service sebelumnya.
-          // =====================================================
-
-          const shadowDibayar = originalDibayar * paymentFactor;
-
-          const shadowNominal = originalNominal * paymentFactor;
-
-          const shadowKembalian = originalKembalian * paymentFactor;
-
-          // =====================================================
-          // CREATE SHADOW PAYMENT
-          // =====================================================
-
-          const shadowPayment = await tx.shadowTransactionPayment.create({
-            data: {
-              shadowTransactionId: shadowTransaction.id,
-
-              transactionPaymentId: payment.id,
-
-              jenis: payment.jenis,
-
-              metodePembayaran: payment.metodePembayaran,
-
-              // ORIGINAL
-              originalDibayar,
-
-              originalKembalian,
-
-              originalNominal,
-
-              // SHADOW
-              shadowDibayar,
-
-              shadowKembalian,
-
-              shadowNominal,
-            },
-          });
-
-          // =====================================================
-          // PUSH RESPONSE
-          // =====================================================
-
-          shadowPayments.push({
-            id: shadowPayment.id,
-
-            transactionPaymentId: shadowPayment.transactionPaymentId,
-
-            jenis: shadowPayment.jenis,
-
-            metodePembayaran: shadowPayment.metodePembayaran,
-
-            originalDibayar,
-
-            originalKembalian,
-
-            originalNominal,
-
-            shadowDibayar,
-
-            shadowKembalian,
-
-            shadowNominal,
-          });
-        }
-
-        // =======================================================
-        // SHADOW TEMPO
-        //
-        // Hanya dibuat jika transaksi memiliki Tempo.
-        // =======================================================
-
-        let shadowTempo: ShadowTempoResponseType | null = null;
-
-        if (transaction.tempo) {
-          const tempo = transaction.tempo;
-
-          // =====================================================
-          // ORIGINAL TEMPO
-          // =====================================================
-
-          const originalTotalTagihan = Number(tempo.totalTagihan);
-
-          const originalUangMuka = Number(tempo.uangMuka);
-
-          // =====================================================
-          // SHADOW TEMPO
-          //
-          // Menggunakan paymentFactor yang sama dengan
-          // manipulasi pembayaran transaksi.
-          //
-          // Dengan demikian:
-          //
-          // originalTotalTagihan
-          //          ↓
-          // shadowTotalTagihan
-          //
-          // originalUangMuka
-          //          ↓
-          // shadowUangMuka
-          // =====================================================
-
-          const shadowTotalTagihan = originalTotalTagihan * paymentFactor;
-
-          const shadowUangMuka = originalUangMuka * paymentFactor;
-
-          // =====================================================
-          // CREATE SHADOW TEMPO
-          // =====================================================
-
-          const createdShadowTempo = await tx.shadowTempo.create({
-            data: {
-              shadowTransactionId: shadowTransaction.id,
-
-              tempoId: tempo.id,
-
-              originalTotalTagihan,
-
-              originalUangMuka,
-
-              shadowTotalTagihan,
-
-              shadowUangMuka,
-
-              periode: tempo.periode,
-
-              jumlahCicilan: tempo.jumlahCicilan,
-
-              status: tempo.status,
-            },
-          });
-
-          // =====================================================
-          // SHADOW INSTALLMENTS
-          // =====================================================
-
-          const shadowInstallments: ShadowTempoInstallmentResponseType[] = [];
-
-          for (const installment of tempo.installments) {
-            // ===================================================
-            // ORIGINAL INSTALLMENT
-            // ===================================================
-
-            const originalNominal = Number(installment.nominal);
-
-            // ===================================================
-            // SHADOW INSTALLMENT
-            //
-            // Mengikuti paymentFactor yang sama.
-            // ===================================================
-
-            const shadowNominal = originalNominal * paymentFactor;
-
-            // ===================================================
-            // CREATE SHADOW INSTALLMENT
-            // ===================================================
-
-            const createdShadowInstallment =
-              await tx.shadowTempoInstallment.create({
-                data: {
-                  shadowTempoId: createdShadowTempo.id,
-
-                  tempoInstallmentId: installment.id,
-
-                  cicilanKe: installment.cicilanKe,
-
-                  jatuhTempo: installment.jatuhTempo,
-
-                  originalNominal,
-
-                  shadowNominal,
-
-                  status: installment.status,
-
-                  tanggalLunas: installment.tanggalLunas,
-                },
-              });
-
-            // ===================================================
-            // SHADOW TEMPO PAYMENTS
-            // ===================================================
-
-            const shadowTempoPayments: ShadowTempoPaymentResponseType[] = [];
-
-            for (const payment of installment.tempoPayments) {
-              // =================================================
-              // ORIGINAL PAYMENT
-              // =================================================
-
-              const originalPaymentNominal = Number(payment.nominal);
-
-              // =================================================
-              // SHADOW PAYMENT
-              //
-              // Satu installment dapat memiliki banyak payment.
-              //
-              // Setiap payment mempertahankan identitas aslinya,
-              // tetapi nominal mengikuti paymentFactor.
-              // =================================================
-
-              const shadowPaymentNominal =
-                originalPaymentNominal * paymentFactor;
-
-              // =================================================
-              // CREATE SHADOW TEMPO PAYMENT
-              // =================================================
-
-              const createdShadowTempoPayment =
-                await tx.shadowTempoPayment.create({
-                  data: {
-                    shadowTempoInstallmentId: createdShadowInstallment.id,
-
-                    tempoPaymentId: payment.id,
-
-                    originalNominal: originalPaymentNominal,
-
-                    shadowNominal: shadowPaymentNominal,
-
-                    metodePembayaran: payment.metodePembayaran,
-
-                    tanggalBayar: payment.tanggalBayar,
-
-                    keterangan: payment.keterangan,
-                  },
-                });
-
-              // ===============================================
-              // PUSH RESPONSE
-              // ===============================================
-
-              shadowTempoPayments.push({
-                id: createdShadowTempoPayment.id,
-
-                tempoPaymentId: createdShadowTempoPayment.tempoPaymentId,
-
-                originalNominal: originalPaymentNominal,
-
-                shadowNominal: shadowPaymentNominal,
-
-                metodePembayaran: createdShadowTempoPayment.metodePembayaran,
-
-                tanggalBayar: createdShadowTempoPayment.tanggalBayar,
-
-                keterangan: createdShadowTempoPayment.keterangan,
-              });
-            }
-
-            // ===================================================
-            // PUSH INSTALLMENT RESPONSE
-            // ===================================================
-
-            shadowInstallments.push({
-              id: createdShadowInstallment.id,
-
-              tempoInstallmentId: createdShadowInstallment.tempoInstallmentId,
-
-              cicilanKe: createdShadowInstallment.cicilanKe,
-
-              jatuhTempo: createdShadowInstallment.jatuhTempo,
-
-              originalNominal,
-
-              shadowNominal,
-
-              status: createdShadowInstallment.status,
-
-              tanggalLunas: createdShadowInstallment.tanggalLunas,
-
-              payments: shadowTempoPayments,
-            });
-          }
-
-          // =====================================================
-          // PUSH TEMPO RESPONSE
-          // =====================================================
-
-          shadowTempo = {
-            id: createdShadowTempo.id,
-
-            tempoId: createdShadowTempo.tempoId,
-
-            originalTotalTagihan,
-
-            originalUangMuka,
-
-            shadowTotalTagihan,
-
-            shadowUangMuka,
-
-            periode: createdShadowTempo.periode,
-
-            jumlahCicilan: createdShadowTempo.jumlahCicilan,
-
-            status: createdShadowTempo.status,
-
-            installments: shadowInstallments,
-          };
-        }
-
-        // =======================================================
-        // PUSH TRANSACTION RESPONSE
-        // =======================================================
-
-        shadowResponses.push({
-          id: updatedShadowTransaction.id,
-
-          transactionId: updatedShadowTransaction.transactionId,
-
-          shadowFeatureId: updatedShadowTransaction.shadowFeatureId,
-
-          originalTotalDiskon,
-
-          originalTotalBayar,
-
-          originalTotalDiBayar,
-
-          shadowTotalDiskon,
-
-          shadowTotalBayar,
-
-          shadowTotalDiBayar,
-
-          ongkir,
-
-          details: shadowDetails,
-
-          payments: shadowPayments,
-
-          tempo: shadowTempo,
-        });
-      }
-
-      // =========================================================
-      // FINAL RESPONSE
-      // =========================================================
-
-      return {
-        shadowFeatureId,
-
-        startDate: startDateTime,
-
-        endDate: endDateTime,
-
-        totalTransaction,
-
-        totalCreated: transactionsToCreate.length,
-
-        totalSkipped,
-
-        transactions: shadowResponses,
-      };
-    });
-  }
-
   // find transaction
   static async findRiwayatShadowTransaction(
     query: PaginationType & {
@@ -902,18 +80,14 @@ export class ShadowTransactionServices {
     const currentPage = page < 1 ? 1 : page;
 
     // =====================================================
-    // CONDITIONAL
+    // CONDITIONAL SHADOW
     // =====================================================
 
-    const andConditions: Prisma.ShadowTransactionWhereInput[] = [];
-
-    // =====================================================
-    // SHADOW FEATURE
-    // =====================================================
-
-    andConditions.push({
-      shadowFeatureId,
-    });
+    const andConditions: Prisma.ShadowTransactionWhereInput[] = [
+      {
+        shadowFeatureId,
+      },
+    ];
 
     // =====================================================
     // METODE PEMBAYARAN
@@ -942,6 +116,7 @@ export class ShadowTransactionServices {
                 },
               },
             },
+
             {
               nomorTransaksi: {
                 contains: search,
@@ -957,7 +132,7 @@ export class ShadowTransactionServices {
     // =====================================================
 
     if (startDate || endDate) {
-      const completedDate = {
+      const sortDate = {
         ...(startDate && {
           gte: startDate,
         }),
@@ -969,7 +144,7 @@ export class ShadowTransactionServices {
 
       andConditions.push({
         transaction: {
-          completedAt: completedDate,
+          sortDate,
         },
       });
     }
@@ -993,7 +168,7 @@ export class ShadowTransactionServices {
     const totalPage = Math.ceil(totalData / limit);
 
     // =====================================================
-    // GET SHADOW TRANSACTIONS CURRENT PAGE
+    // CURRENT PAGE
     // =====================================================
 
     const shadowTransactions = await prisma.shadowTransaction.findMany({
@@ -1001,18 +176,8 @@ export class ShadowTransactionServices {
 
       select: {
         id: true,
-
         shadowFeatureId: true,
-
         transactionId: true,
-
-        originalTotalDiskon: true,
-        originalTotalBayar: true,
-        originalTotalDiBayar: true,
-
-        shadowTotalDiskon: true,
-        shadowTotalBayar: true,
-        shadowTotalDiBayar: true,
 
         transaction: {
           select: {
@@ -1038,35 +203,24 @@ export class ShadowTransactionServices {
               },
             },
 
+            totalItem: true,
+            totalBayar: true,
             metodePembayaran: true,
             status: true,
             ongkir: true,
-          },
-        },
 
-        details: {
-          select: {
-            id: true,
-            produkId: true,
-            quantity: true,
-
-            hpp: true,
-            shadowLaba: true,
-            shadowSubtotal: true,
-          },
-        },
-
-        payments: {
-          select: {
-            id: true,
-            shadowNominal: true,
+            tempo: {
+              select: {
+                status: true,
+              },
+            },
           },
         },
       },
 
       orderBy: {
         transaction: {
-          sortDate: sort ? (sort as SORT_ORDER) : "desc",
+          sortDate: (sort as SORT_ORDER) || "desc",
         },
       },
 
@@ -1076,199 +230,69 @@ export class ShadowTransactionServices {
     });
 
     // =====================================================
-    // GET ALL SHADOW TRANSACTIONS FOR STATISTICS
-    //
-    // Statistik berdasarkan seluruh data hasil filter.
+    // TRANSACTION IDS
     // =====================================================
 
-    const statisticShadowTransactions = await prisma.shadowTransaction.findMany(
-      {
-        where: conditional,
+    const transactionIds = shadowTransactions.map((item) => item.transactionId);
 
-        select: {
-          id: true,
+    // =====================================================
+    // GET SEMUA SHADOW TRANSACTION
+    // UNTUK STATISTIK
+    // =====================================================
 
-          shadowTotalBayar: true,
-          shadowTotalDiBayar: true,
+    const allShadowTransactions = await prisma.shadowTransaction.findMany({
+      where: conditional,
 
-          transaction: {
-            select: {
-              id: true,
-              status: true,
-              ongkir: true,
-              completedAt: true,
-            },
-          },
-
-          details: {
-            select: {
-              id: true,
-              produkId: true,
-              quantity: true,
-              hpp: true,
-              shadowLaba: true,
-              shadowSubtotal: true,
-            },
-          },
-
-          payments: {
-            select: {
-              shadowNominal: true,
-            },
-          },
-        },
+      select: {
+        transactionId: true,
       },
+    });
+
+    const statisticTransactionIds = allShadowTransactions.map(
+      (item) => item.transactionId,
     );
 
     // =====================================================
-    // STATISTIK
+    // GET ORIGINAL TRANSACTION
     // =====================================================
 
-    let totalTransaksi = 0;
-    let totalProdukTerjual = 0;
-    let totalItemTerjual = 0;
-
-    let totalOmzet = 0;
-    let totalModal = 0;
-    let totalLaba = 0;
-    let totalKasMasuk = 0;
-
-    let totalOngkir = 0;
+    const statisticTransactions =
+      statisticTransactionIds.length > 0
+        ? await getTransactionStatistics({
+            id: {
+              in: statisticTransactionIds,
+            },
+          })
+        : [];
 
     // =====================================================
-    // PRODUK IDS
+    // GET APPROVED RETURN
     // =====================================================
 
-    const produkIds = new Set<number>();
+    const returns = await getApprovedReturns(
+      statisticTransactions.map((transaction) => transaction.id),
+    );
 
     // =====================================================
-    // SINGLE PASS
+    // GET BARANG KELUAR
     // =====================================================
 
-    for (const shadowTransaction of statisticShadowTransactions) {
-      // ---------------------------------------------------
-      // HANYA COMPLETED
-      // ---------------------------------------------------
-
-      if (
-        shadowTransaction.transaction.status !==
-        TRANSACTION_STATUS_TYPE.COMPLETED
-      ) {
-        continue;
-      }
-
-      // ===================================================
-      // TOTAL TRANSAKSI
-      // ===================================================
-
-      totalTransaksi++;
-
-      // ===================================================
-      // SHADOW TOTAL BAYAR
-      // ===================================================
-
-      const shadowTotalBayar = Number(shadowTransaction.shadowTotalBayar);
-
-      // ===================================================
-      // ONGKIR
-      //
-      // Ongkir bukan omzet.
-      // ShadowTotalBayar masih mencakup ongkir.
-      // ===================================================
-
-      const ongkir = Number(shadowTransaction.transaction.ongkir ?? 0);
-
-      totalOngkir += ongkir;
-
-      // ===================================================
-      // SHADOW OMZET
-      //
-      // shadowTotalBayar
-      // - ongkir
-      // ===================================================
-
-      const shadowOmzet = Math.max(shadowTotalBayar - ongkir, 0);
-
-      totalOmzet += shadowOmzet;
-
-      // ===================================================
-      // DETAIL PRODUK
-      // ===================================================
-
-      for (const detail of shadowTransaction.details) {
-        // -------------------------------------------------
-        // QUANTITY
-        // -------------------------------------------------
-
-        const quantity = detail.quantity;
-
-        if (quantity <= 0) {
-          continue;
-        }
-
-        // -------------------------------------------------
-        // TOTAL ITEM
-        // -------------------------------------------------
-
-        totalItemTerjual += quantity;
-
-        // -------------------------------------------------
-        // PRODUK TERJUAL
-        // -------------------------------------------------
-
-        produkIds.add(detail.produkId);
-
-        // -------------------------------------------------
-        // HPP / MODAL
-        // -------------------------------------------------
-
-        const hpp = Number(detail.hpp ?? 0);
-
-        totalModal += hpp;
-
-        // -------------------------------------------------
-        // LABA SHADOW
-        //
-        // Menggunakan nilai shadowLaba yang sudah
-        // dihitung ketika ShadowTransaction dibuat.
-        // -------------------------------------------------
-
-        const shadowLaba = Number(detail.shadowLaba ?? 0);
-
-        totalLaba += shadowLaba;
-      }
-
-      // ===================================================
-      // KAS MASUK
-      //
-      // Menggunakan shadowNominal dari shadow payment.
-      // ===================================================
-
-      for (const payment of shadowTransaction.payments) {
-        const shadowNominal = Number(payment.shadowNominal);
-
-        totalKasMasuk += shadowNominal;
-      }
-    }
+    const resultBarangKeluar = await getBarangKeluarStatistics({
+      startDate,
+      endDate,
+    });
 
     // =====================================================
-    // TOTAL PRODUK TERJUAL
+    // HITUNG STATISTIK
     // =====================================================
 
-    totalProdukTerjual = produkIds.size;
+    const statistik = hitungStatistikTransaction({
+      transactions: statisticTransactions,
 
-    // =====================================================
-    // TOTAL PIUTANG
-    //
-    // Shadow create hanya mengambil transaksi:
-    // - COMPLETED
-    // - non-tempo
-    //
-    // sehingga shadow transaction saat ini tidak memiliki
-    // piutang.
-    // =====================================================
+      returns,
 
-    const totalPiutang = 0;
+      barangKeluar: resultBarangKeluar,
+    });
 
     // =====================================================
     // RESPONSE
@@ -1287,12 +311,9 @@ export class ShadowTransactionServices {
 
         kasir: item.transaction.kasir,
 
-        totalBayar: Number(item.shadowTotalBayar),
+        totalBayar: Number(item.transaction.totalBayar),
 
-        totalItem: item.details.reduce(
-          (total, detail) => total + detail.quantity,
-          0,
-        ),
+        totalItem: item.transaction.totalItem,
 
         status: item.transaction.status as TRANSACTION_STATUS_TYPE,
 
@@ -1301,592 +322,12 @@ export class ShadowTransactionServices {
 
       meta: {
         totalData,
-
         totalPage,
-
         currentPage,
-
         limit,
       },
 
-      statistik: {
-        totalTransaksi,
-
-        totalProdukTerjual,
-
-        totalItemTerjual,
-
-        totalOmzet,
-
-        totalModal,
-
-        totalLaba,
-
-        totalKasMasuk,
-
-        totalPiutang,
-
-        totalOngkir,
-      },
-    };
-  }
-
-  // find by transaction id
-  static async findShadowTransactionByTransactionId(params: {
-    transactionId: number;
-    shadowId: number;
-  }): Promise<ResponseTransactionType | null> {
-    // =====================================================
-    // GET SHADOW TRANSACTION
-    // =====================================================
-
-    const result = await prisma.shadowTransaction.findUnique({
-      where: {
-        shadowFeatureId_transactionId: {
-          shadowFeatureId: params.shadowId,
-          transactionId: params.transactionId,
-        },
-      },
-
-      select: {
-        // ===================================================
-        // SHADOW TOTAL
-        // ===================================================
-
-        shadowTotalDiskon: true,
-        shadowTotalBayar: true,
-        shadowTotalDiBayar: true,
-
-        // ===================================================
-        // ORIGINAL TRANSACTION
-        //
-        // Data transaksi yang tidak disimpan pada shadow
-        // tetap diambil dari transaksi asli.
-        // ===================================================
-
-        transaction: {
-          select: {
-            id: true,
-            nomorTransaksi: true,
-
-            pelangganId: true,
-            kasirId: true,
-
-            totalItem: true,
-
-            metodePembayaran: true,
-            status: true,
-
-            tanggalBooking: true,
-            completedAt: true,
-
-            createdAt: true,
-            updatedAt: true,
-
-            ongkir: true,
-
-            // =================================================
-            // PELANGGAN
-            // =================================================
-
-            pelanggan: {
-              select: {
-                id: true,
-                nama: true,
-                noWa: true,
-                isActive: true,
-              },
-            },
-
-            // =================================================
-            // KASIR
-            // =================================================
-
-            kasir: {
-              select: {
-                id: true,
-                nama: true,
-                username: true,
-                isActive: true,
-              },
-            },
-          },
-        },
-
-        // ===================================================
-        // SHADOW DETAILS
-        // ===================================================
-
-        details: {
-          orderBy: {
-            createdAt: "desc",
-          },
-
-          select: {
-            id: true,
-
-            produkId: true,
-
-            quantity: true,
-
-            // =================================================
-            // TRANSACTION DETAIL ASLI
-            //
-            // Digunakan untuk:
-            // - nama produk
-            // - kode produk
-            // - informasi produk
-            // - retur
-            // =================================================
-
-            transactionDetail: {
-              select: {
-                namaProduk: true,
-
-                kodeProduk: true,
-
-                produk: {
-                  select: {
-                    id: true,
-                    img: true,
-                    hargaModalRataRata: true,
-                    hargaPpn: true,
-                  },
-                },
-
-                // =================================================
-                // RETURN
-                // =================================================
-
-                returnDetails: {
-                  where: {
-                    returnTransaction: {
-                      status: RETURN_STATUS.APPROVED,
-                    },
-                  },
-
-                  select: {
-                    quantityReturn: true,
-                  },
-                },
-              },
-            },
-
-            // =================================================
-            // SHADOW VALUE
-            // =================================================
-
-            shadowHargaJual: true,
-            shadowTotalHarga: true,
-            shadowDiskon: true,
-            shadowSubtotal: true,
-
-            // =================================================
-            // HPP
-            // =================================================
-
-            hpp: true,
-
-            // =================================================
-            // SHADOW LABA
-            // =================================================
-
-            shadowLaba: true,
-          },
-        },
-
-        // ===================================================
-        // SHADOW PAYMENTS
-        // ===================================================
-
-        payments: {
-          orderBy: {
-            createdAt: "asc",
-          },
-
-          select: {
-            id: true,
-
-            jenis: true,
-
-            metodePembayaran: true,
-
-            shadowDibayar: true,
-            shadowKembalian: true,
-            shadowNominal: true,
-
-            createdAt: true,
-
-            // =================================================
-            // DATA PAYMENT ASLI
-            //
-            // Hanya mengambil field yang tidak tersedia
-            // pada ShadowTransactionPayment.
-            // =================================================
-
-            transactionPayment: {
-              select: {
-                keterangan: true,
-
-                kasir: {
-                  select: {
-                    id: true,
-                    nama: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-
-        // ===================================================
-        // SHADOW TEMPO
-        // ===================================================
-
-        tempo: {
-          select: {
-            id: true,
-
-            periode: true,
-
-            jumlahCicilan: true,
-
-            status: true,
-
-            // =================================================
-            // SHADOW TOTAL TEMPO
-            // =================================================
-
-            shadowTotalTagihan: true,
-
-            shadowUangMuka: true,
-
-            // =================================================
-            // SHADOW INSTALLMENTS
-            // =================================================
-
-            installments: {
-              orderBy: {
-                cicilanKe: "asc",
-              },
-
-              select: {
-                id: true,
-
-                cicilanKe: true,
-
-                jatuhTempo: true,
-
-                shadowNominal: true,
-
-                status: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    // =====================================================
-    // NOT FOUND
-    // =====================================================
-
-    if (!result) {
-      return null;
-    }
-
-    // =====================================================
-    // ORIGINAL TRANSACTION
-    // =====================================================
-
-    const transaction = result.transaction;
-
-    // =====================================================
-    // PELANGGAN
-    // =====================================================
-
-    const pelanggan = {
-      id: transaction.pelanggan.id,
-
-      nama: transaction.pelanggan.nama,
-
-      noWa: transaction.pelanggan.noWa,
-
-      isActive: transaction.pelanggan.isActive,
-    };
-
-    // =====================================================
-    // SHADOW TEMPO
-    // =====================================================
-
-    const responseTempo: ResponseFieldTempo | null = result.tempo
-      ? {
-          id: result.tempo.id,
-
-          periode: result.tempo.periode,
-
-          // =================================================
-          // SHADOW TOTAL TAGIHAN
-          // =================================================
-
-          totalTagihan: Number(result.tempo.shadowTotalTagihan),
-
-          // =================================================
-          // SHADOW UANG MUKA
-          // =================================================
-
-          uangMuka: Number(result.tempo.shadowUangMuka),
-
-          jumlahCicilan: result.tempo.jumlahCicilan,
-
-          status: result.tempo.status as TEMPO_STATUS_TYPE,
-
-          // =================================================
-          // SHADOW INSTALLMENTS
-          // =================================================
-
-          installments: result.tempo.installments.map((item) => ({
-            id: item.id,
-
-            cicilanKe: item.cicilanKe,
-
-            jatuhTempo: item.jatuhTempo,
-
-            nominal: Number(item.shadowNominal),
-
-            status: item.status as INSTALLMENT_STATUS_TYPE,
-          })),
-        }
-      : null;
-
-    // =====================================================
-    // RESPONSE DETAILS
-    // =====================================================
-
-    const responseDetails = result.details.map((item) => {
-      // ===================================================
-      // TOTAL RETUR
-      // ===================================================
-
-      const totalRetur = item.transactionDetail.returnDetails.reduce(
-        (prev, curr) => prev + curr.quantityReturn,
-        0,
-      );
-
-      // ===================================================
-      // PRODUK
-      // ===================================================
-
-      const produk = item.transactionDetail.produk;
-
-      // ===================================================
-      // RESPONSE DETAIL
-      //
-      // Struktur dibuat mengikuti hasil
-      // mapTransactionDetails().
-      //
-      // Tetapi nilai finansial menggunakan shadow.
-      // ===================================================
-
-      return {
-        id: item.id,
-
-        produkId: item.produkId,
-
-        // =================================================
-        // PRODUK
-        // =================================================
-
-        produk: {
-          ...produk,
-
-          img: generateImgUrl({
-            filename: produk.img,
-            folderPath: "produk",
-          }),
-
-          hargaModalRataRata: Number(produk.hargaModalRataRata),
-
-          nama: item.transactionDetail.namaProduk,
-
-          hargaPpn: Number(produk.hargaPpn),
-
-          kode: item.transactionDetail.kodeProduk,
-        },
-
-        // =================================================
-        // DATA DETAIL
-        // =================================================
-
-        namaProduk: item.transactionDetail.namaProduk,
-
-        kodeProduk: item.transactionDetail.kodeProduk,
-
-        quantity: Number(item.quantity),
-
-        // =================================================
-        // SHADOW HARGA
-        // =================================================
-
-        harga: Number(item.shadowHargaJual),
-
-        hargaJual: Number(item.shadowHargaJual),
-
-        totalHarga: Number(item.shadowTotalHarga),
-
-        diskon: Number(item.shadowDiskon),
-
-        subtotal: Number(item.shadowSubtotal),
-
-        // =================================================
-        // HPP
-        //
-        // HPP tetap menggunakan nilai asli.
-        // =================================================
-
-        hpp: item.hpp !== null ? Number(item.hpp) : null,
-
-        // =================================================
-        // LABA
-        //
-        // Menggunakan laba shadow.
-        // =================================================
-
-        laba: item.shadowLaba !== null ? Number(item.shadowLaba) : null,
-
-        // =================================================
-        // RETUR
-        // =================================================
-
-        totalRetur,
-      };
-    });
-
-    // =====================================================
-    // SHADOW PAYMENTS
-    // =====================================================
-
-    const paymentTransactions = result.payments.map((item) => ({
-      id: item.id,
-
-      kasir: item.transactionPayment.kasir,
-
-      keterangan: item.transactionPayment.keterangan,
-
-      metodePembayaran: item.metodePembayaran as PAYMENT_METHOD_TYPE,
-
-      jenis: item.jenis as TRANSACTION_PAYMENT_STATUS_TYPE,
-
-      createdAt: item.createdAt,
-
-      // =================================================
-      // SHADOW PAYMENT
-      // =================================================
-
-      nominal: Number(item.shadowNominal),
-
-      diBayar: Number(item.shadowDibayar),
-
-      kembalian: Number(item.shadowKembalian),
-    }));
-
-    // =====================================================
-    // RESPONSE
-    // =====================================================
-
-    return {
-      // ===================================================
-      // HEADER
-      // ===================================================
-
-      id: transaction.id,
-
-      nomorTransaksi: transaction.nomorTransaksi,
-
-      // ===================================================
-      // TOTAL ITEM
-      //
-      // Menggunakan quantity dari shadow detail.
-      // ===================================================
-
-      totalItem: result.details.reduce(
-        (total, detail) => total + Number(detail.quantity),
-        0,
-      ),
-
-      // ===================================================
-      // SHADOW TOTAL
-      // ===================================================
-
-      totalDiskon: Number(result.shadowTotalDiskon),
-
-      totalBayar: Number(result.shadowTotalBayar),
-
-      totalDiBayar: Number(result.shadowTotalDiBayar),
-
-      // ===================================================
-      // TRANSACTION
-      // ===================================================
-
-      metodePembayaran: transaction.metodePembayaran as PAYMENT_METHOD_TYPE,
-
-      status: transaction.status as TRANSACTION_STATUS_TYPE,
-
-      tanggalBooking: transaction.tanggalBooking,
-
-      completedAt: transaction.completedAt,
-
-      createdAt: transaction.createdAt,
-
-      updatedAt: transaction.updatedAt,
-
-      // ===================================================
-      // ONGKIR
-      //
-      // Ongkir tidak diubah oleh shadow.
-      // ===================================================
-
-      ongkir: Number(transaction.ongkir ?? 0),
-
-      // ===================================================
-      // PELANGGAN
-      // ===================================================
-
-      pelanggan,
-
-      // ===================================================
-      // KASIR
-      // ===================================================
-
-      kasir: transaction.kasir
-        ? {
-            id: transaction.kasir.id,
-
-            nama: transaction.kasir.nama,
-
-            username: transaction.kasir.username,
-
-            isActive: transaction.kasir.isActive,
-          }
-        : null,
-
-      // ===================================================
-      // TEMPO
-      // ===================================================
-
-      tempo: responseTempo,
-
-      // ===================================================
-      // DETAILS
-      // ===================================================
-
-      details: responseDetails,
-
-      // ===================================================
-      // PAYMENTS
-      // ===================================================
-
-      paymentTransactions,
+      statistik,
     };
   }
 
@@ -1964,7 +405,7 @@ export class ShadowTransactionServices {
       },
 
       // ===================================================
-      // COMPLETED
+      // STATUS
       // ===================================================
 
       {
@@ -1999,6 +440,7 @@ export class ShadowTransactionServices {
                 contains: search,
               },
             },
+
             {
               pelanggan: {
                 nama: {
@@ -2051,6 +493,9 @@ export class ShadowTransactionServices {
 
     // =====================================================
     // GET SHADOW TRANSACTIONS
+    //
+    // Shadow hanya menentukan transactionId.
+    // Semua data berasal dari Transaction asli.
     // =====================================================
 
     const result = await prisma.shadowTransaction.findMany({
@@ -2067,16 +512,6 @@ export class ShadowTransactionServices {
       },
 
       select: {
-        // =================================================
-        // SHADOW TOTAL
-        // =================================================
-
-        shadowTotalBayar: true,
-
-        // =================================================
-        // TRANSACTION
-        // =================================================
-
         transaction: {
           select: {
             id: true,
@@ -2085,18 +520,13 @@ export class ShadowTransactionServices {
 
             completedAt: true,
 
+            totalItem: true,
+
+            totalBayar: true,
+
             metodePembayaran: true,
 
             status: true,
-
-            ongkir: true,
-
-            // =================================================
-            // PELANGGAN
-            //
-            // Hanya diperlukan karena response transaksi
-            // membutuhkan object pelanggan.
-            // =================================================
 
             pelanggan: {
               select: {
@@ -2105,27 +535,18 @@ export class ShadowTransactionServices {
                 noWa: true,
               },
             },
-          },
-        },
 
-        // =================================================
-        // SHADOW TEMPO
-        // =================================================
+            tempo: {
+              select: {
+                status: true,
+              },
+            },
 
-        tempo: {
-          select: {
-            status: true,
-          },
-        },
-
-        // =================================================
-        // SHADOW DETAILS
-        // =================================================
-
-        details: {
-          select: {
-            produkId: true,
-            quantity: true,
+            details: {
+              select: {
+                produkId: true,
+              },
+            },
           },
         },
       },
@@ -2135,54 +556,9 @@ export class ShadowTransactionServices {
     // STATISTIK
     // =====================================================
 
-    const totalTransaksi = result.length;
-
-    // =====================================================
-    // TOTAL OMZET
-    //
-    // shadowTotalBayar masih termasuk ongkir.
-    //
-    // Sesuai konsep shadow:
-    //
-    // omzet = shadowTotalBayar - ongkir
-    // =====================================================
-
-    const totalOmzet = result.reduce((acc, trx) => {
-      const shadowTotalBayar = Number(trx.shadowTotalBayar);
-
-      const ongkir = Number(trx.transaction.ongkir ?? 0);
-
-      return acc + Math.max(shadowTotalBayar - ongkir, 0);
-    }, 0);
-
-    // =====================================================
-    // RATA-RATA TRANSAKSI
-    // =====================================================
-
-    const totalRataRataTransaksi =
-      totalTransaksi === 0 ? 0 : totalOmzet / totalTransaksi;
-
-    // =====================================================
-    // TOTAL ITEM TERJUAL
-    // =====================================================
-
-    const totalItemTerjual = result.reduce(
-      (acc, trx) =>
-        acc +
-        trx.details.reduce(
-          (detailTotal, detail) => detailTotal + detail.quantity,
-          0,
-        ),
-      0,
+    const statistik = hitungStatistikRiwayatPelanggan(
+      toRiwayatPelangganStatisticItem(result.map((item) => item.transaction)),
     );
-
-    // =====================================================
-    // TOTAL PRODUK TERJUAL
-    // =====================================================
-
-    const totalProdukTerjual = new Set(
-      result.flatMap((trx) => trx.details.map((detail) => detail.produkId)),
-    ).size;
 
     // =====================================================
     // RESPONSE
@@ -2190,31 +566,9 @@ export class ShadowTransactionServices {
 
     return {
       data: {
-        // =================================================
-        // PELANGGAN
-        // =================================================
-
         pelanggan,
 
-        // =================================================
-        // STATISTIK
-        // =================================================
-
-        statistik: {
-          totalTransaksi,
-
-          totalOmzet,
-
-          totalRataRataTransaksi,
-
-          totalProdukTerjual,
-
-          totalItemTerjual,
-        },
-
-        // =================================================
-        // TRANSAKSI
-        // =================================================
+        statistik,
 
         transaksi: result.map((item) => ({
           id: item.transaction.id,
@@ -2226,36 +580,17 @@ export class ShadowTransactionServices {
           metodePembayaran: item.transaction
             .metodePembayaran as PAYMENT_METHOD_TYPE,
 
-          // =================================================
-          // SHADOW TOTAL BAYAR
-          // =================================================
+          totalBayar: Number(item.transaction.totalBayar),
 
-          totalBayar: Number(item.shadowTotalBayar),
-
-          // =================================================
-          // SHADOW TOTAL ITEM
-          // =================================================
-
-          totalItem: item.details.reduce(
-            (total, detail) => total + detail.quantity,
-            0,
-          ),
+          totalItem: item.transaction.totalItem,
 
           completedAt: item.transaction.completedAt,
 
           status: item.transaction.status as TRANSACTION_STATUS_TYPE,
 
-          // =================================================
-          // SHADOW TEMPO
-          // =================================================
-
-          statusTempo: item.tempo?.status as TEMPO_STATUS_TYPE,
+          statusTempo: item.transaction.tempo?.status as TEMPO_STATUS_TYPE,
         })),
       },
-
-      // ===================================================
-      // META
-      // ===================================================
 
       meta: {
         totalData,
@@ -2265,6 +600,899 @@ export class ShadowTransactionServices {
         currentPage,
 
         limit,
+      },
+    };
+  }
+
+  // create v 2
+  /**
+   * Custom Shadow Transaction
+   *
+   * Prinsip:
+   *
+   * 1. User hanya menentukan customOmzet.
+   * 2. Sistem memilih transaksi berdasarkan omzet.
+   * 3. Setiap hari yang memiliki transaksi eligible
+   *    wajib memiliki minimal 1 transaksi terpilih.
+   * 4. Modal mengikuti transaksi yang terpilih.
+   * 5. Tidak ada manipulasi harga/laba/payment.
+   */
+  static async cutAll(params: {
+    shadowFeatureId: number;
+    periode: number;
+    customOmzet: number;
+  }): Promise<CustomShadowTransactionResponseType> {
+    const { shadowFeatureId, periode, customOmzet } = params;
+
+    // ============================================================
+    // GET SHADOW FEATURE
+    // ============================================================
+
+    const shadowFeature = await prisma.shadowFeature.findUnique({
+      where: {
+        id: shadowFeatureId,
+      },
+    });
+
+    if (!shadowFeature) {
+      throw new AppError("Shadow feature tidak ditemukan");
+    }
+
+    if (!shadowFeature.isActive) {
+      throw new AppError("Shadow feature sedang tidak aktif");
+    }
+
+    // ============================================================
+    // DATE RANGE
+    // ============================================================
+
+    const currentYear = new Date().getFullYear();
+
+    const startDateTime = startOfYear(new Date(periode, 0, 1));
+
+    const endDateTime =
+      periode === currentYear
+        ? endOfDay(new Date())
+        : endOfYear(new Date(periode, 0, 1));
+
+    // ============================================================
+    // STEP 1
+    //
+    // AMBIL TRANSAKSI COMPLETED
+    //
+    // Hanya data yang diperlukan untuk selection.
+    // ============================================================
+
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        status: "COMPLETED",
+
+        completedAt: {
+          gte: startDateTime,
+          lte: endDateTime,
+        },
+      },
+
+      select: {
+        id: true,
+        completedAt: true,
+
+        details: {
+          select: {
+            subtotal: true,
+          },
+        },
+      },
+
+      orderBy: {
+        completedAt: "asc",
+      },
+    });
+
+    const totalTransaction = transactions.length;
+
+    if (transactions.length === 0) {
+      return {
+        shadowFeatureId,
+        periode,
+        targetOmzet: customOmzet,
+        actualOmzet: 0,
+        selisihOmzet: -customOmzet,
+        actualModal: 0,
+        actualLaba: 0,
+        totalTransaction: 0,
+        totalAvailable: 0,
+        totalSelected: 0,
+        totalSkipped: 0,
+        transactions: [],
+      };
+    }
+
+    // ============================================================
+    // STEP 2
+    //
+    // CUSTOM MODE = REBUILD
+    //
+    // Candidate selalu berasal dari transaksi asli.
+    // Shadow lama tidak digunakan untuk menentukan candidate.
+    // ============================================================
+
+    const transactionIds = transactions.map((transaction) => transaction.id);
+
+    // ============================================================
+    // STEP 3
+    //
+    // BUAT CANDIDATE
+    //
+    // Omzet = total subtotal produk.
+    // Ongkir tidak masuk ke target omzet.
+    // ============================================================
+
+    const candidates: CandidateTransaction[] = transactions
+      .map((transaction) => {
+        const omzet = transaction.details.reduce(
+          (total, detail) => total + Number(detail.subtotal),
+          0,
+        );
+
+        return {
+          id: transaction.id,
+          completedAt: transaction.completedAt,
+          omzet,
+        };
+      })
+      .filter((transaction) => transaction.omzet > 0);
+
+    const totalAvailable = candidates.length;
+
+    const totalAvailableOmzet = candidates.reduce(
+      (total, transaction) => total + transaction.omzet,
+      0,
+    );
+
+    // ============================================================
+    // JIKA TIDAK ADA TRANSAKSI ELIGIBLE
+    // ============================================================
+
+    if (candidates.length === 0) {
+      return {
+        shadowFeatureId,
+        periode,
+        targetOmzet: customOmzet,
+        actualOmzet: 0,
+        selisihOmzet: -customOmzet,
+        actualModal: 0,
+        actualLaba: 0,
+        totalTransaction,
+        totalAvailable: 0,
+        totalSelected: 0,
+        totalSkipped: totalTransaction,
+        transactions: [],
+      };
+    }
+
+    // ============================================================
+    // VALIDASI CUSTOM OMZET TERLALU DEKAT
+    //
+    // Toleransi = 1% dari omzet asli.
+    // ============================================================
+
+    const OMZET_TOLERANCE_PERCENT = 0.01;
+
+    const omzetDifference = Math.abs(totalAvailableOmzet - customOmzet);
+
+    const omzetTolerance = totalAvailableOmzet * OMZET_TOLERANCE_PERCENT;
+
+    if (omzetDifference <= omzetTolerance) {
+      throw new AppError(
+        `Custom omzet terlalu dekat dengan omzet asli. ` +
+          `Omzet asli: Rp${formatRupiah(totalAvailableOmzet)}, ` +
+          `custom omzet: Rp${formatRupiah(customOmzet)}. ` +
+          `Selisih: Rp${formatRupiah(omzetDifference)}. ` +
+          `Minimal perbedaan harus lebih dari ` +
+          `${OMZET_TOLERANCE_PERCENT * 100}% dari omzet asli.`,
+      );
+    }
+
+    // ============================================================
+    // STEP 4
+    //
+    // FAST PATH
+    // ============================================================
+
+    let selectedTransactions: SelectedTransaction[];
+
+    if (totalAvailableOmzet <= customOmzet) {
+      selectedTransactions = [...candidates];
+    } else {
+      // ==========================================================
+      // STEP 5
+      //
+      // KELOMPOKKAN BERDASARKAN TANGGAL
+      // ==========================================================
+
+      const transactionsByDate = new Map<string, CandidateTransaction[]>();
+
+      for (const candidate of candidates) {
+        const dateKey = getDateKey(candidate?.completedAt ?? new Date());
+
+        const current = transactionsByDate.get(dateKey) ?? [];
+
+        current.push(candidate);
+
+        transactionsByDate.set(dateKey, current);
+      }
+
+      // ==========================================================
+      // STEP 6
+      //
+      // AMBIL 1 TRANSAKSI TERKECIL SETIAP HARI
+      // ==========================================================
+
+      const mandatoryTransactions: CandidateTransaction[] = [];
+
+      const mandatoryIds = new Set<number>();
+
+      for (const dailyTransactions of transactionsByDate.values()) {
+        dailyTransactions.sort((a, b) => a.omzet - b.omzet);
+
+        const smallest = dailyTransactions[0];
+
+        if (!smallest) {
+          continue;
+        }
+
+        mandatoryTransactions.push(smallest);
+        mandatoryIds.add(smallest.id);
+      }
+
+      const mandatoryOmzet = mandatoryTransactions.reduce(
+        (total, transaction) => total + transaction.omzet,
+        0,
+      );
+
+      // ==========================================================
+      // STEP 7
+      //
+      // VALIDASI TARGET
+      // ==========================================================
+
+      if (mandatoryOmzet > customOmzet) {
+        throw new AppError(
+          `Custom omzet terlalu kecil. ` +
+            `Minimal omzet berdasarkan aturan 1 transaksi per hari ` +
+            `adalah Rp${formatRupiah(mandatoryOmzet)}, ` +
+            `sedangkan target hanya Rp${formatRupiah(customOmzet)}.`,
+        );
+      }
+
+      // ==========================================================
+      // STEP 8
+      //
+      // SISA TARGET
+      // ==========================================================
+
+      const remainingTarget = customOmzet - mandatoryOmzet;
+
+      const optionalCandidates = candidates.filter(
+        (candidate) => !mandatoryIds.has(candidate.id),
+      );
+
+      // ==========================================================
+      // STEP 9
+      //
+      // GREEDY SELECTION
+      // ==========================================================
+
+      const selectedOptional = this.selectOptionalTransactions(
+        optionalCandidates,
+        remainingTarget,
+      );
+
+      // ==========================================================
+      // STEP 10
+      //
+      // GABUNGKAN TRANSAKSI WAJIB + OPTIONAL
+      // ==========================================================
+
+      selectedTransactions = [...mandatoryTransactions, ...selectedOptional];
+
+      // ==========================================================
+      // STEP 11
+      //
+      // LOCAL IMPROVEMENT
+      // ==========================================================
+
+      selectedTransactions = this.optimizeSelection(
+        selectedTransactions,
+        candidates,
+        customOmzet,
+        mandatoryIds,
+      );
+    }
+
+    // ============================================================
+    // STEP 12
+    //
+    // HITUNG HASIL SELECTION
+    // ============================================================
+
+    const selectedIds = new Set(
+      selectedTransactions.map((transaction) => transaction.id),
+    );
+
+    const actualOmzet = selectedTransactions.reduce(
+      (total, transaction) => total + transaction.omzet,
+      0,
+    );
+
+    const selisihOmzet = actualOmzet - customOmzet;
+
+    // ============================================================
+    // STEP 13
+    //
+    // AMBIL DETAIL HANYA UNTUK TRANSAKSI TERPILIH
+    //
+    // Digunakan HANYA untuk menghitung modal dan laba.
+    //
+    // Tidak ada data yang disalin ke Shadow.
+    // ============================================================
+
+    const selectedTransactionsForCalculation =
+      await prisma.transaction.findMany({
+        where: {
+          id: {
+            in: Array.from(selectedIds),
+          },
+
+          status: "COMPLETED",
+        },
+
+        select: {
+          id: true,
+
+          details: {
+            select: {
+              hpp: true,
+              laba: true,
+            },
+          },
+        },
+      });
+
+    if (
+      selectedTransactionsForCalculation.length !== selectedTransactions.length
+    ) {
+      throw new AppError("Sebagian transaksi hasil selection tidak ditemukan.");
+    }
+
+    // ============================================================
+    // STEP 14
+    //
+    // HITUNG MODAL & LABA
+    // ============================================================
+
+    let actualModal = 0;
+    let actualLaba = 0;
+
+    for (const transaction of selectedTransactionsForCalculation) {
+      for (const detail of transaction.details) {
+        if (detail.hpp === null) {
+          throw new AppError(
+            `HPP tidak ditemukan untuk transaction detail pada transaksi ID ${transaction.id}`,
+          );
+        }
+
+        if (detail.laba === null) {
+          throw new AppError(
+            `Laba tidak ditemukan untuk transaction detail pada transaksi ID ${transaction.id}`,
+          );
+        }
+
+        actualModal += Number(detail.hpp);
+        actualLaba += Number(detail.laba);
+      }
+    }
+
+    // ============================================================
+    // STEP 15
+    //
+    // REBUILD SHADOW
+    //
+    // Shadow lama untuk transaksi pada periode tersebut dihapus.
+    //
+    // Karena sekarang Shadow hanya menyimpan:
+    //
+    // shadowFeatureId
+    // transactionId
+    //
+    // maka tidak perlu lagi menghapus:
+    //
+    // - ShadowTransactionDetail
+    // - ShadowTransactionPayment
+    // - ShadowTempo
+    // - ShadowTempoInstallment
+    // - ShadowTempoPayment
+    // ============================================================
+
+    const result = await prisma.$transaction(
+      async (tx) => {
+        // ========================================================
+        // HAPUS SHADOW LAMA
+        // ========================================================
+
+        await tx.shadowTransaction.deleteMany({
+          where: {
+            shadowFeatureId,
+
+            transactionId: {
+              in: transactionIds,
+            },
+          },
+        });
+
+        // ========================================================
+        // CREATE SHADOW BARU
+        //
+        // Hanya menyimpan ID transaksi yang terpilih.
+        // ========================================================
+
+        if (selectedIds.size > 0) {
+          await tx.shadowTransaction.createMany({
+            data: Array.from(selectedIds).map((transactionId) => ({
+              shadowFeatureId,
+              transactionId,
+            })),
+
+            skipDuplicates: true,
+          });
+        }
+
+        // ========================================================
+        // AMBIL SHADOW YANG BARU DIBUAT
+        //
+        // Response hanya membawa identitas Shadow + transaksi.
+        // Data detail tetap berasal dari transaction asli.
+        // ========================================================
+
+        const shadowTransactions = await tx.shadowTransaction.findMany({
+          where: {
+            shadowFeatureId,
+
+            transactionId: {
+              in: Array.from(selectedIds),
+            },
+          },
+
+          select: {
+            id: true,
+            shadowFeatureId: true,
+            transactionId: true,
+            createdAt: true,
+          },
+
+          orderBy: {
+            transactionId: "asc",
+          },
+        });
+
+        return shadowTransactions;
+      },
+      {
+        timeout: 120_000,
+      },
+    );
+
+    // ============================================================
+    // FINAL RESULT
+    // ============================================================
+
+    const totalSelected = result.length;
+
+    const totalSkipped = totalTransaction - totalSelected;
+
+    return {
+      shadowFeatureId,
+
+      periode,
+
+      targetOmzet: customOmzet,
+
+      actualOmzet,
+
+      selisihOmzet,
+
+      actualModal,
+
+      actualLaba,
+
+      totalTransaction,
+
+      totalAvailable,
+
+      totalSelected,
+
+      totalSkipped,
+
+      transactions: result,
+    };
+  }
+
+  // ============================================================
+  // GREEDY SELECTION
+  // ============================================================
+
+  private static selectOptionalTransactions(
+    candidates: CandidateTransaction[],
+    target: number,
+  ): CandidateTransaction[] {
+    if (target <= 0 || candidates.length === 0) {
+      return [];
+    }
+
+    /**
+     * Sort descending.
+     *
+     * Ambil transaksi besar terlebih dahulu selama masih
+     * tidak membuat total melewati target.
+     */
+    const sorted = [...candidates].sort((a, b) => b.omzet - a.omzet);
+
+    const selected: CandidateTransaction[] = [];
+
+    let currentTotal = 0;
+
+    for (const candidate of sorted) {
+      if (currentTotal + candidate.omzet <= target) {
+        selected.push(candidate);
+
+        currentTotal += candidate.omzet;
+      }
+
+      if (currentTotal === target) {
+        break;
+      }
+    }
+
+    return selected;
+  }
+
+  // ============================================================
+  // LOCAL OPTIMIZATION
+  // ============================================================
+
+  private static optimizeSelection(
+    selected: CandidateTransaction[],
+    allCandidates: CandidateTransaction[],
+    target: number,
+    mandatoryIds: Set<number>,
+  ): CandidateTransaction[] {
+    let current = [...selected];
+
+    let currentTotal = current.reduce(
+      (total, transaction) => total + transaction.omzet,
+      0,
+    );
+
+    let currentError = Math.abs(target - currentTotal);
+
+    const selectedIds = new Set(current.map((transaction) => transaction.id));
+
+    const optionalCandidates = allCandidates.filter(
+      (candidate) => !selectedIds.has(candidate.id),
+    );
+
+    /**
+     * Batasi candidate untuk local search.
+     *
+     * Tidak perlu membandingkan seluruh 8.000 transaksi
+     * dengan seluruh transaksi terpilih.
+     *
+     * Ambil candidate yang paling dekat dengan residual.
+     */
+    const MAX_NEIGHBOR = 500;
+
+    let improved = true;
+
+    let iteration = 0;
+
+    const MAX_ITERATION = 10;
+
+    while (improved && iteration < MAX_ITERATION) {
+      improved = false;
+
+      iteration++;
+
+      const residual = target - currentTotal;
+
+      // ========================================================
+      // CASE 1
+      //
+      // Masih di bawah target.
+      //
+      // Cari transaksi yang paling cocok dengan residual.
+      // ========================================================
+
+      if (residual > 0) {
+        const available = optionalCandidates
+          .filter((candidate) => !selectedIds.has(candidate.id))
+          .filter((candidate) => candidate.omzet <= residual)
+          .sort(
+            (a, b) =>
+              Math.abs(residual - a.omzet) - Math.abs(residual - b.omzet),
+          )
+          .slice(0, MAX_NEIGHBOR);
+
+        const best = available[0];
+
+        if (best) {
+          const newTotal = currentTotal + best.omzet;
+
+          const newError = Math.abs(target - newTotal);
+
+          if (newError < currentError) {
+            current.push(best);
+
+            selectedIds.add(best.id);
+
+            currentTotal = newTotal;
+
+            currentError = newError;
+
+            improved = true;
+
+            continue;
+          }
+        }
+      }
+
+      // ========================================================
+      // CASE 2
+      //
+      // 1-SWAP
+      //
+      // Ganti transaksi optional yang dipilih dengan transaksi
+      // optional yang belum dipilih.
+      //
+      // Mandatory transaction TIDAK BOLEH diganti.
+      // ========================================================
+
+      const removable = current.filter(
+        (transaction) => !mandatoryIds.has(transaction.id),
+      );
+
+      if (removable.length === 0) {
+        continue;
+      }
+
+      const candidatePool = optionalCandidates
+        .filter((candidate) => !selectedIds.has(candidate.id))
+        .sort(
+          (a, b) =>
+            Math.abs(
+              target - (currentTotal - (removable[0]?.omzet ?? 0) + a.omzet),
+            ) -
+            Math.abs(
+              target - (currentTotal - (removable[0]?.omzet ?? 0) + b.omzet),
+            ),
+        )
+        .slice(0, MAX_NEIGHBOR);
+
+      let bestSwap:
+        | {
+            remove: CandidateTransaction;
+            add: CandidateTransaction;
+            total: number;
+            error: number;
+          }
+        | undefined;
+
+      for (const remove of removable) {
+        for (const add of candidatePool) {
+          const newTotal = currentTotal - remove.omzet + add.omzet;
+
+          /**
+           * Jangan melewati target.
+           */
+          if (newTotal > target) {
+            continue;
+          }
+
+          const newError = Math.abs(target - newTotal);
+
+          if (
+            newError < currentError &&
+            (!bestSwap || newError < bestSwap.error)
+          ) {
+            bestSwap = {
+              remove,
+              add,
+              total: newTotal,
+              error: newError,
+            };
+          }
+        }
+      }
+
+      if (bestSwap) {
+        current = current.filter(
+          (transaction) => transaction.id !== bestSwap!.remove.id,
+        );
+
+        current.push(bestSwap.add);
+
+        selectedIds.delete(bestSwap.remove.id);
+
+        selectedIds.add(bestSwap.add.id);
+
+        currentTotal = bestSwap.total;
+
+        currentError = bestSwap.error;
+
+        improved = true;
+      }
+    }
+
+    return current;
+  }
+
+  static async findAllWithRiwayat(
+    query: PaginationType & {
+      shadowFeatureId: number;
+    },
+  ): Promise<ResponsePelangganWithRiwayatAndMetaType | null> {
+    const { page = 1, limit = 8, search, sort, shadowFeatureId } = query;
+
+    const currentPage = Math.max(page, 1);
+
+    // ============================================================
+    // CONDITIONAL PELANGGAN
+    // ============================================================
+
+    const conditional: Prisma.PelangganWhereInput = {
+      ...(search && {
+        OR: [
+          {
+            nama: {
+              contains: search,
+            },
+          },
+          {
+            noWa: {
+              contains: search,
+            },
+          },
+        ],
+      }),
+    };
+
+    // ============================================================
+    // TOTAL DATA
+    // ============================================================
+
+    const totalData = await prisma.pelanggan.count({
+      where: conditional,
+    });
+
+    const totalPage = Math.ceil(totalData / limit);
+
+    // ============================================================
+    // GET PELANGGAN
+    //
+    // Transaksi hanya mengambil transaksi yang masuk
+    // ke ShadowFeature yang diberikan.
+    // ============================================================
+
+    const result = await prisma.pelanggan.findMany({
+      where: conditional,
+
+      skip: (currentPage - 1) * limit,
+
+      take: limit,
+
+      orderBy: {
+        createdAt: (sort ?? "desc") as SORT_ORDER,
+      },
+
+      select: {
+        id: true,
+        nama: true,
+        noWa: true,
+        createdAt: true,
+        updatedAt: true,
+        isActive: true,
+
+        transactions: {
+          where: {
+            shadowTransactions: {
+              some: {
+                shadowFeatureId,
+              },
+            },
+          },
+
+          select: {
+            status: true,
+
+            tempo: {
+              select: {
+                status: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // ============================================================
+    // RETURN
+    // ============================================================
+
+    return {
+      data: result.map((pelanggan) => {
+        const statistik = pelanggan.transactions.reduce(
+          (acc, transaction) => {
+            if (transaction.status === TRANSACTION_STATUS_TYPE.BOOKING) {
+              acc.booking++;
+            }
+
+            if (!transaction.tempo) {
+              return acc;
+            }
+
+            switch (transaction.tempo.status) {
+              case TEMPO_STATUS_TYPE.PARTIAL:
+              case TEMPO_STATUS_TYPE.UNPAID:
+                acc.kredit.berjalan++;
+                break;
+
+              case TEMPO_STATUS_TYPE.PAID:
+                acc.kredit.selesai++;
+                break;
+
+              case TEMPO_STATUS_TYPE.OVERDUE:
+                acc.kredit.terlambat++;
+                break;
+            }
+
+            return acc;
+          },
+          {
+            booking: 0,
+            kredit: {
+              berjalan: 0,
+              selesai: 0,
+              terlambat: 0,
+            },
+          },
+        );
+
+        const hasKredit =
+          statistik.kredit.berjalan > 0 ||
+          statistik.kredit.selesai > 0 ||
+          statistik.kredit.terlambat > 0;
+
+        const totalTransaction = pelanggan.transactions.length;
+
+        return {
+          id: pelanggan.id,
+          nama: pelanggan.nama,
+          noWa: pelanggan.noWa,
+          createdAt: pelanggan.createdAt,
+          updatedAt: pelanggan.updatedAt,
+          isActive: pelanggan.isActive,
+          totalTransaction,
+          label: totalTransaction > 5 ? "lama" : "baru",
+          booking: statistik.booking,
+          kredit: hasKredit ? statistik.kredit : undefined,
+        };
+      }),
+
+      meta: {
+        currentPage,
+        limit,
+        totalPage,
+        totalData,
       },
     };
   }

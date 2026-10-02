@@ -20,13 +20,4 @@ shadowTempoRoute.get(
   ShadowTempoControllers.findAll,
 );
 
-shadowTempoRoute.get(
-  "/tempo/:id/shadow/:shadowId",
-  authMiddleware,
-  validationParams<{ id: number; shadowId: number }>(
-    GlobalValidation.PARAMS_ID_AND_SHADOW_ID,
-  ),
-  ShadowTempoControllers.findWithInstallmentsByShadowTempoId,
-);
-
 export default shadowTempoRoute;

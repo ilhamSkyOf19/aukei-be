@@ -13,7 +13,6 @@ export class ShadowFeatureValidation {
   static readonly CREATE = z
     .object({
       nama: z.string().min(1).max(100).optional(),
-      nilai: z.number().int().positive().max(2147483647),
     })
     .strict() satisfies z.ZodType<CreateShadowFeatureType>;
 
@@ -54,4 +53,11 @@ export class ShadowFeatureValidation {
       }
     })
     .strict() satisfies z.ZodType<UpdateIsActiveShadowFeatureType>;
+
+  // update show navigation
+  static readonly UPDATE_SHOW_NAVIGATION = z
+    .object({
+      showNavigation: z.boolean(),
+    })
+    .strict() satisfies z.ZodType<{ showNavigation: boolean }>;
 }

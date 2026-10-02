@@ -113,10 +113,10 @@ export class ShadowStatistikControllers {
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
 
-      const result = await ShadowStatistikServices.chartOmzet(
+      const result = await ShadowStatistikServices.chartShadowOmzet(
+        shadowId,
         startDateTime,
         endDateTime,
-        shadowId,
       );
 
       return ResponseResult.success<ResponseChartType[] | null>(result, res);
@@ -154,10 +154,10 @@ export class ShadowStatistikControllers {
           endDate,
         });
 
-      const result = await ShadowStatistikServices.chartKasMasuk(
+      const result = await ShadowStatistikServices.chartShadowKasMasuk(
+        shadowFeatureId,
         startDateTime,
         endDateTime,
-        shadowFeatureId,
       );
 
       return ResponseResult.success<ResponseChartType[] | null>(result, res);
@@ -195,10 +195,10 @@ export class ShadowStatistikControllers {
           endDate,
         });
 
-      const result = await ShadowStatistikServices.chartModal(
+      const result = await ShadowStatistikServices.chartShadowModal(
+        shadowFeatureId,
         startDateTime,
         endDateTime,
-        shadowFeatureId,
       );
 
       return ResponseResult.success<ResponseChartType[] | null>(result, res);
@@ -236,10 +236,10 @@ export class ShadowStatistikControllers {
           endDate,
         });
 
-      const result = await ShadowStatistikServices.chartLaba(
+      const result = await ShadowStatistikServices.chartShadowLaba(
+        shadowFeatureId,
         startDateTime,
         endDateTime,
-        shadowFeatureId,
       );
 
       return ResponseResult.success<ResponseChartType[] | null>(result, res);
@@ -283,16 +283,18 @@ export class ShadowStatistikControllers {
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
 
-      const result = await ShadowStatistikServices.statistikTopPelanggan({
-        shadowFeatureId: shadowId,
-        page,
-        limit,
-        search,
-        startDate: startDateTime,
-        endDate: endDateTime,
-        sortTotalNilaiTransaksi,
-        sortTotalTransaksi,
-      });
+      const result = await ShadowStatistikServices.statistikShadowTopPelanggan(
+        shadowId,
+        {
+          page,
+          limit,
+          search,
+          startDate: startDateTime,
+          endDate: endDateTime,
+          sortTotalNilaiTransaksi,
+          sortTotalTransaksi,
+        },
+      );
 
       return ResponseResult.success<ResponseStatistikTopPelangganWithMetaType | null>(
         result,
@@ -352,10 +354,12 @@ export class ShadowStatistikControllers {
         endDate: endDateTime,
       };
 
-      const result = await ShadowStatistikServices.statistikTopProduk({
-        ...query,
+      const result = await ShadowStatistikServices.statistikShadowTopProduk(
         shadowFeatureId,
-      });
+        {
+          ...query,
+        },
+      );
 
       return ResponseResult.success<ResponseStatistikTopProdukWithMetaType | null>(
         result,
@@ -395,14 +399,17 @@ export class ShadowStatistikControllers {
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
 
-      const service = await ShadowStatistikServices.laporanPenjualanProduk({
-        shadowFeatureId,
-        startDate: startDateTime,
-        endDate: endDateTime,
-        sortQty,
-        sortOmzet,
-        sortLaba,
-      });
+      const service =
+        await ShadowStatistikServices.laporanShadowPenjualanProduk(
+          shadowFeatureId,
+          {
+            startDate: startDateTime,
+            endDate: endDateTime,
+            sortQty,
+            sortOmzet,
+            sortLaba,
+          },
+        );
 
       return ResponseResult.success<ResponseLaporanProdukByKategoriType | null>(
         service,
@@ -444,15 +451,17 @@ export class ShadowStatistikControllers {
         formatRangeDate({ startDate, endDate });
 
       const service =
-        await ShadowStatistikServices.laporanPenjualanProdukByKategori({
-          shadowFeatureId: shadowId,
-          kategoriId,
-          startDate: startDateTime,
-          endDate: endDateTime,
-          sortQty,
-          sortOmzet,
-          sortLaba,
-        });
+        await ShadowStatistikServices.laporanShadowPenjualanProdukByKategori(
+          shadowId,
+          {
+            kategoriId,
+            startDate: startDateTime,
+            endDate: endDateTime,
+            sortQty,
+            sortOmzet,
+            sortLaba,
+          },
+        );
 
       return ResponseResult.success<ResponseDaftarLaporanProdukByKategoriType | null>(
         service,

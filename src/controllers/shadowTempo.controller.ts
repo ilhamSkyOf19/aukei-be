@@ -48,35 +48,4 @@ export class ShadowTempoControllers {
       next(error);
     }
   }
-
-  static async findWithInstallmentsByShadowTempoId(
-    _req: Request,
-    res: Response<
-      ResponseStructure<ResponseTempoWithInstallment | null>,
-      {
-        validatedParams: {
-          id: number;
-          shadowId: number;
-        };
-      }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get id from params
-      const { id: tempoId, shadowId } = res.locals.validatedParams;
-
-      const service = await ShadowTempoServices.findWithInstallmentsByTempoId({
-        shadowFeatureId: shadowId,
-        tempoId,
-      });
-
-      return ResponseResult.success<ResponseTempoWithInstallment | null>(
-        service,
-        res,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
 }

@@ -3,6 +3,8 @@ import { TransactionDetailServices } from "../services/transactionDetail.service
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { ResponseTransactionDetailOldType } from "../models/transactionDetailOld.model";
 import { TransactiondetailOldServices } from "../services/transactionDetailOld.service";
+import { TransactionServices } from "../services/transaction.service";
+import { isMoreThanDays } from "../helpers/helpers";
 
 export class TransactionDetailOldControllers {
   static async createOld(
@@ -18,6 +20,22 @@ export class TransactionDetailOldControllers {
     try {
       // get params
       const { id: transactionId } = res.locals.validatedParams;
+
+      // get complated transaction
+      const getComplatedAt = await TransactionServices.getComplated({
+        id: transactionId,
+      });
+
+      if (
+        getComplatedAt.completedAt &&
+        isMoreThanDays(getComplatedAt.completedAt, 3)
+      ) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Transaksi sudah lebih dari 3 hari",
+        );
+      }
 
       // get transaction details
       const transactionDetails =

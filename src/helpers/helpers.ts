@@ -209,9 +209,11 @@ export const formatRangeDate = (params: {
 
 export const isMoreThanDays = (date: Date | string, days: number): boolean => {
   const targetDate = new Date(date);
+
   const now = new Date();
 
   const diffTime = now.getTime() - targetDate.getTime();
+
   const diffDays = days * 24 * 60 * 60 * 1000;
 
   return diffTime > diffDays;
@@ -234,4 +236,18 @@ export const getPreviousPeriod = (startDate: Date, endDate: Date) => {
     previousStartDate: startOfDay(previousStartDate),
     previousEndDate: endOfDay(previousEndDate),
   };
+};
+
+export const getDateKey = (date: Date): string => {
+  const year = date.getFullYear();
+
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
+export const formatRupiah = (value: number): string => {
+  return new Intl.NumberFormat("id-ID").format(value);
 };

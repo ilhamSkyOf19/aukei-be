@@ -36,7 +36,7 @@ shadowStatistikRoute.get(
 
 shadowStatistikRoute.get(
   "/chart-omzet/shadow/:id",
-  [authMiddleware],
+  authMiddleware,
 
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
 
@@ -53,7 +53,7 @@ shadowStatistikRoute.get(
 
 shadowStatistikRoute.get(
   "/chart-kas-masuk/shadow/:id",
-  [authMiddleware],
+  authMiddleware,
 
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
 
@@ -71,7 +71,7 @@ shadowStatistikRoute.get(
 
 shadowStatistikRoute.get(
   "/chart-modal/shadow/:id",
-  [authMiddleware],
+  authMiddleware,
 
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
 
@@ -89,7 +89,7 @@ shadowStatistikRoute.get(
 
 shadowStatistikRoute.get(
   "/chart-laba/shadow/:id",
-  [authMiddleware],
+  authMiddleware,
 
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
 
@@ -135,7 +135,7 @@ shadowStatistikRoute.get(
 
 shadowStatistikRoute.get(
   "/laporan-penjualan-produk/shadow/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   validationQuery<{
     sortQty?: "desc" | "asc";
@@ -149,7 +149,7 @@ shadowStatistikRoute.get(
 
 shadowStatistikRoute.get(
   "/laporan-penjualan-produk/kategori/:kategoriId/shadow/:shadowId",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ kategoriId: number; shadowId: number }>(
     GlobalValidation.PARAMS_KATEGORI_ID_AND_SHADOW_ID,
   ),

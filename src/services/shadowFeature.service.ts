@@ -11,23 +11,22 @@ export class ShadowFeatureServices {
     req: CreateShadowFeatureType,
   ): Promise<ResponseShadowFeatureType | null> {
     // get req
-    const { nama, nilai } = req;
+    const { nama } = req;
 
     // create
     const result = await prisma.shadowFeature.create({
       data: {
-        nama,
-        nilai,
+        nama: nama ?? "Cluster",
       },
       select: {
         id: true,
         nama: true,
-        nilai: true,
         isActive: true,
         activatedAt: true,
         deactivatedAt: true,
         createdAt: true,
         updatedAt: true,
+        isShowNavigation: true,
       },
     });
 
@@ -35,12 +34,12 @@ export class ShadowFeatureServices {
     return {
       id: result.id,
       nama: result.nama,
-      nilai: Number(result.nilai),
       isActive: result.isActive,
       activedAt: result.activatedAt,
       deactivedAt: result.deactivatedAt,
       createdAt: result.createdAt,
       updatedAt: result.updatedAt,
+      showNavigation: result.isShowNavigation,
     };
   }
 
@@ -75,12 +74,12 @@ export class ShadowFeatureServices {
       select: {
         id: true,
         nama: true,
-        nilai: true,
         isActive: true,
         activatedAt: true,
         deactivatedAt: true,
         createdAt: true,
         updatedAt: true,
+        isShowNavigation: true,
       },
     });
 
@@ -88,12 +87,12 @@ export class ShadowFeatureServices {
     return {
       id: result.id,
       nama: result.nama,
-      nilai: Number(result.nilai),
       isActive: result.isActive,
       activedAt: result.activatedAt,
       deactivedAt: result.deactivatedAt,
       createdAt: result.createdAt,
       updatedAt: result.updatedAt,
+      showNavigation: result.isShowNavigation,
     };
   }
 
@@ -106,10 +105,10 @@ export class ShadowFeatureServices {
       select: {
         id: true,
         nama: true,
-        nilai: true,
         isActive: true,
         activatedAt: true,
         deactivatedAt: true,
+        isShowNavigation: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -120,12 +119,12 @@ export class ShadowFeatureServices {
     return {
       id: result.id,
       nama: result.nama,
-      nilai: Number(result.nilai),
       isActive: result.isActive,
       activedAt: result.activatedAt,
       deactivedAt: result.deactivatedAt,
       createdAt: result.createdAt,
       updatedAt: result.updatedAt,
+      showNavigation: result.isShowNavigation,
     };
   }
 
@@ -135,10 +134,10 @@ export class ShadowFeatureServices {
       select: {
         id: true,
         nama: true,
-        nilai: true,
         isActive: true,
         activatedAt: true,
         deactivatedAt: true,
+        isShowNavigation: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -147,12 +146,50 @@ export class ShadowFeatureServices {
     return result.map((item) => ({
       id: item.id,
       nama: item.nama,
-      nilai: Number(item.nilai),
       isActive: item.isActive,
       activedAt: item.activatedAt,
       deactivedAt: item.deactivatedAt,
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
+      showNavigation: item.isShowNavigation,
     }));
+  }
+
+  // update show navigation
+  static async updateShowNavigation(params: {
+    id: number;
+    req: {
+      showNavigation: boolean;
+    };
+  }): Promise<ResponseShadowFeatureType | null> {
+    const result = await prisma.shadowFeature.update({
+      where: {
+        id: params.id,
+      },
+      data: {
+        isShowNavigation: params.req.showNavigation,
+      },
+      select: {
+        id: true,
+        nama: true,
+        isActive: true,
+        activatedAt: true,
+        deactivatedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        isShowNavigation: true,
+      },
+    });
+
+    return {
+      id: result.id,
+      nama: result.nama,
+      isActive: result.isActive,
+      activedAt: result.activatedAt,
+      deactivedAt: result.deactivatedAt,
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+      showNavigation: result.isShowNavigation,
+    };
   }
 }

@@ -1,6 +1,5 @@
 export interface CreateShadowFeatureType {
   nama?: string;
-  nilai: number;
 }
 
 // update is active
@@ -13,8 +12,8 @@ export interface UpdateIsActiveShadowFeatureType {
 export interface ResponseShadowFeatureType {
   id: number;
   nama?: string | null;
-  nilai: number;
   isActive: boolean;
+  showNavigation: boolean;
   activedAt?: Date | null;
   deactivedAt?: Date | null;
   createdAt: Date;

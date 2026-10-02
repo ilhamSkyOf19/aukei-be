@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from "express";
 
 import {
   CreateShadowTransactionType,
+  CreateShadowCutTransactionType,
+  CustomShadowTransactionResponseType,
   ResponseCreateShadowTransactionType,
 } from "../models/shadowTransaction.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
@@ -20,28 +22,32 @@ import {
 import { formatRangeDate } from "../helpers/helpers";
 import { TransactionServices } from "../services/transaction.service";
 import { PelangganServices } from "../services/pelanggan.service";
+import { PeriodeShadowServices } from "../services/periodeShadow.service";
+import { ResponsePelangganWithRiwayatAndMetaType } from "../models/pelanggan.model";
 
 export class ShadowTransactionControllers {
-  static async create(
-    req: Request<{}, {}, CreateShadowTransactionType>,
+  static async cutAll(
+    req: Request<{}, {}, CreateShadowCutTransactionType>,
     res: Response<
-      ResponseStructure<ResponseCreateShadowTransactionType | null>
+      ResponseStructure<CustomShadowTransactionResponseType | null>
     >,
     next: NextFunction,
   ) {
     try {
-      const { shadowFeatureId, startDate, endDate } = req.body;
+      const { shadowFeatureId, customOmzet, periode } = req.body;
 
-      const { startDate: startDateTime, endDate: endDateTime } =
-        formatRangeDate({ startDate, endDate });
-
-      const service = await ShadowTransactionServices.create({
+      const service = await ShadowTransactionServices.cutAll({
         shadowFeatureId,
-        startDate: startDateTime,
-        endDate: endDateTime,
+        customOmzet,
+        periode,
       });
 
-      return ResponseResult.success<ResponseCreateShadowTransactionType | null>(
+      if (service) {
+        // last generate
+        await PeriodeShadowServices.updateLastGenerate({ tahun: periode });
+      }
+
+      return ResponseResult.success<CustomShadowTransactionResponseType | null>(
         service,
         res,
         201,
@@ -105,41 +111,6 @@ export class ShadowTransactionControllers {
 
       // response
       return ResponseResult.success<ResponseRiwayatTransactionType | null>(
-        service,
-        res,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  // find by transaction id dan shadow id
-  static async findShadowTransactionByTransactionId(
-    _req: Request,
-    res: Response<
-      ResponseStructure<ResponseTransactionType | null>,
-      { validatedParams: { transactionId: number; shadowId: number } }
-    >,
-    next: NextFunction,
-  ) {
-    try {
-      // get id
-      const { shadowId, transactionId } = res.locals.validatedParams;
-
-      // call service
-      const service =
-        await ShadowTransactionServices.findShadowTransactionByTransactionId({
-          shadowId,
-          transactionId,
-        });
-
-      // check service
-      if (!service) {
-        return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
-      }
-
-      // response
-      return ResponseResult.success<ResponseTransactionType | null>(
         service,
         res,
       );
@@ -224,6 +195,42 @@ export class ShadowTransactionControllers {
 
       // response
       return ResponseResult.success<ResponseRiwayatTransaksiPelangganType | null>(
+        service,
+        res,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // find all with riwayat
+  static async findAllWithRiwayat(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponsePelangganWithRiwayatAndMetaType | null>,
+      {
+        validatedParams: { id: number };
+        validatedQuery: PaginationType;
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get query from validated query
+      const { limit, page, search, sort } = res.locals.validatedQuery;
+
+      // get id params
+      const { id: shadowFeatureId } = res.locals.validatedParams;
+
+      const service = await ShadowTransactionServices.findAllWithRiwayat({
+        shadowFeatureId,
+        limit,
+        page,
+        search,
+        sort,
+      });
+
+      return ResponseResult.success<ResponsePelangganWithRiwayatAndMetaType | null>(
         service,
         res,
       );

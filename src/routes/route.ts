@@ -33,6 +33,7 @@ import shadowTransactionRoute from "./shadowTransaction.route";
 import shadowFeatureRoute from "./shadowFeature.route";
 import shadowStatistikRoute from "./shadowStatistik.route";
 import shadowTempoRoute from "./shadowTempo.route";
+import periodeShadowRoute from "./periodeShadow.route";
 
 const appRoute: Router = Router();
 
@@ -137,6 +138,9 @@ appRoute.use("/api/shadow-tempo", shadowTempoRoute);
 
 // export shadow statistik
 appRoute.use("/api/shadow-statistik", shadowStatistikRoute);
+
+// export periode shadow
+appRoute.use("/api/periode-shadow", periodeShadowRoute);
 
 // export pembayaran new
 

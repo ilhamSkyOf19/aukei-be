@@ -16,11 +16,10 @@ export class ShadowFeatureControllers {
   ) {
     try {
       // get body
-      const { nilai, nama } = req.body;
+      const { nama } = req.body;
 
       // service
       const service = await ShadowFeatureServices.create({
-        nilai,
         nama,
       });
 
@@ -127,6 +126,44 @@ export class ShadowFeatureControllers {
         res,
         200,
         "success get shadow feature",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // update show navigation
+  static async updateShowNavigation(
+    req: Request<{}, {}, { showNavigation: boolean }>,
+    res: Response<
+      ResponseStructure<ResponseShadowFeatureType | null>,
+      {
+        validatedParams: { id: number };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get id
+      const { id } = res.locals.validatedParams;
+
+      // get body
+      const { showNavigation } = req.body;
+
+      // service
+      const service = await ShadowFeatureServices.updateShowNavigation({
+        id,
+        req: {
+          showNavigation,
+        },
+      });
+
+      // return
+      return ResponseResult.success<ResponseShadowFeatureType | null>(
+        service,
+        res,
+        200,
+        "Success update shadow feature",
       );
     } catch (error) {
       next(error);

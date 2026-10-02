@@ -39,6 +39,17 @@ shadowFeatureRoute.patch(
   ShadowFeatureControllers.updateIsActive,
 );
 
+// update show navigation
+shadowFeatureRoute.patch(
+  "/:id/show-navigation",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validation<{ showNavigation: boolean }>(
+    ShadowFeatureValidation.UPDATE_SHOW_NAVIGATION,
+  ),
+  ShadowFeatureControllers.updateShowNavigation,
+);
+
 // find
 shadowFeatureRoute.get(
   "/is-active",
@@ -49,7 +60,7 @@ shadowFeatureRoute.get(
 // find for choose
 shadowFeatureRoute.get(
   "/for-choose",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   ShadowFeatureControllers.findForChoose,
 );
 
