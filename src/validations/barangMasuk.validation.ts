@@ -1,7 +1,6 @@
-import { number, z } from "zod";
+import { z } from "zod";
 import {
   CreateBarangMasukForRequestType,
-  // PostedType,
   UpdateBarangMasukForRequestType,
 } from "../models/barangMasuk.model";
 
@@ -19,7 +18,6 @@ export class BarangMasukValidation {
     })
     .strict() satisfies z.ZodType<CreateBarangMasukForRequestType>;
 
-  // update
   static readonly UPDATE = z
     .object({
       tanggalMasuk: z
@@ -33,12 +31,4 @@ export class BarangMasukValidation {
       keterangan: z.string().trim().max(300).optional(),
     })
     .strict() satisfies z.ZodType<UpdateBarangMasukForRequestType>;
-
-  // posted
-  // static readonly POSTED = z
-  //   .object({
-  //     barangMasukId: z.coerce.number().int().positive(),
-  //     barangMasukDetailIds: z.array(number().int().positive().max(2147483647)),
-  //   })
-  //   .strict() satisfies z.ZodType<PostedType>;
 }

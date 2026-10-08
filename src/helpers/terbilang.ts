@@ -52,16 +52,11 @@ function konversi(n: number): string {
   return `${konversi(Math.floor(n / 1_000_000_000_000))} Triliun${sisa ? ` ${konversi(sisa)}` : ""}`;
 }
 
-/**
- * Fungsi utama yang dipanggil dari view.
- * Contoh: terbilang(6750000) -> "Enam Juta Tujuh Ratus Lima Puluh Ribu Rupiah"
- */
 export function terbilang(nominal: number): string {
   const bulat = Math.max(0, Math.round(nominal));
   if (bulat === 0) {
     return "Nol Rupiah";
   }
-  // Rapikan spasi ganda yang mungkin muncul dari rekursi lalu tambahkan "Rupiah".
   const teks = konversi(bulat).replace(/\s+/g, " ").trim();
   return `${teks} Rupiah`;
 }

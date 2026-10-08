@@ -4,4 +4,12 @@ export const ENV = {
   PATH_TO_UPLOAD: process.env.UPLOAD_PATH || "uploads",
   BASE_URL: process.env.BASE_URL || "http://localhost:3000",
   SECRET_KEY_CRON: process.env.SECRET_KEY_CRON || "secret_key_cron",
+
+  // email config
+  EMAIL_SMTP_SECURE: Boolean(process.env.EMAIL_SMTP_SECURE) || false,
+  EMAIL_SMTP_PASS: process.env.EMAIL_SMTP_PASS || "",
+  EMAIL_SMTP_USER: process.env.EMAIL_SMTP_USER || "",
+  EMAIL_SMTP_PORT: Number(process.env.EMAIL_SMTP_PORT) || 587,
+  EMAIL_SMTP_HOST: process.env.EMAIL_SMTP_HOST || "",
+  EMAIL_SMTP_SERVICE_NAME: process.env.EMAIL_SMTP_SERVICE_NAME || "",
 };

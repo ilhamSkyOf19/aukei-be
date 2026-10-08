@@ -1,4 +1,3 @@
-import { number } from "zod";
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
@@ -12,13 +11,10 @@ import {
   toResponsePelangganForKeranjang,
   UpdatePelangganType,
 } from "../models/pelanggan.model";
-import {
-  INSTALLMENT_STATUS_TYPE,
-  TRANSACTION_STATUS_TYPE,
-} from "../types/constant.types";
+import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 
 export class PelangganServices {
-  static select = {
+  static select: Prisma.PelangganSelect = {
     id: true,
     nama: true,
     noWa: true,
@@ -55,7 +51,6 @@ export class PelangganServices {
     return toResponsePelanggan(result);
   }
 
-  // is update active
   static async updateActive(params: {
     id: number;
     status: boolean;
@@ -138,7 +133,7 @@ export class PelangganServices {
 
         _count: {
           select: {
-            transactions: true, // sesuaikan nama relasi di schema.prisma
+            transactions: true,
           },
         },
       },
@@ -288,7 +283,6 @@ export class PelangganServices {
     };
   }
 
-  // find all for keranjang
   static async findAllForKeranjang(
     query: Pick<PaginationType, "page" | "search">,
   ): Promise<ResponsePelangganForKeranjangWithMetaType | null> {
@@ -377,18 +371,6 @@ export class PelangganServices {
     };
   }
 
-  // find by no wa
-  // static async findByNoWa(noWa: string): Promise<ResponsePelangganType | null> {
-  //   const result = await prisma.pelanggan.findUnique({
-  //     where: {
-  //       noWa,
-  //     },
-  //   });
-
-  //   if (!result) return null;
-
-  //   return toResponsePelanggan(result);
-  // }
   static async findTanpaNama(): Promise<ResponsePelangganType | null> {
     const result = await prisma.pelanggan.findFirst({
       where: {
@@ -401,7 +383,6 @@ export class PelangganServices {
     return toResponsePelanggan(result);
   }
 
-  // count transaksi
   static async getCoundTransaction(params: {
     pelangganId: number;
   }): Promise<number> {
@@ -438,7 +419,6 @@ export class PelangganServices {
     return result ? true : false;
   }
 
-  // delete many
   static async deleteMany(ids: number[]): Promise<boolean> {
     const result = await prisma.pelanggan.deleteMany({
       where: {
@@ -447,7 +427,6 @@ export class PelangganServices {
         },
       },
     });
-    // check result
     if (!result) return false;
 
     return true;

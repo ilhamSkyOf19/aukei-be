@@ -207,6 +207,7 @@ export interface ResponseRiwayatTransactionType {
     totalKasMasuk: number;
     totalPiutang: number;
     totalOngkir: number;
+    totalDiskon: number;
   };
 }
 

@@ -38,8 +38,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { AppError } from "../types/response.type";
 import { ResponseTempoWithInstallment } from "../models/tempo.model";
 import { ResponseInstallmentType } from "../models/tempoInstallment.model";
-import { isMoreThanDays } from "../helpers/helpers";
-import { Decimal } from "@prisma/client/runtime/client";
+import { isMoreThanDays } from "../helpers/date";
 import {
   getApprovedReturns,
   getBarangKeluarStatistics,
@@ -4857,6 +4856,193 @@ export class TransactionServices {
     }
 
     return result;
+  }
+
+  // batalkan transaction
+
+  static async cancelTransaction(params: { id: number }): Promise<{
+    id: number;
+    status: TRANSACTION_STATUS_TYPE;
+  }> {
+    const { id } = params;
+
+    const result = await prisma.$transaction(async (tx) => {
+      // ==============================================
+      // CEK TRANSAKSI
+      // ==============================================
+
+      const transaction = await tx.transaction.findUnique({
+        where: {
+          id,
+        },
+
+        select: {
+          id: true,
+          status: true,
+          completedAt: true,
+
+          details: {
+            select: {
+              id: true,
+              produkId: true,
+              quantity: true,
+            },
+          },
+        },
+      });
+
+      if (!transaction) {
+        throw new AppError("Transaksi tidak ditemukan", 404);
+      }
+
+      // ==============================================
+      // CEK STATUS
+      // ==============================================
+
+      if (transaction.status === TRANSACTION_STATUS_TYPE.CANCELLED) {
+        throw new AppError("Transaksi sudah dibatalkan", 400);
+      }
+
+      if (
+        transaction.status === TRANSACTION_STATUS_TYPE.COMPLETED &&
+        transaction.completedAt &&
+        isMoreThanDays(transaction.completedAt, 3)
+      ) {
+        throw new AppError(
+          "Transaksi sudah lebih dari 3 hari dan tidak dapat dibatalkan",
+          400,
+        );
+      }
+
+      // ==============================================
+      // KEMBALIKAN STOK
+      // ==============================================
+      //
+      // Hanya COMPLETED yang sebelumnya mengurangi stok.
+      //
+      // BOOKING / CART / DRAFT
+      // tidak perlu mengembalikan stok.
+      //
+
+      if (transaction.status === TRANSACTION_STATUS_TYPE.COMPLETED) {
+        const detailIds = transaction.details.map((detail) => detail.id);
+
+        // ==============================================
+        // AMBIL TOTAL QTY RETURN APPROVED
+        // ==============================================
+
+        const approvedReturns =
+          detailIds.length > 0
+            ? await tx.returnDetail.findMany({
+                where: {
+                  transactionDetailId: {
+                    in: detailIds,
+                  },
+
+                  returnTransaction: {
+                    status: RETURN_STATUS.APPROVED,
+                  },
+                },
+
+                select: {
+                  transactionDetailId: true,
+                  quantityReturn: true,
+                },
+              })
+            : [];
+
+        // ==============================================
+        // GROUP QTY RETURN PER DETAIL
+        // ==============================================
+
+        const returnMap = new Map<number, number>();
+
+        for (const item of approvedReturns) {
+          const current = returnMap.get(item.transactionDetailId) ?? 0;
+
+          returnMap.set(
+            item.transactionDetailId,
+            current + Number(item.quantityReturn),
+          );
+        }
+
+        // ==============================================
+        // HITUNG STOK YANG HARUS DIKEMBALIKAN
+        // ==============================================
+        //
+        // quantity transaksi - quantity return
+        //
+        // Contoh:
+        //
+        // quantity      = 10
+        // quantityReturn = 3
+        //
+        // stok dikembalikan = 7
+        //
+
+        const stockMap = new Map<number, number>();
+
+        for (const detail of transaction.details) {
+          const quantity = Number(detail.quantity);
+
+          const quantityReturn = returnMap.get(detail.id) ?? 0;
+
+          const quantityToRestore = quantity - quantityReturn;
+
+          if (quantityToRestore <= 0) {
+            continue;
+          }
+
+          const current = stockMap.get(detail.produkId) ?? 0;
+
+          stockMap.set(detail.produkId, current + quantityToRestore);
+        }
+
+        // ==============================================
+        // UPDATE STOK PRODUK
+        // ==============================================
+
+        for (const [produkId, quantity] of stockMap) {
+          await tx.produk.update({
+            where: {
+              id: produkId,
+            },
+
+            data: {
+              stok: {
+                increment: quantity,
+              },
+            },
+          });
+        }
+      }
+
+      // ==============================================
+      // UPDATE STATUS TRANSAKSI
+      // ==============================================
+
+      const update = await tx.transaction.update({
+        where: {
+          id: transaction.id,
+        },
+
+        data: {
+          status: TRANSACTION_STATUS_TYPE.CANCELLED,
+        },
+
+        select: {
+          id: true,
+          status: true,
+        },
+      });
+
+      return update;
+    });
+
+    return {
+      id: result.id,
+      status: result.status as TRANSACTION_STATUS_TYPE,
+    };
   }
 }
 

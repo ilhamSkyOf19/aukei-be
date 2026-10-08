@@ -190,6 +190,12 @@ body {
   margin-top: 12px;
 }
 
+.document-info-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .info-row {
   display: grid;
 
@@ -278,44 +284,42 @@ body {
   ========================================================= */
 
 /*
+  Kode Barang dihapus.
+
+  Owner:
+  No           5%
+  Nama        46%
+  Harga       14%
+  Total Item  15%
+  Total Nilai 20%
+
   Total = 100%
 
-  No          5%
-  Kode       13%
-  Nama       25%
-  Harga      14%
-  Box         9%
-  Isi         9%
-  Item        9%
-  Nilai      16%
+  Non-owner:
+  No           5%
+  Nama        46%
+  Total Item  15%
+  Sisa         mengikuti table-layout fixed
 */
 
 .col-no {
   width: 5%;
 }
 
-.col-kode {
-  width: 7%;
+.col-nama {
+  width: 46%;
 }
 
 .col-harga {
   width: 14%;
 }
 
-.col-box {
-  width: 9%;
-}
-
-.col-isi {
-  width: 12%;
-}
-
 .col-item {
-  width: 12%;
+  width: 15%;
 }
 
 .col-nilai {
-  width: 16%;
+  width: 20%;
 }
 
 /* =========================================================
@@ -358,31 +362,75 @@ body {
   padding-top: 3px;
   padding-bottom: 3px;
 
-  font-size: 14px;
+  font-size: 18px !important;
 
   line-height: 1.3;
+
+  vertical-align: middle;
 }
 
-.summary-label {
-  text-align: right;
-
-  font-size: 15px;
-
-  font-weight: 600;
-
-  padding-right: 10px !important;
-
-  white-space: nowrap;
+.summary-description {
+  font-size: 12px !important;
+  line-height: 1.35;
 }
 
-.summary-value {
-  text-align: right;
+.summary-description .notes-title {
+  display: inline;
 
-  font-size: 14px;
+  font-size: 12px !important;
+
+  font-weight: bold;
+
+  line-height: 1.35;
+}
+
+.summary-description .notes-text {
+  display: inline;
+
+  font-size: 12px !important;
 
   font-weight: 400;
 
+  line-height: 1.35;
+}
+
+/* =========================================================
+    SUMMARY VALUE
+  ========================================================= */
+.summary-value {
+  font-size: 18px !important;
+
+  font-weight: 600;
+
   white-space: nowrap;
+
+  vertical-align: middle;
+}
+
+.summary-total-item {
+  text-align: center !important;
+}
+
+.summary-total-nilai {
+  text-align: right !important;
+}
+
+.summary-description .notes-title {
+  display: inline;
+
+  font-size: 18px !important;
+
+  font-weight: bold;
+
+  line-height: 1.35;
+}
+
+.summary-description .notes-text {
+  display: inline;
+
+  font-size: 18px !important;
+
+  line-height: 1.35;
 }
 
 /* =========================================================
@@ -420,27 +468,35 @@ body {
 /* =========================================================
     GRAND TOTAL
   ========================================================= */
-
 .grand-total-row {
   border: none !important;
-
-  border-top: 1.5px solid #000 !important;
 }
 
 .grand-total-row td {
-  padding-top: 5px;
-
+  padding-top: 3px;
   padding-bottom: 3px;
+
+  vertical-align: middle;
 }
 
 .grand-total-label {
-  text-align: right;
+  text-align: right !important;
 
   font-size: 16px;
 
   font-weight: bold;
 
   padding-right: 10px !important;
+
+  white-space: nowrap;
+}
+
+.grand-total-value {
+  text-align: right !important;
+
+  font-size: 18px !important;
+
+  font-weight: bold;
 
   white-space: nowrap;
 }

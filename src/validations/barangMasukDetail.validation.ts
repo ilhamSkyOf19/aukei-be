@@ -20,14 +20,15 @@ export class BarangMasukDetailValidation {
   static readonly CREATE = z
     .object({
       barangMasukId: z.number().int().positive().max(2147483647),
-      jumlahBox: z.number().int().positive().max(2147483647).optional(),
-      jumlahStok: z.number().int().positive().max(2147483647).optional(),
+      jumlahBox: z.number().max(2147483647).optional(),
+      jumlahStok: z.number().max(2147483647).optional(),
       hargaBeli: z.number().int().positive().max(2147483647).optional(),
       produkId: z.array(z.number().int().positive().max(2147483647)).min(1),
     })
     .superRefine((data, ctx) => {
-      const hasJumlahBox = data.jumlahBox !== undefined;
-      const hasJumlahStok = data.jumlahStok !== undefined;
+      const hasJumlahBox = data.jumlahBox !== undefined && data.jumlahBox > 0;
+      const hasJumlahStok =
+        data.jumlahStok !== undefined && data.jumlahStok > 0;
 
       // Tidak boleh diisi bersamaan
       if (hasJumlahBox && hasJumlahStok) {
@@ -71,17 +72,10 @@ export class BarangMasukDetailValidation {
         .max(2147483647)
         .optional(),
 
-      jumlahBox: z
-        .number("Jumlah box tidak valid")
-        .int()
-        .positive("Jumlah box harus lebih dari 0")
-        .max(2147483647)
-        .optional(),
+      jumlahBox: z.number("Jumlah box tidak valid").max(2147483647).optional(),
 
       jumlahStok: z
         .number("Jumlah stok tidak valid")
-        .int()
-        .positive("Jumlah stok harus lebih dari 0")
         .max(2147483647)
         .optional(),
 
@@ -92,8 +86,9 @@ export class BarangMasukDetailValidation {
         .optional(),
     })
     .superRefine((data, ctx) => {
-      const hasJumlahBox = data.jumlahBox !== undefined;
-      const hasJumlahStok = data.jumlahStok !== undefined;
+      const hasJumlahBox = data.jumlahBox !== undefined && data.jumlahBox > 0;
+      const hasJumlahStok =
+        data.jumlahStok !== undefined && data.jumlahStok > 0;
 
       if (hasJumlahBox && hasJumlahStok) {
         ctx.addIssue({

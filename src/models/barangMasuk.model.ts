@@ -1,5 +1,3 @@
-// models/barangMasuk.model.ts
-
 import { MetaType, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { IBarangMasukDetailType } from "./barangMasukDetail.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
@@ -26,10 +24,6 @@ export interface IBarangMasukType {
   updatedAt: Date;
 }
 
-// ============================================================
-// CREATE REQUEST
-// ============================================================
-
 export interface CreateBarangMasukForRequestType extends Pick<
   IBarangMasukType,
   "tanggalMasuk"
@@ -37,15 +31,7 @@ export interface CreateBarangMasukForRequestType extends Pick<
   keterangan?: string;
 }
 
-// ============================================================
-// UPDATE REQUEST
-// ============================================================
-
 export interface UpdateBarangMasukForRequestType extends Partial<CreateBarangMasukForRequestType> {}
-
-// ============================================================
-// CREATE SERVICE
-// ============================================================
 
 export interface CreateBarangMasukType extends Pick<
   IBarangMasukType,
@@ -55,17 +41,9 @@ export interface CreateBarangMasukType extends Pick<
   kodeReferensi?: string;
 }
 
-// ============================================================
-// UPDATE SERVICE
-// ============================================================
-
 export interface UpdateBarangMasukType extends Partial<
   Omit<CreateBarangMasukType, "kodeReferensi">
 > {}
-
-// ============================================================
-// RESPONSE
-// ============================================================
 
 export interface ResponseBarangMasukType extends Omit<
   IBarangMasukType,
@@ -74,17 +52,9 @@ export interface ResponseBarangMasukType extends Omit<
   totalNilai: number;
 }
 
-// ============================================================
-// TO RESPONSE
-// ============================================================
-
 export const toResponseBarangMasuk = (
   barangMasuk: ResponseBarangMasukType,
 ): ResponseBarangMasukType => barangMasuk;
-
-// ============================================================
-// RESPONSE WITH META
-// ============================================================
 
 export interface ResponseBarangMasukWithMetaType {
   data: Array<
@@ -96,10 +66,6 @@ export interface ResponseBarangMasukWithMetaType {
 
   meta: MetaType;
 }
-
-// ============================================================
-// RESPONSE WITH DETAIL
-// ============================================================
 
 export interface ResponseBarangMasukWithDetailType extends ResponseBarangMasukType {
   detailBarangMasuks: Array<
@@ -116,31 +82,14 @@ export interface ResponseBarangMasukWithDetailType extends ResponseBarangMasukTy
   tanggalDiajukan?: Date | null;
 }
 
-// ============================================================
-// TO RESPONSE DETAIL
-// ============================================================
-
 export const toResponseBarangMasukWithDetail = (
   barangMasuk: ResponseBarangMasukWithDetailType,
 ): ResponseBarangMasukWithDetailType => barangMasuk;
 
-// ============================================================
-// POSTED SERVICE
-// ============================================================
 //
-// Tidak lagi menerima:
-// - barangMasukDetails
-// - jumlahStok
-// - sisaStok
-// - stok dari request
-// - hargaBeliTerakhir dari request
 //
-// Semua data costing dan stok diambil dari database oleh service.
 //
-// Status tetap dikirim karena merupakan bagian dari lifecycle
-// BarangMasuk.
 //
-// ============================================================
 
 export interface PostedBarangMasukForServiceType {
   barangMasukId: number;

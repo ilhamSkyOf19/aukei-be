@@ -4,7 +4,7 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { ResponseTransactionDetailOldType } from "../models/transactionDetailOld.model";
 import { TransactiondetailOldServices } from "../services/transactionDetailOld.service";
 import { TransactionServices } from "../services/transaction.service";
-import { isMoreThanDays } from "../helpers/helpers";
+import { isMoreThanDays } from "../helpers/date";
 
 export class TransactionDetailOldControllers {
   static async createOld(

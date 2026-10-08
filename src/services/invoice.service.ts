@@ -13,7 +13,7 @@ import {
   PAYMENT_METHOD_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
-import { formatTanggalPanjang } from "../helpers/helpers";
+import { formatTanggalPanjang } from "../helpers/date";
 import { terbilang } from "../helpers/terbilang";
 import { AppError } from "../types/response.type";
 import { Prisma } from "../../generated/prisma/client";
@@ -63,7 +63,6 @@ export class InvoiceServices {
             id: "asc",
           },
           select: {
-            kodeProduk: true,
             namaProduk: true,
             quantity: true,
             hargaJual: true,
@@ -95,7 +94,6 @@ export class InvoiceServices {
 
     const items: InvoiceItem[] = transaction.details.flatMap((item, index) => ({
       no: index + 1,
-      kodeBarang: item.kodeProduk,
       namaBarang: item.namaProduk,
       qty: item.quantity,
       harga: Number(item.hargaJual),

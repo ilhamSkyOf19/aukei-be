@@ -58,6 +58,8 @@ interface StatistikDashboardPayload {
   metodePembayaran?: MetodePembayaranItem[];
   topProduk?: ResponseStatistikTopProdukWithMetaType;
   topPelanggan?: ResponseStatistikTopPelangganWithMetaType;
+  startDate: Date;
+  endDate: Date;
 }
 
 // ==================== KONFIGURASI DESAIN ====================
@@ -255,7 +257,7 @@ export function generateStatistikDashboardPDF(
     info: { Title: "Statistik Dashboard", Author: "Sistem Kasir" },
   });
 
-  drawHeader(doc);
+  drawHeader(doc, payload.startDate, payload.endDate);
 
   drawSectionTitle(doc, "Ringkasan Utama");
   drawKpiGrid(doc, payload.statistik, KPI_UTAMA);
@@ -362,22 +364,22 @@ export function generateStatistikDashboardPDF(
 
 // ==================== SECTION: HEADER ====================
 
-function drawHeader(doc: PDFKit.PDFDocument) {
-  doc.rect(0, 0, doc.page.width, 80).fill(COLORS.primary);
+function drawHeader(doc: PDFKit.PDFDocument, startDate: Date, endDate: Date) {
+  doc.rect(0, 0, doc.page.width, 95).fill(COLORS.primary);
 
   // Judul
   doc
     .fillColor(COLORS.white)
     .fontSize(18)
     .font("Helvetica-Bold")
-    .text("Laporan Statistik Dashboard", PAGE_MARGIN_LEFT, 24);
+    .text("Laporan Statistik Dashboard", PAGE_MARGIN_LEFT, 20);
 
   // Branding AUKEI di kanan
   doc
     .fillColor(COLORS.white)
     .fontSize(16)
     .font("Helvetica-Bold")
-    .text("AUKEI", doc.page.width - PAGE_MARGIN_RIGHT - 100, 25, {
+    .text("AUKEI", doc.page.width - PAGE_MARGIN_RIGHT - 100, 21, {
       width: 100,
       align: "right",
       lineBreak: false,
@@ -397,10 +399,29 @@ function drawHeader(doc: PDFKit.PDFDocument) {
         minute: "2-digit",
       })}`,
       PAGE_MARGIN_LEFT,
-      48,
+      45,
     );
 
-  doc.y = 100;
+  // Periode laporan
+  doc
+    .fontSize(9)
+    .font("Helvetica-Bold")
+    .fillColor(COLORS.white)
+    .text(
+      `Periode: ${startDate.toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      })} - ${endDate.toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      })}`,
+      PAGE_MARGIN_LEFT,
+      61,
+    );
+
+  doc.y = 115;
   doc.fillColor(COLORS.textDark);
 }
 

@@ -21,7 +21,7 @@ import { generateImgUrl } from "../utils/utils";
 import { AppError } from "../types/response.type";
 
 export class BarangMasukServices {
-  private static select = {
+  private static select: Prisma.BarangMasukSelect = {
     id: true,
     kodeReferensi: true,
     tanggalMasuk: true,
@@ -105,11 +105,6 @@ export class BarangMasukServices {
     return totalStockValue / totalStock;
   }
 
-  /**
-   * ============================================================
-   * FIND LAST BARANG MASUK TODAY
-   * ============================================================
-   */
   static async findLastTodayBarangMasuk(): Promise<{
     lastNumber: number;
   } | null> {
@@ -143,11 +138,6 @@ export class BarangMasukServices {
     };
   }
 
-  /**
-   * ============================================================
-   * GET STATUS BY ID
-   * ============================================================
-   */
   static async getStatusById(
     id: number,
   ): Promise<STATUS_INVENTORI_TYPE | null> {
@@ -167,11 +157,6 @@ export class BarangMasukServices {
     return result.status as STATUS_INVENTORI_TYPE;
   }
 
-  /**
-   * ============================================================
-   * CREATE
-   * ============================================================
-   */
   static async create(
     req: CreateBarangMasukType & {
       customKodeReferensi?: string;
@@ -202,11 +187,6 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * UPDATE
-   * ============================================================
-   */
   static async update(params: {
     id: number;
     req: UpdateBarangMasukType;
@@ -230,11 +210,6 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * FIND ALL
-   * ============================================================
-   */
   static async findAll(
     query: PaginationType & {
       startDate?: Date;
@@ -313,11 +288,6 @@ export class BarangMasukServices {
     };
   }
 
-  /**
-   * ============================================================
-   * FIND ALL WITH AUTHOR
-   * ============================================================
-   */
   static async findAllWithAuthor(
     query: PaginationType & {
       startDate?: Date;
@@ -439,11 +409,6 @@ export class BarangMasukServices {
     };
   }
 
-  /**
-   * ============================================================
-   * FIND ALL BY AUTHOR
-   * ============================================================
-   */
   static async findAllByAuthor(params: {
     authorId: number;
 
@@ -529,11 +494,6 @@ export class BarangMasukServices {
     };
   }
 
-  /**
-   * ============================================================
-   * FIND DETAIL
-   * ============================================================
-   */
   static async findDetail(
     id: number,
     tx?: Prisma.TransactionClient,
@@ -692,11 +652,6 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * FIND MANY BY IDS
-   * ============================================================
-   */
   static async findManyByIds(
     ids: number[],
   ): Promise<ResponseBarangMasukType[] | null> {
@@ -723,11 +678,6 @@ export class BarangMasukServices {
     );
   }
 
-  /**
-   * ============================================================
-   * UPDATE STATUS
-   * ============================================================
-   */
   static async updateStatus(params: {
     id: number;
     status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "CANCELLED">;
@@ -758,37 +708,12 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * POSTED
-   * ============================================================
-   *
-   * Flow:
-   *
-   * 1. Validasi barang masuk.
-   * 2. Ambil detail aktual dari database.
-   * 3. Hitung quantity barang masuk.
-   * 4. Update stok produk.
-   * 5. Hitung weighted average cost.
-   * 6. Update harga beli terakhir.
-   * 7. POSTED barang masuk.
-   *
-   * Tidak ada:
-   * - sisaStok
-   * - batch FIFO
-   * - TransactionDetailFifo
-   */
   static async posted(
     req: PostedBarangMasukForServiceType,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     const { barangMasukId, status } = req;
 
     const result = await prisma.$transaction(async (tx) => {
-      /**
-       * --------------------------------------------------------
-       * 1. AMBIL BARANG MASUK + DETAIL AKTUAL
-       * --------------------------------------------------------
-       */
       const barangMasuk = await tx.barangMasuk.findUnique({
         where: {
           id: barangMasukId,
@@ -814,12 +739,6 @@ export class BarangMasukServices {
           "barang_masuk_tidak_ditemukan",
         ]);
       }
-
-      /**
-       * --------------------------------------------------------
-       * 2. UPDATE STATUS BARANG MASUK
-       * --------------------------------------------------------
-       */
       await tx.barangMasuk.update({
         where: {
           id: barangMasukId,
@@ -831,31 +750,11 @@ export class BarangMasukServices {
         },
       });
 
-      /**
-       * --------------------------------------------------------
-       * 3. UPDATE PRODUK
-       * --------------------------------------------------------
-       *
-       * hargaModalRataRata dihitung ulang berdasarkan seluruh
-       * histori BarangMasuk yang sudah POSTED.
-       *
-       * hargaModalRataRata lama TIDAK digunakan sebagai
-       * referensi perhitungan.
-       * --------------------------------------------------------
-       */
       for (const detail of barangMasuk.detailBarangMasuks) {
         if (detail.totalItem <= 0) {
           continue;
         }
 
-        /**
-         * ------------------------------------------------------
-         * Ambil produk.
-         *
-         * hargaModalRataRata lama hanya diambil untuk
-         * membandingkan hasil akhir.
-         * ------------------------------------------------------
-         */
         const produk = await tx.produk.findUnique({
           where: {
             id: detail.produkId,
@@ -876,14 +775,6 @@ export class BarangMasukServices {
           );
         }
 
-        /**
-         * ------------------------------------------------------
-         * Ambil seluruh histori BarangMasuk yang POSTED.
-         *
-         * BarangMasuk saat ini sudah diubah menjadi POSTED,
-         * sehingga otomatis ikut dihitung.
-         * ------------------------------------------------------
-         */
         const postedDetails = await tx.detailBarangMasuk.findMany({
           where: {
             produkId: detail.produkId,
@@ -899,25 +790,10 @@ export class BarangMasukServices {
           },
         });
 
-        /**
-         * ------------------------------------------------------
-         * HITUNG ULANG WEIGHTED AVERAGE
-         * ------------------------------------------------------
-         */
         const hargaModalRataRataBaru = this.calculateWeightedAverageCost({
           details: postedDetails,
         });
 
-        /**
-         * ------------------------------------------------------
-         * CEK APAKAH HARGA MODAL BERUBAH
-         * ------------------------------------------------------
-         *
-         * Nilai lama tidak digunakan dalam perhitungan.
-         *
-         * Hanya digunakan untuk membandingkan hasil.
-         * ------------------------------------------------------
-         */
         const hargaModalLama = Number(produk.hargaModalRataRata);
 
         const hargaModalBerubah = !this.isSameNumber(
@@ -925,17 +801,6 @@ export class BarangMasukServices {
           hargaModalRataRataBaru,
         );
 
-        /**
-         * ------------------------------------------------------
-         * UPDATE PRODUK
-         * ------------------------------------------------------
-         *
-         * Stok dan hargaBeliTerakhir tetap di-update.
-         *
-         * hargaModalRataRata hanya di-update apabila nilainya
-         * benar-benar berubah.
-         * ------------------------------------------------------
-         */
         await tx.produk.update({
           where: {
             id: produk.id,
@@ -955,11 +820,6 @@ export class BarangMasukServices {
         });
       }
 
-      /**
-       * --------------------------------------------------------
-       * 4. AMBIL BARANG MASUK TERBARU
-       * --------------------------------------------------------
-       */
       const findBarangMasuk = await tx.barangMasuk.findUnique({
         where: {
           id: barangMasukId,
@@ -1009,11 +869,6 @@ export class BarangMasukServices {
         return null;
       }
 
-      /**
-       * --------------------------------------------------------
-       * 5. GENERATE IMAGE URL
-       * --------------------------------------------------------
-       */
       findBarangMasuk.detailBarangMasuks.forEach((item) => {
         if (item.produk.img) {
           item.produk.img = generateImgUrl({
@@ -1030,13 +885,14 @@ export class BarangMasukServices {
       return null;
     }
 
-    /**
-     * --------------------------------------------------------
-     * 6. TRANSFORM RESPONSE
-     * --------------------------------------------------------
-     */
     return toResponseBarangMasukWithDetail({
       ...result,
+
+      ownerAuthor: result.ownerAuthor && {
+        ...result.ownerAuthor,
+
+        role: result.ownerAuthor.role as ROLE_INTERNAL_TYPE,
+      },
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
@@ -1062,26 +918,12 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * POSTED TX
-   * ============================================================
-   *
-   * Versi yang menerima Prisma.TransactionClient.
-   *
-   * Behavior harus sama dengan posted().
-   */
   static async postedTx(
     req: PostedBarangMasukForServiceType,
     tx: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     const { barangMasukId, status } = req;
 
-    /**
-     * --------------------------------------------------------
-     * 1. AMBIL BARANG MASUK + DETAIL AKTUAL
-     * --------------------------------------------------------
-     */
     const barangMasuk = await tx.barangMasuk.findUnique({
       where: {
         id: barangMasukId,
@@ -1107,16 +949,6 @@ export class BarangMasukServices {
         "barang_masuk_tidak_ditemukan",
       ]);
     }
-
-    /**
-     * --------------------------------------------------------
-     * 2. UPDATE STATUS
-     * --------------------------------------------------------
-     *
-     * BarangMasuk diubah menjadi POSTED terlebih dahulu
-     * supaya transaksi ini ikut masuk ke histori perhitungan.
-     * --------------------------------------------------------
-     */
     await tx.barangMasuk.update({
       where: {
         id: barangMasukId,
@@ -1128,24 +960,11 @@ export class BarangMasukServices {
       },
     });
 
-    /**
-     * --------------------------------------------------------
-     * 3. UPDATE STOK + HITUNG ULANG WEIGHTED AVERAGE
-     * --------------------------------------------------------
-     */
     for (const detail of barangMasuk.detailBarangMasuks) {
       if (detail.totalItem <= 0) {
         continue;
       }
 
-      /**
-       * ------------------------------------------------------
-       * Ambil produk.
-       *
-       * hargaModalRataRata lama hanya digunakan sebagai
-       * pembanding, BUKAN sebagai dasar perhitungan.
-       * ------------------------------------------------------
-       */
       const produk = await tx.produk.findUnique({
         where: {
           id: detail.produkId,
@@ -1165,16 +984,6 @@ export class BarangMasukServices {
           ["produk_tidak_ditemukan"],
         );
       }
-
-      /**
-       * ------------------------------------------------------
-       * 4. AMBIL SELURUH HISTORI POSTED
-       * ------------------------------------------------------
-       *
-       * Karena status BarangMasuk sudah diubah menjadi POSTED,
-       * BarangMasuk saat ini otomatis ikut dalam perhitungan.
-       * ------------------------------------------------------
-       */
       const postedDetails = await tx.detailBarangMasuk.findMany({
         where: {
           produkId: detail.produkId,
@@ -1190,42 +999,16 @@ export class BarangMasukServices {
         },
       });
 
-      /**
-       * ------------------------------------------------------
-       * 5. HITUNG ULANG WEIGHTED AVERAGE
-       * ------------------------------------------------------
-       *
-       * Tidak menggunakan hargaModalRataRata lama.
-       * ------------------------------------------------------
-       */
       const hargaModalRataRataBaru = this.calculateWeightedAverageCost({
         details: postedDetails,
       });
 
-      /**
-       * ------------------------------------------------------
-       * 6. CEK APAKAH HARGA MODAL BERUBAH
-       * ------------------------------------------------------
-       */
       const hargaModalLama = Number(produk.hargaModalRataRata);
 
       const hargaModalBerubah = !this.isSameNumber(
         hargaModalLama,
         hargaModalRataRataBaru,
       );
-
-      /**
-       * ------------------------------------------------------
-       * 7. UPDATE PRODUK
-       * ------------------------------------------------------
-       *
-       * Stok tetap bertambah.
-       * hargaBeliTerakhir tetap mengikuti barang masuk.
-       *
-       * hargaModalRataRata hanya di-update apabila hasil
-       * perhitungan memang berbeda dari nilai sebelumnya.
-       * ------------------------------------------------------
-       */
       await tx.produk.update({
         where: {
           id: produk.id,
@@ -1245,11 +1028,6 @@ export class BarangMasukServices {
       });
     }
 
-    /**
-     * --------------------------------------------------------
-     * 8. AMBIL DATA TERBARU
-     * --------------------------------------------------------
-     */
     const findBarangMasuk = await tx.barangMasuk.findUnique({
       where: {
         id: barangMasukId,
@@ -1299,11 +1077,6 @@ export class BarangMasukServices {
       return null;
     }
 
-    /**
-     * --------------------------------------------------------
-     * 9. GENERATE IMAGE URL
-     * --------------------------------------------------------
-     */
     findBarangMasuk.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -1313,13 +1086,14 @@ export class BarangMasukServices {
       }
     });
 
-    /**
-     * --------------------------------------------------------
-     * 10. RESPONSE
-     * --------------------------------------------------------
-     */
     return toResponseBarangMasukWithDetail({
       ...findBarangMasuk,
+
+      ownerAuthor: findBarangMasuk.ownerAuthor && {
+        ...findBarangMasuk.ownerAuthor,
+
+        role: findBarangMasuk.ownerAuthor.role as ROLE_INTERNAL_TYPE,
+      },
 
       status: findBarangMasuk.status as STATUS_INVENTORI_TYPE,
 
@@ -1345,35 +1119,11 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * CANCEL POSTED
-   * ============================================================
-   *
-   * Tidak menggunakan FIFO.
-   *
-   * Untuk setiap produk:
-   *
-   * stok sekarang
-   *       ↓
-   * nilai inventory sekarang
-   *       ↓
-   * kurangi nilai barang masuk yang dibatalkan
-   *       ↓
-   * stok baru
-   *       ↓
-   * average cost baru
-   */
   static async cancelPosted(
     barangMasukId: number,
     tx: Prisma.TransactionClient,
     status?: STATUS_INVENTORI_TYPE.PENDING,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
-    /**
-     * --------------------------------------------------------
-     * 1. AMBIL BARANG MASUK + DETAIL
-     * --------------------------------------------------------
-     */
     const details = await tx.detailBarangMasuk.findMany({
       where: {
         barangMasukId,
@@ -1400,18 +1150,6 @@ export class BarangMasukServices {
       return null;
     }
 
-    /**
-     * --------------------------------------------------------
-     * 2. GROUP PRODUK
-     * --------------------------------------------------------
-     *
-     * Satu BarangMasuk dapat mempunyai beberapa detail dengan
-     * produk yang sama.
-     *
-     * Selain quantity, kita simpan hargaBeliSebelumnya untuk
-     * menentukan hargaBeliTerakhir setelah cancel.
-     * --------------------------------------------------------
-     */
     const produkMap = new Map<
       number,
       {
@@ -1433,10 +1171,6 @@ export class BarangMasukServices {
       if (existing) {
         existing.totalQuantity += detail.totalItem;
 
-        /**
-         * Kalau terdapat beberapa detail dengan produk yang sama,
-         * gunakan hargaBeliSebelumnya yang tersedia.
-         */
         if (
           existing.hargaBeliSebelumnya === null &&
           detail.hargaBeliSebelumnya !== null
@@ -1457,11 +1191,6 @@ export class BarangMasukServices {
       }
     }
 
-    /**
-     * --------------------------------------------------------
-     * 3. VALIDASI STOK
-     * --------------------------------------------------------
-     */
     for (const item of produkMap.values()) {
       if (item.stokSekarang < item.totalQuantity) {
         throw new AppError(
@@ -1472,13 +1201,6 @@ export class BarangMasukServices {
       }
     }
 
-    /**
-     * --------------------------------------------------------
-     * 4. UPDATE STATUS BARANG MASUK
-     * --------------------------------------------------------
-     *
-     * BarangMasuk dikeluarkan dari histori POSTED terlebih dahulu.
-     */
     const newStatus = status
       ? STATUS_INVENTORI_TYPE.PENDING
       : STATUS_INVENTORI_TYPE.DRAFT;
@@ -1494,17 +1216,7 @@ export class BarangMasukServices {
       },
     });
 
-    /**
-     * --------------------------------------------------------
-     * 5. UPDATE STOK + HITUNG ULANG MODAL
-     * --------------------------------------------------------
-     */
     for (const item of produkMap.values()) {
-      /**
-       * ------------------------------------------------------
-       * Ambil seluruh histori POSTED yang masih tersisa.
-       * ------------------------------------------------------
-       */
       const postedDetails = await tx.detailBarangMasuk.findMany({
         where: {
           produkId: item.produkId,
@@ -1520,40 +1232,15 @@ export class BarangMasukServices {
         },
       });
 
-      /**
-       * ------------------------------------------------------
-       * Hitung ulang weighted average.
-       *
-       * Tidak menggunakan hargaModalRataRata lama.
-       * ------------------------------------------------------
-       */
       const hargaModalRataRataBaru = this.calculateWeightedAverageCost({
         details: postedDetails,
       });
 
-      /**
-       * ------------------------------------------------------
-       * Cek apakah harga modal berubah.
-       * ------------------------------------------------------
-       */
       const hargaModalBerubah = !this.isSameNumber(
         item.hargaModalRataRataLama,
         hargaModalRataRataBaru,
       );
 
-      /**
-       * ------------------------------------------------------
-       * UPDATE PRODUK
-       * ------------------------------------------------------
-       *
-       * Stok selalu dikurangi.
-       *
-       * hargaModalRataRata hanya di-update jika berubah.
-       *
-       * hargaBeliTerakhir dikembalikan menggunakan
-       * hargaBeliSebelumnya.
-       * ------------------------------------------------------
-       */
       await tx.produk.update({
         where: {
           id: item.produkId,
@@ -1573,11 +1260,6 @@ export class BarangMasukServices {
       });
     }
 
-    /**
-     * --------------------------------------------------------
-     * 6. AMBIL DATA BARANG MASUK TERBARU
-     * --------------------------------------------------------
-     */
     const result = await tx.barangMasuk.findUnique({
       where: {
         id: barangMasukId,
@@ -1629,11 +1311,6 @@ export class BarangMasukServices {
       return null;
     }
 
-    /**
-     * --------------------------------------------------------
-     * 7. GENERATE IMAGE URL
-     * --------------------------------------------------------
-     */
     result.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -1643,13 +1320,14 @@ export class BarangMasukServices {
       }
     });
 
-    /**
-     * --------------------------------------------------------
-     * 8. RESPONSE
-     * --------------------------------------------------------
-     */
     return toResponseBarangMasukWithDetail({
       ...result,
+
+      ownerAuthor: result.ownerAuthor && {
+        ...result.ownerAuthor,
+
+        role: result.ownerAuthor.role as ROLE_INTERNAL_TYPE,
+      },
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
@@ -1675,11 +1353,6 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * CANCEL POSTED TX
-   * ============================================================
-   */
   static async cancelPostedTx(params: {
     barangMasukId: number;
     status?: STATUS_INVENTORI_TYPE.PENDING | STATUS_INVENTORI_TYPE.DRAFT;
@@ -1687,11 +1360,6 @@ export class BarangMasukServices {
   }): Promise<ResponseBarangMasukWithDetailType | null> {
     const { barangMasukId, status, tx } = params;
 
-    /**
-     * --------------------------------------------------------
-     * 1. AMBIL DETAIL
-     * --------------------------------------------------------
-     */
     const details = await tx.detailBarangMasuk.findMany({
       where: {
         barangMasukId,
@@ -1718,21 +1386,6 @@ export class BarangMasukServices {
       return null;
     }
 
-    /**
-     * --------------------------------------------------------
-     * 2. GROUP PRODUK
-     * --------------------------------------------------------
-     *
-     * Satu BarangMasuk dapat mempunyai beberapa detail
-     * dengan produk yang sama.
-     *
-     * Quantity dijumlahkan berdasarkan produk.
-     *
-     * hargaBeliSebelumnya digunakan untuk mengembalikan
-     * hargaBeliTerakhir produk ke kondisi sebelum BarangMasuk
-     * ini diposting.
-     * --------------------------------------------------------
-     */
     const produkMap = new Map<
       number,
       {
@@ -1753,11 +1406,6 @@ export class BarangMasukServices {
 
       if (existing) {
         existing.totalQuantity += detail.totalItem;
-
-        /**
-         * Jika belum mempunyai hargaBeliSebelumnya,
-         * ambil dari detail yang tersedia.
-         */
         if (
           existing.hargaBeliSebelumnya === null &&
           detail.hargaBeliSebelumnya !== null
@@ -1777,16 +1425,6 @@ export class BarangMasukServices {
         });
       }
     }
-
-    /**
-     * --------------------------------------------------------
-     * 3. VALIDASI STOK
-     * --------------------------------------------------------
-     *
-     * Pastikan stok masih cukup untuk mengeluarkan quantity
-     * BarangMasuk yang akan dibatalkan.
-     * --------------------------------------------------------
-     */
     for (const item of produkMap.values()) {
       if (item.stokSekarang < item.totalQuantity) {
         throw new AppError(
@@ -1797,16 +1435,6 @@ export class BarangMasukServices {
       }
     }
 
-    /**
-     * --------------------------------------------------------
-     * 4. UPDATE STATUS BARANG MASUK
-     * --------------------------------------------------------
-     *
-     * BarangMasuk dikeluarkan dari histori POSTED terlebih dahulu.
-     * Dengan begitu transaksi ini tidak ikut dalam perhitungan
-     * weighted average.
-     * --------------------------------------------------------
-     */
     await tx.barangMasuk.update({
       where: {
         id: barangMasukId,
@@ -1819,17 +1447,7 @@ export class BarangMasukServices {
       },
     });
 
-    /**
-     * --------------------------------------------------------
-     * 5. UPDATE STOK + HITUNG ULANG WEIGHTED AVERAGE
-     * --------------------------------------------------------
-     */
     for (const item of produkMap.values()) {
-      /**
-       * ------------------------------------------------------
-       * Ambil seluruh histori POSTED yang masih tersisa.
-       * ------------------------------------------------------
-       */
       const postedDetails = await tx.detailBarangMasuk.findMany({
         where: {
           produkId: item.produkId,
@@ -1845,41 +1463,15 @@ export class BarangMasukServices {
         },
       });
 
-      /**
-       * ------------------------------------------------------
-       * Hitung ulang weighted average.
-       *
-       * Tidak menggunakan hargaModalRataRata lama sebagai
-       * sumber perhitungan.
-       * ------------------------------------------------------
-       */
       const hargaModalRataRataBaru = this.calculateWeightedAverageCost({
         details: postedDetails,
       });
 
-      /**
-       * ------------------------------------------------------
-       * Cek apakah harga modal berubah.
-       * ------------------------------------------------------
-       */
       const hargaModalBerubah = !this.isSameNumber(
         item.hargaModalRataRataLama,
         hargaModalRataRataBaru,
       );
 
-      /**
-       * ------------------------------------------------------
-       * UPDATE PRODUK
-       * ------------------------------------------------------
-       *
-       * 1. Stok selalu dikurangi.
-       *
-       * 2. hargaBeliTerakhir dikembalikan menggunakan
-       *    hargaBeliSebelumnya yang sudah tersimpan di detail.
-       *
-       * 3. hargaModalRataRata hanya di-update jika berubah.
-       * ------------------------------------------------------
-       */
       await tx.produk.update({
         where: {
           id: item.produkId,
@@ -1899,11 +1491,6 @@ export class BarangMasukServices {
       });
     }
 
-    /**
-     * --------------------------------------------------------
-     * 6. AMBIL DATA BARANG MASUK TERBARU
-     * --------------------------------------------------------
-     */
     const resultUpdate = await tx.barangMasuk.findUnique({
       where: {
         id: barangMasukId,
@@ -1953,12 +1540,6 @@ export class BarangMasukServices {
     if (!resultUpdate) {
       return null;
     }
-
-    /**
-     * --------------------------------------------------------
-     * 7. GENERATE IMAGE URL
-     * --------------------------------------------------------
-     */
     resultUpdate.detailBarangMasuks.forEach((item) => {
       if (item.produk.img) {
         item.produk.img = generateImgUrl({
@@ -1968,13 +1549,14 @@ export class BarangMasukServices {
       }
     });
 
-    /**
-     * --------------------------------------------------------
-     * 8. RESPONSE
-     * --------------------------------------------------------
-     */
     return toResponseBarangMasukWithDetail({
       ...resultUpdate,
+
+      ownerAuthor: resultUpdate.ownerAuthor && {
+        ...resultUpdate.ownerAuthor,
+
+        role: resultUpdate.ownerAuthor.role as ROLE_INTERNAL_TYPE,
+      },
 
       status: resultUpdate.status as STATUS_INVENTORI_TYPE,
 
@@ -2000,11 +1582,6 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * INCREMENT TOTAL NILAI
-   * ============================================================
-   */
   static async incrementTotalNilai(params: {
     tx?: Prisma.TransactionClient;
     id: number;
@@ -2039,11 +1616,6 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * DECREMENT TOTAL NILAI
-   * ============================================================
-   */
   static async decrementTotalNilai(params: {
     id: number;
     totalNilai: number;
@@ -2095,11 +1667,6 @@ export class BarangMasukServices {
     });
   }
 
-  /**
-   * ============================================================
-   * DELETE
-   * ============================================================
-   */
   static async delete(id: number): Promise<boolean> {
     const result = await prisma.barangMasuk.delete({
       where: {
@@ -2114,11 +1681,6 @@ export class BarangMasukServices {
     return true;
   }
 
-  /**
-   * ============================================================
-   * DELETE MANY
-   * ============================================================
-   */
   static async deleteMany(ids: number[]): Promise<boolean> {
     const result = await prisma.barangMasuk.deleteMany({
       where: {
@@ -2135,11 +1697,6 @@ export class BarangMasukServices {
     return true;
   }
 
-  /**
-   * ============================================================
-   * FIND BY KODE REFERENSI
-   * ============================================================
-   */
   static async findByKodeReferensiForVerifikasiReturn(
     kodeReferensi: string,
   ): Promise<number | null> {
@@ -2160,11 +1717,6 @@ export class BarangMasukServices {
     return result.id;
   }
 
-  /**
-   * ============================================================
-   * FIND BY ID FOR INVOICE
-   * ============================================================
-   */
   static async findByIdForInvoice(
     id: number,
     tx?: Prisma.TransactionClient,
@@ -2262,6 +1814,11 @@ export class BarangMasukServices {
 
     return toResponseBarangMasukWithDetail({
       ...result,
+
+      ownerAuthor: result.ownerAuthor && {
+        ...result.ownerAuthor,
+        role: result.ownerAuthor.role as ROLE_INTERNAL_TYPE,
+      },
 
       tanggalDiajukan,
 

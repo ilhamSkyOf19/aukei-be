@@ -73,7 +73,7 @@ transactionRoute.get(
 // statistik
 transactionRoute.get(
   "/booking/kebutuhan-barang",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{ transactionId?: number }>(
     TransactionValidation.QUERY_TRANSACTION_ID,
   ),
@@ -258,6 +258,14 @@ transactionRoute.delete(
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   TransactionControllers.deleteAllProdukDetail,
+);
+
+// cancel transaction
+transactionRoute.patch(
+  "/:id/cancel",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  TransactionControllers.cancelTransaction,
 );
 
 // exp

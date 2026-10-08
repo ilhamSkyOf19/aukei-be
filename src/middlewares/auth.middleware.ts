@@ -10,30 +10,25 @@ export const authMiddleware = (
   next: NextFunction,
 ) => {
   try {
-    // get token from cookie
     const token: string = req.cookies?.token;
 
-    // cek token
     if (!token) return ResponseResult.unauthorized(res, "Unauthorized");
 
-    // get payload
     const payload = jwt.verify(
       token,
       ENV.SECRET_KEY,
     ) as PayloadPenggunaInternalType;
 
-    // set request user
     req.data = {
       id: payload.id,
       nama: payload.nama,
       username: payload.username,
       role: payload.role,
+      email: payload.email,
     };
 
-    // next
     next();
   } catch (error) {
-    // error handler
     console.log(error);
     next(error);
   }

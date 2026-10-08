@@ -19,7 +19,7 @@ import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { AuthRequest } from "../types/request.type";
 import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
 import { Prisma } from "../../generated/prisma/client";
-import { formatRangeDate } from "../helpers/helpers";
+import { formatRangeDate } from "../helpers/date";
 
 export class BarangKeluarControllers {
   // utils posted

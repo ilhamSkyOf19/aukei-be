@@ -359,7 +359,6 @@ tbody tr:not(.summary-tr):not(.summary-top) td {
 
   font-size: 13px;
 }
-
 /* =========================================================
    SUMMARY LABEL
 ========================================================= */
@@ -373,7 +372,7 @@ tbody tr:not(.summary-tr):not(.summary-top) td {
 
   font-weight: 600;
 
-  font-size: 15px;
+  font-size: 16px;
 }
 
 /* =========================================================
@@ -389,7 +388,7 @@ tbody tr:not(.summary-tr):not(.summary-top) td {
 
   white-space: nowrap;
 
-  font-size: 14px;
+  font-size: 16px;
 
   font-weight: 400;
 }
@@ -399,7 +398,7 @@ tbody tr:not(.summary-tr):not(.summary-top) td {
 ========================================================= */
 
 .font-grand-total {
-  font-size: 16px;
+  font-size: 18px;
 
   font-weight: bold;
 }

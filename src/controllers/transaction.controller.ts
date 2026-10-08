@@ -27,12 +27,9 @@ import {
 import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
+import { generateJenisNotifikasiProduk } from "../helpers/helpers";
+import { formatRangeDate } from "../helpers/date";
 import {
-  formatRangeDate,
-  generateJenisNotifikasiProduk,
-} from "../helpers/helpers";
-import {
-  INSTALLMENT_STATUS_TYPE,
   JENIS_NOTIFIKASI_PRODUK_TYPE,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
@@ -40,11 +37,6 @@ import {
 } from "../types/constant.types";
 import { PaginationType } from "../models/pagination.model";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
-import { TempoServices } from "../services/tempo.service";
-import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
-import { format, isToday } from "date-fns";
-import { NotifikasiTempoServices } from "../services/notifikasiTempo.service";
-import { PushNotifikasiTempoType } from "../models/notifikasiTempo.model";
 import { AuthRequest } from "../types/request.type";
 import { ResponsePelangganType } from "../models/pelanggan.model";
 
@@ -1363,6 +1355,36 @@ export class TransactionControllers {
 
       return ResponseResult.success<{
         nominal: number;
+      } | null>(result, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // cancel transaction
+  static async cancelTransaction(
+    _req: Request,
+    res: Response<
+      ResponseStructure<{ id: number; status: TRANSACTION_STATUS_TYPE } | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get transaction id
+      const { id } = res.locals.validatedParams;
+
+      const result = await TransactionServices.cancelTransaction({
+        id,
+      });
+
+      if (!result) {
+        return ResponseResult.error(res, 400, "Gagal mengubah ongkir");
+      }
+
+      return ResponseResult.success<{
+        id: number;
+        status: TRANSACTION_STATUS_TYPE;
       } | null>(result, res);
     } catch (error) {
       next(error);

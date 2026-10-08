@@ -32,7 +32,6 @@ export class ProdukControllers {
       const { hargaBeli, hargaJual, isiPerBox, kategoriId, stokMinimum } =
         req.body;
 
-      // validation form data
       const validatedBody = validationFormData<CreateProdukType>(
         ProdukValidation.CREATE,
         {
@@ -45,10 +44,7 @@ export class ProdukControllers {
         },
       );
 
-      // check validation
-      // check body
       if (validatedBody.meta.statusCode !== 200 || !validatedBody.data) {
-        // return
         return ResponseResult.error(
           res,
           validatedBody.meta.statusCode,
@@ -70,13 +66,10 @@ export class ProdukControllers {
 
       return ResponseResult.success(service, res, 201, "success create produk");
     } catch (error) {
-      // delete form form request
       if (req.file) await FileService.deleteFileFromRequest(req.file.path);
       next(error);
     }
   }
-
-  // tambahkan img pada update
 
   static async update(
     req: Request<{}, {}, UpdateProdukType>,
@@ -96,7 +89,6 @@ export class ProdukControllers {
         hargaModalRataRata,
       } = req.body;
 
-      // validation form data
       const validatedBody = validationFormData<UpdateProdukType>(
         ProdukValidation.UPDATE,
         {
@@ -112,9 +104,7 @@ export class ProdukControllers {
         },
       );
 
-      // check validation
       if (validatedBody.meta.statusCode !== 200 || !validatedBody.data) {
-        // return
         return ResponseResult.error(
           res,
           validatedBody.meta.statusCode,
@@ -125,29 +115,23 @@ export class ProdukControllers {
 
       const { id } = res.locals.validatedParams;
 
-      // find produk by id
       const findProduk = await ProdukServices.findById({ id });
 
-      // check
       if (!findProduk) {
         return ResponseResult.error(res, 404, "produk tidak ditemukan");
       }
 
-      // filename
       let filename: string | null = null;
 
-      // check file req
       if (req.file) {
         filename = req.file.filename;
 
         if (!findProduk.img.includes("default.webp")) {
           const fileOld = findProduk.img.split("/").pop();
-          // delete file old
           await FileService.deleteFileFromPath("produk", fileOld!);
         }
       }
 
-      // service
       const service = await ProdukServices.update(id, {
         ...validatedBody.data,
         ...(filename !== null && { img: filename }),
@@ -155,7 +139,6 @@ export class ProdukControllers {
 
       return ResponseResult.success(service, res, 200, "success update produk");
     } catch (error) {
-      // delete form form request
       if (req.file) await FileService.deleteFileFromRequest(req.file.path);
       next(error);
     }
@@ -191,7 +174,6 @@ export class ProdukControllers {
     }
   }
 
-  // find all for choose
   static async findAllForChoose(
     req: AuthRequest,
     res: Response<
@@ -205,7 +187,6 @@ export class ProdukControllers {
     try {
       const { search, kategori } = res.locals.validatedQuery;
 
-      // get role
       const role = req?.data?.role;
 
       const service = await ProdukServices.findAllForChoose({
@@ -236,7 +217,6 @@ export class ProdukControllers {
     try {
       const { search, kategori, limit, page, sort } = res.locals.validatedQuery;
 
-      // get role
       const role = req?.data?.role;
 
       const service = await ProdukServices.findAllForChooseInfinity({
@@ -266,7 +246,6 @@ export class ProdukControllers {
     next: NextFunction,
   ) {
     try {
-      // get id from validated params
       const { id } = res.locals.validatedParams;
 
       const service = await ProdukServices.findById({ id });
@@ -280,7 +259,6 @@ export class ProdukControllers {
     }
   }
 
-  // update is active
   static async updateIsActive(
     req: Request<{}, {}, UpdateStatusType>,
     res: Response<
@@ -290,10 +268,8 @@ export class ProdukControllers {
     next: NextFunction,
   ) {
     try {
-      // get body
       const { status } = req.body;
 
-      // get id from validated params
       const { id } = res.locals.validatedParams;
 
       const service = await ProdukServices.updateIsActive({
@@ -310,17 +286,14 @@ export class ProdukControllers {
     }
   }
 
-  // delete
   static async delete(
     _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
     next: NextFunction,
   ) {
     try {
-      // get id from validated params
       const { id } = res.locals.validatedParams;
 
-      // check
       const checkRelation = await ProdukServices.checkRelation({ id });
 
       if (checkRelation)
@@ -331,7 +304,6 @@ export class ProdukControllers {
           ["existing_relation"],
         );
 
-      // find by id
       const findProduk = await ProdukServices.findById({ id });
 
       if (!findProduk)
@@ -344,10 +316,8 @@ export class ProdukControllers {
       if (!service)
         return ResponseResult.error(res, 404, "produk tidak ditemukan");
 
-      // check image
       if (!findProduk.img.includes("default.webp")) {
         const fileOld = findProduk.img.split("/").pop();
-        // delete file
         await FileService.deleteFileFromPath("produk", fileOld!);
       }
 
@@ -357,7 +327,6 @@ export class ProdukControllers {
     }
   }
 
-  // find all for kasir with pelanggan id
   static async findAllForKasirWithPelanggan(
     _req: Request,
     res: Response<
@@ -392,8 +361,6 @@ export class ProdukControllers {
     }
   }
 
-  // pantauan stok
-
   static async pantauanStok(
     _req: Request,
     res: Response<
@@ -424,7 +391,6 @@ export class ProdukControllers {
     }
   }
 
-  // get modal
   static async getModalHarga(
     _req: Request,
     res: Response<
@@ -434,20 +400,16 @@ export class ProdukControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
 
-      // call service
       const service = await ProdukServices.getModalHarga({ produkId: id });
 
-      // return
       return ResponseResult.success<ResponseGetModalType | null>(service, res);
     } catch (error) {
       next(error);
     }
   }
 
-  // update harga jual
   static async updateHargaJual(
     req: Request<{}, {}, { hargaJual: number }>,
     res: Response<
@@ -457,16 +419,12 @@ export class ProdukControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
 
-      // get harga jual
       const hargaJual = req.body.hargaJual;
 
-      // call service
       const service = await ProdukServices.updateHargaJual(id, hargaJual);
 
-      // return
       return ResponseResult.success<ProdukResponseType | null>(service, res);
     } catch (error) {
       next(error);
@@ -507,9 +465,6 @@ export class ProdukControllers {
     }
 
     const fileOld = produk.img.split("/").pop();
-
-    // Jika sudah menggunakan default image,
-    // tidak perlu menghapus file apa pun.
 
     if (fileOld && fileOld !== "default.webp") {
       await FileService.deleteFileFromPath("produk", fileOld);

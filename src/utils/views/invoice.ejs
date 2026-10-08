@@ -1,13 +1,19 @@
 <!DOCTYPE html>
+
 <html lang="id">
+
   <head>
+
     <meta charset="UTF-8" />
+
     <title>Invoice</title>
 
-    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice.css?v=6" />
+    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice.css?v=7" />
+
   </head>
 
   <body>
+
     <%
       const paymentLabel = {
         CASH: "Tunai",
@@ -36,15 +42,14 @@
       <div class="invoice">
 
         <!-- ================= HEADER ================= -->
+
         <div class="header">
 
           <div class="left-header">
 
             <h1 class="brand">
               <span class="brand-name"><%= company.name %></span>
-
               <span class="brand-divider"></span>
-
               <span class="brand-javafon">JAVAFON</span>
             </h1>
 
@@ -55,7 +60,6 @@
             <p class="address">
               <%= company.address %>
             </p>
-
 
             <div class="invoice-info">
 
@@ -120,10 +124,11 @@
               <% } %>
 
             </div>
+
           </div>
 
-
           <!-- ================= RIGHT HEADER ================= -->
+
           <div class="right-header">
 
             <div class="tipe-invoice">
@@ -158,26 +163,34 @@
 
         </div>
 
-
         <!-- ================= TABLE ================= -->
+
         <table>
 
           <thead>
-            <tr>
-              <th width="6%">No</th>
-              <th>Nama Barang</th>
-              <th width="10%">Kode</th>
-              <th width="10%" class="center">Qty</th>
-              <th width="10%" class="right">Harga</th>
-              <th width="10%" class="right">Diskon</th>
-              <th width="18%" class="right">Jumlah</th>
-            </tr>
-          </thead>
 
+            <tr>
+
+              <th width="6%">No</th>
+
+              <th width="40%">Nama Barang</th>
+
+              <th width="10%" class="center">Qty</th>
+
+              <th width="14%" class="right">Harga</th>
+
+              <th width="14%" class="right">Diskon</th>
+
+              <th width="16%" class="right">Jumlah</th>
+
+            </tr>
+
+          </thead>
 
           <tbody>
 
             <!-- ================= DETAIL BARANG ================= -->
+
             <% pageItems.forEach(function(item, i){ %>
 
               <tr class="<%= i === pageItems.length - 1 ? 'row-akhir' : '' %>">
@@ -188,10 +201,6 @@
 
                 <td style="font-size: 14px;">
                   <%= item.namaBarang %>
-                </td>
-
-                <td>
-                  <%= item.kodeBarang ?? "-" %>
                 </td>
 
                 <td class="center">
@@ -214,14 +223,13 @@
 
             <% }) %>
 
-
             <!-- ================= SUMMARY ================= -->
+
             <% if (isLastPage) { %>
 
               <!-- GRAND TOTAL -->
-              <tr class="summary-top">
 
-                <td></td>
+              <tr class="summary-top">
 
                 <td></td>
 
@@ -231,31 +239,32 @@
                   <%= summary.totalQty %>
                 </td>
 
-                <td colspan="2" class="right bold">
+                <td colspan="2" class="right bold summary-label" style="font-size: 18px !important;">
                   Grand Total
                 </td>
 
-                <td class="right font-grand-total">
+                <td class="right font-grand-total" style="font-size: 18px !important;">
                   <%= formatAngka(summary.grandTotal) %>
                 </td>
 
               </tr>
 
+              <!-- TERBILANG -->
 
-              <!-- UANG MUKA -->
               <tr class="summary-tr">
 
-                <td colspan="4" class="terbilang">
+                <td colspan="3" class="terbilang">
 
                   Terbilang :
+
                   <%= summary.terbilangText %>
 
                 </td>
 
-                <td colspan="2" class="right bold summary-label">
+                <td colspan="2" class="right bold summary-label" style="font-size: 18px !important;">
 
                   <%= payment.lunas === undefined || payment.lunas === false
-                    ? meta.jenisTransaksi !== "COMPLETED" || payment.method === "TEMPO"
+                    ? meta.jenisTransaksi === "BOOKING" || payment.method === "TEMPO"
                       ? "Uang Muka"
                       : paymentLabel
                     : ""
@@ -263,7 +272,7 @@
 
                 </td>
 
-                <td class="right font-grand-total summary-value">
+                <td class="right font-grand-total summary-value" style="font-size: 18px !important;">
 
                   <%= payment.lunas === undefined || payment.lunas === false
                     ? payment.dibayar
@@ -276,13 +285,13 @@
 
               </tr>
 
-
               <!-- SISA TAGIHAN KHUSUS TEMPO -->
+
               <% if (payment.method === "TEMPO") { %>
 
                 <tr class="summary-tr">
 
-                  <td colspan="4"></td>
+                  <td colspan="3"></td>
 
                   <td colspan="2" class="right bold summary-label">
                     Sisa Tagihan
@@ -301,19 +310,19 @@
 
               <% } %>
 
-
               <!-- ONGKIR -->
+
               <% if (summary.ongkir > 0) { %>
 
                 <tr class="summary-tr">
 
-                  <td colspan="4"></td>
+                  <td colspan="3"></td>
 
                   <td colspan="2" class="right bold summary-label">
                     Ongkir
                   </td>
 
-                  <td class="right font-grand-total summary-value">
+                  <td class="right font-grand-total summary-value" style="font-size: 18px !important;">
 
                     <%= formatAngka(summary.ongkir) %>
 
@@ -323,11 +332,11 @@
 
               <% } %>
 
-
               <!-- CATATAN + KEMBALIAN -->
+
               <tr class="summary-tr">
 
-                <td colspan="4" class="font-small font-italic">
+                <td colspan="3" class="font-small font-italic">
 
                   *Barang yang sudah diterima tidak dapat dikembalikan
 
@@ -342,7 +351,7 @@
 
                 </td>
 
-                <td class="right bold summary-value">
+                <td class="right bold summary-value" style="font-size: 18px !important;">
 
                   <%= payment.method === "CASH"
                     ? summary.kembalian != null
@@ -361,8 +370,8 @@
 
         </table>
 
-
         <!-- ================= SIGNATURE ================= -->
+
         <% if (isLastPage) { %>
 
           <div class="signature">
@@ -376,7 +385,6 @@
               <div class="line"></div>
 
             </div>
-
 
             <div class="sign-box">
 
@@ -392,8 +400,8 @@
 
         <% } %>
 
-
         <!-- ================= PAGE ================= -->
+
         <div class="page">
 
           <p>
@@ -407,4 +415,5 @@
     <% }) %>
 
   </body>
+
 </html>

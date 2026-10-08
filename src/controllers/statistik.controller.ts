@@ -22,7 +22,7 @@ import { StatistikServices } from "../services/statistik.service";
 import { ResponseStatistikKebutuhanBarangWithMetaType } from "../models/transaction.model";
 import { PaginationType } from "../models/pagination.model";
 import { TransactionServices } from "../services/transaction.service";
-import { formatRangeDate, getPreviousPeriod } from "../helpers/helpers";
+import { formatRangeDate, getPreviousPeriod } from "../helpers/date";
 import { ShadowStatistikServices } from "../services/shadowStatistik.service";
 
 export class StatistikControllers {
@@ -65,31 +65,27 @@ export class StatistikControllers {
     let previous;
 
     if (shadowFeatureId !== undefined) {
-      [current, previous] = await Promise.all([
-        ShadowStatistikServices.statistik({
-          shadowFeatureId,
-          startDate,
-          endDate,
-        }),
+      current = await ShadowStatistikServices.statistik({
+        shadowFeatureId,
+        startDate,
+        endDate,
+      });
 
-        ShadowStatistikServices.statistik({
-          shadowFeatureId,
-          startDate: previousStartDate,
-          endDate: previousEndDate,
-        }),
-      ]);
+      previous = await ShadowStatistikServices.statistik({
+        shadowFeatureId,
+        startDate: previousStartDate,
+        endDate: previousEndDate,
+      });
     } else {
-      [current, previous] = await Promise.all([
-        StatistikServices.statistik({
-          startDate,
-          endDate,
-        }),
+      current = await StatistikServices.statistik({
+        startDate,
+        endDate,
+      });
 
-        StatistikServices.statistik({
-          startDate: previousStartDate,
-          endDate: previousEndDate,
-        }),
-      ]);
+      previous = await StatistikServices.statistik({
+        startDate: previousStartDate,
+        endDate: previousEndDate,
+      });
     }
 
     if (!current || !previous) {
@@ -254,6 +250,14 @@ export class StatistikControllers {
         ...StatistikControllers.calculateChange(
           current.totalOngkir,
           previous.totalOngkir,
+        ),
+      },
+
+      totalDiskon: {
+        total: current.totalDiskon,
+        ...StatistikControllers.calculateChange(
+          current.totalDiskon,
+          previous.totalDiskon,
         ),
       },
     };

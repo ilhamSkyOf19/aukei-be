@@ -4,7 +4,6 @@ import {
   CreateBarangMasukDetailType,
   ResponseBarangMasukDetailType,
   toResponseBarangMasukDetail,
-  UpdateBarangMasukDetailType,
 } from "../models/barangMasukDetail.model";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 

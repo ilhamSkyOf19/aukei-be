@@ -16,7 +16,7 @@ import { PaginationType } from "../models/pagination.model";
 
 import { AuthRequest } from "../types/request.type";
 
-import { formatRangeDate } from "../helpers/helpers";
+import { formatRangeDate } from "../helpers/date";
 import { STATUS_STOCK_OPNAME_TYPE } from "../types/constant.types";
 
 // ============================================================

@@ -3,7 +3,6 @@ import {
   PAYMENT_METHOD_TYPE,
   RETURN_STATUS,
   STATUS_INVENTORI_TYPE,
-  STATUS_STOCK_OPNAME_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
@@ -67,6 +66,7 @@ export class StatistikServices {
         metodePembayaran: true,
         status: true,
         ongkir: true,
+        totalDiskon: true,
 
         details: {
           select: {
@@ -282,6 +282,8 @@ export class StatistikServices {
     let totalItemBooking = 0;
     let totalOngkir = 0;
 
+    let totalDiskon = 0;
+
     const produkIdsBookingSet = new Set<number>();
 
     // ============================================================
@@ -296,6 +298,8 @@ export class StatistikServices {
 
     for (const trx of result) {
       const totalBayar = Number(trx.totalBayar);
+
+      totalDiskon += Number(trx.totalDiskon);
 
       const transactionPaymentSum = hitungTransactionPayment(
         trx.transactionPayments,
@@ -491,6 +495,8 @@ export class StatistikServices {
       totalRefund,
 
       totalItemDiretur,
+
+      totalDiskon,
     };
   }
 
@@ -876,98 +882,108 @@ export class StatistikServices {
       }));
     }
 
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        // =====================================================
-        // TRANSACTION
-        // =====================================================
+    // =====================================================
+    // TRANSACTION
+    // =====================================================
 
-        const transactions = await prisma.transaction.findMany({
-          where: {
-            ...(transactionIds !== undefined && {
-              id: {
-                in: transactionIds,
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        ...(transactionIds !== undefined && {
+          id: {
+            in: transactionIds,
+          },
+        }),
+
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        completedAt: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+
+      select: {
+        id: true,
+        totalBayar: true,
+        ongkir: true,
+        completedAt: true,
+      },
+    });
+
+    // =====================================================
+    // RETURN APPROVED
+    // =====================================================
+
+    const transactionIdsForPeriod = transactions.map(
+      (transaction) => transaction.id,
+    );
+
+    const returns =
+      transactionIdsForPeriod.length > 0
+        ? await prisma.returnTransaction.findMany({
+            where: {
+              status: RETURN_STATUS.APPROVED,
+
+              transactionId: {
+                in: transactionIdsForPeriod,
               },
-            }),
-
-            status: TRANSACTION_STATUS_TYPE.COMPLETED,
-
-            completedAt: {
-              gte: period.startDate,
-              lte: period.endDate,
             },
-          },
 
-          select: {
-            id: true,
-            totalBayar: true,
-            ongkir: true,
-          },
-        });
+            select: {
+              transactionId: true,
+              totalRefundAll: true,
+            },
+          })
+        : [];
 
-        // =====================================================
-        // RETURN APPROVED
-        // =====================================================
+    // =====================================================
+    // TOTAL REFUND PER TRANSACTION
+    // =====================================================
 
-        const transactionIdsForPeriod = transactions.map(
-          (transaction) => transaction.id,
-        );
+    const refundByTransaction = new Map<number, number>();
 
-        const returns =
-          transactionIdsForPeriod.length > 0
-            ? await prisma.returnTransaction.findMany({
-                where: {
-                  status: RETURN_STATUS.APPROVED,
+    for (const retur of returns) {
+      refundByTransaction.set(
+        retur.transactionId,
+        (refundByTransaction.get(retur.transactionId) ?? 0) +
+          Number(retur.totalRefundAll),
+      );
+    }
 
-                  transactionId: {
-                    in: transactionIdsForPeriod,
-                  },
-                },
+    // =====================================================
+    // HITUNG PER PERIOD
+    // =====================================================
 
-                select: {
-                  transactionId: true,
-                  totalRefundAll: true,
-                },
-              })
-            : [];
+    const result = periods.map((period) => {
+      let totalOmzet = 0;
 
-        // =====================================================
-        // TOTAL REFUND PER TRANSACTION
-        // =====================================================
+      for (const transaction of transactions) {
+        if (!transaction.completedAt) continue;
 
-        const refundByTransaction = new Map<number, number>();
-
-        for (const retur of returns) {
-          refundByTransaction.set(
-            retur.transactionId,
-            (refundByTransaction.get(retur.transactionId) ?? 0) +
-              Number(retur.totalRefundAll),
-          );
+        if (
+          transaction.completedAt < period.startDate ||
+          transaction.completedAt > period.endDate
+        ) {
+          continue;
         }
 
-        // =====================================================
-        // TOTAL OMZET
-        // =====================================================
+        const totalRefund = refundByTransaction.get(transaction.id) ?? 0;
 
-        const totalOmzet = transactions.reduce((total, transaction) => {
-          const totalRefund = refundByTransaction.get(transaction.id) ?? 0;
+        const totalOngkir = Number(transaction.ongkir);
 
-          const totalOngkir = Number(transaction.ongkir);
+        const omzetNet = Math.max(
+          Number(transaction.totalBayar) - totalRefund - totalOngkir,
+          0,
+        );
 
-          const omzetNet = Math.max(
-            Number(transaction.totalBayar) - totalRefund - totalOngkir,
-            0,
-          );
+        totalOmzet += omzetNet;
+      }
 
-          return total + omzetNet;
-        }, 0);
-
-        return {
-          date: period.date,
-          value: totalOmzet,
-        };
-      }),
-    );
+      return {
+        date: period.date,
+        value: totalOmzet,
+      };
+    });
 
     return result;
   }
@@ -981,7 +997,10 @@ export class StatistikServices {
 
     const periods = getChartPeriods(startDate, endDate);
 
-    // Shadow tidak memiliki transaksi
+    // =====================================================
+    // SHADOW TIDAK MEMILIKI TRANSAKSI
+    // =====================================================
+
     if (transactionIds !== undefined && transactionIds.length === 0) {
       return periods.map((period) => ({
         date: period.date,
@@ -989,158 +1008,169 @@ export class StatistikServices {
       }));
     }
 
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        // =====================================================
-        // TRANSACTION
-        // =====================================================
+    // =====================================================
+    // AMBIL SEMUA TRANSAKSI DALAM 1 QUERY
+    // =====================================================
 
-        const transactions = await prisma.transaction.findMany({
-          where: {
-            ...(transactionIds !== undefined && {
-              id: {
-                in: transactionIds,
-              },
-            }),
-
-            status: {
-              in: [
-                TRANSACTION_STATUS_TYPE.COMPLETED,
-                TRANSACTION_STATUS_TYPE.BOOKING,
-              ],
-            },
-
-            sortDate: {
-              gte: period.startDate,
-              lte: period.endDate,
-            },
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        ...(transactionIds !== undefined && {
+          id: {
+            in: transactionIds,
           },
+        }),
 
+        status: {
+          in: [
+            TRANSACTION_STATUS_TYPE.COMPLETED,
+            TRANSACTION_STATUS_TYPE.BOOKING,
+          ],
+        },
+
+        sortDate: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+
+      select: {
+        id: true,
+        sortDate: true,
+
+        // Payment transaksi langsung
+        transactionPayments: {
           select: {
-            id: true,
+            nominal: true,
+          },
+        },
 
-            // Payment transaksi langsung
-            transactionPayments: {
+        // Payment tempo
+        tempo: {
+          select: {
+            installments: {
               select: {
-                nominal: true,
-              },
-            },
-
-            // Payment tempo
-            tempo: {
-              select: {
-                installments: {
+                tempoPayments: {
                   select: {
-                    tempoPayments: {
-                      select: {
-                        nominal: true,
-                      },
-                    },
+                    nominal: true,
                   },
                 },
               },
             },
           },
-        });
+        },
+      },
+    });
 
-        // =====================================================
-        // RETURN APPROVED
-        // =====================================================
+    // =====================================================
+    // AMBIL SEMUA RETURN DALAM 1 QUERY
+    // =====================================================
 
-        const ids = transactions.map((transaction) => transaction.id);
+    const transactionIdsForReturn = transactions.map(
+      (transaction) => transaction.id,
+    );
 
-        const returns =
-          ids.length > 0
-            ? await prisma.returnTransaction.findMany({
-                where: {
-                  status: RETURN_STATUS.APPROVED,
+    const returns =
+      transactionIdsForReturn.length > 0
+        ? await prisma.returnTransaction.findMany({
+            where: {
+              status: RETURN_STATUS.APPROVED,
 
-                  transactionId: {
-                    in: ids,
-                  },
-                },
+              transactionId: {
+                in: transactionIdsForReturn,
+              },
+            },
 
-                select: {
-                  transactionId: true,
-                  totalRefundAll: true,
-                },
-              })
-            : [];
+            select: {
+              transactionId: true,
+              totalRefundAll: true,
+            },
+          })
+        : [];
 
-        // =====================================================
-        // TOTAL REFUND PER TRANSACTION
-        // =====================================================
+    // =====================================================
+    // MAP REFUND PER TRANSAKSI
+    // =====================================================
 
-        const refundByTransaction = new Map<number, number>();
+    const refundByTransaction = new Map<number, number>();
 
-        for (const retur of returns) {
-          const currentRefund =
-            refundByTransaction.get(retur.transactionId) ?? 0;
+    for (const retur of returns) {
+      const currentRefund = refundByTransaction.get(retur.transactionId) ?? 0;
 
-          refundByTransaction.set(
-            retur.transactionId,
-            currentRefund + Number(retur.totalRefundAll),
-          );
+      refundByTransaction.set(
+        retur.transactionId,
+        currentRefund + Number(retur.totalRefundAll),
+      );
+    }
+
+    // =====================================================
+    // HITUNG KAS MASUK PER PERIODE
+    // =====================================================
+
+    const result = periods.map((period) => {
+      let totalKasMasuk = 0;
+
+      for (const transaction of transactions) {
+        if (!transaction.sortDate) continue;
+
+        // Hanya transaksi yang masuk periode ini
+        if (
+          transaction.sortDate < period.startDate ||
+          transaction.sortDate > period.endDate
+        ) {
+          continue;
         }
 
-        // =====================================================
-        // HITUNG KAS MASUK
-        // =====================================================
+        // -------------------------------------------------
+        // TRANSACTION PAYMENT
+        // -------------------------------------------------
 
-        const totalKasMasuk = transactions.reduce((total, transaction) => {
-          // -------------------------------------------------
-          // TRANSACTION PAYMENT
-          // -------------------------------------------------
+        const totalTransactionPayment = transaction.transactionPayments.reduce(
+          (paymentTotal, payment) => paymentTotal + Number(payment.nominal),
+          0,
+        );
 
-          const totalTransactionPayment =
-            transaction.transactionPayments.reduce(
-              (paymentTotal, payment) => paymentTotal + Number(payment.nominal),
-              0,
-            );
+        // -------------------------------------------------
+        // TEMPO PAYMENT
+        // -------------------------------------------------
 
-          // -------------------------------------------------
-          // TEMPO PAYMENT
-          // -------------------------------------------------
+        const totalTempoPayment =
+          transaction.tempo?.installments.reduce(
+            (installmentTotal, installment) =>
+              installmentTotal +
+              installment.tempoPayments.reduce(
+                (paymentTotal, payment) =>
+                  paymentTotal + Number(payment.nominal),
+                0,
+              ),
+            0,
+          ) ?? 0;
 
-          const totalTempoPayment =
-            transaction.tempo?.installments.reduce(
-              (installmentTotal, installment) =>
-                installmentTotal +
-                installment.tempoPayments.reduce(
-                  (paymentTotal, payment) =>
-                    paymentTotal + Number(payment.nominal),
-                  0,
-                ),
-              0,
-            ) ?? 0;
+        // -------------------------------------------------
+        // TOTAL PEMBAYARAN
+        // -------------------------------------------------
 
-          // -------------------------------------------------
-          // TOTAL PEMBAYARAN
-          // -------------------------------------------------
+        const totalPembayaran = totalTransactionPayment + totalTempoPayment;
 
-          const totalPembayaran = totalTransactionPayment + totalTempoPayment;
+        // -------------------------------------------------
+        // REFUND
+        // -------------------------------------------------
 
-          // -------------------------------------------------
-          // REFUND
-          // -------------------------------------------------
+        const totalRefund = refundByTransaction.get(transaction.id) ?? 0;
 
-          const totalRefund = refundByTransaction.get(transaction.id) ?? 0;
+        // -------------------------------------------------
+        // KAS MASUK BERSIH
+        // -------------------------------------------------
 
-          // -------------------------------------------------
-          // KAS MASUK BERSIH
-          // -------------------------------------------------
+        const kasMasukBersih = Math.max(totalPembayaran - totalRefund, 0);
 
-          const kasMasukBersih = Math.max(totalPembayaran - totalRefund, 0);
+        totalKasMasuk += kasMasukBersih;
+      }
 
-          return total + kasMasukBersih;
-        }, 0);
-
-        return {
-          date: period.date,
-          value: totalKasMasuk,
-        };
-      }),
-    );
+      return {
+        date: period.date,
+        value: totalKasMasuk,
+      };
+    });
 
     return result;
   }
@@ -1162,122 +1192,131 @@ export class StatistikServices {
       }));
     }
 
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        // =====================================================
-        // TRANSAKSI COMPLETED
-        // =====================================================
+    // =====================================================
+    // AMBIL SEMUA TRANSAKSI SEKALI
+    // =====================================================
 
-        const transactions = await prisma.transaction.findMany({
-          where: {
-            ...(transactionIds !== undefined && {
-              id: {
-                in: transactionIds,
-              },
-            }),
-
-            status: TRANSACTION_STATUS_TYPE.COMPLETED,
-
-            sortDate: {
-              gte: period.startDate,
-              lte: period.endDate,
-            },
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        ...(transactionIds !== undefined && {
+          id: {
+            in: transactionIds,
           },
+        }),
 
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        sortDate: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+
+      select: {
+        id: true,
+        sortDate: true,
+
+        details: {
           select: {
             id: true,
+            quantity: true,
+            hpp: true,
+          },
+        },
+      },
+    });
 
-            details: {
-              select: {
-                id: true,
-                quantity: true,
-                hpp: true,
+    const ids = transactions.map((transaction) => transaction.id);
+
+    // =====================================================
+    // AMBIL SEMUA RETURN SEKALI
+    // =====================================================
+
+    const returns =
+      ids.length > 0
+        ? await prisma.returnTransaction.findMany({
+            where: {
+              status: RETURN_STATUS.APPROVED,
+
+              transactionId: {
+                in: ids,
               },
             },
-          },
-        });
 
-        const ids = transactions.map((transaction) => transaction.id);
+            select: {
+              transactionId: true,
 
-        // =====================================================
-        // RETURN
-        // =====================================================
-
-        const returns =
-          ids.length > 0
-            ? await prisma.returnTransaction.findMany({
-                where: {
-                  status: RETURN_STATUS.APPROVED,
-
-                  transactionId: {
-                    in: ids,
-                  },
-                },
-
+              details: {
                 select: {
-                  transactionId: true,
-
-                  details: {
-                    select: {
-                      transactionDetailId: true,
-                      quantityReturn: true,
-                    },
-                  },
+                  transactionDetailId: true,
+                  quantityReturn: true,
                 },
-              })
-            : [];
+              },
+            },
+          })
+        : [];
 
-        // =====================================================
-        // MAP RETURN
-        // =====================================================
+    // =====================================================
+    // MAP RETURN
+    // =====================================================
 
-        const returnByTransaction = new Map<number, Map<number, number>>();
+    const returnByTransaction = new Map<number, Map<number, number>>();
 
-        for (const retur of returns) {
-          const detailMap =
-            returnByTransaction.get(retur.transactionId) ??
-            new Map<number, number>();
+    for (const retur of returns) {
+      const detailMap =
+        returnByTransaction.get(retur.transactionId) ??
+        new Map<number, number>();
 
-          for (const detail of retur.details) {
-            detailMap.set(
-              detail.transactionDetailId,
-              (detailMap.get(detail.transactionDetailId) ?? 0) +
-                detail.quantityReturn,
-            );
-          }
+      for (const detail of retur.details) {
+        detailMap.set(
+          detail.transactionDetailId,
+          (detailMap.get(detail.transactionDetailId) ?? 0) +
+            detail.quantityReturn,
+        );
+      }
 
-          returnByTransaction.set(retur.transactionId, detailMap);
+      returnByTransaction.set(retur.transactionId, detailMap);
+    }
+
+    // =====================================================
+    // HITUNG MODAL PER PERIODE
+    // =====================================================
+
+    const result = periods.map((period) => {
+      let totalModal = 0;
+
+      for (const transaction of transactions) {
+        if (!transaction.sortDate) continue;
+
+        // Transaksi bukan bagian dari periode ini
+        if (
+          transaction.sortDate < period.startDate ||
+          transaction.sortDate > period.endDate
+        ) {
+          continue;
         }
 
-        // =====================================================
-        // HITUNG HPP NET
-        // =====================================================
+        const returnDetails = returnByTransaction.get(transaction.id);
 
-        let totalModal = 0;
+        for (const detail of transaction.details) {
+          const quantityReturn = returnDetails?.get(detail.id) ?? 0;
 
-        for (const transaction of transactions) {
-          const returnDetails = returnByTransaction.get(transaction.id);
+          const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
 
-          for (const detail of transaction.details) {
-            const quantityReturn = returnDetails?.get(detail.id) ?? 0;
+          const hpp = Number(detail.hpp ?? 0);
 
-            const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
+          const hppNet =
+            detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
 
-            const hpp = Number(detail.hpp ?? 0);
-
-            const hppNet =
-              detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
-
-            totalModal += hppNet;
-          }
+          totalModal += hppNet;
         }
+      }
 
-        return {
-          date: period.date,
-          value: totalModal,
-        };
-      }),
-    );
+      return {
+        date: period.date,
+        value: totalModal,
+      };
+    });
 
     return result;
   }
@@ -1291,7 +1330,10 @@ export class StatistikServices {
 
     const periods = getChartPeriods(startDate, endDate);
 
-    // Shadow tidak memiliki transaksi
+    // =====================================================
+    // SHADOW TIDAK MEMILIKI TRANSAKSI
+    // =====================================================
+
     if (transactionIds !== undefined && transactionIds.length === 0) {
       return periods.map((period) => ({
         date: period.date,
@@ -1299,183 +1341,215 @@ export class StatistikServices {
       }));
     }
 
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        // =====================================================
-        // TRANSAKSI COMPLETED
-        // =====================================================
+    // =====================================================
+    // AMBIL SEMUA TRANSAKSI SEKALI
+    // =====================================================
 
-        const transactions = await prisma.transaction.findMany({
-          where: {
-            ...(transactionIds !== undefined && {
-              id: {
-                in: transactionIds,
-              },
-            }),
-
-            status: TRANSACTION_STATUS_TYPE.COMPLETED,
-
-            sortDate: {
-              gte: period.startDate,
-              lte: period.endDate,
-            },
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        ...(transactionIds !== undefined && {
+          id: {
+            in: transactionIds,
           },
+        }),
 
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        sortDate: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+
+      select: {
+        id: true,
+        totalBayar: true,
+        sortDate: true,
+
+        details: {
           select: {
             id: true,
-            totalBayar: true,
+            quantity: true,
+            hpp: true,
+          },
+        },
+      },
+    });
 
-            details: {
-              select: {
-                id: true,
-                quantity: true,
-                hpp: true,
+    // =====================================================
+    // AMBIL SEMUA RETURN SEKALI
+    // =====================================================
+
+    const transactionIdsForReturn = transactions.map(
+      (transaction) => transaction.id,
+    );
+
+    const returns =
+      transactionIdsForReturn.length > 0
+        ? await prisma.returnTransaction.findMany({
+            where: {
+              status: RETURN_STATUS.APPROVED,
+
+              transactionId: {
+                in: transactionIdsForReturn,
               },
             },
-          },
-        });
 
-        const ids = transactions.map((transaction) => transaction.id);
+            select: {
+              transactionId: true,
+              totalRefundAll: true,
 
-        // =====================================================
-        // RETURN
-        // =====================================================
-
-        const returns =
-          ids.length > 0
-            ? await prisma.returnTransaction.findMany({
-                where: {
-                  status: RETURN_STATUS.APPROVED,
-
-                  transactionId: {
-                    in: ids,
-                  },
-                },
-
+              details: {
                 select: {
-                  transactionId: true,
-                  totalRefundAll: true,
-
-                  details: {
-                    select: {
-                      transactionDetailId: true,
-                      quantityReturn: true,
-                    },
-                  },
+                  transactionDetailId: true,
+                  quantityReturn: true,
                 },
-              })
-            : [];
-
-        // =====================================================
-        // AGREGASI RETURN
-        // =====================================================
-
-        const returnByTransaction = new Map<
-          number,
-          {
-            totalRefund: number;
-            details: Map<number, number>;
-          }
-        >();
-
-        for (const retur of returns) {
-          const existing = returnByTransaction.get(retur.transactionId);
-
-          const returnStatistic = existing ?? {
-            totalRefund: 0,
-            details: new Map<number, number>(),
-          };
-
-          // Refund
-          returnStatistic.totalRefund += Number(retur.totalRefundAll);
-
-          // Quantity return
-          for (const detail of retur.details) {
-            returnStatistic.details.set(
-              detail.transactionDetailId,
-              (returnStatistic.details.get(detail.transactionDetailId) ?? 0) +
-                detail.quantityReturn,
-            );
-          }
-
-          returnByTransaction.set(retur.transactionId, returnStatistic);
-        }
-
-        // =====================================================
-        // HITUNG OMZET & MODAL NET
-        // =====================================================
-
-        let totalOmzetSelesai = 0;
-        let totalModalSelesai = 0;
-
-        for (const transaction of transactions) {
-          const totalBayar = Number(transaction.totalBayar);
-
-          const retur = returnByTransaction.get(transaction.id);
-
-          const totalRefundRetur = retur?.totalRefund ?? 0;
-
-          // ===================================================
-          // OMZET NET
-          // ===================================================
-
-          const omzetNet = Math.max(totalBayar - totalRefundRetur, 0);
-
-          totalOmzetSelesai += omzetNet;
-
-          // ===================================================
-          // HPP NET
-          // ===================================================
-
-          for (const detail of transaction.details) {
-            const quantityReturn = retur?.details.get(detail.id) ?? 0;
-
-            const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
-
-            const hpp = Number(detail.hpp ?? 0);
-
-            const hppNet =
-              detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
-
-            totalModalSelesai += hppNet;
-          }
-        }
-
-        // =====================================================
-        // BARANG KELUAR / KERUGIAN
-        // =====================================================
-
-        const resultBarangKeluar = await prisma.barangKeluar.aggregate({
-          _sum: {
-            totalNilai: true,
-          },
-
-          where: {
-            status: STATUS_INVENTORI_TYPE.POSTED,
-
-            tanggalKeluar: {
-              gte: period.startDate,
-              lte: period.endDate,
+              },
             },
-          },
-        });
+          })
+        : [];
 
-        const totalKerugian = Number(resultBarangKeluar._sum.totalNilai ?? 0);
+    // =====================================================
+    // AGREGASI RETURN
+    // =====================================================
 
-        // =====================================================
-        // LABA
-        // =====================================================
+    const returnByTransaction = new Map<
+      number,
+      {
+        totalRefund: number;
+        details: Map<number, number>;
+      }
+    >();
 
-        const totalLabaKotorSelesai = totalOmzetSelesai - totalModalSelesai;
+    for (const retur of returns) {
+      const existing = returnByTransaction.get(retur.transactionId);
 
-        const totalLabaSelesai = totalLabaKotorSelesai - totalKerugian;
+      const returnStatistic = existing ?? {
+        totalRefund: 0,
+        details: new Map<number, number>(),
+      };
 
-        return {
-          date: period.date,
-          value: totalLabaSelesai,
-        };
-      }),
-    );
+      // Refund
+      returnStatistic.totalRefund += Number(retur.totalRefundAll);
+
+      // Quantity return
+      for (const detail of retur.details) {
+        returnStatistic.details.set(
+          detail.transactionDetailId,
+          (returnStatistic.details.get(detail.transactionDetailId) ?? 0) +
+            detail.quantityReturn,
+        );
+      }
+
+      returnByTransaction.set(retur.transactionId, returnStatistic);
+    }
+
+    // =====================================================
+    // AMBIL SEMUA BARANG KELUAR SEKALI
+    // =====================================================
+
+    const barangKeluar = await prisma.barangKeluar.findMany({
+      where: {
+        status: STATUS_INVENTORI_TYPE.POSTED,
+
+        tanggalKeluar: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+
+      select: {
+        tanggalKeluar: true,
+        totalNilai: true,
+      },
+    });
+
+    // =====================================================
+    // HITUNG LABA PER PERIODE
+    // =====================================================
+
+    const result = periods.map((period) => {
+      let totalOmzetSelesai = 0;
+      let totalModalSelesai = 0;
+      let totalKerugian = 0;
+
+      // ===================================================
+      // TRANSAKSI
+      // ===================================================
+
+      for (const transaction of transactions) {
+        if (!transaction.sortDate) continue;
+
+        // Hanya transaksi pada periode ini
+        if (
+          transaction.sortDate < period.startDate ||
+          transaction.sortDate > period.endDate
+        ) {
+          continue;
+        }
+
+        const totalBayar = Number(transaction.totalBayar);
+
+        const retur = returnByTransaction.get(transaction.id);
+
+        const totalRefundRetur = retur?.totalRefund ?? 0;
+
+        // =================================================
+        // OMZET NET
+        // =================================================
+
+        const omzetNet = Math.max(totalBayar - totalRefundRetur, 0);
+
+        totalOmzetSelesai += omzetNet;
+
+        // =================================================
+        // HPP NET
+        // =================================================
+
+        for (const detail of transaction.details) {
+          const quantityReturn = retur?.details.get(detail.id) ?? 0;
+
+          const quantityNet = Math.max(detail.quantity - quantityReturn, 0);
+
+          const hpp = Number(detail.hpp ?? 0);
+
+          const hppNet =
+            detail.quantity > 0 ? (hpp * quantityNet) / detail.quantity : 0;
+
+          totalModalSelesai += hppNet;
+        }
+      }
+
+      // ===================================================
+      // BARANG KELUAR / KERUGIAN
+      // ===================================================
+
+      for (const item of barangKeluar) {
+        if (!item.tanggalKeluar) continue;
+
+        if (
+          item.tanggalKeluar < period.startDate ||
+          item.tanggalKeluar > period.endDate
+        ) {
+          continue;
+        }
+
+        totalKerugian += Number(item.totalNilai ?? 0);
+      }
+
+      // ===================================================
+      // LABA
+      // ===================================================
+
+      const totalLabaKotorSelesai = totalOmzetSelesai - totalModalSelesai;
+
+      const totalLabaSelesai = totalLabaKotorSelesai - totalKerugian;
+
+      return {
+        date: period.date,
+        value: totalLabaSelesai,
+      };
+    });
 
     return result;
   }
@@ -1497,41 +1571,53 @@ export class StatistikServices {
       }));
     }
 
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        const transactionDetails = await prisma.transactionDetail.findMany({
-          where: {
-            ...(transactionIds !== undefined && {
-              transactionId: {
-                in: transactionIds,
-              },
-            }),
-
-            transaction: {
-              status: TRANSACTION_STATUS_TYPE.COMPLETED,
-
-              completedAt: {
-                gte: period.startDate,
-                lte: period.endDate,
-              },
-            },
+    const transactionDetails = await prisma.transactionDetail.findMany({
+      where: {
+        ...(transactionIds !== undefined && {
+          transactionId: {
+            in: transactionIds,
           },
+        }),
 
+        transaction: {
+          status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+          completedAt: {
+            gte: startDate,
+            lte: endDate,
+          },
+        },
+      },
+
+      select: {
+        produkId: true,
+
+        transaction: {
           select: {
-            produkId: true,
+            completedAt: true,
           },
-        });
+        },
+      },
+    });
 
-        const produkUnique = [
-          ...new Set(transactionDetails.map((item) => item.produkId)),
-        ];
+    const result = periods.map((period) => {
+      const produkUnique = new Set<number>();
 
-        return {
-          date: period.date,
-          value: produkUnique.length,
-        };
-      }),
-    );
+      for (const item of transactionDetails) {
+        const completedAt = item.transaction.completedAt;
+
+        if (!completedAt) continue;
+
+        if (completedAt >= period.startDate && completedAt <= period.endDate) {
+          produkUnique.add(item.produkId);
+        }
+      }
+
+      return {
+        date: period.date,
+        value: produkUnique.size,
+      };
+    });
 
     return result;
   }
@@ -1553,105 +1639,113 @@ export class StatistikServices {
       }));
     }
 
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        // =====================================================
-        // TRANSAKSI COMPLETED
-        // =====================================================
+    // =====================================================
+    // AMBIL SEMUA TRANSAKSI SEKALI
+    // =====================================================
 
-        const transactions = await prisma.transaction.findMany({
-          where: {
-            ...(transactionIds !== undefined && {
-              id: {
-                in: transactionIds,
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        ...(transactionIds !== undefined && {
+          id: {
+            in: transactionIds,
+          },
+        }),
+
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+
+        sortDate: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+
+      select: {
+        id: true,
+        totalItem: true,
+        sortDate: true,
+      },
+    });
+
+    const ids = transactions.map((transaction) => transaction.id);
+
+    // =====================================================
+    // AMBIL SEMUA RETURN SEKALI
+    // =====================================================
+
+    const returns =
+      ids.length > 0
+        ? await prisma.returnTransaction.findMany({
+            where: {
+              status: RETURN_STATUS.APPROVED,
+
+              transactionId: {
+                in: ids,
               },
-            }),
-
-            status: TRANSACTION_STATUS_TYPE.COMPLETED,
-
-            sortDate: {
-              gte: period.startDate,
-              lte: period.endDate,
             },
-          },
 
-          select: {
-            id: true,
-            totalItem: true,
-          },
-        });
+            select: {
+              transactionId: true,
 
-        const ids = transactions.map((transaction) => transaction.id);
-
-        // =====================================================
-        // RETURN
-        // =====================================================
-
-        const returns =
-          ids.length > 0
-            ? await prisma.returnTransaction.findMany({
-                where: {
-                  status: RETURN_STATUS.APPROVED,
-
-                  transactionId: {
-                    in: ids,
-                  },
-                },
-
+              details: {
                 select: {
-                  transactionId: true,
-
-                  details: {
-                    select: {
-                      quantityReturn: true,
-                    },
-                  },
+                  quantityReturn: true,
                 },
-              })
-            : [];
+              },
+            },
+          })
+        : [];
 
-        // =====================================================
-        // HITUNG TOTAL ITEM RETURN
-        // =====================================================
+    // =====================================================
+    // HITUNG TOTAL ITEM RETURN PER TRANSAKSI
+    // =====================================================
 
-        const returnByTransaction = new Map<number, number>();
+    const returnByTransaction = new Map<number, number>();
 
-        for (const retur of returns) {
-          const totalItemReturn = retur.details.reduce(
-            (total, detail) => total + detail.quantityReturn,
-            0,
-          );
+    for (const retur of returns) {
+      const totalItemReturn = retur.details.reduce(
+        (total, detail) => total + detail.quantityReturn,
+        0,
+      );
 
-          returnByTransaction.set(
-            retur.transactionId,
-            (returnByTransaction.get(retur.transactionId) ?? 0) +
-              totalItemReturn,
-          );
+      returnByTransaction.set(
+        retur.transactionId,
+        (returnByTransaction.get(retur.transactionId) ?? 0) + totalItemReturn,
+      );
+    }
+
+    // =====================================================
+    // HITUNG ITEM PER PERIODE
+    // =====================================================
+
+    const result = periods.map((period) => {
+      let totalItem = 0;
+
+      for (const transaction of transactions) {
+        if (!transaction.sortDate) continue;
+
+        // Transaksi bukan bagian dari periode ini
+        if (
+          transaction.sortDate < period.startDate ||
+          transaction.sortDate > period.endDate
+        ) {
+          continue;
         }
 
-        // =====================================================
-        // HITUNG ITEM NET
-        // =====================================================
+        const totalItemReturn = returnByTransaction.get(transaction.id) ?? 0;
 
-        let totalItem = 0;
+        const totalItemNet = Math.max(
+          transaction.totalItem - totalItemReturn,
+          0,
+        );
 
-        for (const transaction of transactions) {
-          const totalItemReturn = returnByTransaction.get(transaction.id) ?? 0;
+        totalItem += totalItemNet;
+      }
 
-          const totalItemNet = Math.max(
-            transaction.totalItem - totalItemReturn,
-            0,
-          );
-
-          totalItem += totalItemNet;
-        }
-
-        return {
-          date: period.date,
-          value: totalItem,
-        };
-      }),
-    );
+      return {
+        date: period.date,
+        value: totalItem,
+      };
+    });
 
     return result;
   }
@@ -3126,7 +3220,10 @@ export class StatistikServices {
 
             {
               status: {
-                not: TRANSACTION_STATUS_TYPE.BOOKING,
+                notIn: [
+                  TRANSACTION_STATUS_TYPE.BOOKING,
+                  TRANSACTION_STATUS_TYPE.CANCELLED,
+                ],
               },
 
               completedAt: dateCondition,
@@ -3176,48 +3273,49 @@ export class StatistikServices {
   ): Promise<ResponseChartType[] | null> {
     const periods = getChartPeriods(startDate, endDate);
 
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        // =======================================================
-        // BARANG KELUAR
-        // =======================================================
+    // =======================================================
+    // AMBIL SEMUA BARANG KELUAR SEKALI
+    // =======================================================
 
-        const totalBarangKeluar = await prisma.barangKeluar.aggregate({
-          where: {
-            status: STATUS_INVENTORI_TYPE.POSTED,
+    const barangKeluar = await prisma.barangKeluar.findMany({
+      where: {
+        status: STATUS_INVENTORI_TYPE.POSTED,
 
-            tanggalKeluar: {
-              gte: period.startDate,
-              lte: period.endDate,
-            },
-          },
+        tanggalKeluar: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
 
-          _sum: {
-            totalNilai: true,
-          },
-        });
+      select: {
+        tanggalKeluar: true,
+        totalNilai: true,
+      },
+    });
 
-        // =======================================================
-        // TOTAL KERUGIAN
-        // =======================================================
-        //
-        // Kerugian =
-        //
-        // Barang Keluar
-        // +
-        // Stock Opname
-        //
+    // =======================================================
+    // KELOMPOKKAN SESUAI PERIODE
+    // =======================================================
 
-        const totalKerugianBarangKeluar = Number(
-          totalBarangKeluar._sum.totalNilai ?? 0,
-        );
+    const result = periods.map((period) => {
+      let totalKerugianBarangKeluar = 0;
 
-        return {
-          date: period.date,
-          value: totalKerugianBarangKeluar,
-        };
-      }),
-    );
+      for (const item of barangKeluar) {
+        if (!item.tanggalKeluar) continue;
+
+        if (
+          item.tanggalKeluar >= period.startDate &&
+          item.tanggalKeluar <= period.endDate
+        ) {
+          totalKerugianBarangKeluar += Number(item.totalNilai ?? 0);
+        }
+      }
+
+      return {
+        date: period.date,
+        value: totalKerugianBarangKeluar,
+      };
+    });
 
     return result;
   }
@@ -3262,45 +3360,66 @@ export class StatistikServices {
   ): Promise<ResponseChartType[] | null> {
     const periods = getChartPeriods(startDate, endDate);
 
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        const barangKeluar = await prisma.barangKeluar.findMany({
-          where: {
-            createdAt: {
-              gte: period.startDate,
-              lte: period.endDate,
-            },
-            jenisKeluar: {
-              nama: {
-                equals: "rusak",
-              },
-            },
+    // =======================================================
+    // AMBIL SEMUA BARANG RUSAK SEKALI
+    // =======================================================
+
+    const barangKeluar = await prisma.barangKeluar.findMany({
+      where: {
+        createdAt: {
+          gte: startDate,
+          lte: endDate,
+        },
+
+        jenisKeluar: {
+          nama: {
+            equals: "rusak",
           },
+        },
+      },
+
+      select: {
+        createdAt: true,
+
+        detailBarangKeluars: {
           select: {
-            detailBarangKeluars: {
-              select: {
-                jumlahStok: true,
-              },
-            },
+            jumlahStok: true,
           },
-        });
+        },
+      },
+    });
 
-        const total = barangKeluar.reduce((total, barang) => {
-          return (
-            total +
-            barang.detailBarangKeluars.reduce(
-              (subtotal, detail) => subtotal + detail.jumlahStok,
-              0,
-            )
-          );
-        }, 0);
+    // =======================================================
+    // HITUNG BARANG RUSAK PER PERIODE
+    // =======================================================
 
-        return {
-          date: period.date,
-          value: total,
-        };
-      }),
-    );
+    const result = periods.map((period) => {
+      let total = 0;
+
+      for (const barang of barangKeluar) {
+        if (!barang.createdAt) continue;
+
+        // Barang keluar bukan bagian dari periode ini
+        if (
+          barang.createdAt < period.startDate ||
+          barang.createdAt > period.endDate
+        ) {
+          continue;
+        }
+
+        const totalDetail = barang.detailBarangKeluars.reduce(
+          (subtotal, detail) => subtotal + detail.jumlahStok,
+          0,
+        );
+
+        total += totalDetail;
+      }
+
+      return {
+        date: period.date,
+        value: total,
+      };
+    });
 
     return result;
   }
@@ -3312,45 +3431,66 @@ export class StatistikServices {
   ): Promise<ResponseChartType[] | null> {
     const periods = getChartPeriods(startDate, endDate);
 
-    const result = await Promise.all(
-      periods.map(async (period) => {
-        const barangKeluar = await prisma.barangKeluar.findMany({
-          where: {
-            createdAt: {
-              gte: period.startDate,
-              lte: period.endDate,
-            },
-            jenisKeluar: {
-              nama: {
-                equals: "hilang",
-              },
-            },
+    // =======================================================
+    // AMBIL SEMUA BARANG HILANG SEKALI
+    // =======================================================
+
+    const barangKeluar = await prisma.barangKeluar.findMany({
+      where: {
+        createdAt: {
+          gte: startDate,
+          lte: endDate,
+        },
+
+        jenisKeluar: {
+          nama: {
+            equals: "hilang",
           },
+        },
+      },
+
+      select: {
+        createdAt: true,
+
+        detailBarangKeluars: {
           select: {
-            detailBarangKeluars: {
-              select: {
-                jumlahStok: true,
-              },
-            },
+            jumlahStok: true,
           },
-        });
+        },
+      },
+    });
 
-        const total = barangKeluar.reduce((total, barang) => {
-          return (
-            total +
-            barang.detailBarangKeluars.reduce(
-              (subtotal, detail) => subtotal + detail.jumlahStok,
-              0,
-            )
-          );
-        }, 0);
+    // =======================================================
+    // HITUNG BARANG HILANG PER PERIODE
+    // =======================================================
 
-        return {
-          date: period.date,
-          value: total,
-        };
-      }),
-    );
+    const result = periods.map((period) => {
+      let total = 0;
+
+      for (const barang of barangKeluar) {
+        if (!barang.createdAt) continue;
+
+        // Barang keluar bukan bagian dari periode ini
+        if (
+          barang.createdAt < period.startDate ||
+          barang.createdAt > period.endDate
+        ) {
+          continue;
+        }
+
+        const totalDetail = barang.detailBarangKeluars.reduce(
+          (subtotal, detail) => subtotal + detail.jumlahStok,
+          0,
+        );
+
+        total += totalDetail;
+      }
+
+      return {
+        date: period.date,
+        value: total,
+      };
+    });
 
     return result;
   }
@@ -3978,9 +4118,9 @@ export class StatistikServices {
     // GLOBAL
     // =========================================================
 
-    let totalStok = 0;
-    let totalModal = 0;
-    let totalEstimasiOmzet = 0;
+    let totalStok: number = 0;
+    let totalModal: number = 0;
+    let totalEstimasiOmzet: number = 0;
 
     // =========================================================
     // PER KATEGORI
@@ -3997,6 +4137,8 @@ export class StatistikServices {
 
       const modalProduk = produk.stok * hargaModal;
       const estimasiOmzetProduk = produk.stok * produk.hargaJual;
+      const estimasiModalProduk =
+        Number(produk.hargaModalRataRata) * produk.stok;
 
       // ----- GLOBAL -----
 
@@ -4011,6 +4153,7 @@ export class StatistikServices {
       if (existing) {
         existing.totalStok += produk.stok;
         existing.totalEstimasiOmzet += estimasiOmzetProduk;
+        existing.totalEstimasiModal += estimasiModalProduk;
         existing.totalProduk += 1;
       } else {
         kategoriMap.set(produk.kategoriId, {
@@ -4018,6 +4161,7 @@ export class StatistikServices {
           namaKategori: produk.kategori.nama,
           totalStok: produk.stok,
           totalEstimasiOmzet: estimasiOmzetProduk,
+          totalEstimasiModal: estimasiModalProduk,
           totalProduk: 1,
         });
       }

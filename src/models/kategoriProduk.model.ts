@@ -8,7 +8,6 @@ export interface IKategoriProdukType {
   updatedAt: Date;
 }
 
-// create
 export interface CreateKategoriProdukType extends Pick<
   IKategoriProdukType,
   "nama"
@@ -16,24 +15,19 @@ export interface CreateKategoriProdukType extends Pick<
   keterangan?: string;
 }
 
-// update
 export interface UpdateKategoriProdukType extends Partial<CreateKategoriProdukType> {}
 
-// response
 export interface KategoriProdukResponseType extends IKategoriProdukType {}
 
-// to response
 export const toKategoriProdukResponse = (
   kategoriProduk: IKategoriProdukType,
 ): KategoriProdukResponseType => kategoriProduk;
 
-// response with meta
 export interface ResponseKategoriProdukWithMetaType {
   meta: MetaType;
   data: KategoriProdukResponseType[];
 }
 
-// response for choose
 export interface ResponseKategoriProdukChooseType {
   id: number;
   nama: string;

@@ -3,36 +3,16 @@ import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import {
   LoginPenggunaInternalType,
   RegisterPenggunaInternalType,
+  UpdateDataPenggunaType,
 } from "../models/penggunaInternal.model";
 
 export class AuthValidations {
-  // only char schema
-  private static onlyCharSchema(min: number = 1, max: number = 100) {
-    return z
-      .string()
-      .trim()
-      .min(min)
-      .max(max)
-      .regex(/^[A-Za-z\s.,]+$/);
-  }
-
-  // string schema
-  private static stringSchema(min: number = 1, max: number = 100) {
-    return z.string().trim().min(min).max(max);
-  }
-
-  // password schema
-  private static passwordSchema(min: number = 6, max: number = 50) {
-    return z.string().trim().min(min).max(max);
-  }
-
-  // create user schema
   static readonly CREATE = z
     .object({
-      nama: this.onlyCharSchema(),
-      username: this.stringSchema(),
-      password: this.passwordSchema(),
-      confirmPassword: this.passwordSchema(),
+      nama: z.string().trim().min(1).max(100),
+      username: z.string().trim().min(1).max(100),
+      password: z.string().trim().min(1).max(100),
+      confirmPassword: z.string().trim().min(1).max(100),
       role: z.enum([ROLE_INTERNAL_TYPE.KASIR]),
     })
     .superRefine((data, ctx) => {
@@ -46,18 +26,38 @@ export class AuthValidations {
     })
     .strict() satisfies z.ZodType<RegisterPenggunaInternalType>;
 
-  // login
   static readonly LOGIN = z
     .object({
-      identifier: this.stringSchema(),
-      password: this.passwordSchema(),
+      identifier: z.string().trim().min(1).max(100),
+      password: z.string().trim().min(1).max(100),
     })
     .strict() satisfies z.ZodType<LoginPenggunaInternalType>;
 
-  // params id
-  static readonly PARAMS_ID = z
+  static readonly UPDATE_PASSWORD = z
     .object({
-      id: z.coerce.number().int().positive().max(2147483647),
+      password: z.string().trim().min(1).max(100),
+      confirmPassword: z.string().trim().min(1).max(100),
     })
-    .strict() as z.ZodType<{ id: number }>;
+    .superRefine((data, ctx) => {
+      if (data.password !== data.confirmPassword) {
+        ctx.addIssue({
+          code: "custom",
+          message: "password tidak sama",
+          path: ["confirmPassword"],
+        });
+      }
+    })
+    .strict() as z.ZodType<{ password: string; confirmPassword: string }>;
+
+  static readonly UPDATE_DATA_PENGGUNA = z
+    .object({
+      email: z.email().or(z.literal("")).optional(),
+
+      nama: z.string().trim().min(1).max(100).or(z.literal("")).optional(),
+
+      username: z.string().trim().min(1).max(100).or(z.literal("")).optional(),
+    })
+    .strict() as z.ZodType<
+    Partial<Pick<UpdateDataPenggunaType, "email" | "nama" | "username">>
+  >;
 }

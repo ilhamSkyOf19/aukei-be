@@ -1,6 +1,9 @@
 import PDFDocument from "pdfkit";
+
 import { paginate } from "../helpers/paginate";
+
 import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
+
 import { formatAngka } from "../helpers/currency";
 
 type JenisTransaksi = "TEMPO" | "BOOKING" | "COMPLETED";
@@ -34,7 +37,6 @@ interface InvoiceKasir {
 }
 
 interface InvoiceItem {
-  kodeBarang?: string | null;
   namaBarang: string;
   qty: number;
   harga: number;
@@ -69,6 +71,7 @@ interface TableColumn {
 }
 
 const PX_TO_PT = 0.75;
+
 const px = (value: number): number => value * PX_TO_PT;
 
 const PAGE_WIDTH = 9.5 * 72;
@@ -76,11 +79,13 @@ const PAGE_HEIGHT = 6 * 72;
 
 const PADDING_X = px(28.8);
 const PADDING_TOP = px(48);
+
 const CONTENT_WIDTH = PAGE_WIDTH - PADDING_X * 2;
 
 const FONT_REGULAR = "Helvetica";
 const FONT_BOLD = "Helvetica-Bold";
 const FONT_ITALIC = "Helvetica-Oblique";
+
 const BLACK = "#000000";
 
 const FS_BASE = px(15);
@@ -95,7 +100,10 @@ const FS_TABLE_HEADER = px(14);
 const FS_TABLE = px(14);
 const FS_PRODUCT_NAME = px(14);
 const FS_SUMMARY = px(15);
-const FS_GRAND_TOTAL = px(16);
+const FS_GRAND_TOTAL = px(17);
+
+const FS_TERBILANG = px(13);
+const SUMMARY_GAP = px(8);
 const FS_NOTE = px(11);
 const FS_PAGE = px(11);
 
@@ -104,18 +112,49 @@ const RIGHT_HEADER_WIDTH = CONTENT_WIDTH * 0.4;
 
 const INFO_LABEL_WIDTH = px(110);
 const INFO_COLON_WIDTH = px(10);
+
 const KASIR_LABEL_WIDTH = px(50);
+
 const INFO_LINE_HEIGHT = px(14 * 1.35);
 const INFO_GAP = px(1);
 
 const TABLE_COLUMNS: TableColumn[] = [
-  { key: "no", label: "No", pct: 6, align: "center" },
-  { key: "namaBarang", label: "Nama Barang", pct: 36, align: "left" },
-  { key: "kodeBarang", label: "Kode", pct: 10, align: "left" },
-  { key: "qty", label: "Qty", pct: 10, align: "center" },
-  { key: "harga", label: "Harga", pct: 10, align: "right" },
-  { key: "diskon", label: "Diskon", pct: 10, align: "right" },
-  { key: "jumlah", label: "Jumlah", pct: 18, align: "right" },
+  {
+    key: "no",
+    label: "No",
+    pct: 6,
+    align: "center",
+  },
+  {
+    key: "namaBarang",
+    label: "Nama Barang",
+    pct: 40,
+    align: "left",
+  },
+  {
+    key: "qty",
+    label: "Qty",
+    pct: 10,
+    align: "center",
+  },
+  {
+    key: "harga",
+    label: "Harga",
+    pct: 14,
+    align: "right",
+  },
+  {
+    key: "diskon",
+    label: "Diskon",
+    pct: 14,
+    align: "right",
+  },
+  {
+    key: "jumlah",
+    label: "Jumlah",
+    pct: 16,
+    align: "right",
+  },
 ];
 
 const TABLE_HEADER_HEIGHT = px(26);
@@ -123,6 +162,7 @@ const TABLE_ROW_HEIGHT = px(22);
 const CELL_PAD_X = px(3);
 
 const SUMMARY_ROW_HEIGHT = px(22);
+
 const SIGNATURE_MARGIN_TOP = px(16);
 const SIGNATURE_WIDTH = px(180);
 const SIGNATURE_SPACE = px(58);
@@ -162,12 +202,14 @@ function drawInfoRow(
   fontSize = FS_INFO,
 ): number {
   doc.font(FONT_BOLD).fontSize(fontSize).fillColor(BLACK);
+
   doc.text(label, x, y, {
     width: labelWidth,
     lineBreak: false,
   });
 
   doc.font(FONT_REGULAR).fontSize(fontSize);
+
   doc.text(":", x + labelWidth, y, {
     width: INFO_COLON_WIDTH,
     align: "center",
@@ -227,6 +269,7 @@ function drawBrand(
 function drawHeader(doc: PDFKit.PDFDocument, data: InvoiceData): number {
   const xLeft = PADDING_X;
   const xRight = PADDING_X + LEFT_HEADER_WIDTH;
+
   const yStart = PADDING_TOP - px(20);
 
   const paymentLabel = paymentLabelOf(data.payment.method);
@@ -410,7 +453,6 @@ function drawLine(
 }
 
 function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
-  // CSS: the table header has both a top and bottom border.
   drawLine(doc, y);
 
   TABLE_COLUMNS.forEach((column, index) => {
@@ -427,6 +469,7 @@ function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
   });
 
   const lineY = y + TABLE_HEADER_HEIGHT;
+
   drawLine(doc, lineY);
 
   return lineY;
@@ -442,7 +485,6 @@ function drawTableRow(
   const values = [
     String(rowNumber),
     item.namaBarang,
-    item.kodeBarang ?? "-",
     String(item.qty),
     formatAngka(item.harga),
     formatAngka(item.diskon),
@@ -467,19 +509,11 @@ function drawTableRow(
 
   const lineY = y + TABLE_ROW_HEIGHT;
 
-  // Product rows have no separator. The last product row has the CSS
-  // .row-akhir bottom border.
   if (isLastItem) {
     drawLine(doc, lineY);
   }
 
   return lineY;
-}
-
-function drawSummarySeparator(doc: PDFKit.PDFDocument, y: number): number {
-  drawLine(doc, y);
-
-  return y + px(2);
 }
 
 function drawSummaryRows(
@@ -489,16 +523,30 @@ function drawSummaryRows(
 ): number {
   const { summary, payment, meta } = data;
 
-  const qtyX = getColumnX(3);
-  const qtyW = getColumnWidth(3);
+  /*
+   * Beri jarak antara tabel barang dan summary.
+   * Garis bawah item terakhir tetap berada di posisi sebelumnya,
+   * sedangkan isi summary dimulai sedikit di bawahnya.
+   */
+  y += SUMMARY_GAP;
 
-  const summaryLabelX = getColumnX(4);
-  const summaryLabelW = getColumnWidth(4) + getColumnWidth(5);
+  const qtyX = getColumnX(2);
+  const qtyW = getColumnWidth(2);
 
-  const amountX = getColumnX(6);
-  const amountW = getColumnWidth(6);
+  const summaryLabelX = getColumnX(3);
+
+  const summaryLabelW = getColumnWidth(3) + getColumnWidth(4);
+
+  const amountX = getColumnX(5);
+  const amountW = getColumnWidth(5);
 
   const leftWidth = getColumnX(3) - PADDING_X;
+
+  /*
+   * =========================
+   * GRAND TOTAL
+   * =========================
+   */
 
   doc.font(FONT_REGULAR).fontSize(FS_SUMMARY).fillColor(BLACK);
 
@@ -526,10 +574,16 @@ function drawSummaryRows(
 
   y += SUMMARY_ROW_HEIGHT;
 
+  /*
+   * =========================
+   * UANG MUKA / PEMBAYARAN
+   * =========================
+   */
+
   const showBayarInfo = payment.lunas === undefined || payment.lunas === false;
 
   const labelBayar = showBayarInfo
-    ? meta.jenisTransaksi !== "COMPLETED" || payment.method === "TEMPO"
+    ? meta.jenisTransaksi === "BOOKING" || payment.method === "TEMPO"
       ? "Uang Muka"
       : paymentLabelOf(payment.method)
     : "";
@@ -544,11 +598,16 @@ function drawSummaryRows(
 
   const terbilangWidth = leftWidth - CELL_PAD_X * 2;
 
-  doc.font(FONT_REGULAR).fontSize(FS_SUMMARY).fillColor(BLACK);
+  /*
+   * Terbilang dibuat lebih kecil dari
+   * teks summary lainnya.
+   */
+  doc.font(FONT_REGULAR).fontSize(FS_TERBILANG).fillColor(BLACK);
 
-  doc.text(terbilangText, PADDING_X + CELL_PAD_X, y + px(2), {
+  doc.text(terbilangText, PADDING_X + CELL_PAD_X, y + px(3), {
     width: terbilangWidth,
     lineGap: 0,
+    lineBreak: false,
   });
 
   doc.font(FONT_BOLD).fontSize(FS_SUMMARY).fillColor(BLACK);
@@ -567,13 +626,17 @@ function drawSummaryRows(
     lineBreak: false,
   });
 
-  doc.font(FONT_REGULAR).fontSize(FS_SUMMARY);
+  /*
+   * Karena font Terbilang sekarang lebih kecil,
+   * tinggi baris tetap mengikuti SUMMARY_ROW_HEIGHT.
+   */
+  y += SUMMARY_ROW_HEIGHT;
 
-  const terbilangHeight = doc.heightOfString(terbilangText, {
-    width: terbilangWidth,
-  });
-
-  y += Math.max(SUMMARY_ROW_HEIGHT, terbilangHeight + px(4));
+  /*
+   * =========================
+   * SISA TAGIHAN
+   * =========================
+   */
 
   if (payment.method === "TEMPO") {
     doc.font(FONT_BOLD).fontSize(FS_SUMMARY).fillColor(BLACK);
@@ -600,6 +663,12 @@ function drawSummaryRows(
     y += SUMMARY_ROW_HEIGHT;
   }
 
+  /*
+   * =========================
+   * ONGKIR
+   * =========================
+   */
+
   if (summary.ongkir != null && summary.ongkir > 0) {
     doc.font(FONT_BOLD).fontSize(FS_SUMMARY).fillColor(BLACK);
 
@@ -619,6 +688,12 @@ function drawSummaryRows(
 
     y += SUMMARY_ROW_HEIGHT;
   }
+
+  /*
+   * =========================
+   * CATATAN + KEMBALIAN
+   * =========================
+   */
 
   doc.font(FONT_ITALIC).fontSize(FS_NOTE).fillColor(BLACK);
 
@@ -660,8 +735,11 @@ function drawSummaryRows(
 
 function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
   const freeWidth = CONTENT_WIDTH - SIGNATURE_WIDTH * 2;
+
   const edgeGap = freeWidth / 4;
+
   const leftX = PADDING_X + edgeGap;
+
   const rightX = leftX + SIGNATURE_WIDTH + freeWidth / 2;
 
   const boxes = [
@@ -775,7 +853,8 @@ export function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
         });
 
         if (isLastPage) {
-          // The last product row already carries the summary-top line.
+          // The last product row already
+          // carries the summary-top line.
           y = drawSummaryRows(doc, y, data);
 
           drawSignature(doc, y + SIGNATURE_MARGIN_TOP);

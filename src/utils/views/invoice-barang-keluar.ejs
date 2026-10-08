@@ -7,10 +7,12 @@
 
     <title>Barang Keluar</title>
 
+    
     <link
       rel="stylesheet"
-      href="https://api2.aukei.my.id/css/invoice-barang-keluar.css?v=5"
+      href="https://api2.aukei.my.id/css/invoice-barang-keluar.css?v=7"
     />
+  
 
   </head>
 
@@ -30,8 +32,8 @@
             0
           );
 
-        // Jumlah kolom tabel menyesuaikan hak akses (owner)
-        const totalCols = owner ? 6 : 4;
+        // Jumlah kolom tabel setelah Kode dihapus
+        const totalCols = owner ? 5 : 3;
       %>
 
 
@@ -39,14 +41,14 @@
 
 
         <!-- =================================================
-             HEADER
+            HEADER
         ================================================== -->
 
         <div class="header">
 
 
           <!-- =========================
-               COMPANY
+              COMPANY
           ========================== -->
 
           <div class="left-header">
@@ -76,13 +78,11 @@
             </p>
 
 
-
-
           </div>
 
 
           <!-- =========================
-               DOCUMENT TITLE
+              DOCUMENT TITLE
           ========================== -->
 
           <div class="right-header">
@@ -99,14 +99,14 @@
 
 
         <!-- =================================================
-             DOCUMENT INFORMATION
+            DOCUMENT INFORMATION
         ================================================== -->
 
         <div class="document-info">
 
 
           <!-- =========================
-               LEFT INFORMATION
+              LEFT INFORMATION
           ========================== -->
 
           <div class="document-info-group">
@@ -124,9 +124,7 @@
                 :
               </p>
 
-              <p
-                class="value"
-              >
+              <p class="value">
                 <%= meta.kodeReferensi %>
               </p>
 
@@ -155,9 +153,8 @@
           </div>
 
 
-
           <!-- =========================
-               RIGHT INFORMATION
+              RIGHT INFORMATION
           ========================== -->
 
           <div class="document-info-group">
@@ -209,14 +206,14 @@
 
 
         <!-- =================================================
-             TABLE
+            TABLE
         ================================================== -->
 
         <table class="items-table">
 
 
           <!-- =========================
-               TABLE HEADER
+              TABLE HEADER
           ========================== -->
 
           <thead>
@@ -227,21 +224,15 @@
                 No
               </th>
 
-             
-
               <th class="col-nama">
                 Nama Barang
               </th>
 
-               <th class="col-kode">
-                Kode
-              </th>
-
               <% if (owner) { %>
 
-              <th class="col-harga right">
-                Hrg. Modal
-              </th>
+                <th class="col-harga right">
+                  Hrg. Modal
+                </th>
 
               <% } %>
 
@@ -251,9 +242,9 @@
 
               <% if (owner) { %>
 
-              <th class="col-nilai right">
-                Total Nilai
-              </th>
+                <th class="col-nilai right">
+                  Total Nilai
+                </th>
 
               <% } %>
 
@@ -264,7 +255,7 @@
 
 
           <!-- =========================
-               TABLE BODY
+              TABLE BODY
           ========================== -->
 
           <tbody>
@@ -276,63 +267,61 @@
 
                 <!-- NO -->
 
-                <td class="center">
+                <td class="col-no center">
                   <%= rowOffset + i + 1 %>
                 </td>
 
-                  <!-- NAMA BARANG -->
 
-                     <td style="font-size: 14px;">
+                <!-- NAMA BARANG -->
+
+                <td
+                  class="col-nama"
+                  style="font-size: 14px;"
+                >
                   <%= item.produk.nama %>
                 </td>
 
 
-                <!-- KODE BARANG -->
+                <% if (owner) { %>
 
-              <td>
-                 <%= item.produk.kode ?? "-" %>
-              </td>
+                  <!-- HARGA MODAL -->
 
+                  <td class="col-harga right">
 
+                    <%= formatRupiah(
+                      item.hargaModalSatuan
+                    ) %>
 
-              <% if (owner) { %>
+                  </td>
 
-                <!-- HARGA MODAL -->
-
-                <td class="right">
-                  <%= formatRupiah(
-                    item.hargaModalSatuan
-                  ) %>
-                </td>
-
-              <% } %>
-
+                <% } %>
 
 
                 <!-- TOTAL ITEM -->
 
-                <td class="center">
+                <td class="col-item center">
+
                   <%= formatAngka(
                     item.jumlahStok
                   ) %>
-                </td>
-
-
-
-              <% if (owner) { %>
-
-                <!-- TOTAL NILAI -->
-
-                <td class="right">
-
-                  <%= formatRupiah(
-                    Number(item.hargaModalSatuan) *
-                    Number(item.jumlahStok)
-                  ) %>
 
                 </td>
 
-              <% } %>
+
+                <% if (owner) { %>
+
+                  <!-- TOTAL NILAI -->
+
+                  <td class="col-nilai right">
+
+                    <%= formatRupiah(
+                      Number(item.hargaModalSatuan) *
+                      Number(item.jumlahStok)
+                    ) %>
+
+                  </td>
+
+                <% } %>
 
 
               </tr>
@@ -342,14 +331,14 @@
 
 
             <!-- =================================================
-                 SUMMARY
+                SUMMARY
             ================================================== -->
 
             <% if (isLastPage) { %>
 
 
               <!-- =========================
-                   SUMMARY SEPARATOR
+                  SUMMARY SEPARATOR
               ========================== -->
 
               <tr class="summary-separator">
@@ -359,37 +348,44 @@
               </tr>
 
 
-
               <!-- =========================
-                   TOTAL ITEM
+                  TOTAL ITEM
               ========================== -->
 
               <tr class="summary-row">
 
 
-                <td colspan="<%= owner ? 4 : 2 %>">
+                <!-- KETERANGAN -->
+
+                <td colspan="<%= owner ? 3 : 2 %>">
 
                   <div class="summary-description">
 
-                    <p class="notes-title">
+                    <span
+                      class="notes-title"
+                      style="font-size: 13px !important;"
+                    >
                       Keterangan :
-                    </p>
+                    </span>
 
-                    <p class="notes-text">
+                    <span
+                      class="notes-text"
+                      style="font-size: 13px !important;"
+                    >
                       <%= sumary.keterangan || "-" %>
-                    </p>
+                    </span>
 
                   </div>
 
                 </td>
 
 
-                <td class="summary-label">
-                  Total Item
-                </td>
+                <!-- TOTAL ITEM -->
 
-
-                <td class="summary-value center">
+                <td
+                  class="col-item summary-value summary-total-item bold"
+                  style="font-size: 17px !important; text-align: center !important;"
+                >
 
                   <%= formatAngka(
                     sumary.totalItem
@@ -398,81 +394,86 @@
                 </td>
 
 
+                <% if (owner) { %>
+
+
+                  <!-- TOTAL NILAI -->
+
+                  <td
+                    class="col-nilai summary-value summary-total-nilai bold"
+                    style="font-size: 17px !important;"
+                  >
+
+                    <%= formatRupiah(
+                      sumary.totalNilai
+                    ) %>
+
+                  </td>
+
+
+                <% } %>
+
+
               </tr>
 
 
 
               <% if (owner) { %>
 
-              <!-- =========================
-                   TOTAL NILAI
-              ========================== -->
 
-              <tr class="summary-row">
+                <!-- =========================
+                    GRAND TOTAL
+                ========================== -->
 
-
-                <td colspan="4">
-
-                  <% if (sumary.terbilang) { %>
-
-                    <p class="terbilang">
-
-                      Terbilang :
-                      <%= sumary.terbilang %>
-
-                    </p>
-
-                  <% } %>
-
-                </td>
+                <tr class="grand-total-row">
 
 
-                <td class="summary-label">
-                  Total Nilai
-                </td>
+                  <!-- TERBILANG / AREA KIRI -->
+
+                  <td colspan="3">
+
+                    <% if (sumary.terbilang) { %>
+
+                      <p class="terbilang">
+
+                        Terbilang :
+                        <%= sumary.terbilang %>
+
+                      </p>
+
+                    <% } %>
+
+                  </td>
 
 
-                <td class="summary-value">
+                  <!-- GRAND TOTAL -->
 
-                  <%= formatRupiah(
-                    sumary.totalNilai
-                  ) %>
+                  <td
+                    class="col-item grand-total-label"
+                    style="font-size: 15px !important;"
+                  >
 
-                </td>
+                    GRAND TOTAL
 
-
-              </tr>
-
-
-
-              <!-- =========================
-                   GRAND TOTAL
-              ========================== -->
-
-              <tr class="grand-total-row">
+                  </td>
 
 
-                <td colspan="3"></td>
+                  <!-- NILAI GRAND TOTAL -->
+
+                  <td
+                    class="col-nilai grand-total-value"
+                    style="font-size: 17px !important;"
+                  >
+
+                    <%= formatRupiah(
+                      sumary.totalNilai
+                    ) %>
+
+                  </td>
 
 
-                <td
-                  colspan="2"
-                  class="grand-total-label"
-                >
-                  GRAND TOTAL
-                </td>
+                </tr>
 
-
-                <td class="grand-total-value">
-
-                  <%= formatRupiah(
-                    sumary.totalNilai
-                  ) %>
-
-                </td>
-
-
-              </tr>
 
               <% } %>
 
@@ -487,7 +488,7 @@
 
 
         <!-- =================================================
-             FOOTER
+            FOOTER
         ================================================== -->
 
         <% if (isLastPage) { %>
@@ -495,9 +496,7 @@
           <div class="signature">
 
 
-            <!-- =========================
-                 DIKETAHUI OLEH
-            ========================== -->
+            <!-- DIKETAHUI OLEH -->
 
             <div class="sign-box">
 
@@ -510,9 +509,7 @@
             </div>
 
 
-            <!-- =========================
-                 DITERIMA OLEH
-            ========================== -->
+            <!-- DITERIMA OLEH -->
 
             <div class="sign-box">
 
@@ -532,14 +529,16 @@
 
 
         <!-- =================================================
-             PAGE NUMBER
+            PAGE NUMBER
         ================================================== -->
 
         <div class="page">
 
           <p>
+
             Halaman
             <%= pageIndex + 1 %>/<%= totalPages %>
+
           </p>
 
         </div>

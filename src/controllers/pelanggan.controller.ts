@@ -29,7 +29,7 @@ export class PelangganControllers {
       if (!service)
         return ResponseResult.error(res, 400, "gagal membuat pelanggan");
 
-      return ResponseResult.success(
+      return ResponseResult.success<ResponsePelangganType | null>(
         service,
         res,
         201,
@@ -56,7 +56,7 @@ export class PelangganControllers {
         req: req.body,
       });
 
-      return ResponseResult.success(
+      return ResponseResult.success<ResponsePelangganType | null>(
         service,
         res,
         200,
@@ -118,7 +118,12 @@ export class PelangganControllers {
         return ResponseResult.error(res, 404, "pelanggan tidak ditemukan");
       }
 
-      return ResponseResult.success(service, res, 200, "success get pelanggan");
+      return ResponseResult.success<ResponsePelangganType | null>(
+        service,
+        res,
+        200,
+        "success get pelanggan",
+      );
     } catch (error) {
       next(error);
     }
@@ -136,7 +141,12 @@ export class PelangganControllers {
         return ResponseResult.error(res, 404, "pelanggan tidak ditemukan");
       }
 
-      return ResponseResult.success(service, res, 200, "success get pelanggan");
+      return ResponseResult.success<ResponsePelangganType | null>(
+        service,
+        res,
+        200,
+        "success get pelanggan",
+      );
     } catch (error) {
       next(error);
     }
@@ -246,7 +256,7 @@ export class PelangganControllers {
         return ResponseResult.error(res, 404, "pelanggan tidak ditemukan");
       }
 
-      return ResponseResult.success(null, res, 200, "success delete pelanggan");
+      return ResponseResult.successNoContent(res, "success delete pelanggan");
     } catch (error) {
       next(error);
     }
@@ -272,7 +282,7 @@ export class PelangganControllers {
 
       await PelangganServices.deleteMany(ids);
 
-      return ResponseResult.success(null, res, 200, "success delete pelanggan");
+      return ResponseResult.successNoContent(res, "success delete pelanggan");
     } catch (error) {
       next(error);
     }

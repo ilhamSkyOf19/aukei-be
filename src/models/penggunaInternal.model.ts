@@ -1,27 +1,25 @@
-import { MetaType, ROLE_INTERNAL_TYPE } from "../types/constant.types";
+import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 
-// Pengguna
 export interface IPenggunaInternalType {
   id: number;
   nama: string;
   username: string;
   password: string;
   isActive: boolean;
+  email?: string | null;
   role: ROLE_INTERNAL_TYPE;
   createdAt: Date;
   updatedAt: Date;
 }
 
-// register for request
 export interface RegisterPenggunaInternalType extends Omit<
   IPenggunaInternalType,
-  "id" | "createdAt" | "updatedAt" | "role" | "isActive"
+  "id" | "createdAt" | "updatedAt" | "role" | "isActive" | "email"
 > {
   role: Exclude<ROLE_INTERNAL_TYPE, "OWNER">;
   confirmPassword: string;
 }
 
-// login for request
 export interface LoginPenggunaInternalType extends Pick<
   IPenggunaInternalType,
   "password"
@@ -29,27 +27,23 @@ export interface LoginPenggunaInternalType extends Pick<
   identifier: string;
 }
 
-// create pengguna
 export interface CreatePenggunaInternalType extends Omit<
   IPenggunaInternalType,
-  "id" | "createdAt" | "updatedAt" | "role" | "isActive"
+  "id" | "createdAt" | "updatedAt" | "role" | "isActive" | "email"
 > {
   role: ROLE_INTERNAL_TYPE;
 }
 
-// payload pengguna
 export interface PayloadPenggunaInternalType extends Omit<
   IPenggunaInternalType,
   "password" | "createdAt" | "updatedAt"
 > {}
 
-// response pengguna
 export interface ResponsePenggunaInternalType extends Omit<
   IPenggunaInternalType,
   "password" | "createdAt" | "updatedAt"
 > {}
 
-// to response payload
 export const toResponsePenggunaInternal = (
   pengguna: ResponsePenggunaInternalType,
 ): ResponsePenggunaInternalType => {
@@ -58,6 +52,14 @@ export const toResponsePenggunaInternal = (
     nama: pengguna.nama,
     username: pengguna.username,
     isActive: pengguna.isActive,
+    email: pengguna.email,
     role: pengguna.role,
   };
 };
+
+export interface UpdateDataPenggunaType {
+  username: string;
+  nama: string;
+  email: string;
+  password: string;
+}

@@ -1,10 +1,6 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { aclMiddleware } from "../middlewares/acl.middleware";
-import {
-  ROLE_INTERNAL_TYPE,
-  STATUS_INVENTORI_TYPE,
-} from "../types/constant.types";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import {
   CreateBarangMasukDetailType,
@@ -16,7 +12,6 @@ import { validationParams } from "../middlewares/validationParams.middleware";
 
 const barangMasukDetailRoute: Router = Router();
 
-// create
 barangMasukDetailRoute.post(
   "/",
   authMiddleware,
@@ -24,7 +19,6 @@ barangMasukDetailRoute.post(
   BarangMasukDetailControllers.addBarangMasuk,
 );
 
-// update
 barangMasukDetailRoute.patch(
   "/:id/status/:status",
   authMiddleware,
@@ -35,7 +29,6 @@ barangMasukDetailRoute.patch(
   BarangMasukDetailControllers.updateBarangMasuk,
 );
 
-// delete
 barangMasukDetailRoute.delete(
   "/:id/status/:status",
   authMiddleware,
@@ -45,5 +38,4 @@ barangMasukDetailRoute.delete(
   BarangMasukDetailControllers.deleteBarangMasuk,
 );
 
-// exp
 export default barangMasukDetailRoute;

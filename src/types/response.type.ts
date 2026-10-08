@@ -1,6 +1,5 @@
 import { Response } from "express";
 
-// type response sructure
 export interface ResponseStructure<T> {
   meta: {
     statusCode: number;
@@ -10,9 +9,7 @@ export interface ResponseStructure<T> {
   data: T;
 }
 
-// response
 export class ResponseResult {
-  // response type success
   static success<T>(
     data: T,
     res: Response<ResponseStructure<T>>,
@@ -40,7 +37,6 @@ export class ResponseResult {
       data: null,
     });
   }
-  // error
   static error(
     res: Response<ResponseStructure<null>>,
     statusCode?: number,
@@ -57,7 +53,6 @@ export class ResponseResult {
     });
   }
 
-  // not found
   static notFound(res: Response<ResponseStructure<null>>, message?: string) {
     return res.status(404).json({
       meta: {
@@ -68,7 +63,6 @@ export class ResponseResult {
     });
   }
 
-  // authentication error
   static unauthorized(
     res: Response<ResponseStructure<null>>,
     message?: string,
@@ -82,7 +76,6 @@ export class ResponseResult {
     });
   }
 
-  // forbidden error
   static forbidden(res: Response<ResponseStructure<null>>, message?: string) {
     return res.status(403).json({
       meta: {
@@ -94,7 +87,6 @@ export class ResponseResult {
   }
 }
 
-// app error custom throw error
 export class AppError extends Error {
   statusCode: number;
   customField?: string[];

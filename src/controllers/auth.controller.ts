@@ -4,6 +4,7 @@ import {
   PayloadPenggunaInternalType,
   RegisterPenggunaInternalType,
   ResponsePenggunaInternalType,
+  UpdateDataPenggunaType,
 } from "../models/penggunaInternal.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
@@ -13,7 +14,6 @@ import { AuthRequest } from "../types/request.type";
 import bcrypt from "bcryptjs";
 
 export class AuthControllers {
-  // register
   static async register(
     req: Request<{}, {}, RegisterPenggunaInternalType>,
     res: Response<ResponseStructure<ResponsePenggunaInternalType | null>>,
@@ -42,7 +42,6 @@ export class AuthControllers {
     }
   }
 
-  // login
   static async login(
     req: Request<{}, {}, LoginPenggunaInternalType>,
     res: Response<ResponseStructure<PayloadPenggunaInternalType | null>>,
@@ -68,18 +67,11 @@ export class AuthControllers {
 
       const token = generateAccessToken(payload);
 
-      // PRODUCTION
-      // res.cookie("token", token, {
-      //   httpOnly: true,
-      //   secure: process.env.NODE_ENV === "production",
-      //   sameSite: "none",
-      //   maxAge: COOKIE_MAX_AGE,
-      //   path: "/api",
-      // });
+      const isProduction = process.env.NODE_ENV === "production";
 
       res.cookie("token", token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        secure: isProduction,
         sameSite: "strict",
         maxAge: COOKIE_MAX_AGE,
         path: "/api",
@@ -96,7 +88,6 @@ export class AuthControllers {
     }
   }
 
-  //   auth me
   static async me(
     req: AuthRequest,
     res: Response<ResponseStructure<PayloadPenggunaInternalType | null>>,
@@ -125,7 +116,6 @@ export class AuthControllers {
     }
   }
 
-  // logout
   static async logout(
     req: Request,
     res: Response<ResponseStructure<null>>,
@@ -142,14 +132,12 @@ export class AuthControllers {
     }
   }
 
-  // delete
   static async delete(
     req: AuthRequest,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
     next: NextFunction,
   ) {
     try {
-      // get id from params
       const { id } = res.locals.validatedParams;
 
       const findPengguna = await PenggunaInternalServices.findById(id);
@@ -157,13 +145,84 @@ export class AuthControllers {
       if (!findPengguna)
         return ResponseResult.error(res, 404, "User not found");
 
-      // check if user is owner
       if (findPengguna.role === ROLE_INTERNAL_TYPE.OWNER)
         return ResponseResult.forbidden(res, "Forbidden");
 
       await PenggunaInternalServices.delete(findPengguna.id);
 
       return ResponseResult.success(null, res, 200, "success delete user");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async updatePassword(
+    req: AuthRequest<{}, {}, { password: string; confirmPassword: string }>,
+    res: Response<ResponseStructure<PayloadPenggunaInternalType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      const { id } = req.data as PayloadPenggunaInternalType;
+
+      const { password } = req.body;
+      const hashedPassword = await bcrypt.hash(password, 10);
+
+      const service = await PenggunaInternalServices.updatePassword(id, {
+        password: hashedPassword,
+      });
+
+      if (!service) return ResponseResult.error(res, 404, "User not found");
+
+      const resetToken: string | null = req.cookies?.reset_token;
+
+      if (resetToken) {
+        res.clearCookie("reset_token", {
+          path: "/api",
+        });
+      }
+
+      return ResponseResult.success<PayloadPenggunaInternalType | null>(
+        service,
+        res,
+        200,
+        "success update password",
+      );
+    } catch (error) {
+      console.log(error);
+    }
+  }
+
+  static async updateDataPengguna(
+    req: AuthRequest<
+      {},
+      {},
+      Partial<Pick<UpdateDataPenggunaType, "email" | "nama" | "username">>
+    >,
+    res: Response<ResponseStructure<PayloadPenggunaInternalType | null>>,
+    next: NextFunction,
+  ) {
+    try {
+      const { id } = req.data as PayloadPenggunaInternalType;
+
+      const { email, nama, username } = req.body;
+
+      const service = await PenggunaInternalServices.updateNameAndEmail({
+        id,
+        data: {
+          email,
+          nama,
+          username,
+        },
+      });
+
+      if (!service) return ResponseResult.error(res, 404, "User not found");
+
+      return ResponseResult.success<PayloadPenggunaInternalType | null>(
+        service,
+        res,
+        200,
+        "success update password",
+      );
     } catch (error) {
       next(error);
     }

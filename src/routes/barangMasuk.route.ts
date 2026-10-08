@@ -16,7 +16,6 @@ import { GlobalValidation } from "../validations/global.validation";
 
 const barangMasukRoute: Router = Router();
 
-// create
 barangMasukRoute.post(
   "/",
   authMiddleware,
@@ -24,7 +23,6 @@ barangMasukRoute.post(
   BarangMasukControllers.create,
 );
 
-// update
 barangMasukRoute.patch(
   "/:id",
   authMiddleware,
@@ -33,7 +31,6 @@ barangMasukRoute.patch(
   BarangMasukControllers.update,
 );
 
-// find with all
 barangMasukRoute.get(
   "/author",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -41,7 +38,6 @@ barangMasukRoute.get(
   BarangMasukControllers.findAllWithAuthor,
 );
 
-// find all by author
 barangMasukRoute.get(
   "/by-author",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -49,7 +45,6 @@ barangMasukRoute.get(
   BarangMasukControllers.findAllByAuthor,
 );
 
-// find all
 barangMasukRoute.get(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -57,7 +52,6 @@ barangMasukRoute.get(
   BarangMasukControllers.findAll,
 );
 
-// find by id
 barangMasukRoute.get(
   "/:id",
   authMiddleware,
@@ -65,7 +59,6 @@ barangMasukRoute.get(
   BarangMasukControllers.findDetail,
 );
 
-// posted
 barangMasukRoute.put(
   "/:id/posted",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -73,7 +66,6 @@ barangMasukRoute.put(
   BarangMasukControllers.posted,
 );
 
-// cancel posted
 barangMasukRoute.put(
   "/:id/cancel-posted",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -81,7 +73,6 @@ barangMasukRoute.put(
   BarangMasukControllers.cancelPosted,
 );
 
-// delete many
 barangMasukRoute.delete(
   "/delete-many",
   authMiddleware,
@@ -89,7 +80,6 @@ barangMasukRoute.delete(
   BarangMasukControllers.deleteMany,
 );
 
-// delete
 barangMasukRoute.delete(
   "/:id",
   authMiddleware,
@@ -97,5 +87,4 @@ barangMasukRoute.delete(
   BarangMasukControllers.delete,
 );
 
-// exp
 export default barangMasukRoute;

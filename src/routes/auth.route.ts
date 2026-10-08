@@ -6,15 +6,19 @@ import { validation } from "../middlewares/validation.middleware";
 import {
   LoginPenggunaInternalType,
   RegisterPenggunaInternalType,
+  UpdateDataPenggunaType,
 } from "../models/penggunaInternal.model";
 import { AuthValidations } from "../validations/auth.validation";
 import { AuthControllers } from "../controllers/auth.controller";
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { validationParams } from "../middlewares/validationParams.middleware";
+import { GlobalValidation } from "../validations/global.validation";
+import { resetPasswordMiddleware } from "../middlewares/resetPassword.middleware";
 
 const authRoute: Router = Router();
 
-// login
+authRoute.get("/me", authMiddleware, AuthControllers.me);
+
 authRoute.post(
   "/login",
   LimiterMiddleware.login(),
@@ -22,7 +26,6 @@ authRoute.post(
   AuthControllers.login,
 );
 
-// register
 authRoute.post(
   "/register",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -30,17 +33,35 @@ authRoute.post(
   AuthControllers.register,
 );
 
-// me
-authRoute.get("/me", authMiddleware, AuthControllers.me);
-
-// logout
 authRoute.post("/logout", authMiddleware, AuthControllers.logout);
 
-// delete account
+authRoute.patch(
+  "/password",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validation<{ password: string }>(AuthValidations.UPDATE_PASSWORD),
+  AuthControllers.updatePassword,
+);
+
+authRoute.patch(
+  "/reset-password",
+  resetPasswordMiddleware,
+  validation<{ password: string }>(AuthValidations.UPDATE_PASSWORD),
+  AuthControllers.updatePassword,
+);
+
+authRoute.patch(
+  "/data-pengguna",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  validation<
+    Partial<Pick<UpdateDataPenggunaType, "email" | "nama" | "username">>
+  >(AuthValidations.UPDATE_DATA_PENGGUNA),
+  AuthControllers.updateDataPengguna,
+);
+
 authRoute.delete(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validationParams<{ id: number }>(AuthValidations.PARAMS_ID),
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   AuthControllers.delete,
 );
 

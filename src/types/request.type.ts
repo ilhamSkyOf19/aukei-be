@@ -11,6 +11,7 @@ export interface AuthRequest<
     id: number;
     nama: string;
     username: string;
+    email?: string | null;
     role: ROLE_INTERNAL_TYPE;
   };
 }

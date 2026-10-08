@@ -6,12 +6,7 @@ import {
 
 export class PelangganValidation {
   private static onlyCharSchema(min: number = 1, max: number = 100) {
-    return z
-      .string()
-      .trim()
-      .min(min)
-      .max(max)
-      .regex(/^[A-Za-z\s.,]+$/);
+    return z.string().trim().min(min).max(max);
   }
 
   private static noWaSchema() {

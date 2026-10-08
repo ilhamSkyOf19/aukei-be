@@ -1,4 +1,3 @@
-// check lagi
 export function paginate<T>(
   items: T[],
   maxRows: number,
@@ -16,45 +15,19 @@ export function paginate<T>(
 
   let index = 0;
 
-  // =====================================================
-  // BUAT HALAMAN NORMAL
-  // =====================================================
-
   while (index < items.length) {
     const remaining = items.length - index;
-
-    // Kalau sisa sudah <= lastPageMaxRows,
-    // langsung jadikan halaman terakhir.
     if (remaining <= lastPageMaxRows) {
       pages.push(items.slice(index));
       break;
     }
 
-    // Kalau sisa lebih dari lastPageMaxRows,
-    // isi halaman ini semaksimal mungkin.
     const take = Math.min(maxRows, remaining);
 
     pages.push(items.slice(index, index + take));
 
     index += take;
   }
-
-  // =====================================================
-  // KASUS LAST PAGE = 0
-  // =====================================================
-  //
-  // Contoh:
-  // 28 data
-  //
-  // hasil awal:
-  // [14] [14]
-  //
-  // Tidak ada last page.
-  //
-  // Ambil 1 data dari halaman sebelumnya:
-  //
-  // [14] [13] [1]
-  //
 
   if (
     pages.length > 0 &&
@@ -67,21 +40,6 @@ export function paginate<T>(
 
     pages.push([lastItem]);
   }
-
-  // =====================================================
-  // KASUS LAST PAGE > lastPageMaxRows
-  // =====================================================
-  //
-  // Contoh:
-  // 24 data
-  //
-  // hasil awal:
-  // [14] [10]
-  //
-  // Karena 10 > 9:
-  //
-  // [14] [9] [1]
-  //
 
   const lastPage = pages[pages.length - 1];
 
@@ -112,8 +70,6 @@ export function paginateKredit<T>(
   const pages: T[][] = [];
   const totalItems = items.length;
 
-  // Jika semua item masih muat di halaman pertama,
-  // sisakan maksimal lastPageMax item untuk halaman terakhir.
   if (totalItems <= firstPageMax) {
     const firstPageCount = totalItems - lastPageMax;
 
@@ -133,9 +89,6 @@ export function paginateKredit<T>(
     pages.push(remaining.splice(0, firstPageMax));
   }
 
-  // Sisa data sekarang <= firstPageMax + lastPageMax.
-  // Kalau sisa > lastPageMax, redistribusikan supaya halaman terakhir
-  // hanya berisi maksimal lastPageMax item.
   if (remaining.length > lastPageMax) {
     const lastPage = remaining.splice(remaining.length - lastPageMax);
 

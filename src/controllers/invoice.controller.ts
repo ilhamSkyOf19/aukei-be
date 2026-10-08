@@ -9,9 +9,10 @@ import {
   PaymentDataType,
   TempoScheduleItem,
 } from "../models/invoice.model";
-import { paginate, paginateKredit } from "../helpers/paginate";
+import { paginate } from "../helpers/paginate";
 import { InvoiceServices } from "../services/invoice.service";
-import { formatPhoneNumber, formatTanggalPanjang } from "../helpers/helpers";
+import { formatTanggalPanjang } from "../helpers/date";
+import { formatPhoneNumber } from "../helpers/helpers";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { ResponseBarangMasukWithDetailType } from "../models/barangMasuk.model";
 import { IBarangMasukDetailType } from "../models/barangMasukDetail.model";
@@ -150,7 +151,7 @@ export class InvoiceControllers {
       Omit<IBarangMasukDetailType, "barangMasukId"> & {
         stokMinimum?: number;
       }
-    >(invoice.detailBarangMasuks, 14, 9);
+    >(invoice.detailBarangMasuks, 14, 8);
 
     const totalPages = pages.length;
 

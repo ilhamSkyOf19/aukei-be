@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
-import { formatRangeDate, formatTanggalPanjang } from "../helpers/helpers";
+import { formatRangeDate, formatTanggalPanjang } from "../helpers/date";
 import { StatistikServices } from "../services/statistik.service";
 import { generateStatistikDashboardPDF } from "../services/statistikAllPdf.service";
 import { StatistikControllers } from "./statistik.controller";
@@ -104,6 +104,8 @@ export class StatistikPdfControllers {
       });
 
       const doc = generateStatistikDashboardPDF({
+        startDate,
+        endDate,
         statistik,
         chartOmzet: chartOmzet ?? undefined,
         chartProdukTerjual: chartProdukTerjual ?? undefined,

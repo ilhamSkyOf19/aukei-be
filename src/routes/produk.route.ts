@@ -14,15 +14,12 @@ import { FileService } from "../services/file.service";
 
 const produkRoute: Router = Router();
 
-// upload
-// inisialisasi file service
 const upload = FileService.upload({
   pathname: "produk",
   name: "produk",
   allowMimeTypes: ["image/jpeg", "image/jpg", "image/png", "image/webp"],
 });
 
-// find all
 produkRoute.get(
   "/pantauan-stok",
   authMiddleware,
@@ -32,7 +29,6 @@ produkRoute.get(
   ProdukControllers.pantauanStok,
 );
 
-// get modal harga
 produkRoute.get(
   "/:id/harga-modal",
   authMiddleware,
@@ -40,7 +36,6 @@ produkRoute.get(
   ProdukControllers.getModalHarga,
 );
 
-// find all
 produkRoute.get(
   "/",
   authMiddleware,
@@ -50,7 +45,6 @@ produkRoute.get(
   ProdukControllers.findAll,
 );
 
-// find all for choose
 produkRoute.get(
   "/for-choose",
   authMiddleware,
@@ -60,7 +54,6 @@ produkRoute.get(
   ProdukControllers.findAllForChoose,
 );
 
-// find all for choose
 produkRoute.get(
   "/for-choose-infinity",
   authMiddleware,
@@ -72,7 +65,6 @@ produkRoute.get(
   ProdukControllers.findAllForChooseInfinity,
 );
 
-// find by pelanggan
 produkRoute.get(
   "/for-kasir",
   authMiddleware,
@@ -99,7 +91,6 @@ produkRoute.post(
   ProdukControllers.create,
 );
 
-// update harga jual
 produkRoute.patch(
   "/:id/harga-jual",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -108,7 +99,6 @@ produkRoute.patch(
   ProdukControllers.updateHargaJual,
 );
 
-// update harga jual
 produkRoute.patch(
   "/:id/img",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -116,7 +106,6 @@ produkRoute.patch(
   ProdukControllers.deleteImage,
 );
 
-// update is active
 produkRoute.patch(
   "/:id/active",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],

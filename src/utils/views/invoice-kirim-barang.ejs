@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title>Invoice Kirim Barang</title>
 
-    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice-kirim-barang.css?v=5" />
+    <link rel="stylesheet" href="https://api2.aukei.my.id/css/invoice-kirim-barang.css?v=6" />
   </head>
 
   <body>
@@ -97,69 +97,60 @@
 
 
         <!-- ================= TABLE ================= -->
-        <table>
+       <table>
 
-          <thead>
-            <tr>
-              <th>No</th>
-              <th>Nama Barang</th>
-              <th>Kode Barang</th>
-              <th class="center">Qty</th>
-            </tr>
-          </thead>
+  <thead>
+    <tr>
+      <th>No</th>
+      <th>Nama Barang</th>
+      <th class="center">Qty</th>
+    </tr>
+  </thead>
 
+  <tbody>
 
-          <tbody>
+    <!-- ================= DETAIL BARANG ================= -->
+    <% pageItems.forEach(function(item, i){ %>
 
-            <!-- ================= DETAIL BARANG ================= -->
-            <% pageItems.forEach(function(item, i){ %>
+      <tr class="<%= i === pageItems.length - 1 ? 'row-akhir' : '' %>">
 
-              <tr class="<%= i === pageItems.length - 1 ? 'row-akhir' : '' %>">
+        <td>
+          <%= rowOffset + i + 1 %>
+        </td>
 
-                <td>
-                  <%= rowOffset + i + 1 %>
-                </td>
+        <td style="font-size: 14px;">
+          <%= item.namaBarang %>
+        </td>
 
-                 <td style="font-size: 14px;">
-                  <%= item.namaBarang %>
-                </td>
+        <td class="center">
+          <%= item.qty %>
+        </td>
 
-                <td>
-                  <%= item.kodeBarang ?? "-" %>
-                </td>
+      </tr>
 
-               
-
-                <td class="center">
-                  <%= item.qty %>
-                </td>
-
-              </tr>
-
-            <% }) %>
+    <% }) %>
 
 
-            <!-- ================= SUMMARY ================= -->
-            <% if (isLastPage) { %>
+    <!-- ================= SUMMARY ================= -->
+    <% if (isLastPage) { %>
 
-              <!-- GRAND TOTAL QTY -->
-              <tr class="summary-top">
+      <tr class="summary-top">
 
-                <td colspan="3" class="right bold">
-                  Grand Total Qty
-                </td>
+        <td colspan="2" class="right bold">
+          Grand Total Qty
+        </td>
 
-                <td class="center font-grand-total">
-                  <%= summary.totalQty %>
-                </td>
+        <td class="center font-grand-total">
+          <%= summary.totalQty %>
+        </td>
 
-              </tr>
+      </tr>
 
-            <% } %>
+    <% } %>
 
-          </tbody>
+  </tbody>
 
-        </table>
+</table>
 
 
         <!-- ================= SIGNATURE ================= -->

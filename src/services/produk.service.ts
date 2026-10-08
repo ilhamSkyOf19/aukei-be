@@ -24,7 +24,7 @@ import { AppError } from "../types/response.type";
 import { sortNamaProduk } from "../helpers/sort";
 
 export class ProdukServices {
-  private static select = {
+  private static select: Prisma.ProdukSelect = {
     id: true,
     nama: true,
     kode: true,
@@ -66,7 +66,6 @@ export class ProdukServices {
       select: this.select,
     });
 
-    // generate img url
     if (result.img) {
       result.img = generateImgUrl({
         filename: result.img,
@@ -107,7 +106,6 @@ export class ProdukServices {
       select: this.select,
     });
 
-    // generate img url
     if (result.img) {
       result.img = generateImgUrl({
         filename: result.img,
@@ -177,7 +175,6 @@ export class ProdukServices {
       currentPage * limit,
     );
 
-    // generate img urls
     paginatedResult.forEach((item) => {
       if (item.img) {
         item.img = generateImgUrl({
@@ -203,7 +200,6 @@ export class ProdukServices {
     };
   }
 
-  // find all for choose
   static async findAllForChoose(params: {
     search: string;
     kategori: number;
@@ -211,12 +207,8 @@ export class ProdukServices {
   }): Promise<ResponseProdukForChooseType[] | null> {
     const { search, kategori, role } = params;
 
-    // is owner
     const isOwner: boolean = role === ROLE_INTERNAL_TYPE.OWNER;
 
-    // ================================
-    // CONDITIONAL
-    // ================================
     const conditional: Prisma.ProdukWhereInput = {
       isActive: true,
 
@@ -239,9 +231,6 @@ export class ProdukServices {
       ...(kategori && { kategoriId: kategori }),
     };
 
-    // ================================
-    // GET DATA
-    // ================================
     const result = await prisma.produk.findMany({
       where: conditional,
 
@@ -263,19 +252,10 @@ export class ProdukServices {
       },
     });
 
-    // ================================
-    // SORT NAMA PRODUK
-    // ================================
     const sortedResult = sortNamaProduk(result, "asc");
 
-    // ================================
-    // TAKE 12 AFTER SORTING
-    // ================================
     const limitedResult = sortedResult.slice(0, 12);
 
-    // ================================
-    // GENERATE IMAGE URL
-    // ================================
     limitedResult.forEach((item) => {
       if (item.img) {
         item.img = generateImgUrl({
@@ -285,9 +265,6 @@ export class ProdukServices {
       }
     });
 
-    // ================================
-    // RESPONSE
-    // ================================
     return limitedResult.map((item) => ({
       ...item,
       kategori: item.kategori.nama,
@@ -308,22 +285,13 @@ export class ProdukServices {
   ): Promise<ResponseProdukForChooseWithMetaType> {
     const { page = 1, limit = 28, search, kategori, role } = params;
 
-    // ================================
-    // PAGINATION
-    // ================================
     const currentPage = Math.max(Number(page) || 1, 1);
     const currentLimit = Math.max(Number(limit) || 28, 1);
 
     const skip = (currentPage - 1) * currentLimit;
 
-    // ================================
-    // IS OWNER
-    // ================================
     const isOwner: boolean = role === ROLE_INTERNAL_TYPE.OWNER;
 
-    // ================================
-    // CONDITIONAL
-    // ================================
     const conditional: Prisma.ProdukWhereInput = {
       isActive: true,
 
@@ -347,9 +315,6 @@ export class ProdukServices {
       }),
     };
 
-    // ================================
-    // GET DATA + TOTAL
-    // ================================
     const [result, total] = await prisma.$transaction([
       prisma.produk.findMany({
         where: conditional,
@@ -385,16 +350,10 @@ export class ProdukServices {
       }),
     ]);
 
-    // ================================
-    // PAGINATION META
-    // ================================
     const totalPages = Math.ceil(total / currentLimit);
 
     const hasNextPage = currentPage < totalPages;
 
-    // ================================
-    // GENERATE IMAGE URL
-    // ================================
     result.forEach((item) => {
       if (item.img) {
         item.img = generateImgUrl({
@@ -404,9 +363,6 @@ export class ProdukServices {
       }
     });
 
-    // ================================
-    // RESPONSE DATA
-    // ================================
     const data: ResponseProdukForChooseType[] = result.map((item) => ({
       ...item,
 
@@ -421,9 +377,6 @@ export class ProdukServices {
         : 0,
     }));
 
-    // ================================
-    // RESPONSE
-    // ================================
     return {
       data,
 
@@ -455,7 +408,6 @@ export class ProdukServices {
 
     if (!result) return null;
 
-    // generate img url
     result.img = generateImgUrl({
       filename: result.img,
       folderPath: "produk",
@@ -470,7 +422,6 @@ export class ProdukServices {
     });
   }
 
-  // check many produk by id
   static async findManyProdukById(
     ids: number[],
   ): Promise<ProdukResponseType[]> {
@@ -493,7 +444,6 @@ export class ProdukServices {
     );
   }
 
-  // update is active
   static async updateIsActive(params: {
     id: number;
     isActive: boolean;
@@ -511,7 +461,6 @@ export class ProdukServices {
 
     if (!result) return null;
 
-    // generate img url
     result.img = generateImgUrl({
       filename: result.img,
       folderPath: "produk",
@@ -525,7 +474,6 @@ export class ProdukServices {
     });
   }
 
-  // delete
   static async delete(params: { id: number }): Promise<boolean> {
     const result = await prisma.produk.delete({
       where: {
@@ -536,7 +484,6 @@ export class ProdukServices {
     return result ? true : false;
   }
 
-  // decrement stok
   static async decrementStok(params: {
     id: number;
     stok: number;
@@ -556,7 +503,6 @@ export class ProdukServices {
 
     if (!result) return null;
 
-    // generate img url
     result.img = generateImgUrl({
       filename: result.img,
       folderPath: "produk",
@@ -570,7 +516,6 @@ export class ProdukServices {
     });
   }
 
-  // increment stok
   static async incrementStok(params: {
     id: number;
     stok: number;
@@ -590,7 +535,6 @@ export class ProdukServices {
 
     if (!result) return null;
 
-    // generate img url
     result.img = generateImgUrl({
       filename: result.img,
       folderPath: "produk",
@@ -604,7 +548,6 @@ export class ProdukServices {
     });
   }
 
-  // find all with pelanggan
   static async findAllForKasirWithPelanggan(params: {
     pelangganId?: number;
     kategori?: number;
@@ -736,7 +679,6 @@ export class ProdukServices {
     };
   }
 
-  // check relation
   static async checkRelation(params: { id: number }): Promise<boolean> {
     const result = await prisma.produk.findFirst({
       where: {
@@ -854,7 +796,6 @@ export class ProdukServices {
       return null;
     }
 
-    // Generate image URLs
     result.forEach((item) => {
       if (item.img) {
         item.img = generateImgUrl({
@@ -934,7 +875,6 @@ export class ProdukServices {
     };
   }
 
-  // get harga modal all by produk id
   static async getModalHarga(params: {
     produkId: number;
   }): Promise<ResponseGetModalType> {
@@ -973,7 +913,6 @@ export class ProdukServices {
     };
   }
 
-  // update harga
   static async updateHargaJual(
     id: number,
     hargaJual: number,
@@ -1000,7 +939,6 @@ export class ProdukServices {
   }
 
   static async updateHargaPpnAllProduk(): Promise<{ updated: number }> {
-    // 1. ambil konfigurasi pajak
     const pajak = await prisma.pajak.findFirst();
 
     if (!pajak) {
@@ -1011,7 +949,6 @@ export class ProdukServices {
 
     const multiplier = 1 + ppnValue / 100;
 
-    // 2. ambil semua produk yang dibutuhkan untuk hitung base harga
     const produkList = await prisma.produk.findMany({
       select: {
         id: true,
@@ -1020,7 +957,6 @@ export class ProdukServices {
       },
     });
 
-    // 3. hitung & update tiap produk dalam satu transaksi
     const result = await prisma.$transaction(
       async (tx) => {
         const updates = await Promise.all(

@@ -9,7 +9,7 @@ import {
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikWithPersentaseType,
 } from "../models/statistik.model";
-import { formatRangeDate, getPreviousPeriod } from "../helpers/helpers";
+import { formatRangeDate } from "../helpers/date";
 import { StatistikControllers } from "./statistik.controller";
 import { ShadowStatistikServices } from "../services/shadowStatistik.service";
 import { PaginationType } from "../models/pagination.model";

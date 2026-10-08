@@ -277,25 +277,31 @@ body {
     COLUMN WIDTH
   ========================================================= */
 
+/* =========================================================
+    COLUMN WIDTH
+  ========================================================= */
+
 /*
-  Total = 100%
+  Kode Barang dihapus.
+  Lebar Kode 7% dialihkan seluruhnya ke Nama Barang.
 
   No          5%
-  Kode       13%
-  Nama       25%
+  Nama       32%  <-- 25% + 7% dari Kode
   Harga      14%
   Box         9%
-  Isi         9%
-  Item        9%
+  Isi        12%
+  Item       12%
   Nilai      16%
+
+  Total = 100%
 */
 
 .col-no {
   width: 5%;
 }
 
-.col-kode {
-  width: 7%;
+.col-nama {
+  width: 32%;
 }
 
 .col-harga {
@@ -324,6 +330,10 @@ body {
 
 .center {
   text-align: center !important;
+}
+
+.start {
+  text-align: start !important;
 }
 
 .right {
@@ -358,7 +368,7 @@ body {
   padding-top: 3px;
   padding-bottom: 3px;
 
-  font-size: 14px;
+  font-size: 16px;
 
   line-height: 1.3;
 }
@@ -366,7 +376,7 @@ body {
 .summary-label {
   text-align: right;
 
-  font-size: 15px;
+  font-size: 16px;
 
   font-weight: 600;
 
@@ -376,15 +386,9 @@ body {
 }
 
 .summary-value {
-  text-align: right;
-
-  font-size: 14px;
-
-  font-weight: 400;
-
-  white-space: nowrap;
+  font-size: 18px !important;
+  font-weight: 700 !important;
 }
-
 /* =========================================================
     KETERANGAN
   ========================================================= */
@@ -417,46 +421,8 @@ body {
   line-height: 1.35;
 }
 
-/* =========================================================
-    GRAND TOTAL
-  ========================================================= */
-
-.grand-total-row {
-  border: none !important;
-
-  border-top: 1.5px solid #000 !important;
-}
-
-.grand-total-row td {
-  padding-top: 5px;
-
-  padding-bottom: 3px;
-}
-
-.grand-total-label {
-  text-align: right;
-
-  font-size: 16px;
-
-  font-weight: bold;
-
-  padding-right: 10px !important;
-
-  white-space: nowrap;
-}
-
 .bold {
   font-weight: 600;
-}
-
-.grand-total-value {
-  text-align: right;
-
-  font-size: 16px;
-
-  font-weight: bold;
-
-  white-space: nowrap;
 }
 
 /* =========================================================

@@ -78,6 +78,8 @@ export interface ResponseStatistikType {
   totalItemDiretur: number;
 
   totalOngkir: number;
+
+  totalDiskon: number;
 }
 
 export interface ResponseRingkasanStatistikType {
@@ -181,6 +183,8 @@ export interface ResponseStatistikWithPersentaseType {
   totalBarangHilang: StatistikTrendType;
 
   totalRefund: StatistikTrendType;
+
+  totalDiskon: StatistikTrendType;
 }
 
 export interface ResponseChartType {
@@ -268,6 +272,7 @@ export type ResponseStatistikKategoriStokType = {
   totalProduk: number;
   totalStok: number;
   totalEstimasiOmzet: number;
+  totalEstimasiModal: number;
 };
 
 export type ResponseStatistikStokModalType = {

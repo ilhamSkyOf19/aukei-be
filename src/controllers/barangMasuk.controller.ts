@@ -17,14 +17,10 @@ import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { AuthRequest } from "../types/request.type";
 import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
 import { Prisma } from "../../generated/prisma/client";
-import { formatRangeDate } from "../helpers/helpers";
 import prisma from "../libs/prisma";
+import { formatRangeDate } from "../helpers/date";
 
 export class BarangMasukControllers {
-  // ============================================================
-  // UTILS POSTED
-  // ============================================================
-
   static async utilsPosted(
     id: number,
     tx?: Prisma.TransactionClient,
@@ -57,15 +53,6 @@ export class BarangMasukControllers {
       };
     }
 
-    /*
-     * Tidak lagi:
-     * - menghitung final stok dari request
-     * - mengirim jumlahStok ke service
-     * - mengirim hargaBeliTerakhir dari request
-     * - mengirim data produk dari request
-     *
-     * Service mengambil semuanya langsung dari database.
-     */
     const service = tx
       ? await BarangMasukServices.postedTx(
           {
@@ -100,10 +87,6 @@ export class BarangMasukControllers {
       message: "success posted",
     };
   }
-
-  // ============================================================
-  // UTILS CANCEL POSTED
-  // ============================================================
 
   static async utilsCancelPosted(
     id: number,
@@ -153,14 +136,6 @@ export class BarangMasukControllers {
         };
       }
 
-      /*
-       * Rollback inventory dilakukan oleh service.
-       *
-       * status:
-       * - DRAFT   => cancel POSTED oleh owner
-       * - PENDING => hanya digunakan oleh flow verifikasi/
-       *              pembatalan verifikasi jika memang diperlukan
-       */
       const service = await BarangMasukServices.cancelPostedTx({
         barangMasukId: id,
         status,
@@ -180,10 +155,6 @@ export class BarangMasukControllers {
       };
     });
   }
-
-  // ============================================================
-  // CREATE
-  // ============================================================
 
   static async create(
     req: AuthRequest<{}, {}, CreateBarangMasukForRequestType>,
@@ -234,10 +205,6 @@ export class BarangMasukControllers {
     }
   }
 
-  // ============================================================
-  // UPDATE
-  // ============================================================
-
   static async update(
     req: Request<{}, {}, UpdateBarangMasukForRequestType>,
     res: Response<
@@ -269,10 +236,6 @@ export class BarangMasukControllers {
       next(error);
     }
   }
-
-  // ============================================================
-  // FIND ALL
-  // ============================================================
 
   static async findAll(
     _req: Request,
@@ -317,10 +280,6 @@ export class BarangMasukControllers {
     }
   }
 
-  // ============================================================
-  // FIND ALL WITH AUTHOR
-  // ============================================================
-
   static async findAllWithAuthor(
     _req: Request,
     res: Response<
@@ -364,10 +323,6 @@ export class BarangMasukControllers {
     }
   }
 
-  // ============================================================
-  // FIND DETAIL
-  // ============================================================
-
   static async findDetail(
     _req: Request,
     res: Response<
@@ -395,10 +350,6 @@ export class BarangMasukControllers {
       next(error);
     }
   }
-
-  // ============================================================
-  // POSTED
-  // ============================================================
 
   static async posted(
     _req: AuthRequest,
@@ -433,10 +384,6 @@ export class BarangMasukControllers {
     }
   }
 
-  // ============================================================
-  // CANCEL POSTED
-  // ============================================================
-
   static async cancelPosted(
     _req: Request,
     res: Response<
@@ -448,15 +395,6 @@ export class BarangMasukControllers {
     try {
       const { id } = res.locals.validatedParams;
 
-      /*
-       * Cancel POSTED oleh owner sendiri.
-       *
-       * Karena owner yang melakukan pembatalan langsung,
-       * transaksi dikembalikan ke DRAFT.
-       *
-       * PENDING hanya digunakan ketika kasir mengajukan
-       * transaksi untuk diverifikasi oleh owner.
-       */
       const service = await BarangMasukControllers.utilsCancelPosted(
         id,
         STATUS_INVENTORI_TYPE.DRAFT,
@@ -471,9 +409,6 @@ export class BarangMasukControllers {
         );
       }
 
-      /*
-       * Notifikasi stok setelah rollback.
-       */
       await NotifikasiProdukServices.pushNotifikasiRaw(
         service.data.detailBarangMasuks.map((item) => ({
           produkId: item.produk.id,
@@ -492,10 +427,6 @@ export class BarangMasukControllers {
       next(error);
     }
   }
-
-  // ============================================================
-  // DELETE
-  // ============================================================
 
   static async delete(
     _req: Request,
@@ -533,10 +464,6 @@ export class BarangMasukControllers {
       next(error);
     }
   }
-
-  // ============================================================
-  // DELETE MANY
-  // ============================================================
 
   static async deleteMany(
     req: Request<{}, {}, { ids: number[] }>,
@@ -578,10 +505,6 @@ export class BarangMasukControllers {
       next(error);
     }
   }
-
-  // ============================================================
-  // FIND ALL BY AUTHOR
-  // ============================================================
 
   static async findAllByAuthor(
     req: AuthRequest,

@@ -112,6 +112,8 @@ model PenggunaInternal {
   role     RoleInternal
   isActive Boolean      @default(true)
 
+  email String? @unique
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -137,8 +139,23 @@ model PenggunaInternal {
   stockOpnamesDiverifikasi StockOpname[] @relation("StockOpnameVerifiedBy")
 
   riwayatStockOpnames RiwayatStockOpname[] @relation("RiwayatStockOpnameAuthor")
+  activationCode      ActivationCode?
 
   @@map("pengguna_internal")
+}
+
+model ActivationCode {
+  id         Int      @id @default(autoincrement())
+  penggunaId Int      @unique
+  code       String
+  resetToken String?
+  expiredAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  pengguna PenggunaInternal @relation(fields: [penggunaId], references: [id], onDelete: Cascade)
+
+  @@map("activation_code")
 }
 
 // ==================================================

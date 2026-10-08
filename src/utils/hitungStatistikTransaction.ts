@@ -11,6 +11,7 @@ import {
 } from "../types/constant.types";
 import { Prisma } from "../../generated/prisma/client";
 import { Decimal } from "@prisma/client/runtime/client";
+import { ResponseRiwayatTransactionType } from "../models/transaction.model";
 
 export const statistikTransactionSelect = {
   id: true,
@@ -22,6 +23,7 @@ export const statistikTransactionSelect = {
   status: true,
   completedAt: true,
   sortDate: true,
+  totalDiskon: true,
 
   tempo: {
     select: {
@@ -292,7 +294,7 @@ export const hitungStatistikTransaction = (params: {
   returns: Awaited<ReturnType<typeof getApprovedReturns>>;
 
   barangKeluar: Awaited<ReturnType<typeof getBarangKeluarStatistics>>;
-}) => {
+}): ResponseRiwayatTransactionType["statistik"] => {
   const { transactions, returns, barangKeluar } = params;
 
   // ===================================================
@@ -321,6 +323,8 @@ export const hitungStatistikTransaction = (params: {
 
   let totalPiutang = 0;
 
+  let totalDiskon = 0;
+
   const produkIdsSelesaiSet = new Set<number>();
 
   // ===================================================
@@ -328,6 +332,9 @@ export const hitungStatistikTransaction = (params: {
   // ===================================================
 
   for (const transaction of transactions) {
+    // total diskon
+    totalDiskon += Number(transaction.totalDiskon);
+
     // =================================================
     // TOTAL BAYAR
     // =================================================
@@ -559,5 +566,6 @@ export const hitungStatistikTransaction = (params: {
     totalKasMasuk: totalKasMasukBersih,
     totalPiutang,
     totalOngkir,
+    totalDiskon,
   };
 };
