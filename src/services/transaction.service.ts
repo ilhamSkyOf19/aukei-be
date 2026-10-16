@@ -4778,7 +4778,7 @@ export class TransactionServices {
     const { transactionId, nominal, ongkir } = params;
 
     const result = await prisma.$transaction(async (tx) => {
-      // find transaction
+      // 1. Cari transaksi
       const findTransaction = await tx.transaction.findUnique({
         where: {
           id: transactionId,
@@ -4792,6 +4792,7 @@ export class TransactionServices {
             orderBy: {
               updatedAt: "desc",
             },
+            take: 1,
             select: {
               id: true,
             },
@@ -4803,6 +4804,13 @@ export class TransactionServices {
         throw new AppError("Transaction not found");
       }
 
+      const latestPayment = findTransaction.transactionPayments[0];
+
+      if (!latestPayment) {
+        throw new AppError("Data pembayaran aktif tidak ditemukan");
+      }
+
+      // 2. Update transaksi
       const updatedTransaction = await tx.transaction.update({
         where: {
           id: transactionId,
@@ -4816,16 +4824,22 @@ export class TransactionServices {
         },
       });
 
-      // update transaction payment
-
+      // 3. Update pembayaran terbaru
       await tx.transactionPayment.update({
         where: {
-          id: findTransaction.transactionPayments[0].id,
+          id: latestPayment.id,
         },
         data: {
           nominal: Number(findTransaction.totalBayar),
           dibayar: nominal,
           kembalian: nominal - Number(findTransaction.totalBayar),
+        },
+      });
+
+      // 4. Hapus snapshot pembayaran lama jika ada
+      await tx.transactionPaymentOld.deleteMany({
+        where: {
+          transactionId,
         },
       });
 
@@ -5043,6 +5057,106 @@ export class TransactionServices {
       id: result.id,
       status: result.status as TRANSACTION_STATUS_TYPE,
     };
+  }
+
+  static async cancelUpdatePembayaran(params: {
+    transactionId: number;
+  }): Promise<{ success: boolean }> {
+    const { transactionId } = params;
+
+    return await prisma.$transaction(async (tx) => {
+      // 1. Cari snapshot pembayaran lama
+      const oldPayment = await tx.transactionPaymentOld.findUnique({
+        where: {
+          transactionId,
+        },
+      });
+
+      if (!oldPayment) {
+        throw new AppError("Data pembayaran lama tidak ditemukan");
+      }
+
+      // 2. Cari transaksi dan pembayaran PELUNASAN terbaru
+      const findTransaction = await tx.transaction.findUnique({
+        where: {
+          id: transactionId,
+        },
+        select: {
+          id: true,
+          transactionPayments: {
+            where: {
+              jenis: TRANSACTION_PAYMENT_STATUS_TYPE.PELUNASAN,
+            },
+            orderBy: [
+              {
+                updatedAt: "desc",
+              },
+              {
+                id: "desc",
+              },
+            ],
+            take: 1,
+            select: {
+              id: true,
+            },
+          },
+        },
+      });
+
+      if (!findTransaction) {
+        throw new AppError("Transaction not found");
+      }
+
+      const latestPayment = findTransaction.transactionPayments[0];
+
+      if (!latestPayment) {
+        throw new AppError("Data pembayaran aktif tidak ditemukan");
+      }
+
+      // 3. Tentukan metode pembayaran lama
+      // TransactionPayment.metodePembayaran wajib diisi.
+      if (!oldPayment.metodePembayaran) {
+        throw new AppError("Metode pembayaran lama tidak ditemukan");
+      }
+
+      // 4. Pulihkan data transaksi
+      await tx.transaction.update({
+        where: {
+          id: transactionId,
+        },
+        data: {
+          ongkir: oldPayment.ongkir,
+          totalDiskon: oldPayment.totalDiskon,
+          totalBayar: oldPayment.totalBayar,
+          totalDiBayar: oldPayment.totalDiBayar,
+          metodePembayaran: oldPayment.metodePembayaran,
+        },
+      });
+
+      // 5. Pulihkan pembayaran PELUNASAN terbaru
+      await tx.transactionPayment.update({
+        where: {
+          id: latestPayment.id,
+        },
+        data: {
+          nominal: oldPayment.totalBayar,
+          dibayar: oldPayment.totalDiBayar,
+          kembalian: oldPayment.totalDiBayar.minus(oldPayment.totalBayar),
+          metodePembayaran: oldPayment.metodePembayaran,
+        },
+      });
+
+      // 6. Hapus snapshot setelah seluruh data berhasil dipulihkan
+      await tx.transactionPaymentOld.delete({
+        where: {
+          id: oldPayment.id,
+        },
+      });
+
+      return {
+        success: true,
+      };
+    });
   }
 }
 

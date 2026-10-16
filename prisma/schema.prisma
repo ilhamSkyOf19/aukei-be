@@ -139,9 +139,26 @@ model PenggunaInternal {
   stockOpnamesDiverifikasi StockOpname[] @relation("StockOpnameVerifiedBy")
 
   riwayatStockOpnames RiwayatStockOpname[] @relation("RiwayatStockOpnameAuthor")
-  activationCode      ActivationCode?
+
+  refreshTokens  RefreshToken[]
+  activationCode ActivationCode?
 
   @@map("pengguna_internal")
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user PenggunaInternal @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 model ActivationCode {
@@ -460,6 +477,21 @@ model Transaction {
   @@index([status, tanggalBooking])
   @@index([sortDate])
   @@map("transactions")
+}
+
+model TransactionPaymentOld {
+  id Int @id @default(autoincrement())
+
+  transactionId Int @unique
+
+  ongkir           Decimal?       @db.Decimal(15, 2)
+  totalDiskon      Decimal        @default(0) @db.Decimal(15, 2)
+  totalBayar       Decimal        @db.Decimal(15, 2)
+  totalDiBayar     Decimal        @default(0) @db.Decimal(15, 2)
+  metodePembayaran PaymentMethod?
+
+  @@index([id, transactionId])
+  @@map("transaction_payment_old")
 }
 
 // ==================================================

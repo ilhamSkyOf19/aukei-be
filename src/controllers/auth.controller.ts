@@ -8,10 +8,19 @@ import {
 } from "../models/penggunaInternal.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
-import { generateAccessToken } from "../utils/jwt";
 import { COOKIE_MAX_AGE, ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { AuthRequest } from "../types/request.type";
 import bcrypt from "bcryptjs";
+import {
+  accessCookieOptions,
+  clearAuthCookies,
+  generateAccessToken,
+  generateRefreshToken,
+  hashRefreshToken,
+  REFRESH_TOKEN_MAX_AGE,
+  refreshCookieOptions,
+} from "../utils/auth-token";
+import prisma from "../libs/prisma";
 
 export class AuthControllers {
   static async register(
@@ -44,7 +53,7 @@ export class AuthControllers {
 
   static async login(
     req: Request<{}, {}, LoginPenggunaInternalType>,
-    res: Response<ResponseStructure<PayloadPenggunaInternalType | null>>,
+    res: Response,
     next: NextFunction,
   ) {
     try {
@@ -54,28 +63,35 @@ export class AuthControllers {
         identifier: identifier.trim(),
       });
 
-      if (!service) return ResponseResult.error(res, 400, "Data tidak valid");
+      if (!service || !service.isActive) {
+        return ResponseResult.error(res, 400, "Data tidak valid");
+      }
 
       const isMatch = await bcrypt.compare(
         rawPassword.trim(),
         service.password,
       );
 
-      if (!isMatch) return ResponseResult.error(res, 400, "Data tidak valid");
+      if (!isMatch) {
+        return ResponseResult.error(res, 400, "Data tidak valid");
+      }
 
       const { password, ...payload } = service;
 
-      const token = generateAccessToken(payload);
+      const accessToken = generateAccessToken(payload);
+      const refreshToken = generateRefreshToken();
 
-      const isProduction = process.env.NODE_ENV === "production";
-
-      res.cookie("token", token, {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: "strict",
-        maxAge: COOKIE_MAX_AGE,
-        path: "/api",
+      await prisma.refreshToken.create({
+        data: {
+          userId: service.id,
+          tokenHash: hashRefreshToken(refreshToken),
+          expiresAt: new Date(Date.now() + REFRESH_TOKEN_MAX_AGE),
+        },
       });
+
+      res.cookie("token", accessToken, accessCookieOptions);
+
+      res.cookie("refreshToken", refreshToken, refreshCookieOptions);
 
       return ResponseResult.success<PayloadPenggunaInternalType | null>(
         payload,
@@ -116,17 +132,25 @@ export class AuthControllers {
     }
   }
 
-  static async logout(
-    req: Request,
-    res: Response<ResponseStructure<null>>,
-    next: NextFunction,
-  ) {
+  static async logout(req: Request, res: Response, next: NextFunction) {
     try {
-      res.clearCookie("token", {
-        path: "/api",
-      });
+      const rawRefreshToken = req.cookies?.refreshToken;
 
-      return ResponseResult.success(null, res, 200, "success logout user");
+      if (rawRefreshToken) {
+        await prisma.refreshToken.updateMany({
+          where: {
+            tokenHash: hashRefreshToken(rawRefreshToken),
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: new Date(),
+          },
+        });
+      }
+
+      clearAuthCookies(res);
+
+      return ResponseResult.success(null, res, 200, "Logout berhasil");
     } catch (error) {
       next(error);
     }
@@ -224,6 +248,99 @@ export class AuthControllers {
         "success update password",
       );
     } catch (error) {
+      next(error);
+    }
+  }
+
+  static async refresh(req: Request, res: Response, next: NextFunction) {
+    try {
+      const rawRefreshToken = req.cookies?.refreshToken;
+
+      if (!rawRefreshToken) {
+        clearAuthCookies(res);
+
+        return ResponseResult.unauthorized(
+          res,
+          "Refresh token tidak ditemukan",
+        );
+      }
+
+      const tokenHash = hashRefreshToken(rawRefreshToken);
+
+      const storedToken = await prisma.refreshToken.findUnique({
+        where: { tokenHash },
+        include: { user: true },
+      });
+
+      if (
+        !storedToken ||
+        storedToken.revokedAt ||
+        storedToken.expiresAt <= new Date() ||
+        !storedToken.user.isActive
+      ) {
+        clearAuthCookies(res);
+
+        return ResponseResult.unauthorized(
+          res,
+          "Sesi tidak valid atau kedaluwarsa",
+        );
+      }
+
+      const { user } = storedToken;
+      const { password, ...payload } = user;
+
+      const newAccessToken = generateAccessToken(payload);
+      const newRefreshToken = generateRefreshToken();
+      const now = new Date();
+
+      await prisma.$transaction(async (tx) => {
+        const revoked = await tx.refreshToken.updateMany({
+          where: {
+            id: storedToken.id,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          data: {
+            revokedAt: now,
+          },
+        });
+
+        if (revoked.count !== 1) {
+          throw new Error("REFRESH_TOKEN_ALREADY_USED");
+        }
+
+        await tx.refreshToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: hashRefreshToken(newRefreshToken),
+            expiresAt: new Date(Date.now() + REFRESH_TOKEN_MAX_AGE),
+          },
+        });
+      });
+
+      res.cookie("token", newAccessToken, accessCookieOptions);
+
+      res.cookie("refreshToken", newRefreshToken, refreshCookieOptions);
+
+      return ResponseResult.success(
+        null,
+        res,
+        200,
+        "Token berhasil diperbarui",
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === "REFRESH_TOKEN_ALREADY_USED"
+      ) {
+        clearAuthCookies(res);
+
+        return ResponseResult.unauthorized(
+          res,
+          "Refresh token sudah digunakan",
+        );
+      }
+
       next(error);
     }
   }

@@ -36,7 +36,7 @@ barangKeluarRoute.patch(
 // find all
 barangKeluarRoute.get(
   "/author",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
   BarangKeluarControllers.findAllWithAuthor,
 );
@@ -52,7 +52,7 @@ barangKeluarRoute.get(
 // find all
 barangKeluarRoute.get(
   "/",
-  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  authMiddleware,
   validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
   BarangKeluarControllers.findAll,
 );

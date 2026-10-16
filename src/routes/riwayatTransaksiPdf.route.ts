@@ -11,7 +11,7 @@ const riwayatTransaksiExportRoute: Router = Router();
 // pdf
 riwayatTransaksiExportRoute.get(
   "/pdf-pelanggan/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   validationQuery<{ startDate?: string; endDate?: string }>(
     GlobalValidation.QUERY_ONLY_RANGE_DATE,
@@ -22,7 +22,7 @@ riwayatTransaksiExportRoute.get(
 // excel
 riwayatTransaksiExportRoute.get(
   "/excel-pelanggan/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   validationQuery<{ startDate?: string; endDate?: string }>(
     GlobalValidation.QUERY_ONLY_RANGE_DATE,

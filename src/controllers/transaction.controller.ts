@@ -1390,4 +1390,29 @@ export class TransactionControllers {
       next(error);
     }
   }
+
+  static async cancelUpdatePembayaran(
+    _req: Request,
+    res: Response<
+      ResponseStructure<{ success: boolean } | null>,
+      {
+        validatedParams: { id: number };
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      // get params
+      const { id: transactionId } = res.locals.validatedParams;
+
+      // cancel update pembayaran
+      const service = await TransactionServices.cancelUpdatePembayaran({
+        transactionId,
+      });
+
+      return ResponseResult.success(service, res);
+    } catch (error) {
+      next(error);
+    }
+  }
 }

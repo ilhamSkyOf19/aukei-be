@@ -1,13 +1,8 @@
 import { Router } from "express";
 
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { aclMiddleware } from "../middlewares/acl.middleware";
 
-import {
-  JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE,
-  ROLE_INTERNAL_TYPE,
-  STATUS_STOCK_OPNAME_TYPE,
-} from "../types/constant.types";
+import { STATUS_STOCK_OPNAME_TYPE } from "../types/constant.types";
 
 import { validation } from "../middlewares/validation.middleware";
 

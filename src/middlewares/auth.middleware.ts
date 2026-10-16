@@ -10,9 +10,11 @@ export const authMiddleware = (
   next: NextFunction,
 ) => {
   try {
-    const token: string = req.cookies?.token;
+    const token = req.cookies?.token;
 
-    if (!token) return ResponseResult.unauthorized(res, "Unauthorized");
+    if (!token) {
+      return ResponseResult.unauthorized(res, "Access token tidak ditemukan");
+    }
 
     const payload = jwt.verify(
       token,
@@ -29,7 +31,16 @@ export const authMiddleware = (
 
     next();
   } catch (error) {
-    console.log(error);
+    if (
+      error instanceof jwt.TokenExpiredError ||
+      error instanceof jwt.JsonWebTokenError
+    ) {
+      return ResponseResult.unauthorized(
+        res,
+        "Access token tidak valid atau kedaluwarsa",
+      );
+    }
+
     next(error);
   }
 };

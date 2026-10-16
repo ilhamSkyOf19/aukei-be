@@ -36,6 +36,7 @@ import shadowTempoRoute from "./shadowTempo.route";
 import periodeShadowRoute from "./periodeShadow.route";
 import statistikPdfShadowRoute from "./statistikPdfShadow.route";
 import activationCodeRoute from "./activationCode.route";
+import transactionPaymentOldRoute from "./transactionPaymentOld.route";
 
 const appRoute: Router = Router();
 appRoute.use(LimiterMiddleware.apiRegular());
@@ -71,6 +72,7 @@ appRoute.use("/api/stock-opname-detail", stockOpnameDetailRoute);
 appRoute.use("/api/pengajuan-stock-opname", pengajuanStockOpnameRoute);
 appRoute.use("/api/riwayat-stock-opname", riwayatStockOpnameRoute);
 appRoute.use("/api/transaction-detail-old", transactionDetailOldRoute);
+appRoute.use("/api/transaction-payment-old", transactionPaymentOldRoute);
 appRoute.use("/api/shadow-transaction", shadowTransactionRoute);
 appRoute.use("/api/shadow-feature", shadowFeatureRoute);
 appRoute.use("/api/shadow-tempo", shadowTempoRoute);

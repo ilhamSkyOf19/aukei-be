@@ -191,6 +191,13 @@ transactionRoute.patch(
   TransactionControllers.updatePembayaran,
 );
 
+transactionRoute.patch(
+  "/:id/cancel-update-pembayaran",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  TransactionControllers.cancelUpdatePembayaran,
+);
+
 // tambah produk detail
 transactionRoute.post(
   "/tambah-produk",

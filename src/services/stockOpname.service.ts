@@ -7,7 +7,6 @@ import dayjs from "dayjs";
 import { Prisma } from "../../generated/prisma/client";
 import {
   CreateStockOpnameType,
-  PostedStockOpnameForServiceType,
   ResponseStockOpnameType,
   ResponseStockOpnameWithDetailType,
   ResponseStockOpnameWithMetaType,

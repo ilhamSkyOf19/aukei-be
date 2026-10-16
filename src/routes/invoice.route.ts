@@ -8,14 +8,14 @@ const invoiceRoute: Router = Router();
 
 invoiceRoute.get(
   "/print/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.print,
 );
 
 invoiceRoute.get(
   "/print-kirim-barang/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.printInvoiceKirimBarang,
 );
@@ -23,7 +23,7 @@ invoiceRoute.get(
 // print kredit
 invoiceRoute.get(
   "/print-kredit/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.printInvoiceKredit,
 );
@@ -31,7 +31,7 @@ invoiceRoute.get(
 // print payment kredit
 invoiceRoute.get(
   "/print-kredit-payment/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.printInvoiceKreditPayment,
 );
@@ -39,7 +39,7 @@ invoiceRoute.get(
 // print invoice barang masuk
 invoiceRoute.get(
   "/print-barang-masuk/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.printInvoiceBarangMasuk,
 );
@@ -47,7 +47,7 @@ invoiceRoute.get(
 // print invoice barang keluar
 invoiceRoute.get(
   "/print-barang-keluar/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.printInvoiceBarangKeluar,
 );
@@ -55,14 +55,14 @@ invoiceRoute.get(
 // download pdf
 invoiceRoute.get(
   "/:id/transaksi-pdf",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.downloadInvoicePdf,
 );
 
 invoiceRoute.get(
   "/kredit/:id/pdf",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.downloadInvoiceKreditPdf,
 );
@@ -70,7 +70,7 @@ invoiceRoute.get(
 // barang masuk
 invoiceRoute.get(
   "/barang-masuk/:id/pdf",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.downloadInvoiceBarangMasukPdf,
 );
@@ -78,14 +78,14 @@ invoiceRoute.get(
 // barang keluar
 invoiceRoute.get(
   "/barang-keluar/:id/pdf",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.downloadInvoiceBarangKeluarPdf,
 );
 
 invoiceRoute.get(
   "/kredit-payment/:id/pdf",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   InvoiceControllers.downloadInvoiceKreditPaymentPdf,
 );

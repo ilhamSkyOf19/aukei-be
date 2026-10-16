@@ -31,7 +31,7 @@ statistikRoute.get(
 // statistik with persentase
 statistikRoute.get(
   "/statistik",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -42,7 +42,7 @@ statistikRoute.get(
 // chart omzet
 statistikRoute.get(
   "/chart-omzet",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -53,7 +53,7 @@ statistikRoute.get(
 // chart kas masuk
 statistikRoute.get(
   "/chart-kas-masuk",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -64,7 +64,7 @@ statistikRoute.get(
 // chart kerugian
 statistikRoute.get(
   "/chart-kerugian",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -74,7 +74,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/chart-modal",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -84,7 +84,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/chart-laba",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -94,7 +94,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/chart-produk",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -104,7 +104,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/chart-barang-rusak",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -114,7 +114,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/chart-barang-hilang",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -124,7 +124,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/chart-item",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -134,7 +134,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/chart-metode-pembayaran",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     startDate?: string;
     endDate?: string;
@@ -144,7 +144,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/top-pelanggan",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<
     Pick<PaginationType, "page" | "limit" | "search"> & {
       startDate?: string;
@@ -159,7 +159,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/top-produk",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<
     Pick<PaginationType, "page" | "limit" | "search"> & {
       startDate?: string;
@@ -175,7 +175,7 @@ statistikRoute.get(
 // get kebutuhan barang
 statistikRoute.get(
   "/kebutuhan-barang-booking",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<PaginationType & { kategori?: number }>(
     ProdukValidation.QUERY_WITH_KATEGORI,
   ),
@@ -185,20 +185,20 @@ statistikRoute.get(
 // statistik pantauan stok
 statistikRoute.get(
   "/statistik-pantauan-stok",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{ kategori?: number }>(ProdukValidation.QUERY_KATEGORI_ID),
   StatistikControllers.statistikPantauanStok,
 );
 
 statistikRoute.get(
   "/laporan-sisa",
-  [authMiddleware],
+  authMiddleware,
   StatistikControllers.statistikStokModal,
 );
 
 statistikRoute.get(
   "/laporan-penjualan-produk",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<{
     sortQty?: "desc" | "asc";
     sortOmzet?: "desc" | "asc";
@@ -211,7 +211,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/laporan-penjualan-produk/kategori/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   validationQuery<{
     sortQty?: "desc" | "asc";
@@ -225,7 +225,7 @@ statistikRoute.get(
 
 statistikRoute.get(
   "/stok-modal/kategori/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   StatistikControllers.statistikStokModalDetailKategori,
 );

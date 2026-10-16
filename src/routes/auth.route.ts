@@ -26,6 +26,8 @@ authRoute.post(
   AuthControllers.login,
 );
 
+authRoute.post("/refresh", LimiterMiddleware.login(), AuthControllers.refresh);
+
 authRoute.post(
   "/register",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],

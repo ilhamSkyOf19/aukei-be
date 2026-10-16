@@ -11,7 +11,7 @@ const notifikasiGlobalRoute: Router = Router();
 // find all notifikasi produk
 notifikasiGlobalRoute.get(
   "/produk",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<PaginationType>(GlobalValidation.QUERY),
   NotifikasiGlobalControllers.findAllNotifikasiProduk,
 );
@@ -19,7 +19,7 @@ notifikasiGlobalRoute.get(
 // find all ntofikasi tempo
 notifikasiGlobalRoute.get(
   "/tempo",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<PaginationType>(GlobalValidation.QUERY),
   NotifikasiGlobalControllers.findAllNotifikasiTempo,
 );
@@ -59,7 +59,7 @@ notifikasiGlobalRoute.get(
 // find all
 notifikasiGlobalRoute.get(
   "/",
-  [authMiddleware],
+  authMiddleware,
   NotifikasiGlobalControllers.findAll,
 );
 
