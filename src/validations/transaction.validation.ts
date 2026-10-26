@@ -159,10 +159,6 @@ export class TransactionValidation {
 
       sort: z.enum(SORT_ORDER).optional(),
 
-      startDate: z.iso.date().optional(),
-
-      endDate: z.iso.date().optional(),
-
       metodePembayaran: z
         .enum(["cash", "transfer", "qris", "tempo"])
         .refine((val) => val === val.toLowerCase(), {
@@ -172,8 +168,6 @@ export class TransactionValidation {
     })
     .strict() satisfies z.ZodType<
     PaginationType & {
-      startDate?: string;
-      endDate?: string;
       metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
     }
   >;

@@ -115,8 +115,6 @@ transactionRoute.get(
   ),
   validationQuery<
     PaginationType & {
-      startDate?: string;
-      endDate?: string;
       status?: Lowercase<TRANSACTION_STATUS_TYPE>;
       metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
     }

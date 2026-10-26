@@ -6,7 +6,7 @@ const schedulerRoute: Router = Router();
 
 schedulerRoute.post(
   "/update-tempo-overdue",
-  verifyCronSecretMiddleware,
+  // verifyCronSecretMiddleware,
   SchedulerControllers.updateTempoOverdue,
 );
 

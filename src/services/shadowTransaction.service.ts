@@ -328,23 +328,13 @@ export class ShadowTransactionServices {
     pelangganId: number;
     shadowId: number;
     query: PaginationType & {
-      startDate?: Date;
-      endDate?: Date;
       metodePembayaran?: PAYMENT_METHOD_TYPE;
     };
   }): Promise<ResponseRiwayatTransaksiPelangganType | null> {
     const {
       pelangganId,
       shadowId,
-      query: {
-        limit = 8,
-        page = 1,
-        search,
-        sort,
-        startDate,
-        endDate,
-        metodePembayaran,
-      },
+      query: { limit = 8, page = 1, search, sort, metodePembayaran },
     } = params;
 
     // =====================================================
@@ -375,31 +365,20 @@ export class ShadowTransactionServices {
     }
 
     // =====================================================
-    // CONDITIONS
+    // CONDITIONS TRANSAKSI
+    // Khusus daftar transaksi yang ditampilkan
     // =====================================================
 
     const andConditions: Prisma.ShadowTransactionWhereInput[] = [
-      // ===================================================
-      // SHADOW FEATURE
-      // ===================================================
-
       {
         shadowFeatureId: shadowId,
       },
-
-      // ===================================================
-      // PELANGGAN
-      // ===================================================
 
       {
         transaction: {
           pelangganId,
         },
       },
-
-      // ===================================================
-      // STATUS
-      // ===================================================
 
       {
         transaction: {
@@ -447,27 +426,7 @@ export class ShadowTransactionServices {
     }
 
     // =====================================================
-    // FILTER TANGGAL
-    // =====================================================
-
-    if (startDate || endDate) {
-      andConditions.push({
-        transaction: {
-          completedAt: {
-            ...(startDate && {
-              gte: startDate,
-            }),
-
-            ...(endDate && {
-              lte: endDate,
-            }),
-          },
-        },
-      });
-    }
-
-    // =====================================================
-    // WHERE
+    // WHERE TRANSAKSI
     // =====================================================
 
     const where: Prisma.ShadowTransactionWhereInput = {
@@ -476,6 +435,7 @@ export class ShadowTransactionServices {
 
     // =====================================================
     // TOTAL DATA
+    // Mengikuti filter daftar transaksi
     // =====================================================
 
     const totalData = await prisma.shadowTransaction.count({
@@ -486,9 +446,7 @@ export class ShadowTransactionServices {
 
     // =====================================================
     // GET SHADOW TRANSACTIONS
-    //
-    // Shadow hanya menentukan transactionId.
-    // Semua data berasal dari Transaction asli.
+    // Mengikuti filter dan pagination
     // =====================================================
 
     const result = await prisma.shadowTransaction.findMany({
@@ -508,17 +466,11 @@ export class ShadowTransactionServices {
         transaction: {
           select: {
             id: true,
-
             nomorTransaksi: true,
-
             completedAt: true,
-
             totalItem: true,
-
             totalBayar: true,
-
             metodePembayaran: true,
-
             status: true,
 
             pelanggan: {
@@ -546,11 +498,57 @@ export class ShadowTransactionServices {
     });
 
     // =====================================================
-    // STATISTIK
+    // STATISTIK GLOBAL SHADOW PELANGGAN
+    //
+    // Tidak terpengaruh:
+    // - Search
+    // - Metode pembayaran
+    // - Page
+    // - Limit
+    // - Sort
+    //
+    // Tetap dibatasi berdasarkan:
+    // - Shadow feature
+    // - Pelanggan
+    // - Status COMPLETED
     // =====================================================
 
+    const transaksiStatistik = await prisma.shadowTransaction.findMany({
+      where: {
+        shadowFeatureId: shadowId,
+
+        transaction: {
+          pelangganId,
+
+          status: TRANSACTION_STATUS_TYPE.COMPLETED,
+        },
+      },
+
+      select: {
+        transaction: {
+          select: {
+            id: true,
+            nomorTransaksi: true,
+            completedAt: true,
+            totalItem: true,
+            totalBayar: true,
+            metodePembayaran: true,
+            status: true,
+
+            details: {
+              select: {
+                produkId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
     const statistik = hitungStatistikRiwayatPelanggan(
-      toRiwayatPelangganStatisticItem(result.map((item) => item.transaction)),
+      toRiwayatPelangganStatisticItem(
+        transaksiStatistik.map((item) => item.transaction),
+      ),
     );
 
     // =====================================================

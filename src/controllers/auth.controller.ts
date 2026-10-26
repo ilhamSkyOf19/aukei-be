@@ -8,7 +8,7 @@ import {
 } from "../models/penggunaInternal.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
-import { COOKIE_MAX_AGE, ROLE_INTERNAL_TYPE } from "../types/constant.types";
+import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { AuthRequest } from "../types/request.type";
 import bcrypt from "bcryptjs";
 import {

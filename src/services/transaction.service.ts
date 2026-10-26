@@ -937,22 +937,12 @@ export class TransactionServices {
   static async findAllByPelanggan(params: {
     pelangganId: number;
     query: PaginationType & {
-      startDate?: Date;
-      endDate?: Date;
       metodePembayaran?: PAYMENT_METHOD_TYPE;
     };
   }): Promise<ResponseRiwayatTransaksiPelangganType | null> {
     const {
       pelangganId,
-      query: {
-        limit = 8,
-        page = 1,
-        search,
-        sort,
-        startDate,
-        endDate,
-        metodePembayaran,
-      },
+      query: { limit = 8, page = 1, search, sort, metodePembayaran },
     } = params;
 
     // =====================================================
@@ -983,21 +973,21 @@ export class TransactionServices {
     }
 
     // =====================================================
-    // CONDITIONS
+    // CONDITIONS TRANSAKSI
+    // Khusus daftar transaksi yang ditampilkan
     // =====================================================
 
     const andConditions: Prisma.TransactionWhereInput[] = [
       {
         pelangganId,
       },
-
       {
         status: TRANSACTION_STATUS_TYPE.COMPLETED,
       },
     ];
 
     // =====================================================
-    // METODE PEMBAYARAN
+    // FILTER METODE PEMBAYARAN
     // =====================================================
 
     if (metodePembayaran) {
@@ -1018,7 +1008,6 @@ export class TransactionServices {
               contains: search,
             },
           },
-
           {
             pelanggan: {
               nama: {
@@ -1031,25 +1020,7 @@ export class TransactionServices {
     }
 
     // =====================================================
-    // FILTER TANGGAL
-    // =====================================================
-
-    if (startDate || endDate) {
-      andConditions.push({
-        completedAt: {
-          ...(startDate && {
-            gte: startDate,
-          }),
-
-          ...(endDate && {
-            lte: endDate,
-          }),
-        },
-      });
-    }
-
-    // =====================================================
-    // WHERE
+    // WHERE TRANSAKSI
     // =====================================================
 
     const where: Prisma.TransactionWhereInput = {
@@ -1058,6 +1029,7 @@ export class TransactionServices {
 
     // =====================================================
     // TOTAL DATA
+    // Mengikuti filter daftar transaksi
     // =====================================================
 
     const totalData = await prisma.transaction.count({
@@ -1068,6 +1040,7 @@ export class TransactionServices {
 
     // =====================================================
     // GET TRANSACTIONS
+    // Mengikuti filter dan pagination
     // =====================================================
 
     const result = await prisma.transaction.findMany({
@@ -1105,11 +1078,37 @@ export class TransactionServices {
     });
 
     // =====================================================
-    // STATISTIK
+    // STATISTIK GLOBAL PELANGGAN
+    // Tidak terpengaruh search, metodePembayaran,
+    // page, limit, maupun sort
     // =====================================================
 
+    const transaksiStatistik = await prisma.transaction.findMany({
+      where: {
+        pelangganId,
+
+        status: TRANSACTION_STATUS_TYPE.COMPLETED,
+      },
+
+      select: {
+        id: true,
+        nomorTransaksi: true,
+        completedAt: true,
+        totalItem: true,
+        totalBayar: true,
+        metodePembayaran: true,
+        status: true,
+
+        details: {
+          select: {
+            produkId: true,
+          },
+        },
+      },
+    });
+
     const statistik = hitungStatistikRiwayatPelanggan(
-      toRiwayatPelangganStatisticItem(result),
+      toRiwayatPelangganStatisticItem(transaksiStatistik),
     );
 
     // =====================================================

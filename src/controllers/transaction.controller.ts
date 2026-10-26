@@ -878,8 +878,6 @@ export class TransactionControllers {
       {
         validatedParams: { pelangganId: number };
         validatedQuery: PaginationType & {
-          startDate?: string;
-          endDate?: string;
           metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
         };
       }
@@ -888,15 +886,8 @@ export class TransactionControllers {
   ) {
     try {
       // get query
-      const {
-        limit,
-        page,
-        search,
-        sort,
-        startDate,
-        endDate,
-        metodePembayaran,
-      } = res.locals.validatedQuery;
+      const { limit, page, search, sort, metodePembayaran } =
+        res.locals.validatedQuery;
 
       // get id
       const { pelangganId } = res.locals.validatedParams;
@@ -920,10 +911,6 @@ export class TransactionControllers {
         );
       }
 
-      // start date time
-      const { startDate: startDateTime, endDate: endDateTime } =
-        formatRangeDate({ startDate, endDate });
-
       // call service
       const service = await TransactionServices.findAllByPelanggan({
         pelangganId,
@@ -932,8 +919,6 @@ export class TransactionControllers {
           page,
           search,
           sort,
-          startDate: startDateTime,
-          endDate: endDateTime,
           metodePembayaran:
             metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
         },

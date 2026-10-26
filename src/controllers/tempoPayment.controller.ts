@@ -39,11 +39,6 @@ export class TempoPaymentControllers {
       // get sisa tagihan
       const sisaTagihan = findInstallment.nominal - findInstallment.diBayar;
 
-      console.log("DATA", findInstallment);
-      console.log("NOMINAL", findInstallment.nominal);
-      console.log("DI BAYAR", findInstallment.diBayar);
-      console.log("SISA TAGIHAN", sisaTagihan);
-
       //   check request nominal
       if (nominal > sisaTagihan)
         return ResponseResult.error(

@@ -126,8 +126,6 @@ export class ShadowTransactionControllers {
       {
         validatedParams: { pelangganId: number; shadowId: number };
         validatedQuery: PaginationType & {
-          startDate?: string;
-          endDate?: string;
           metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
         };
       }
@@ -136,15 +134,8 @@ export class ShadowTransactionControllers {
   ) {
     try {
       // get query
-      const {
-        limit,
-        page,
-        search,
-        sort,
-        startDate,
-        endDate,
-        metodePembayaran,
-      } = res.locals.validatedQuery;
+      const { limit, page, search, sort, metodePembayaran } =
+        res.locals.validatedQuery;
 
       // get id
       const { pelangganId, shadowId } = res.locals.validatedParams;
@@ -168,10 +159,6 @@ export class ShadowTransactionControllers {
         );
       }
 
-      // start date time
-      const { startDate: startDateTime, endDate: endDateTime } =
-        formatRangeDate({ startDate, endDate });
-
       // call service
       const service = await ShadowTransactionServices.findAllShadowByPelanggan({
         shadowId,
@@ -181,8 +168,6 @@ export class ShadowTransactionControllers {
           page,
           search,
           sort,
-          startDate: startDateTime,
-          endDate: endDateTime,
           metodePembayaran:
             metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
         },

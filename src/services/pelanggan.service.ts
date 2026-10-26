@@ -203,6 +203,11 @@ export class PelangganServices {
         updatedAt: true,
         isActive: true,
         transactions: {
+          where: {
+            status: {
+              in: ["BOOKING", "COMPLETED"],
+            },
+          },
           select: {
             status: true,
             tempo: {

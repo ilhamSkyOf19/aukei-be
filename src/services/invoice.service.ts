@@ -98,7 +98,7 @@ export class InvoiceServices {
       qty: item.quantity,
       harga: Number(item.hargaJual),
       diskon: Number(item.diskon),
-      jumlah: Number(item.totalHarga),
+      jumlah: Number(item.totalHarga) - Number(item.diskon),
     }));
 
     const summary = transaction.details.reduce(
