@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import {
+  DiskonType,
   InvoiceDataType,
   InvoiceItem,
   InvoiceKirimDataType,
@@ -41,6 +42,7 @@ export class InvoiceControllers {
     const totalPages = pages.length;
 
     res.render("invoice", {
+      diskonType: invoice.diskonType,
       company: invoice.company,
       meta: invoice.meta,
       customer: {
@@ -236,14 +238,24 @@ export class InvoiceControllers {
   // print invoice
   static async print(
     _req: Request,
-    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+    res: Response<
+      { message: string },
+      {
+        validatedParams: { id: number };
+        validatedQuery: { diskonType?: DiskonType };
+      }
+    >,
   ) {
     // get id
     const { id } = res.locals.validatedParams;
 
+    // get diskon type from query
+    const { diskonType = "RUPIAH" } = res.locals.validatedQuery;
+
     // service
     const invoice = await InvoiceServices.findInvoiceByTransactionId({
       transactionId: id,
+      diskonType,
     });
 
     if (!invoice) {
@@ -359,10 +371,18 @@ export class InvoiceControllers {
   // PDF DOWNLOAD
   static downloadInvoicePdf = async (
     _req: Request,
-    res: Response<{ message: string }, { validatedParams: { id: number } }>,
+    res: Response<
+      { message: string },
+      {
+        validatedParams: { id: number };
+        validatedQuery: { diskonType: DiskonType };
+      }
+    >,
   ): Promise<void> => {
     try {
       const id = res.locals.validatedParams.id;
+
+      const { diskonType } = res.locals.validatedQuery;
 
       if (!Number.isInteger(id)) {
         res.status(400).json({
@@ -373,6 +393,7 @@ export class InvoiceControllers {
 
       const invoice = await InvoiceServices.findInvoiceByTransactionId({
         transactionId: id,
+        diskonType,
       });
 
       if (!invoice) {
@@ -383,6 +404,7 @@ export class InvoiceControllers {
       }
 
       const pdfBuffer = await generateInvoicePdf({
+        diskonType: invoice.diskonType,
         company: {
           name: COMPANY_INFO.name,
           address: COMPANY_INFO.address,

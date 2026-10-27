@@ -45,8 +45,10 @@ interface InvoiceSummary {
   ongkir: number;
 }
 
+export type DiskonType = "RUPIAH" | "PERSEN";
 // Struktur lengkap satu invoice/struk.
 export interface InvoiceDataType {
+  diskonType: DiskonType;
   company: CompanyInfo;
   meta: InvoiceMeta;
   customer: Pick<IPelangganType, "nama" | "noWa">;

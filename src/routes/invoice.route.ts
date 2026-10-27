@@ -3,6 +3,8 @@ import { InvoiceControllers } from "../controllers/invoice.controller";
 import { validationParams } from "../middlewares/validationParams.middleware";
 import { GlobalValidation } from "../validations/global.validation";
 import { authMiddleware } from "../middlewares/auth.middleware";
+import { validationQuery } from "../middlewares/validationQuery.model";
+import { DiskonType } from "../models/invoice.model";
 
 const invoiceRoute: Router = Router();
 
@@ -10,6 +12,9 @@ invoiceRoute.get(
   "/print/:id",
   authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationQuery<{ diskonType?: DiskonType }>(
+    GlobalValidation.QUERY_DISKON_TYPE,
+  ),
   InvoiceControllers.print,
 );
 
@@ -57,6 +62,9 @@ invoiceRoute.get(
   "/:id/transaksi-pdf",
   authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationQuery<{ diskonType?: DiskonType }>(
+    GlobalValidation.QUERY_DISKON_TYPE,
+  ),
   InvoiceControllers.downloadInvoicePdf,
 );
 

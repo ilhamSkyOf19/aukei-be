@@ -1,5 +1,6 @@
 import z from "zod";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
+import { DiskonType } from "../models/invoice.model";
 
 export class GlobalValidation {
   static readonly QUERY = z
@@ -148,4 +149,10 @@ export class GlobalValidation {
     startDate?: string;
     endDate?: string;
   }>;
+
+  static readonly QUERY_DISKON_TYPE = z
+    .object({
+      diskonType: z.enum(["PERSEN", "RUPIAH"]).optional(),
+    })
+    .strict() satisfies z.ZodType<{ diskonType?: DiskonType }>;
 }

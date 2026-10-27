@@ -1,6 +1,7 @@
 import { formatDate } from "date-fns";
 import prisma from "../libs/prisma";
 import {
+  DiskonType,
   InvoiceDataType,
   InvoiceItem,
   InvoiceKirimDataType,
@@ -20,6 +21,7 @@ import { Prisma } from "../../generated/prisma/client";
 
 export class InvoiceServices {
   static async findInvoiceByTransactionId(params: {
+    diskonType: DiskonType;
     transactionId: number;
   }): Promise<InvoiceDataType | null> {
     const transaction = await prisma.transaction.findUnique({
@@ -70,6 +72,7 @@ export class InvoiceServices {
             diskon: true,
           },
         },
+
         tempo: {
           select: {
             status: true,
@@ -84,27 +87,45 @@ export class InvoiceServices {
       return null;
     }
 
-    let dibayar: number = 0;
-    let kembalian: number = 0;
+    let dibayar = 0;
+    let kembalian = 0;
 
     for (const payment of transaction.transactionPayments) {
       dibayar += Number(payment.dibayar);
       kembalian += Number(payment.kembalian);
     }
 
-    const items: InvoiceItem[] = transaction.details.flatMap((item, index) => ({
-      no: index + 1,
-      namaBarang: item.namaProduk,
-      qty: item.quantity,
-      harga: Number(item.hargaJual),
-      diskon: Number(item.diskon),
-      jumlah: Number(item.totalHarga) - Number(item.diskon),
-    }));
+    const items: InvoiceItem[] = transaction.details.map((item, index) => {
+      const harga = Number(item.hargaJual);
+      const qty = item.quantity;
+      const totalHarga = Number(item.totalHarga);
+      const nominalDiskon = Number(item.diskon);
+
+      // Hitung persentase berdasarkan nominal potongan aktual.
+      // totalHarga diasumsikan merupakan harga sebelum diskon.
+      const diskonPersen =
+        totalHarga > 0 ? (nominalDiskon / totalHarga) * 100 : 0;
+
+      const diskon =
+        params.diskonType === "PERSEN"
+          ? Number(diskonPersen.toFixed(2))
+          : nominalDiskon;
+
+      return {
+        no: index + 1,
+        namaBarang: item.namaProduk,
+        qty,
+        harga,
+        diskon,
+        jumlah: totalHarga - nominalDiskon,
+      };
+    });
 
     const summary = transaction.details.reduce(
       (acc, item) => {
         acc.totalQty += item.quantity;
         acc.grandTotal += Number(item.totalHarga) - Number(item.diskon);
+
         return acc;
       },
       {
@@ -114,6 +135,7 @@ export class InvoiceServices {
     );
 
     return {
+      diskonType: params.diskonType,
       company: {
         name: COMPANY_INFO.name,
         address: COMPANY_INFO.address,
@@ -137,17 +159,15 @@ export class InvoiceServices {
         nama: transaction.kasir.nama ?? "-",
       },
 
-      items: items,
+      items,
 
       payment: {
         method: transaction.metodePembayaran as PAYMENT_METHOD_TYPE,
         lunas:
           transaction.metodePembayaran === "TEMPO"
-            ? transaction?.tempo?.status === "PAID"
-              ? true
-              : false
+            ? transaction.tempo?.status === "PAID"
             : undefined,
-        dibayar: dibayar,
+        dibayar,
       },
 
       summary: {
@@ -155,7 +175,7 @@ export class InvoiceServices {
         grandTotal: summary.grandTotal + Number(transaction.ongkir),
         pembayaran: dibayar,
         terbilangText: terbilang(summary.grandTotal),
-        kembalian: kembalian,
+        kembalian,
         ongkir: Number(transaction.ongkir),
         sisaTagihan:
           transaction.metodePembayaran === PAYMENT_METHOD_TYPE.TEMPO

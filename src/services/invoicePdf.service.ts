@@ -53,7 +53,10 @@ interface InvoiceSummary {
   ongkir?: number;
 }
 
+type DiskonType = "PERSEN" | "RUPIAH";
+
 interface InvoiceData {
+  diskonType: DiskonType;
   company: InvoiceCompany;
   payment: InvoicePayment;
   meta: InvoiceMeta;
@@ -481,13 +484,14 @@ function drawTableRow(
   item: InvoiceItem,
   rowNumber: number,
   isLastItem = false,
+  data: InvoiceData,
 ): number {
   const values = [
     String(rowNumber),
     item.namaBarang,
     String(item.qty),
     formatAngka(item.harga),
-    formatAngka(item.diskon),
+    data.diskonType === "PERSEN" ? `${item.diskon}%` : formatAngka(item.diskon),
     formatAngka(item.jumlah),
   ];
 
@@ -849,6 +853,7 @@ export function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
             item,
             rowOffset + index + 1,
             index === pageItems.length - 1,
+            data,
           );
         });
 

@@ -211,9 +211,14 @@
                   <%= formatAngka(item.harga) %>
                 </td>
 
+               
                 <td class="right">
-                  <%= formatAngka(item.diskon) %>
+                  <%= diskonType === "PERSEN"
+                    ? `${item.diskon} %`
+                    : formatAngka(item.diskon)
+                  %>
                 </td>
+
 
                 <td class="right">
                   <%= formatAngka(item.jumlah) %>
