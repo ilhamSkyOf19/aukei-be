@@ -318,6 +318,8 @@ export class TransactionControllers {
           details: dataDetails,
 
           payment,
+
+          bookingDiBayarLunas: diBayar <= 0 ? true : false,
         },
       });
 

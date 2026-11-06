@@ -37,6 +37,7 @@ import periodeShadowRoute from "./periodeShadow.route";
 import statistikPdfShadowRoute from "./statistikPdfShadow.route";
 import activationCodeRoute from "./activationCode.route";
 import transactionPaymentOldRoute from "./transactionPaymentOld.route";
+import syncRoute from "./sync.route";
 
 const appRoute: Router = Router();
 appRoute.use(LimiterMiddleware.apiRegular());
@@ -78,5 +79,8 @@ appRoute.use("/api/shadow-feature", shadowFeatureRoute);
 appRoute.use("/api/shadow-tempo", shadowTempoRoute);
 appRoute.use("/api/shadow-statistik", shadowStatistikRoute);
 appRoute.use("/api/periode-shadow", periodeShadowRoute);
+
+// sync
+appRoute.use("/api/sync", syncRoute);
 
 export default appRoute;

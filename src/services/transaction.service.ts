@@ -332,7 +332,9 @@ export class TransactionServices {
 
   // create
   static async create(params: {
-    req: CreateTransactionForServiceType;
+    req: CreateTransactionForServiceType & {
+      bookingDiBayarLunas: boolean;
+    };
   }): Promise<ResponseTransactionType | null> {
     const {
       req: {
@@ -347,6 +349,7 @@ export class TransactionServices {
         id,
         status,
         payment,
+        bookingDiBayarLunas,
       },
     } = params;
 
@@ -649,6 +652,17 @@ export class TransactionServices {
             totalDiBayar: {
               increment: createPayment.nominal,
             },
+          },
+        });
+      } else if (bookingDiBayarLunas) {
+        // update payment terakhir
+        await tx.transactionPayment.updateMany({
+          where: {
+            transactionId: transaction.id,
+          },
+          data: {
+            jenis: TRANSACTION_PAYMENT_STATUS_TYPE.PELUNASAN,
+            keterangan: "Transaksi selesai",
           },
         });
       }
