@@ -1,10 +1,11 @@
 import { NextFunction, Request, Response } from "express";
+import { Prisma } from "../../generated/prisma/client";
 import {
-  CreateBarangMasukForRequestType,
+  RequestCreateBarangMasukType,
+  RequestUpdateBarangMasukType,
   ResponseBarangMasukWithDetailType,
   ResponseBarangMasukType,
   ResponseBarangMasukWithMetaType,
-  UpdateBarangMasukForRequestType,
 } from "../models/barangMasuk.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { BarangMasukServices } from "../services/barangMasuk.service";
@@ -16,11 +17,11 @@ import {
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { AuthRequest } from "../types/request.type";
 import { PengajuanBarangServices } from "../services/pengajuanBarang.service";
-import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import { formatRangeDate } from "../helpers/date";
 
 export class BarangMasukControllers {
+  // UTILS POSTED
   static async utilsPosted(
     id: number,
     tx?: Prisma.TransactionClient,
@@ -34,21 +35,21 @@ export class BarangMasukControllers {
     if (!findBarangMasuk) {
       return {
         data: null,
-        message: "Barang masuk tidak ditemukan",
+        message: "Data barang masuk tidak ditemukan",
       };
     }
 
     if (findBarangMasuk.status === STATUS_INVENTORI_TYPE.POSTED) {
       return {
         data: null,
-        message: "Barang masuk sudah berstatus posted",
+        message: "Barang masuk sudah diposting",
       };
     }
 
     if (!findBarangMasuk.detailBarangMasuks.length) {
       return {
         data: null,
-        message: "Mohon lengkapi daftar masuk sebelum memposting",
+        message: "Lengkapi daftar barang masuk sebelum memposting",
         customField: ["empty_barang_masuk"],
       };
     }
@@ -69,7 +70,7 @@ export class BarangMasukControllers {
     if (!service) {
       return {
         data: null,
-        message: "Gagal posted barang masuk",
+        message: "Gagal memposting barang masuk",
       };
     }
 
@@ -84,10 +85,11 @@ export class BarangMasukControllers {
 
     return {
       data: service,
-      message: "success posted",
+      message: "Barang masuk berhasil diposting",
     };
   }
 
+  // UTILS CANCEL POSTED
   static async utilsCancelPosted(
     id: number,
     status: STATUS_INVENTORI_TYPE.DRAFT | STATUS_INVENTORI_TYPE.PENDING,
@@ -102,20 +104,18 @@ export class BarangMasukControllers {
       if (!findBarangMasuk) {
         return {
           data: null,
-          message: "Barang masuk tidak ditemukan",
+          message: "Data barang masuk tidak ditemukan",
         };
       }
 
       if (findBarangMasuk.status !== STATUS_INVENTORI_TYPE.POSTED) {
         return {
           data: null,
-          message: "Barang masuk belum berstatus posted",
+          message: "Barang masuk belum diposting",
         };
       }
 
-      /*
-       * Batas waktu pembatalan POSTED.
-       */
+      // Batas waktu pembatalan posting
       const postedTime = new Date(
         findBarangMasuk.postedAt ?? findBarangMasuk.updatedAt,
       ).getTime();
@@ -132,7 +132,7 @@ export class BarangMasukControllers {
       if (!findBarangMasuk.detailBarangMasuks.length) {
         return {
           data: null,
-          message: "Mohon lengkapi daftar barang masuk sebelum memposting",
+          message: "Detail barang masuk tidak ditemukan",
         };
       }
 
@@ -145,25 +145,25 @@ export class BarangMasukControllers {
       if (!service) {
         return {
           data: null,
-          message: "Gagal membatalkan barang masuk",
+          message: "Gagal membatalkan posting barang masuk",
         };
       }
 
       return {
         data: service,
-        message: "Success cancel posted",
+        message: "Posting barang masuk berhasil dibatalkan",
       };
     });
   }
 
+  // CREATE
   static async create(
-    req: AuthRequest<{}, {}, CreateBarangMasukForRequestType>,
+    req: AuthRequest<{}, {}, RequestCreateBarangMasukType>,
     res: Response<ResponseStructure<ResponseBarangMasukType | null>>,
     next: NextFunction,
   ) {
     try {
       const { tanggalMasuk, keterangan } = req.body;
-
       const { id, role } = req.data!;
 
       const getLastNumber =
@@ -175,21 +175,24 @@ export class BarangMasukControllers {
 
       const service = await BarangMasukServices.create({
         ownerAuthorId: role === ROLE_INTERNAL_TYPE.OWNER ? id : undefined,
-
         keterangan,
         tanggalMasuk,
         kodeReferensi,
       });
 
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal membuat barang masuk");
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal membuat data barang masuk",
+        );
       }
 
       if (role === ROLE_INTERNAL_TYPE.KASIR) {
         await PengajuanBarangServices.createRiwayat({
           barangMasukId: service.id,
           authorId: id,
-          keterangan: "Membuat barang masuk",
+          keterangan: "Membuat data barang masuk",
           status: service.status,
         });
       }
@@ -198,15 +201,16 @@ export class BarangMasukControllers {
         service,
         res,
         201,
-        "Success create barang masuk",
+        "Data barang masuk berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // UPDATE
   static async update(
-    req: Request<{}, {}, UpdateBarangMasukForRequestType>,
+    req: Request<{}, {}, RequestUpdateBarangMasukType>,
     res: Response<
       ResponseStructure<ResponseBarangMasukType | null>,
       { validatedParams: { id: number } }
@@ -215,7 +219,6 @@ export class BarangMasukControllers {
   ) {
     try {
       const { id } = res.locals.validatedParams;
-
       const { tanggalMasuk, keterangan } = req.body;
 
       const service = await BarangMasukServices.update({
@@ -230,13 +233,14 @@ export class BarangMasukControllers {
         service,
         res,
         200,
-        "Success update data barang masuk",
+        "Data barang masuk berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND ALL
   static async findAll(
     _req: Request,
     res: Response<
@@ -273,13 +277,14 @@ export class BarangMasukControllers {
         service,
         res,
         200,
-        "Success get all barang masuk",
+        "Data barang masuk berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND ALL WITH AUTHOR
   static async findAllWithAuthor(
     _req: Request,
     res: Response<
@@ -316,13 +321,14 @@ export class BarangMasukControllers {
         service,
         res,
         200,
-        "Success get all barang masuk",
+        "Data barang masuk berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND DETAIL
   static async findDetail(
     _req: Request,
     res: Response<
@@ -337,20 +343,25 @@ export class BarangMasukControllers {
       const service = await BarangMasukServices.findDetail(id);
 
       if (!service) {
-        return ResponseResult.error(res, 404, "Barang masuk tidak ditemukan");
+        return ResponseResult.error(
+          res,
+          404,
+          "Data barang masuk tidak ditemukan",
+        );
       }
 
       return ResponseResult.success(
         service,
         res,
         200,
-        "Success get detail barang masuk",
+        "Detail barang masuk berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // POSTED
   static async posted(
     _req: AuthRequest,
     res: Response<
@@ -377,13 +388,14 @@ export class BarangMasukControllers {
         posted.data,
         res,
         200,
-        "Success posted barang masuk",
+        "Barang masuk berhasil diposting",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // CANCEL POSTED
   static async cancelPosted(
     _req: Request,
     res: Response<
@@ -421,13 +433,14 @@ export class BarangMasukControllers {
         service.data,
         res,
         200,
-        "Success cancel posted barang masuk",
+        "Posting barang masuk berhasil dibatalkan",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // DELETE
   static async delete(
     _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
@@ -439,32 +452,41 @@ export class BarangMasukControllers {
       const findBarangMasuk = await BarangMasukServices.findDetail(id);
 
       if (!findBarangMasuk) {
-        return ResponseResult.error(res, 404, "Barang masuk tidak ditemukan");
+        return ResponseResult.error(
+          res,
+          404,
+          "Data barang masuk tidak ditemukan",
+        );
       }
 
       if (findBarangMasuk.status === STATUS_INVENTORI_TYPE.POSTED) {
         return ResponseResult.error(
           res,
           400,
-          "Tidak dapat menghapus barang masuk yang sudah diposting",
+          "Data barang masuk yang sudah diposting tidak dapat dihapus",
         );
       }
 
       const service = await BarangMasukServices.delete(id);
 
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menghapus barang masuk");
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal menghapus data barang masuk",
+        );
       }
 
       return ResponseResult.successNoContent(
         res,
-        "Success delete barang masuk",
+        "Data barang masuk berhasil dihapus",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // DELETE MANY
   static async deleteMany(
     req: Request<{}, {}, { ids: number[] }>,
     res: Response<ResponseStructure<null>>,
@@ -476,7 +498,11 @@ export class BarangMasukControllers {
       const findBarangMasuk = await BarangMasukServices.findManyByIds(ids);
 
       if (!findBarangMasuk) {
-        return ResponseResult.error(res, 404, "Barang masuk tidak ditemukan");
+        return ResponseResult.error(
+          res,
+          404,
+          "Data barang masuk tidak ditemukan",
+        );
       }
 
       if (
@@ -487,25 +513,30 @@ export class BarangMasukControllers {
         return ResponseResult.error(
           res,
           400,
-          "Tidak dapat menghapus barang masuk yang sudah diposting",
+          "Data barang masuk yang sudah diposting tidak dapat dihapus",
         );
       }
 
       const service = await BarangMasukServices.deleteMany(ids);
 
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menghapus barang masuk");
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal menghapus data barang masuk",
+        );
       }
 
       return ResponseResult.successNoContent(
         res,
-        "Success delete barang masuk",
+        "Data barang masuk berhasil dihapus",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND ALL BY AUTHOR
   static async findAllByAuthor(
     req: AuthRequest,
     res: Response<
@@ -547,7 +578,7 @@ export class BarangMasukControllers {
         service,
         res,
         200,
-        "Success get all barang masuk",
+        "Data barang masuk berhasil dimuat",
       );
     } catch (error) {
       next(error);

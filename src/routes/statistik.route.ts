@@ -1,21 +1,26 @@
 import { Router } from "express";
-import { TransactionValidation } from "../validations/transaction.validation";
-import { StatistikControllers } from "../controllers/statistik.controller";
-import { validationQuery } from "../middlewares/validationQuery.model";
+
 import { authMiddleware } from "../middlewares/auth.middleware";
+import { validationParams } from "../middlewares/validationParams.middleware";
+import { validationQuery } from "../middlewares/validationQuery.model";
+
 import {
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
 } from "../types/constant.types";
+
 import { PaginationType } from "../models/pagination.model";
+
+import { TransactionValidation } from "../validations/transaction.validation";
 import { ProdukValidation } from "../validations/produk.validation";
 import { StatistikValidations } from "../validations/statistik.validation";
-import { validationParams } from "../middlewares/validationParams.middleware";
 import { GlobalValidation } from "../validations/global.validation";
+
+import { StatistikControllers } from "../controllers/statistik.controller";
 
 const statistikRoute: Router = Router();
 
-// ringkasan transaction
+// Ringkasan transaksi
 statistikRoute.get(
   "/ringkasan",
   authMiddleware,
@@ -28,7 +33,7 @@ statistikRoute.get(
   StatistikControllers.ringkasanTransaction,
 );
 
-// statistik with persentase
+// Statistik dengan persentase
 statistikRoute.get(
   "/statistik",
   authMiddleware,
@@ -39,7 +44,7 @@ statistikRoute.get(
   StatistikControllers.findStatistikWithPersentaseType,
 );
 
-// chart omzet
+// Chart omzet
 statistikRoute.get(
   "/chart-omzet",
   authMiddleware,
@@ -50,7 +55,7 @@ statistikRoute.get(
   StatistikControllers.chartOmzet,
 );
 
-// chart kas masuk
+// Chart kas masuk
 statistikRoute.get(
   "/chart-kas-masuk",
   authMiddleware,
@@ -61,7 +66,7 @@ statistikRoute.get(
   StatistikControllers.chartKasMasuk,
 );
 
-// chart kerugian
+// Chart kerugian
 statistikRoute.get(
   "/chart-kerugian",
   authMiddleware,
@@ -72,6 +77,7 @@ statistikRoute.get(
   StatistikControllers.chartKerugian,
 );
 
+// Chart modal
 statistikRoute.get(
   "/chart-modal",
   authMiddleware,
@@ -82,6 +88,7 @@ statistikRoute.get(
   StatistikControllers.chartModal,
 );
 
+// Chart laba
 statistikRoute.get(
   "/chart-laba",
   authMiddleware,
@@ -92,6 +99,7 @@ statistikRoute.get(
   StatistikControllers.chartLaba,
 );
 
+// Chart produk
 statistikRoute.get(
   "/chart-produk",
   authMiddleware,
@@ -102,6 +110,7 @@ statistikRoute.get(
   StatistikControllers.chartProduk,
 );
 
+// Chart barang rusak
 statistikRoute.get(
   "/chart-barang-rusak",
   authMiddleware,
@@ -112,6 +121,7 @@ statistikRoute.get(
   StatistikControllers.chartBarangRusak,
 );
 
+// Chart barang hilang
 statistikRoute.get(
   "/chart-barang-hilang",
   authMiddleware,
@@ -122,6 +132,7 @@ statistikRoute.get(
   StatistikControllers.chartBarangHilang,
 );
 
+// Chart item
 statistikRoute.get(
   "/chart-item",
   authMiddleware,
@@ -132,6 +143,7 @@ statistikRoute.get(
   StatistikControllers.chartItem,
 );
 
+// Chart metode pembayaran
 statistikRoute.get(
   "/chart-metode-pembayaran",
   authMiddleware,
@@ -142,6 +154,7 @@ statistikRoute.get(
   StatistikControllers.chartMetodePembayaran,
 );
 
+// Statistik top pelanggan
 statistikRoute.get(
   "/top-pelanggan",
   authMiddleware,
@@ -157,6 +170,7 @@ statistikRoute.get(
   StatistikControllers.statistikTopPelanggan,
 );
 
+// Statistik top produk
 statistikRoute.get(
   "/top-produk",
   authMiddleware,
@@ -172,7 +186,7 @@ statistikRoute.get(
   StatistikControllers.statistikTopProduk,
 );
 
-// get kebutuhan barang
+// Kebutuhan barang booking
 statistikRoute.get(
   "/kebutuhan-barang-booking",
   authMiddleware,
@@ -182,7 +196,7 @@ statistikRoute.get(
   StatistikControllers.kebutuhanBarangBookingWithMeta,
 );
 
-// statistik pantauan stok
+// Statistik pantauan stok
 statistikRoute.get(
   "/statistik-pantauan-stok",
   authMiddleware,
@@ -190,12 +204,14 @@ statistikRoute.get(
   StatistikControllers.statistikPantauanStok,
 );
 
+// Laporan sisa stok dan modal
 statistikRoute.get(
   "/laporan-sisa",
   authMiddleware,
   StatistikControllers.statistikStokModal,
 );
 
+// Laporan penjualan produk
 statistikRoute.get(
   "/laporan-penjualan-produk",
   authMiddleware,
@@ -209,6 +225,7 @@ statistikRoute.get(
   StatistikControllers.laporanPenjualanProduk,
 );
 
+// Laporan penjualan produk berdasarkan kategori
 statistikRoute.get(
   "/laporan-penjualan-produk/kategori/:id",
   authMiddleware,
@@ -223,6 +240,7 @@ statistikRoute.get(
   StatistikControllers.laporanPenjualanProdukByKategori,
 );
 
+// Statistik stok dan modal berdasarkan kategori
 statistikRoute.get(
   "/stok-modal/kategori/:id",
   authMiddleware,

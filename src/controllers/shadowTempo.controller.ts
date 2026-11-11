@@ -1,8 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import {
-  ResponseTempoWithInstallment,
-  ResponseTempoWithPelangganWithMetaType,
-} from "../models/tempo.model";
+import { ResponseTempoWithPelangganWithMetaType } from "../models/tempo.model";
 import { ShadowTempoServices } from "../services/shadowTempo.service";
 import { TEMPO_STATUS_TYPE } from "../types/constant.types";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
@@ -23,17 +20,14 @@ export class ShadowTempoControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
-      const { status, limit, page, search, sort } = res.locals.validatedQuery;
-
-      //   get params
       const { id: shadowId } = res.locals.validatedParams;
-
-      // call service
+      const { status, limit, page, search, sort } = res.locals.validatedQuery;
 
       const service = await ShadowTempoServices.findWithPelanggan({
         shadowFeatureId: shadowId,
-        ...(status && { status: status.toUpperCase() as TEMPO_STATUS_TYPE }),
+        ...(status && {
+          status: status.toUpperCase() as TEMPO_STATUS_TYPE,
+        }),
         limit,
         page,
         search,

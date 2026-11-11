@@ -4,8 +4,8 @@ import { aclMiddleware } from "../middlewares/acl.middleware";
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import {
-  CreateBarangMasukForRequestType,
-  UpdateBarangMasukForRequestType,
+  RequestCreateBarangMasukType,
+  RequestUpdateBarangMasukType,
 } from "../models/barangMasuk.model";
 import { BarangMasukValidation } from "../validations/barangMasuk.validation";
 import { BarangMasukControllers } from "../controllers/barangMasuk.controller";
@@ -16,21 +16,24 @@ import { GlobalValidation } from "../validations/global.validation";
 
 const barangMasukRoute: Router = Router();
 
+// CREATE
 barangMasukRoute.post(
   "/",
   authMiddleware,
-  validation<CreateBarangMasukForRequestType>(BarangMasukValidation.CREATE),
+  validation<RequestCreateBarangMasukType>(BarangMasukValidation.CREATE),
   BarangMasukControllers.create,
 );
 
+// UPDATE
 barangMasukRoute.patch(
   "/:id",
   authMiddleware,
-  validation<UpdateBarangMasukForRequestType>(BarangMasukValidation.UPDATE),
+  validation<RequestUpdateBarangMasukType>(BarangMasukValidation.UPDATE),
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangMasukControllers.update,
 );
 
+// FIND ALL WITH AUTHOR
 barangMasukRoute.get(
   "/author",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -38,6 +41,7 @@ barangMasukRoute.get(
   BarangMasukControllers.findAllWithAuthor,
 );
 
+// FIND ALL BY AUTHOR
 barangMasukRoute.get(
   "/by-author",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -45,6 +49,7 @@ barangMasukRoute.get(
   BarangMasukControllers.findAllByAuthor,
 );
 
+// FIND ALL
 barangMasukRoute.get(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -52,6 +57,7 @@ barangMasukRoute.get(
   BarangMasukControllers.findAll,
 );
 
+// FIND DETAIL
 barangMasukRoute.get(
   "/:id",
   authMiddleware,
@@ -59,6 +65,7 @@ barangMasukRoute.get(
   BarangMasukControllers.findDetail,
 );
 
+// POSTED
 barangMasukRoute.put(
   "/:id/posted",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -66,6 +73,7 @@ barangMasukRoute.put(
   BarangMasukControllers.posted,
 );
 
+// CANCEL POSTED
 barangMasukRoute.put(
   "/:id/cancel-posted",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -73,6 +81,7 @@ barangMasukRoute.put(
   BarangMasukControllers.cancelPosted,
 );
 
+// DELETE MANY
 barangMasukRoute.delete(
   "/delete-many",
   authMiddleware,
@@ -80,6 +89,7 @@ barangMasukRoute.delete(
   BarangMasukControllers.deleteMany,
 );
 
+// DELETE
 barangMasukRoute.delete(
   "/:id",
   authMiddleware,

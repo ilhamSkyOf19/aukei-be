@@ -1,12 +1,3 @@
-/**
- * invoicePaymentPdfService.ts
- * Service untuk generate PDF bukti pembayaran cicilan
- * yang mereplikasi invoice-payment.ejs + invoice-payment.css terbaru.
- *
- * Ukuran halaman: 9.5in x 6in
- * Konversi: 1 CSS px = 0.75 pt
- */
-
 import PDFDocument from "pdfkit";
 import { paginate } from "../helpers/paginate";
 import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
@@ -82,22 +73,6 @@ const FONT_REGULAR = "Helvetica";
 const FONT_BOLD = "Helvetica-Bold";
 const COLOR_BLACK = "#000000";
 
-/* ==========================================================
- * FONT SIZE
- *
- * Mengikuti:
- * * { font-size: 15px; }
- * .brand { 22px; }
- * .ket { 13px; }
- * .address { 11px; }
- * .document-title { 16px; }
- * .info-row p { 14px; }
- * .customer-info { 13px; }
- * table { 14px; }
- * notes { 13px; }
- * signature { 15px; }
- * ========================================================== */
-
 const FS_BASE = px(15);
 const FS_BRAND = px(22);
 const FS_KET = px(13);
@@ -150,23 +125,6 @@ const CREDIT_COLUMN_GAP = px(24);
 const CREDIT_COLUMN_WIDTH = (CONTENT_WIDTH - CREDIT_COLUMN_GAP) / 2;
 const CREDIT_INFO_MARGIN_TOP = px(4);
 
-/* ==========================================================
- * TABLE
- *
- * CSS:
- * No         6%
- * Dibayar   30%
- * Mtd Bayar 30%
- * Tgl Bayar 34%
- *
- * Header:
- * padding 5px 3px
- * border-top/bottom 1.5px
- *
- * Body:
- * padding 4px 3px
- * ========================================================== */
-
 const TABLE_COLUMNS: TableColumn[] = [
   { label: "No", pct: 6, align: "center" },
   { label: "Dibayar", pct: 30, align: "right" },
@@ -194,16 +152,6 @@ const NOTES_MARGIN_TOP = px(12);
 const NOTES_TITLE_MARGIN_BOTTOM = px(5);
 const NOTES_LINE_HEIGHT = FS_NOTES * 1.4;
 const NOTES_INDENT = px(18);
-
-/* ==========================================================
- * SIGNATURE
- *
- * CSS:
- * width: 70%
- * margin-left: 15%
- * sign-box: 180px
- * sign-space: 58px
- * ========================================================== */
 
 const SIGNATURE_WIDTH = CONTENT_WIDTH * 0.7;
 const SIGNATURE_X = PADDING + CONTENT_WIDTH * 0.15;
@@ -307,24 +255,6 @@ function drawInfoRow(
     lineBreak: false,
   });
 }
-
-/* ==========================================================
- * GAMBAR: HEADER
- *
- * Kiri:
- * company.name | JAVAFON
- * ket
- * address
- * No. Transaksi
- * Tgl. Transaksi
- *
- * Kanan:
- * Invoice Pembayaran Kredit
- * Kepada Yth.
- * customer.nama
- * Tlp.
- * Kasir
- * ========================================================== */
 
 function drawHeader(doc: PDFKit.PDFDocument, data: InvoicePaymentData): number {
   const { company, meta, customer, kasir } = data;
@@ -519,18 +449,6 @@ function drawSectionDivider(doc: PDFKit.PDFDocument, y: number): number {
   return lineY + DIVIDER_MARGIN_BOTTOM;
 }
 
-/* ==========================================================
- * GAMBAR: CREDIT INFO
- *
- * Kiri:
- * Cicilan Ke
- * Tagihan
- *
- * Kanan:
- * Jatuh Tempo
- * Status
- * ========================================================== */
-
 function drawInstallmentInfo(
   doc: PDFKit.PDFDocument,
   y: number,
@@ -666,13 +584,6 @@ function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
   return bottomLineY;
 }
 
-/* ==========================================================
- * TABLE ROW
- *
- * CSS terbaru tidak memiliki garis di setiap row.
- * Hanya row terakhir halaman terakhir yang diberi border-bottom.
- * ========================================================== */
-
 function drawTableRow(
   doc: PDFKit.PDFDocument,
   y: number,
@@ -752,15 +663,6 @@ function drawNotes(doc: PDFKit.PDFDocument, y: number): number {
 
   return cursorY + NOTES_LINE_HEIGHT;
 }
-
-/* ==========================================================
- * SIGNATURE
- *
- * CSS:
- * width: 70%
- * margin-left: 15%
- * sign-box: 180px
- * ========================================================== */
 
 function drawSignature(doc: PDFKit.PDFDocument, y: number): void {
   const leftBoxX = SIGNATURE_X;

@@ -1,17 +1,13 @@
-import { Request, Response, NextFunction } from "express";
-
+import { NextFunction, Request, Response } from "express";
 import {
-  CreateShadowTransactionType,
-  CreateShadowCutTransactionType,
-  CustomShadowTransactionResponseType,
-  ResponseCreateShadowTransactionType,
+  RequestCreateShadowCutTransactionType,
+  ResponseCustomShadowTransactionType,
 } from "../models/shadowTransaction.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { ShadowTransactionServices } from "../services/shadowTransaction.service";
 import {
   ResponseRiwayatTransactionType,
   ResponseRiwayatTransaksiPelangganType,
-  ResponseTransactionType,
 } from "../models/transaction.model";
 import { PaginationType } from "../models/pagination.model";
 import {
@@ -26,10 +22,11 @@ import { PeriodeShadowServices } from "../services/periodeShadow.service";
 import { ResponsePelangganWithRiwayatAndMetaType } from "../models/pelanggan.model";
 
 export class ShadowTransactionControllers {
+  // POTONG SELURUH TRANSAKSI
   static async cutAll(
-    req: Request<{}, {}, CreateShadowCutTransactionType>,
+    req: Request<{}, {}, RequestCreateShadowCutTransactionType>,
     res: Response<
-      ResponseStructure<CustomShadowTransactionResponseType | null>
+      ResponseStructure<ResponseCustomShadowTransactionType | null>
     >,
     next: NextFunction,
   ) {
@@ -43,21 +40,23 @@ export class ShadowTransactionControllers {
       });
 
       if (service) {
-        // last generate
-        await PeriodeShadowServices.updateLastGenerate({ tahun: periode });
+        await PeriodeShadowServices.updateLastGenerate({
+          tahun: periode,
+        });
       }
 
-      return ResponseResult.success<CustomShadowTransactionResponseType | null>(
+      return ResponseResult.success<ResponseCustomShadowTransactionType | null>(
         service,
         res,
         201,
-        "success create shadow transactions",
+        "Transaksi bayangan berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // RIWAYAT TRANSAKSI
   static async findRiwayatTransaksi(
     _req: Request,
     res: Response<
@@ -78,7 +77,8 @@ export class ShadowTransactionControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
+      const { id: shadowFeatureId } = res.locals.validatedParams;
+
       const {
         startDate,
         endDate,
@@ -89,13 +89,9 @@ export class ShadowTransactionControllers {
         sort,
       } = res.locals.validatedQuery;
 
-      // get params
-      const { id: shadowFeatureId } = res.locals.validatedParams;
-
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
 
-      // call service
       const service =
         await ShadowTransactionServices.findRiwayatShadowTransaction({
           shadowFeatureId,
@@ -109,7 +105,6 @@ export class ShadowTransactionControllers {
             metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
         });
 
-      // response
       return ResponseResult.success<ResponseRiwayatTransactionType | null>(
         service,
         res,
@@ -119,12 +114,16 @@ export class ShadowTransactionControllers {
     }
   }
 
+  // RIWAYAT TRANSAKSI BERDASARKAN PELANGGAN
   static async findAllByPelanggan(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseRiwayatTransaksiPelangganType | null>,
       {
-        validatedParams: { pelangganId: number; shadowId: number };
+        validatedParams: {
+          pelangganId: number;
+          shadowId: number;
+        };
         validatedQuery: PaginationType & {
           metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
         };
@@ -133,33 +132,35 @@ export class ShadowTransactionControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
+      const { pelangganId, shadowId } = res.locals.validatedParams;
+
       const { limit, page, search, sort, metodePembayaran } =
         res.locals.validatedQuery;
 
-      // get id
-      const { pelangganId, shadowId } = res.locals.validatedParams;
-
-      // check existing transaction by pelanggan id
       const checkTransaction =
-        await TransactionServices.checkExistingByPelangganId({ pelangganId });
+        await TransactionServices.checkExistingByPelangganId({
+          pelangganId,
+        });
 
       if (!checkTransaction) {
         const pelanggan = await PelangganServices.findById(pelangganId);
 
-        // check pelanggan
-        if (!pelanggan)
-          return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+        if (!pelanggan) {
+          return ResponseResult.error(
+            res,
+            400,
+            "Data pelanggan tidak ditemukan",
+          );
+        }
 
         return ResponseResult.success<ResponseRiwayatTransaksiPelangganType>(
           { data: { pelanggan } },
           res,
           200,
-          "transaksi tidak ditemukan",
+          "Riwayat transaksi tidak ditemukan",
         );
       }
 
-      // call service
       const service = await ShadowTransactionServices.findAllShadowByPelanggan({
         shadowId,
         pelangganId,
@@ -173,12 +174,10 @@ export class ShadowTransactionControllers {
         },
       });
 
-      // check service
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+        return ResponseResult.error(res, 400, "Gagal memuat riwayat transaksi");
       }
 
-      // response
       return ResponseResult.success<ResponseRiwayatTransaksiPelangganType | null>(
         service,
         res,
@@ -188,7 +187,7 @@ export class ShadowTransactionControllers {
     }
   }
 
-  // find all with riwayat
+  // SELURUH PELANGGAN DENGAN RIWAYAT TRANSAKSI
   static async findAllWithRiwayat(
     _req: Request,
     res: Response<
@@ -201,11 +200,9 @@ export class ShadowTransactionControllers {
     next: NextFunction,
   ) {
     try {
-      // get query from validated query
-      const { limit, page, search, sort } = res.locals.validatedQuery;
-
-      // get id params
       const { id: shadowFeatureId } = res.locals.validatedParams;
+
+      const { limit, page, search, sort } = res.locals.validatedQuery;
 
       const service = await ShadowTransactionServices.findAllWithRiwayat({
         shadowFeatureId,

@@ -1,8 +1,8 @@
 import z from "zod";
 
 import {
-  CreateShadowFeatureType,
-  UpdateIsActiveShadowFeatureType,
+  RequestCreateShadowFeatureType,
+  RequestUpdateShadowFeatureStatusType,
 } from "../models/shadowFeature.model";
 
 export class ShadowFeatureValidation {
@@ -14,7 +14,7 @@ export class ShadowFeatureValidation {
     .object({
       nama: z.string().min(1).max(100).optional(),
     })
-    .strict() satisfies z.ZodType<CreateShadowFeatureType>;
+    .strict() satisfies z.ZodType<RequestCreateShadowFeatureType>;
 
   // update is active
   static readonly UPDATE_IS_ACTIVE = z
@@ -52,7 +52,7 @@ export class ShadowFeatureValidation {
         });
       }
     })
-    .strict() satisfies z.ZodType<UpdateIsActiveShadowFeatureType>;
+    .strict() satisfies z.ZodType<RequestUpdateShadowFeatureStatusType>;
 
   // update show navigation
   static readonly UPDATE_SHOW_NAVIGATION = z

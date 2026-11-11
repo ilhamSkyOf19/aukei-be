@@ -6,11 +6,11 @@ import dayjs from "dayjs";
 
 import { Prisma } from "../../generated/prisma/client";
 import {
-  CreateStockOpnameType,
+  ServiceCreateStockOpnameType,
   ResponseStockOpnameType,
   ResponseStockOpnameWithDetailType,
   ResponseStockOpnameWithMetaType,
-  UpdateStockOpnameType,
+  ServiceUpdateStockOpnameType,
 } from "../models/stockOpname.model";
 import {
   JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE,
@@ -105,7 +105,7 @@ export class StockOpnameServices {
   // ==================================================
 
   static async create(
-    req: CreateStockOpnameType & {
+    req: ServiceCreateStockOpnameType & {
       customKodeReferensi?: string;
       status?: STATUS_STOCK_OPNAME_TYPE;
     },
@@ -136,7 +136,7 @@ export class StockOpnameServices {
 
   static async update(params: {
     id: number;
-    req: UpdateStockOpnameType;
+    req: ServiceUpdateStockOpnameType;
   }): Promise<ResponseStockOpnameType | null> {
     const { id, req } = params;
 

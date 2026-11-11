@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
-  CreateBarangMasukForRequestType,
-  UpdateBarangMasukForRequestType,
+  RequestCreateBarangMasukType,
+  RequestUpdateBarangMasukType,
 } from "../models/barangMasuk.model";
 
 export class BarangMasukValidation {
@@ -16,7 +16,7 @@ export class BarangMasukValidation {
 
       keterangan: z.string().trim().max(300).optional(),
     })
-    .strict() satisfies z.ZodType<CreateBarangMasukForRequestType>;
+    .strict() satisfies z.ZodType<RequestCreateBarangMasukType>;
 
   static readonly UPDATE = z
     .object({
@@ -30,5 +30,5 @@ export class BarangMasukValidation {
 
       keterangan: z.string().trim().max(300).optional(),
     })
-    .strict() satisfies z.ZodType<UpdateBarangMasukForRequestType>;
+    .strict() satisfies z.ZodType<RequestUpdateBarangMasukType>;
 }

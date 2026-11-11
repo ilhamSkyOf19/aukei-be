@@ -1,20 +1,18 @@
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
+
 import {
-  CreateBarangMasukDetailType,
+  RequestCreateBarangMasukDetailType,
   ResponseBarangMasukDetailType,
-  toResponseBarangMasukDetail,
 } from "../models/barangMasukDetail.model";
+
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 export class BarangMasukDetailServices {
-  // ============================================================
   // ADD BARANG MASUK DETAIL
-  // ============================================================
-
   static async addBarangMasuk(params: {
     req: Array<
-      Omit<CreateBarangMasukDetailType, "produkId"> & {
+      Omit<RequestCreateBarangMasukDetailType, "produkId"> & {
         produkId: number;
         hargaBeli: number;
         isiPerBox: number;
@@ -50,13 +48,9 @@ export class BarangMasukDetailServices {
     return result.count;
   }
 
-  // ============================================================
   // UPDATE BARANG MASUK DETAIL
-  // ============================================================
-
   static async updateBarangMasuk(params: {
     id: number;
-
     req: {
       jumlahBox?: number;
       totalItem?: number;
@@ -78,10 +72,7 @@ export class BarangMasukDetailServices {
       },
     } = params;
 
-    // ============================================================
     // UPDATE DATA
-    // ============================================================
-
     const data: Prisma.DetailBarangMasukUncheckedUpdateInput = {
       ...(produkId !== undefined && {
         produkId,
@@ -108,23 +99,17 @@ export class BarangMasukDetailServices {
       }),
     };
 
-    // ============================================================
     // UPDATE DATABASE
-    // ============================================================
-
     const result = await prisma.detailBarangMasuk.update({
       where: {
         id,
-
         barangMasuk: {
           status: {
             in: [STATUS_INVENTORI_TYPE.DRAFT, STATUS_INVENTORI_TYPE.REJECTED],
           },
         },
       },
-
       data,
-
       select: {
         id: true,
         jumlahBox: true,
@@ -161,34 +146,19 @@ export class BarangMasukDetailServices {
       return null;
     }
 
-    // ============================================================
     // RESPONSE
-    // ============================================================
-
-    return toResponseBarangMasukDetail({
+    return {
       ...result,
-
-      /**
-       * jumlahStok adalah stok aktual.
-       * Jangan hitung dari jumlahBox karena
-       * jumlahBox = 0 adalah mode stok langsung.
-       */
       jumlahStok: result.totalItem,
-
       produk: {
         ...result.produk,
-
         hargaBeli: result.hargaBeli,
-
         isiPerBox: result.isiPerBox,
       },
-    });
+    };
   }
 
-  // ============================================================
   // FIND MANY BY IDS
-  // ============================================================
-
   static async findManyByIds(
     ids: number[],
     tx?: Prisma.TransactionClient,
@@ -203,7 +173,6 @@ export class BarangMasukDetailServices {
           in: ids,
         },
       },
-
       select: {
         id: true,
         jumlahBox: true,
@@ -239,27 +208,18 @@ export class BarangMasukDetailServices {
       return null;
     }
 
-    return result.map((item) =>
-      toResponseBarangMasukDetail({
-        ...item,
-
-        jumlahStok: item.jumlahBox * item.isiPerBox,
-
-        produk: {
-          ...item.produk,
-
-          hargaBeli: item.hargaBeli,
-
-          isiPerBox: item.isiPerBox,
-        },
-      }),
-    );
+    return result.map((item) => ({
+      ...item,
+      jumlahStok: item.jumlahBox * item.isiPerBox,
+      produk: {
+        ...item.produk,
+        hargaBeli: item.hargaBeli,
+        isiPerBox: item.isiPerBox,
+      },
+    }));
   }
 
-  // ============================================================
   // FIND BY ID
-  // ============================================================
-
   static async findById(
     id: number,
     tx?: Prisma.TransactionClient,
@@ -268,7 +228,6 @@ export class BarangMasukDetailServices {
       where: {
         id,
       },
-
       select: {
         id: true,
         jumlahBox: true,
@@ -304,25 +263,18 @@ export class BarangMasukDetailServices {
       return null;
     }
 
-    return toResponseBarangMasukDetail({
+    return {
       ...result,
-
       jumlahStok: result.jumlahBox * result.isiPerBox,
-
       produk: {
         ...result.produk,
-
         hargaBeli: result.hargaBeli,
-
         isiPerBox: result.isiPerBox,
       },
-    });
+    };
   }
 
-  // ============================================================
   // DELETE BY ID
-  // ============================================================
-
   static async deleteById(params: { id: number }): Promise<boolean> {
     const { id } = params;
 

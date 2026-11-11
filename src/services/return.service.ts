@@ -6,16 +6,15 @@ import {
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import {
-  AddReturnDetailByIdRequestType,
-  AddReturnDetailRequestType,
-  AddReturnDetailResponseType,
+  RequestAddReturnDetailByIdType,
+  RequestAddReturnDetailType,
+  ResponseAddReturnDetailType,
   ResponseDataReturBarangDetailType,
   ResponseFindAllReturnType,
   ResponsePengajuanReturnType,
-  ResponseRegularReturnTransactionType,
   ResponseReturnForByIdType,
-  UpdateReturnDetailRequestType,
-  UpdateReturnDetailResponseType,
+  RequestUpdateReturnDetailType,
+  ResponseUpdateReturnDetailType,
 } from "../models/return.model";
 import { Prisma } from "../../generated/prisma/client";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
@@ -143,9 +142,9 @@ export class ReturnServices {
   }
 
   static async addReturnDetail(
-    request: AddReturnDetailRequestType,
+    request: RequestAddReturnDetailType,
     createdById: number,
-  ): Promise<AddReturnDetailResponseType> {
+  ): Promise<ResponseAddReturnDetailType> {
     return prisma.$transaction(
       async (tx) => {
         /**
@@ -505,9 +504,9 @@ export class ReturnServices {
 
   // add return detail by return id
   static async addReturnDetailById(
-    request: AddReturnDetailByIdRequestType,
+    request: RequestAddReturnDetailByIdType,
     createdById: number,
-  ): Promise<AddReturnDetailResponseType> {
+  ): Promise<ResponseAddReturnDetailType> {
     return prisma.$transaction(
       async (tx) => {
         /**
@@ -972,8 +971,8 @@ export class ReturnServices {
   static async updateReturnDetail(
     returnTransactionId: number,
     returnDetailId: number,
-    request: UpdateReturnDetailRequestType,
-  ): Promise<UpdateReturnDetailResponseType | null> {
+    request: RequestUpdateReturnDetailType,
+  ): Promise<ResponseUpdateReturnDetailType | null> {
     return prisma.$transaction(
       async (tx) => {
         /**

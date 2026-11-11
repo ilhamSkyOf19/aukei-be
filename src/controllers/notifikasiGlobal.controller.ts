@@ -5,7 +5,7 @@ import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { NotifikasiTempoServices } from "../services/notifikasiTempo.service";
 import { ResponseNotifikasiProdukWithMetaType } from "../models/notifikasiProduk.model";
 import { PaginationType } from "../models/pagination.model";
-import { INotifikasiTempoWithMetaType } from "../models/notifikasiTempo.model";
+import { ResponseNotifikasiTempoWithMetaType } from "../models/notifikasiTempo.model";
 import { AuthRequest } from "../types/request.type";
 import { ResponseNotifikasiPengajuanBarangWithMetaType } from "../models/notifikasiPengajuanBarang.model";
 import { NotifikasiPengajuanBarangServices } from "../services/notifikasiPengajuanBarang.service";
@@ -14,62 +14,60 @@ import { ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType } from "../mode
 import { RiwayatStockOpnameServices } from "../services/riwayatStockOpname.service";
 
 export class NotifikasiGlobalControllers {
-  // find all
+  // FIND ALL NOTIFIKASI GLOBAL
   static async findAll(
     req: AuthRequest,
     res: Response<ResponseStructure<ResponseNotifikasiGlobalType | null>>,
     next: NextFunction,
   ) {
     try {
-      // get role
       const role = req.data?.role;
 
       let data: ResponseNotifikasiGlobalType | null = null;
 
-      // call notifikasi produk
-      const notifikasi = await NotifikasiProdukServices.findAll({ limit: 4 });
-
-      // call notifikasi overdue
-      const notifikasiOverdue = await NotifikasiTempoServices.findAll({
+      // Ambil notifikasi produk
+      const notifikasiProduk = await NotifikasiProdukServices.findAll({
         limit: 4,
       });
 
-      //  call notifikasi pengajuan barang
+      // Ambil notifikasi tempo
+      const notifikasiTempo = await NotifikasiTempoServices.findAll({
+        limit: 4,
+      });
+
+      // Ambil notifikasi pengajuan barang
       const notifikasiPengajuanBarang =
         await NotifikasiPengajuanBarangServices.findAll({
           role: role!,
           query: { limit: 4 },
         });
 
-      // call notifikasi pengajuan retur barang
+      // Ambil notifikasi pengajuan retur barang
       const notifikasiPengajuanReturBarang =
         await RiwayatPengajuanReturnServices.findAllForHighlight({
           role: role!,
           limit: 4,
         });
 
-      // call notifikasi pengajuan stock opname
+      // Ambil notifikasi pengajuan stock opname
       const notifikasiPengajuanStockOpname =
         await RiwayatStockOpnameServices.findAllForHighlight({
           role: role!,
           limit: 4,
         });
 
-      // check length
-      if (
-        (notifikasi && notifikasi.data.length > 0) ||
-        (notifikasiOverdue && notifikasiOverdue.data.length > 0) ||
-        (notifikasiPengajuanBarang &&
-          notifikasiPengajuanBarang.data.length > 0) ||
-        (notifikasiPengajuanReturBarang &&
-          notifikasiPengajuanReturBarang.length > 0) ||
-        (notifikasiPengajuanStockOpname &&
-          notifikasiPengajuanStockOpname.length > 0)
-      ) {
-        // push notifikasi produk
+      // Periksa apakah terdapat notifikasi
+      const hasNotification =
+        (notifikasiProduk?.data.length ?? 0) > 0 ||
+        (notifikasiTempo?.data.length ?? 0) > 0 ||
+        (notifikasiPengajuanBarang?.data.length ?? 0) > 0 ||
+        (notifikasiPengajuanReturBarang?.length ?? 0) > 0 ||
+        (notifikasiPengajuanStockOpname?.length ?? 0) > 0;
+
+      if (hasNotification) {
         data = {
-          notifikasiProduk: notifikasi?.data ?? [],
-          notifikasiTempoOverdue: notifikasiOverdue?.data ?? [],
+          notifikasiProduk: notifikasiProduk?.data ?? [],
+          notifikasiTempoOverdue: notifikasiTempo?.data ?? [],
           notifikasiPengajuanBarang: notifikasiPengajuanBarang?.data ?? [],
           notifikasiPengajuanReturBarang: notifikasiPengajuanReturBarang ?? [],
           notifikasiPengajuanStockOpname: notifikasiPengajuanStockOpname ?? [],
@@ -80,14 +78,14 @@ export class NotifikasiGlobalControllers {
         data,
         res,
         200,
-        "success find all notifikasi global",
+        "Data notifikasi berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // find all notifikasi produk
+  // FIND ALL NOTIFIKASI PRODUK
   static async findAllNotifikasiProduk(
     _req: Request,
     res: Response<
@@ -97,52 +95,47 @@ export class NotifikasiGlobalControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
       const query = res.locals.validatedQuery;
 
-      // call service
       const service = await NotifikasiProdukServices.findAll(query);
 
-      // return
       return ResponseResult.success<ResponseNotifikasiProdukWithMetaType | null>(
         service,
         res,
         200,
-        "success find all notifikasi produk",
+        "Data notifikasi produk berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // find all notifikasi tempo
+  // FIND ALL NOTIFIKASI TEMPO
   static async findAllNotifikasiTempo(
     _req: Request,
     res: Response<
-      ResponseStructure<INotifikasiTempoWithMetaType | null>,
+      ResponseStructure<ResponseNotifikasiTempoWithMetaType | null>,
       { validatedQuery: PaginationType }
     >,
     next: NextFunction,
   ) {
     try {
-      // get query
       const query = res.locals.validatedQuery;
 
-      // call service
       const service = await NotifikasiTempoServices.findAll(query);
 
-      // return
-      return ResponseResult.success<INotifikasiTempoWithMetaType | null>(
+      return ResponseResult.success<ResponseNotifikasiTempoWithMetaType | null>(
         service,
         res,
         200,
-        "success find all notifikasi tempo",
+        "Data notifikasi tempo berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND ALL NOTIFIKASI PENGAJUAN BARANG
   static async findAllNotifikasiPengajuanBarang(
     req: AuthRequest,
     res: Response<
@@ -152,29 +145,26 @@ export class NotifikasiGlobalControllers {
     next: NextFunction,
   ) {
     try {
-      // query
       const { limit, page, search, sort } = res.locals.validatedQuery;
-
-      // get role
       const role = req.data?.role;
 
-      // call service
       const service = await NotifikasiPengajuanBarangServices.findAll({
         query: { limit, page, search, sort },
         role: role!,
       });
 
-      // return
       return ResponseResult.success<ResponseNotifikasiPengajuanBarangWithMetaType | null>(
         service,
         res,
+        200,
+        "Data notifikasi pengajuan barang berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  //  find all riwayat pengajuan return
+  // FIND ALL NOTIFIKASI PENGAJUAN RETUR
   static async findAllNotifikasiReturn(
     req: AuthRequest,
     res: Response<
@@ -184,13 +174,9 @@ export class NotifikasiGlobalControllers {
     next: NextFunction,
   ) {
     try {
-      // query
       const { limit, page, search, sort } = res.locals.validatedQuery;
-
-      // get role
       const role = req.data?.role;
 
-      // call service
       const service = await RiwayatPengajuanReturnServices.findAllForNotifikasi(
         {
           query: { limit, page, search, sort },
@@ -198,10 +184,11 @@ export class NotifikasiGlobalControllers {
         },
       );
 
-      // return
       return ResponseResult.success<ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType | null>(
         service,
         res,
+        200,
+        "Data notifikasi pengajuan retur berhasil dimuat",
       );
     } catch (error) {
       next(error);

@@ -1,6 +1,5 @@
 import { NextFunction, Request, Response } from "express";
 import {
-  ResponseStockOpnameType,
   ResponseStockOpnameWithDetailType,
   ResponseStockOpnameWithMetaType,
 } from "../models/stockOpname.model";
@@ -9,10 +8,7 @@ import { STATUS_STOCK_OPNAME_TYPE } from "../types/constant.types";
 import { AuthRequest } from "../types/request.type";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { StockOpnameServices } from "../services/stockOpname.service";
-import {
-  ResponseRiwayatStockOpnameType,
-  ResponseRiwayatStockOpnameWithMetaType,
-} from "../models/riwayatStockOpname.model";
+import { ResponseRiwayatStockOpnameWithMetaType } from "../models/riwayatStockOpname.model";
 import { PengajuanStockOpnameServices } from "../services/pengajuanStockOpname.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { PaginationType } from "../models/pagination.model";
@@ -20,10 +16,7 @@ import { ResponsePengajuanStockOpnameWithMetaType } from "../models/pengajuanSto
 import { formatRangeDate } from "../helpers/date";
 
 export class PengajuanStockOpnameControllers {
-  // ============================================================
-  // AJUKAN
-  // ============================================================
-
+  // Ajukan stock opname
   static async ajukan(
     req: AuthRequest<
       {},
@@ -33,9 +26,7 @@ export class PengajuanStockOpnameControllers {
         keterangan?: string;
       }
     >,
-
     res: Response<ResponseStructure<ResponseStockOpnameWithDetailType | null>>,
-
     next: NextFunction,
   ) {
     try {
@@ -47,9 +38,7 @@ export class PengajuanStockOpnameControllers {
 
       const service = await PengajuanStockOpnameServices.ajukan({
         stockOpnameId: req.body.stockOpnameId,
-
         authorId,
-
         keterangan: req.body.keterangan,
       });
 
@@ -61,20 +50,16 @@ export class PengajuanStockOpnameControllers {
         service,
         res,
         200,
-        "Success pengajuan stock opname",
+        "Pengajuan stock opname berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
-  // FIND PENGAJUAN
-  // ============================================================
-
+  // Ambil daftar pengajuan stock opname
   static async findPengajuan(
     _req: Request,
-
     res: Response<
       ResponseStructure<ResponsePengajuanStockOpnameWithMetaType | null>,
       {
@@ -84,30 +69,18 @@ export class PengajuanStockOpnameControllers {
         };
       }
     >,
-
     next: NextFunction,
   ) {
     try {
-      /**
-       * --------------------------------------------------------
-       * GET QUERY
-       * --------------------------------------------------------
-       */
       const { page, limit, search, sort, startDate, endDate } =
         res.locals.validatedQuery;
 
-      // generate start date dan end date
       const { startDate: startDateValidated, endDate: endDateValidated } =
         formatRangeDate({
           startDate,
           endDate,
         });
 
-      /**
-       * --------------------------------------------------------
-       * CALL SERVICE
-       * --------------------------------------------------------
-       */
       const service = await PengajuanStockOpnameServices.findPengajuan({
         query: {
           page,
@@ -119,43 +92,31 @@ export class PengajuanStockOpnameControllers {
         },
       });
 
-      /**
-       * --------------------------------------------------------
-       * RETURN
-       * --------------------------------------------------------
-       */
       return ResponseResult.success<ResponsePengajuanStockOpnameWithMetaType | null>(
         service,
         res,
         200,
-        "Success get pengajuan stock opname",
+        "Data pengajuan stock opname berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
-  // VERIFIKASI
-  // ============================================================
-
+  // Verifikasi pengajuan stock opname
   static async verifikasi(
     req: AuthRequest<
       {},
       {},
       {
         stockOpnameId: number;
-
         status:
           | STATUS_STOCK_OPNAME_TYPE.APPROVED
           | STATUS_STOCK_OPNAME_TYPE.REJECTED;
-
         keterangan?: string;
       }
     >,
-
     res: Response<ResponseStructure<ResponseStockOpnameWithDetailType | null>>,
-
     next: NextFunction,
   ) {
     try {
@@ -167,11 +128,8 @@ export class PengajuanStockOpnameControllers {
 
       const service = await PengajuanStockOpnameServices.verifikasi({
         stockOpnameId: req.body.stockOpnameId,
-
         verifiedById,
-
         status: req.body.status,
-
         keterangan: req.body.keterangan,
       });
 
@@ -187,63 +145,40 @@ export class PengajuanStockOpnameControllers {
         service,
         res,
         200,
-        "Success verifikasi stock opname",
+        "Stock opname berhasil diverifikasi",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
-  // CANCEL VERIFIKASI
-  // ============================================================
-
+  // Batalkan verifikasi stock opname
   static async cancelVerifikasi(
-    _req: AuthRequest<
+    req: AuthRequest<
       {},
       {},
       {
         stockOpnameId: number;
       }
     >,
-
     res: Response<ResponseStructure<null>>,
-
     next: NextFunction,
   ) {
     try {
-      /**
-       * --------------------------------------------------------
-       * GET BODY
-       * --------------------------------------------------------
-       */
-      const { stockOpnameId } = _req.body;
+      const { stockOpnameId } = req.body;
 
-      /**
-       * --------------------------------------------------------
-       * FIND STOCK OPNAME
-       * --------------------------------------------------------
-       */
       const findStockOpname =
         await StockOpnameServices.findDetail(stockOpnameId);
 
       if (!findStockOpname) {
-        return ResponseResult.error(res, 404, "Stock opname tidak ditemukan");
+        return ResponseResult.error(
+          res,
+          404,
+          "Data stock opname tidak ditemukan",
+        );
       }
 
-      /**
-       * --------------------------------------------------------
-       * CANCEL APPROVED
-       * --------------------------------------------------------
-       *
-       * Jika sebelumnya APPROVED:
-       *
-       * - rollback stok
-       * - reset hasil posting
-       * - APPROVED -> PENDING
-       *
-       * --------------------------------------------------------
-       */
+      // Batalkan posting jika status sebelumnya disetujui
       if (findStockOpname.status === STATUS_STOCK_OPNAME_TYPE.APPROVED) {
         const service = await StockOpnameServices.cancelPosted(
           stockOpnameId,
@@ -258,53 +193,22 @@ export class PengajuanStockOpnameControllers {
           );
         }
 
-        /**
-         * ------------------------------------------------------
-         * PUSH NOTIFIKASI PRODUK
-         * ------------------------------------------------------
-         */
+        // Kirim notifikasi perubahan stok produk
         await NotifikasiProdukServices.pushNotifikasiRaw(
           service.details.map((item) => ({
             produkId: item.produk.id,
-
-            /**
-             * Setelah rollback,
-             * stok terbaru produk perlu digunakan.
-             *
-             * Catatan:
-             * Response detail saat ini belum memiliki
-             * stok produk.
-             *
-             * Maka bagian ini membutuhkan stok terbaru
-             * dari response cancelPosted atau query ulang.
-             */
             stokCurrent: item.stokSistem,
-
             stokMinimum: 0,
           })),
         );
       }
 
-      /**
-       * --------------------------------------------------------
-       * CANCEL REJECTED
-       * --------------------------------------------------------
-       *
-       * REJECTED -> PENDING
-       *
-       * Tidak ada rollback stok karena
-       * stock opname belum pernah diposting.
-       *
-       * --------------------------------------------------------
-       */
+      // Batalkan penolakan jika status sebelumnya ditolak
       if (findStockOpname.status === STATUS_STOCK_OPNAME_TYPE.REJECTED) {
         const service = await StockOpnameServices.updateStatus({
           id: stockOpnameId,
-
           status: STATUS_STOCK_OPNAME_TYPE.PENDING,
-
           alasanReject: null,
-
           verifiedById: null,
         });
 
@@ -317,11 +221,7 @@ export class PengajuanStockOpnameControllers {
         }
       }
 
-      /**
-       * --------------------------------------------------------
-       * VALIDASI STATUS
-       * --------------------------------------------------------
-       */
+      // Validasi status yang dapat dibatalkan
       if (
         findStockOpname.status !== STATUS_STOCK_OPNAME_TYPE.APPROVED &&
         findStockOpname.status !== STATUS_STOCK_OPNAME_TYPE.REJECTED
@@ -333,41 +233,32 @@ export class PengajuanStockOpnameControllers {
         );
       }
 
-      /**
-       * --------------------------------------------------------
-       * HAPUS RIWAYAT VERIFIKASI TERAKHIR
-       * --------------------------------------------------------
-       */
+      // Hapus riwayat verifikasi terakhir
       const deleteLastRiwayat =
         await PengajuanStockOpnameServices.deleteLastRiwayat({
           stockOpnameId,
         });
 
       if (!deleteLastRiwayat) {
-        return ResponseResult.error(res, 400, "Data riwayat tidak ditemukan");
+        return ResponseResult.error(
+          res,
+          400,
+          "Riwayat verifikasi tidak ditemukan",
+        );
       }
 
-      /**
-       * --------------------------------------------------------
-       * RETURN
-       * --------------------------------------------------------
-       */
       return ResponseResult.successNoContent(
         res,
-        "Success cancel verifikasi stock opname",
+        "Verifikasi stock opname berhasil dibatalkan",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
-  // FIND ALL RIWAYAT
-  // ============================================================
-
+  // Ambil seluruh riwayat stock opname
   static async findAllRiwayat(
     _req: Request,
-
     res: Response<
       ResponseStructure<ResponseRiwayatStockOpnameWithMetaType | null>,
       {
@@ -376,26 +267,14 @@ export class PengajuanStockOpnameControllers {
         };
       }
     >,
-
     next: NextFunction,
   ) {
     try {
-      /**
-       * --------------------------------------------------------
-       * GET QUERY
-       * --------------------------------------------------------
-       */
       const { stockOpnameId, limit, page, search, sort } =
         res.locals.validatedQuery;
 
-      /**
-       * --------------------------------------------------------
-       * CALL SERVICE
-       * --------------------------------------------------------
-       */
       const service = await PengajuanStockOpnameServices.findAllRiwayat({
         stockOpnameId,
-
         query: {
           limit,
           page,
@@ -404,16 +283,11 @@ export class PengajuanStockOpnameControllers {
         },
       });
 
-      /**
-       * --------------------------------------------------------
-       * RETURN
-       * --------------------------------------------------------
-       */
       return ResponseResult.success<ResponseRiwayatStockOpnameWithMetaType | null>(
         service,
         res,
         200,
-        "Success get riwayat pengajuan stock opname",
+        "Data riwayat pengajuan stock opname berhasil dimuat",
       );
     } catch (error) {
       next(error);

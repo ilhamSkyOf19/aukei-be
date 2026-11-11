@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  CreateBarangMasukDetailType,
-  UpdateBarangMasukDetailType,
-} from "../models/barangMasukDetail.model";
+import { RequestCreateBarangMasukDetailType } from "../models/barangMasukDetail.model";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 export class BarangMasukDetailValidation {
@@ -60,7 +57,7 @@ export class BarangMasukDetailValidation {
         });
       }
     })
-    .strict() satisfies z.ZodType<CreateBarangMasukDetailType>;
+    .strict() satisfies z.ZodType<RequestCreateBarangMasukDetailType>;
 
   // update barang masuk detail
   static readonly UPDATE = z

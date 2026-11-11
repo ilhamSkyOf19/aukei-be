@@ -1,25 +1,24 @@
 import dayjs from "dayjs";
 import prisma from "../libs/prisma";
 import {
-  CreateTransactionForServiceType,
-  DataTransaksiBookingForResponseType,
-  ResponseFieldTempo,
-  ResponseForReturBarang,
+  ServiceCreateTransactionType,
+  ResponseTransaksiBookingDataType,
+  ResponseTempoFieldType,
+  ResponseTransactionForReturType,
   ResponsePilihPelangganType,
-  ResponseProdukDetailType,
+  ResponseTransactionDetailType,
   ResponseRiwayatTransactionType,
   ResponseRiwayatTransaksiPelangganType,
   ResponseStatistikBookingType,
-  ResponseStatistikKebutuhanBarang,
+  ResponseStatistikKebutuhanBarangType,
   ResponseStatistikKebutuhanBarangWithMetaType,
   ResponseTransactionType,
   ResponseTransaksiBookingByPelangganType,
   ResponseTransaksiBookingWithPelangganWithMetaType,
   ResponseTransaksiDraftType,
-  TambahProdukDetailForServiceType,
-  toResponseTransaction,
-  UpdatePembayaran,
-  UpdateProdukDetail,
+  ServiceAddTransactionDetailType,
+  RequestUpdateTransactionPaymentType,
+  RequestUpdateTransactionDetailType,
 } from "../models/transaction.model";
 import {
   HPP_STATUS,
@@ -36,8 +35,8 @@ import { generateImgUrl } from "../utils/utils";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
 import { AppError } from "../types/response.type";
-import { ResponseTempoWithInstallment } from "../models/tempo.model";
-import { ResponseInstallmentType } from "../models/tempoInstallment.model";
+import { ResponseTempoWithInstallmentType } from "../models/tempo.model";
+import { ResponseTempoInstallmentType } from "../models/tempoInstallment.model";
 import { isMoreThanDays } from "../helpers/date";
 import {
   getApprovedReturns,
@@ -332,7 +331,7 @@ export class TransactionServices {
 
   // create
   static async create(params: {
-    req: CreateTransactionForServiceType & {
+    req: ServiceCreateTransactionType & {
       bookingDiBayarLunas: boolean;
     };
   }): Promise<ResponseTransactionType | null> {
@@ -722,7 +721,7 @@ export class TransactionServices {
     // RESPONSE TEMPO
     // ==================================================
 
-    const responseTempo: ResponseFieldTempo | null = _tempo
+    const responseTempo: ResponseTempoFieldType | null = _tempo
       ? {
           id: _tempo.id,
 
@@ -754,7 +753,7 @@ export class TransactionServices {
     // FINAL RESPONSE
     // ==================================================
 
-    return toResponseTransaction({
+    return {
       ...rest,
 
       ongkir: Number(result.ongkir),
@@ -798,7 +797,7 @@ export class TransactionServices {
             kembalian: Number(item.kembalian),
           }))
         : undefined,
-    });
+    };
   }
 
   static async findLastTodayTransaction(): Promise<{
@@ -902,7 +901,7 @@ export class TransactionServices {
       noWa: _pelanggan.noWa,
     };
 
-    const responseTempo: ResponseFieldTempo | null = _tempo
+    const responseTempo: ResponseTempoFieldType | null = _tempo
       ? {
           id: _tempo.id,
           periode: _tempo.periode,
@@ -920,7 +919,7 @@ export class TransactionServices {
         }
       : null;
 
-    return toResponseTransaction({
+    return {
       ...rest,
       ongkir: Number(result.ongkir),
       tanggalBooking: result.tanggalBooking,
@@ -945,7 +944,7 @@ export class TransactionServices {
             kembalian: Number(item.kembalian),
           }))
         : undefined,
-    });
+    };
   }
 
   static async findAllByPelanggan(params: {
@@ -1565,7 +1564,7 @@ export class TransactionServices {
     // MAPPING
     // 1 TRANSAKSI = 1 DATA
     // ============================================================
-    const data: DataTransaksiBookingForResponseType[] = result.map(
+    const data: ResponseTransaksiBookingDataType[] = result.map(
       (transaction) => {
         const totalItemBooking = transaction.details.reduce(
           (total, detail) => total + detail.quantity,
@@ -1863,7 +1862,7 @@ export class TransactionServices {
   }
   static async kebutuhanBarang(
     transactionId?: number,
-  ): Promise<ResponseStatistikKebutuhanBarang[] | null> {
+  ): Promise<ResponseStatistikKebutuhanBarangType[] | null> {
     const where: Prisma.TransactionDetailWhereInput = {
       transaction: {
         status: TRANSACTION_STATUS_TYPE.BOOKING,
@@ -1931,7 +1930,9 @@ export class TransactionServices {
           siapKirim: stokTersedia >= stokBooking,
         };
       })
-      .filter((item): item is ResponseStatistikKebutuhanBarang => item !== null)
+      .filter(
+        (item): item is ResponseStatistikKebutuhanBarangType => item !== null,
+      )
       .sort(
         (a, b) => b.produk.totalKebutuhanStok - a.produk.totalKebutuhanStok,
       );
@@ -2123,7 +2124,7 @@ export class TransactionServices {
 
   static async findDetailForReturBarang(
     id: number,
-  ): Promise<ResponseForReturBarang | null> {
+  ): Promise<ResponseTransactionForReturType | null> {
     const result = await prisma.transaction.findUnique({
       where: {
         id,
@@ -2409,8 +2410,8 @@ export class TransactionServices {
 
   // pilih produk
   static async tambahProdukDetail(
-    req: TambahProdukDetailForServiceType,
-  ): Promise<ResponseProdukDetailType | null> {
+    req: ServiceAddTransactionDetailType,
+  ): Promise<ResponseTransactionDetailType | null> {
     const { detail, transactionId } = req;
 
     const result = await prisma.$transaction(async (tx) => {
@@ -2630,7 +2631,7 @@ export class TransactionServices {
   // hapus produk detail
   static async deleteProdukDetail(
     detailId: number,
-  ): Promise<ResponseProdukDetailType | null> {
+  ): Promise<ResponseTransactionDetailType | null> {
     const result = await prisma.$transaction(async (tx) => {
       // ==============================================
       // CEK DETAIL
@@ -2995,8 +2996,8 @@ export class TransactionServices {
   // update produk detail
   static async updateProdukDetail(params: {
     detailId: number;
-    req: UpdateProdukDetail;
-  }): Promise<ResponseProdukDetailType | null> {
+    req: RequestUpdateTransactionDetailType;
+  }): Promise<ResponseTransactionDetailType | null> {
     const { qty, hargaJual, diskon } = params.req;
 
     const result = await prisma.$transaction(async (tx) => {
@@ -3479,7 +3480,7 @@ export class TransactionServices {
      * ============================================================
      */
 
-    let responseTempo: Omit<ResponseTempoWithInstallment, "diskon"> | null =
+    let responseTempo: Omit<ResponseTempoWithInstallmentType, "diskon"> | null =
       null;
 
     if (result.tempo) {
@@ -3487,7 +3488,7 @@ export class TransactionServices {
       let totalTagihanBelumLunas = 0;
       let sisaCicilanBelumSelesai = 0;
 
-      const installments: ResponseInstallmentType[] = [];
+      const installments: ResponseTempoInstallmentType[] = [];
 
       for (const installment of result.tempo.installments) {
         const nominal = Number(installment.nominal);
@@ -3869,7 +3870,7 @@ export class TransactionServices {
      * ============================================================
      */
 
-    let responseTempo: Omit<ResponseTempoWithInstallment, "diskon"> | null =
+    let responseTempo: Omit<ResponseTempoWithInstallmentType, "diskon"> | null =
       null;
 
     if (result.tempo) {
@@ -3877,7 +3878,7 @@ export class TransactionServices {
       let totalTagihanBelumLunas = 0;
       let sisaCicilanBelumSelesai = 0;
 
-      const installments: ResponseInstallmentType[] = [];
+      const installments: ResponseTempoInstallmentType[] = [];
 
       for (const installment of result.tempo.installments) {
         const nominal = Number(installment.nominal);
@@ -4253,7 +4254,7 @@ export class TransactionServices {
     // TEMPO
     // ==================================================
 
-    let responseTempo: Omit<ResponseTempoWithInstallment, "diskon"> | null =
+    let responseTempo: Omit<ResponseTempoWithInstallmentType, "diskon"> | null =
       null;
 
     if (result.tempo) {
@@ -4263,7 +4264,7 @@ export class TransactionServices {
 
       let sisaCicilanBelumSelesai = 0;
 
-      const installments: ResponseInstallmentType[] = [];
+      const installments: ResponseTempoInstallmentType[] = [];
 
       for (const installment of result.tempo.installments) {
         const nominal = Number(installment.nominal);
@@ -4784,7 +4785,7 @@ export class TransactionServices {
 
   // update pembayaran
   static async updatePembayaran(
-    params: UpdatePembayaran & {
+    params: RequestUpdateTransactionPaymentType & {
       transactionId: number;
     },
   ): Promise<{ nominal: number }> {

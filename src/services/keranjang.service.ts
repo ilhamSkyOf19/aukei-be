@@ -1,10 +1,8 @@
 import prisma from "../libs/prisma";
 import {
-  CreateKeranjangForServiceType,
-  CreateKeranjangType,
+  RequestCreateKeranjangType,
   ResponseKeranjangType,
-  toResponseKeranjang,
-  UpdateKeranjangForServiceType,
+  ServiceUpdateKeranjangType,
 } from "../models/keranjang.model";
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
@@ -59,7 +57,7 @@ export class KeranjangServices {
 
   // create
   static async create(params: {
-    req: CreateKeranjangType;
+    req: RequestCreateKeranjangType;
   }): Promise<ResponseKeranjangType | null> {
     // get params
     const {
@@ -113,7 +111,7 @@ export class KeranjangServices {
       noWa: _pelanggan.noWa,
     };
 
-    return toResponseKeranjang({
+    return {
       ...result,
       totalDiskon: Number(_totalDiskon),
       totalBayar: Number(_totalBayar),
@@ -135,13 +133,13 @@ export class KeranjangServices {
       pelanggan,
       status: result.status as TRANSACTION_STATUS_TYPE,
       totalItem: _totalItem,
-    });
+    };
   }
 
   // update
   static async update(params: {
     id: number;
-    req: UpdateKeranjangForServiceType;
+    req: ServiceUpdateKeranjangType;
   }): Promise<ResponseKeranjangType | null> {
     // get params
     const {
@@ -215,7 +213,7 @@ export class KeranjangServices {
       noWa: _pelanggan.noWa,
     };
 
-    return toResponseKeranjang({
+    return {
       ...result,
       totalDiskon: Number(_totalDiskon),
       totalBayar: Number(_totalBayar),
@@ -223,7 +221,7 @@ export class KeranjangServices {
       pelanggan,
       status: result.status as TRANSACTION_STATUS_TYPE,
       totalItem: _totalItem,
-    });
+    };
   }
 
   // find for keranjang by pelanggan id
@@ -279,7 +277,7 @@ export class KeranjangServices {
       noWa: _pelanggan.noWa,
     };
 
-    return toResponseKeranjang({
+    return {
       ...result,
       totalDiskon: Number(_totalDiskon),
       totalBayar: Number(_totalBayar),
@@ -287,7 +285,7 @@ export class KeranjangServices {
       pelanggan,
       status: result.status as TRANSACTION_STATUS_TYPE,
       totalItem: _totalItem,
-    });
+    };
   }
 
   // check transaction keranjang by pelanggan id

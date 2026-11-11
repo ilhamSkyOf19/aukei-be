@@ -1,5 +1,7 @@
 import { IProduk } from "./produk.model";
 
+// TRANSACTION DETAIL
+
 export interface ITransactionDetailType {
   id: number;
   produk: Pick<
@@ -18,44 +20,41 @@ export interface ITransactionDetailType {
   updatedAt: Date;
 }
 
-// request detail for service
-export interface CreateTransactionDetailForServiceType extends Omit<
+// REQUEST
+
+export type RequestUpdateTransactionDetailType = Partial<
+  Pick<ITransactionDetailType, "quantity" | "hargaJual" | "diskon">
+>;
+
+export interface RequestUpdateTransactionDetailOldType {
+  transactionId: number;
+}
+
+// SERVICE
+
+export type ServiceCreateTransactionDetailType = Omit<
   ITransactionDetailType,
   "id" | "createdAt" | "updatedAt" | "produk" | "totalHarga"
-> {
+> & {
   produkId: number;
   namaProduk: string;
   kodeProduk?: string | null;
-  quantity: number;
   totalHarga: number;
-}
+};
 
-// response detail for service
-export interface ResponseTransactionDetailType extends Omit<
-  ITransactionDetailType,
-  "createdAt" | "updatedAt"
-> {}
-
-export const toResponseTransactionDetail = (
-  transactionDetail: ResponseTransactionDetailType,
-): ResponseTransactionDetailType => transactionDetail;
-
-// update harga dan diskon
-export interface UpdateHargaAndDiskonForRequestType {
-  hargaJual?: number;
-  diskon?: number;
-}
-
-// update harga dan diskon for service
-export interface UpdateHargaAndDiskonForServiceType {
+export interface ServiceUpdateTransactionDetailType {
   transactionDetailId: number;
   hargaJual?: number;
+  quantity?: number;
   subtotal?: number;
   diskon?: number;
   laba: number;
   totalHarga: number;
 }
 
-export type UpdateTransactionDetailOldType = {
-  transactionId: number;
-};
+// RESPONSE
+
+export type ResponseTransactionDetailType = Omit<
+  ITransactionDetailType,
+  "createdAt" | "updatedAt"
+>;

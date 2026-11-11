@@ -1,7 +1,7 @@
 import z from "zod";
 import {
-  CreatePeriodeShadowRequestType,
-  UpdatePeriodeShadowRequestType,
+  RequestCreatePeriodeShadowType,
+  RequestUpdatePeriodeShadowType,
 } from "../models/periodeShadow.model";
 
 export class PeriodeShadowValidation {
@@ -11,7 +11,7 @@ export class PeriodeShadowValidation {
 
       nilai: z.coerce.number().int().nonnegative(),
     })
-    .strict() satisfies z.ZodType<CreatePeriodeShadowRequestType>;
+    .strict() satisfies z.ZodType<RequestCreatePeriodeShadowType>;
 
   static readonly UPDATE = z
     .object({
@@ -19,5 +19,5 @@ export class PeriodeShadowValidation {
 
       nilai: z.coerce.number().int().nonnegative().optional(),
     })
-    .strict() satisfies z.ZodType<UpdatePeriodeShadowRequestType>;
+    .strict() satisfies z.ZodType<RequestUpdatePeriodeShadowType>;
 }

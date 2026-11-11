@@ -2,50 +2,16 @@ import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import {
   INotifikasiTempo,
-  INotifikasiTempoWithMetaType,
-  PushNotifikasiTempoType,
+  ResponseNotifikasiTempoWithMetaType,
+  ServicePushNotifikasiTempoType,
 } from "../models/notifikasiTempo.model";
 import { PaginationType } from "../models/pagination.model";
 import { INSTALLMENT_STATUS_TYPE } from "../types/constant.types";
 
 export class NotifikasiTempoServices {
-  // create
-  // static async create(
-  //   req: CreateNotifikasiProdukType,
-  // ): Promise<ResponseNotifikasiProdukType | null> {
-  //   const { jenisNotifikasiProduk, produkId } = req;
-
-  //   const result = await prisma.notifikasiProduk.create({
-  //     data: {
-  //       jenisNotifikasiProduk,
-  //       produkId,
-  //     },
-  //     select: {
-  //       id: true,
-  //       jenisNotifikasiProduk: true,
-  //       createdAt: true,
-  //       updatedAt: true,
-  //       produk: {
-  //         select: {
-  //           id: true,
-  //           nama: true,
-  //           kode: true,
-  //         },
-  //       },
-  //     },
-  //   });
-
-  //   return toResponseNotifikasiProdukType({
-  //     ...result,
-  //     jenisNotifikasiProduk:
-  //       result.jenisNotifikasiProduk as JENIS_NOTIFIKASI_PRODUK_TYPE,
-  //     produk: result.produk,
-  //   });
-  // }
-
   // push notifikasi
   static async pushNotifikasiTempo(
-    req: PushNotifikasiTempoType[],
+    req: ServicePushNotifikasiTempoType[],
   ): Promise<INotifikasiTempo[]> {
     return await prisma.$transaction(async (tx) => {
       return await Promise.all(
@@ -99,7 +65,7 @@ export class NotifikasiTempoServices {
   // find all
   static async findAll(
     query: PaginationType,
-  ): Promise<INotifikasiTempoWithMetaType | null> {
+  ): Promise<ResponseNotifikasiTempoWithMetaType | null> {
     // get query
     const { limit = 8, page = 1, search, sort } = query;
 

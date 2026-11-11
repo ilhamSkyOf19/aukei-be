@@ -4,8 +4,8 @@ import { aclMiddleware } from "../middlewares/acl.middleware";
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import {
-  CreateBarangKeluarForRequestType,
-  UpdateBarangKeluarForRequestType,
+  RequestCreateBarangKeluarType,
+  RequestUpdateBarangKeluarType,
 } from "../models/barangKeluar.model";
 import { BarangKeluarValidation } from "../validations/barangKeluar.validation";
 import { BarangKeluarControllers } from "../controllers/barangKeluar.controller";
@@ -16,24 +16,24 @@ import { GlobalValidation } from "../validations/global.validation";
 
 const barangKeluarRoute: Router = Router();
 
-// create
+// CREATE
 barangKeluarRoute.post(
   "/",
   authMiddleware,
-  validation<CreateBarangKeluarForRequestType>(BarangKeluarValidation.CREATE),
+  validation<RequestCreateBarangKeluarType>(BarangKeluarValidation.CREATE),
   BarangKeluarControllers.create,
 );
 
-// update
+// UPDATE
 barangKeluarRoute.patch(
   "/:id",
   authMiddleware,
-  validation<UpdateBarangKeluarForRequestType>(BarangKeluarValidation.UPDATE),
+  validation<RequestUpdateBarangKeluarType>(BarangKeluarValidation.UPDATE),
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   BarangKeluarControllers.update,
 );
 
-// find all
+// FIND ALL WITH AUTHOR
 barangKeluarRoute.get(
   "/author",
   authMiddleware,
@@ -41,7 +41,7 @@ barangKeluarRoute.get(
   BarangKeluarControllers.findAllWithAuthor,
 );
 
-// find all by author
+// FIND ALL BY AUTHOR
 barangKeluarRoute.get(
   "/by-author",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -49,7 +49,7 @@ barangKeluarRoute.get(
   BarangKeluarControllers.findAllByAuthor,
 );
 
-// find all
+// FIND ALL
 barangKeluarRoute.get(
   "/",
   authMiddleware,
@@ -57,7 +57,7 @@ barangKeluarRoute.get(
   BarangKeluarControllers.findAll,
 );
 
-// find by id
+// FIND DETAIL
 barangKeluarRoute.get(
   "/:id",
   authMiddleware,
@@ -65,7 +65,7 @@ barangKeluarRoute.get(
   BarangKeluarControllers.findDetail,
 );
 
-// posted
+// POSTED
 barangKeluarRoute.put(
   "/:id/posted",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -73,7 +73,7 @@ barangKeluarRoute.put(
   BarangKeluarControllers.posted,
 );
 
-// cancel posted
+// CANCEL POSTED
 barangKeluarRoute.put(
   "/:id/cancel-posted",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -81,7 +81,7 @@ barangKeluarRoute.put(
   BarangKeluarControllers.cancelPosted,
 );
 
-// delete many
+// DELETE MANY
 barangKeluarRoute.delete(
   "/delete-many",
   authMiddleware,
@@ -89,7 +89,7 @@ barangKeluarRoute.delete(
   BarangKeluarControllers.deleteMany,
 );
 
-// delete
+// DELETE
 barangKeluarRoute.delete(
   "/:id",
   authMiddleware,
@@ -97,5 +97,4 @@ barangKeluarRoute.delete(
   BarangKeluarControllers.delete,
 );
 
-// exp
 export default barangKeluarRoute;

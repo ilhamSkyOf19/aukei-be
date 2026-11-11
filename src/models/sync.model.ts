@@ -1,12 +1,12 @@
 import { IPelangganType } from "./pelanggan.model";
-import { IPenggunaInternalType } from "./penggunaInternal.model";
 
-export interface ResponseAllProduk {
+export interface IResponseAllProdukType {
   id: number;
   kategoriId: number;
   kode?: string | null;
   nama: string;
-  img: string;
+  img: string | null;
+  imgHash: string | null;
   hargaBeliTerakhir: number;
   hargaJual: number;
   hargaModalRataRata: number;
@@ -19,4 +19,13 @@ export interface ResponseAllProduk {
   updatedAt: Date;
 }
 
-export interface ResponseAllPelanggan extends IPelangganType {}
+export type ResponseAllProdukType = IResponseAllProdukType;
+
+export type ResponseAllPelangganType = IPelangganType;
+
+export interface RequestSyncProdukType {
+  produk: {
+    idServer: number;
+    imgHash: string | null;
+  }[];
+}

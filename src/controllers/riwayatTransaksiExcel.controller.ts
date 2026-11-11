@@ -1,4 +1,4 @@
-import { endOfDay, format, startOfDay } from "date-fns";
+import { endOfDay, format, parseISO, startOfDay, subMonths } from "date-fns";
 import { Request, Response } from "express";
 import { TransactionServices } from "../services/transaction.service";
 import { generateRiwayatTransaksiPelangganExcel } from "../services/riwayatTransaksiExcel.service";
@@ -16,22 +16,15 @@ export class RiwayatTransaksiExcelControllers {
   ): Promise<void> => {
     try {
       const pelangganId = res.locals.validatedParams.id;
+      const { startDate, endDate } = res.locals.validatedQuery;
 
-      const { endDate, startDate } = res.locals.validatedQuery;
+      const defaultStartDate = format(subMonths(new Date(), 1), "yyyy-MM-dd");
 
-      const startDateTime = startOfDay(
-        startDate ||
-          format(
-            new Date(
-              new Date().getFullYear(),
-              new Date().getMonth() - 1,
-              new Date().getDate(),
-            ),
-            "yyyy-MM-dd",
-          ),
+      const startDateTime = startOfDay(parseISO(startDate || defaultStartDate));
+
+      const endDateTime = endOfDay(
+        parseISO(endDate || format(new Date(), "yyyy-MM-dd")),
       );
-
-      const endDateTime = endOfDay(endDate || format(new Date(), "yyyy-MM-dd"));
 
       const service = await TransactionServices.findAllByPelangganForExport({
         pelangganId,
@@ -43,7 +36,7 @@ export class RiwayatTransaksiExcelControllers {
 
       if (!service) {
         res.status(404).json({
-          message: "Data riwayat tidak ditemukan",
+          message: "Data riwayat transaksi tidak ditemukan",
         });
 
         return;
@@ -67,11 +60,11 @@ export class RiwayatTransaksiExcelControllers {
 
       res.end(excelBuffer);
     } catch (error) {
-      console.error("Error download riwayat transaksi Excel:", error);
+      console.error("Gagal mengunduh riwayat transaksi Excel:", error);
 
       if (!res.headersSent) {
         res.status(500).json({
-          message: "Gagal membuat Excel riwayat transaksi",
+          message: "Gagal membuat file Excel riwayat transaksi",
         });
       }
     }

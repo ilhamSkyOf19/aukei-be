@@ -1,8 +1,8 @@
 import prisma from "../libs/prisma";
 import {
-  CreatePeriodeShadowRequestType,
+  RequestCreatePeriodeShadowType,
   ResponsePeriodeShadowType,
-  UpdatePeriodeShadowRequestType,
+  RequestUpdatePeriodeShadowType,
 } from "../models/periodeShadow.model";
 import { AppError } from "../types/response.type";
 
@@ -53,7 +53,7 @@ export class PeriodeShadowServices {
   static async create({
     data,
   }: {
-    data: CreatePeriodeShadowRequestType;
+    data: RequestCreatePeriodeShadowType;
   }): Promise<ResponsePeriodeShadowType | null> {
     const existing = await prisma.periodeShadow.findUnique({
       where: {
@@ -91,7 +91,7 @@ export class PeriodeShadowServices {
     data,
   }: {
     id: number;
-    data: UpdatePeriodeShadowRequestType;
+    data: RequestUpdatePeriodeShadowType;
   }): Promise<ResponsePeriodeShadowType | null> {
     const existing = await prisma.periodeShadow.findUnique({
       where: {

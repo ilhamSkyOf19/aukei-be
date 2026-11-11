@@ -1,11 +1,10 @@
 import { NextFunction, Request, Response } from "express";
 import {
-  CreateKeranjangType,
+  RequestCreateKeranjangType,
   ResponseKeranjangType,
-  UpdateKeranjangType,
+  RequestUpdateKeranjangType,
 } from "../models/keranjang.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
-import { PelangganServices } from "../services/pelanggan.service";
 import { KeranjangServices } from "../services/keranjang.service";
 import { TransactionControllers } from "./transaction.controller";
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
@@ -13,50 +12,43 @@ import { AuthRequest } from "../types/request.type";
 import { TransactionServices } from "../services/transaction.service";
 
 export class KeranjangControllers {
-  // create for keranjang
+  // CREATE KERANJANG
   static async create(
-    _pelangganreq: Request,
+    _req: Request<{}, {}, RequestCreateKeranjangType>,
     res: Response<ResponseStructure<ResponseKeranjangType | null>>,
     next: NextFunction,
   ) {
     try {
-      //  check transaction
+      // Cari transaksi draft
       const findTransaction = await TransactionServices.findTransaksiDraft();
 
-      // check
       if (!findTransaction) {
         return ResponseResult.error(res, 400, "Transaksi tidak ditemukan");
       }
 
-      // create
+      // Buat keranjang
       const service = await KeranjangServices.create({
         req: { transactionId: findTransaction.id },
       });
 
-      //   check service
       if (!service) {
-        return ResponseResult.error(
-          res,
-          400,
-          "Gagal membuat transaksi keranjang",
-        );
+        return ResponseResult.error(res, 400, "Gagal membuat keranjang");
       }
 
-      //   response
       return ResponseResult.success<ResponseKeranjangType | null>(
         service,
         res,
         201,
-        "success create",
+        "Keranjang berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // update for keranjang
+  // UPDATE KERANJANG
   static async update(
-    req: AuthRequest<{}, {}, UpdateKeranjangType>,
+    req: AuthRequest<{}, {}, RequestUpdateKeranjangType>,
     res: Response<
       ResponseStructure<ResponseKeranjangType | null>,
       { validatedParams: { id: number } }
@@ -64,30 +56,23 @@ export class KeranjangControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
-
-      // get id
       const kasirId = req.data?.id;
-
-      // get body
       const { details } = req.body;
 
-      // check keranjang
+      // Periksa keranjang
       const findKeranjang = await KeranjangServices.checkById(id);
 
-      // check
       if (!findKeranjang) {
-        return ResponseResult.error(res, 400, "Keranjang tidak ditemukan");
+        return ResponseResult.error(res, 404, "Keranjang tidak ditemukan");
       }
 
-      // get data details
+      // Hitung detail transaksi
       const thisDetails = await TransactionControllers.details({
         details,
         statusTransaction: TRANSACTION_STATUS_TYPE.CART,
       });
 
-      //   check
       if (!thisDetails) {
         return ResponseResult.error(res, 400, "Produk tidak ditemukan");
       }
@@ -95,7 +80,7 @@ export class KeranjangControllers {
       const { dataDetails, totalDiskonAll, totalBayarAll, totalItem } =
         thisDetails;
 
-      //   service
+      // Perbarui keranjang
       const service = await KeranjangServices.update({
         id,
         req: {
@@ -108,24 +93,22 @@ export class KeranjangControllers {
         },
       });
 
-      //   check service
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal mengubah keranjang");
+        return ResponseResult.error(res, 400, "Gagal memperbarui keranjang");
       }
 
-      //   response
       return ResponseResult.success<ResponseKeranjangType | null>(
         service,
         res,
-        201,
-        "success create",
+        200,
+        "Keranjang berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // find all
+  // FIND BY ID
   static async findById(
     _req: Request,
     res: Response<
@@ -137,29 +120,30 @@ export class KeranjangControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const { keranjangId } = res.locals.validatedParams;
 
-      // call service
       const service = await KeranjangServices.findForKeranjangById({
         keranjangId,
       });
 
-      // check service
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+        return ResponseResult.error(res, 404, "Data keranjang tidak ditemukan");
       }
 
-      // response
-      return ResponseResult.success<ResponseKeranjangType | null>(service, res);
+      return ResponseResult.success<ResponseKeranjangType | null>(
+        service,
+        res,
+        200,
+        "Data keranjang berhasil dimuat",
+      );
     } catch (error) {
       next(error);
     }
   }
 
-  // delete by pelanggan
+  // DELETE KERANJANG BERDASARKAN PELANGGAN
   static async deleteByIdAndByPelanggan(
-    req: Request,
+    _req: Request,
     res: Response<
       ResponseStructure<null>,
       { validatedParams: { id: number; pelangganId: number } }
@@ -167,11 +151,12 @@ export class KeranjangControllers {
     next: NextFunction,
   ) {
     try {
-      // get ids
       const { id, pelangganId } = res.locals.validatedParams;
 
-      // call service
-      await KeranjangServices.deleteByIdAndPelangganId({ id, pelangganId });
+      await KeranjangServices.deleteByIdAndPelangganId({
+        id,
+        pelangganId,
+      });
 
       return ResponseResult.successNoContent(res);
     } catch (error) {
@@ -179,31 +164,27 @@ export class KeranjangControllers {
     }
   }
 
-  // delete produk details by keranjang id , produk id
+  // DELETE PRODUK DALAM KERANJANG
   static async deleteProdukInKeranjang(
     _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
     next: NextFunction,
   ) {
     try {
-      // get ids
       const { id } = res.locals.validatedParams;
 
-      // call service
       const service = await KeranjangServices.deleteProdukInKeranjang({
         id,
       });
 
-      // check service
       if (!service) {
         return ResponseResult.error(
           res,
           400,
-          "Gagal menghapus produk keranjang",
+          "Gagal menghapus produk dari keranjang",
         );
       }
 
-      // response
       return ResponseResult.successNoContent(res);
     } catch (error) {
       next(error);

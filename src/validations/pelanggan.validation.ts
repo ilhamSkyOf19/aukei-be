@@ -1,7 +1,7 @@
 import z from "zod";
 import {
-  CreatePelangganType,
-  UpdatePelangganType,
+  RequestCreatePelangganType,
+  RequestUpdatePelangganType,
 } from "../models/pelanggan.model";
 
 export class PelangganValidation {
@@ -18,14 +18,14 @@ export class PelangganValidation {
       nama: this.onlyCharSchema(3, 100),
       noWa: this.noWaSchema().optional(),
     })
-    .strict() satisfies z.ZodType<CreatePelangganType>;
+    .strict() satisfies z.ZodType<RequestCreatePelangganType>;
 
   static readonly UPDATE = z
     .object({
       nama: this.onlyCharSchema(3, 100).optional(),
       noWa: this.noWaSchema().optional(),
     })
-    .strict() satisfies z.ZodType<UpdatePelangganType>;
+    .strict() satisfies z.ZodType<RequestUpdatePelangganType>;
 
   static readonly UPDATE_IS_ACTIVE = z
     .object({

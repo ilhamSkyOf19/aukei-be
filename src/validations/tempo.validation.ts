@@ -5,7 +5,7 @@ import {
   TEMPO_STATUS_TYPE,
 } from "../types/constant.types";
 import { TransactionValidation } from "./transaction.validation";
-import { CreateTempoForRequestType } from "../models/tempo.model";
+import { RequestCreateTempoType } from "../models/tempo.model";
 
 export class TempoValidations {
   static readonly CREATE_TEMPO = z
@@ -107,7 +107,7 @@ export class TempoValidations {
           path: ["paymentUangMuka"],
         });
       }
-    }) satisfies z.ZodType<CreateTempoForRequestType>;
+    }) satisfies z.ZodType<RequestCreateTempoType>;
 
   static readonly QUERY_HISTORY_PAYMENT = z
     .object({

@@ -25,7 +25,7 @@ import {
   ResponseStatistikTopPelangganWithMetaType,
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikType,
-  ReturnStatistik,
+  IReturnStatistikType,
 } from "../models/statistik.model";
 import { PaginationType } from "../models/pagination.model";
 import { generateImgUrl } from "../utils/utils";
@@ -221,7 +221,7 @@ export class StatistikServices {
     // RETURN AGGREGATION
     // ============================================================
 
-    const returnByTransaction = new Map<number, ReturnStatistik>();
+    const returnByTransaction = new Map<number, IReturnStatistikType>();
 
     let totalRefund = 0;
     let totalItemDiretur = 0;

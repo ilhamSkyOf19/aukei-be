@@ -1,18 +1,19 @@
 import prisma from "../libs/prisma";
-import { UpdatePelangganType } from "../models/pelanggan.model";
+
 import {
-  CreatePenggunaInternalType,
+  ServiceCreatePenggunaInternalType,
   PayloadPenggunaInternalType,
   ResponsePenggunaInternalType,
-  toResponsePenggunaInternal,
-  UpdateDataPenggunaType,
+  RequestUpdateDataPenggunaType,
 } from "../models/penggunaInternal.model";
+
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { AppError } from "../types/response.type";
 
 export class PenggunaInternalServices {
+  // CREATE
   static async create(
-    req: CreatePenggunaInternalType,
+    req: ServiceCreatePenggunaInternalType,
   ): Promise<PayloadPenggunaInternalType | null> {
     const result = await prisma.penggunaInternal.create({
       data: {
@@ -32,17 +33,19 @@ export class PenggunaInternalServices {
       },
     });
 
-    if (!result)
+    if (!result) {
       throw new AppError("Data gagal diproses", 400, [
         "PenggunaInternalServices.create",
       ]);
+    }
 
-    return toResponsePenggunaInternal({
+    return {
       ...result,
       role: result.role as ROLE_INTERNAL_TYPE,
-    });
+    };
   }
 
+  // FIND BY IDENTIFIER
   static async findByIdentifier(params: {
     identifier: string;
   }): Promise<(ResponsePenggunaInternalType & { password: string }) | null> {
@@ -64,10 +67,11 @@ export class PenggunaInternalServices {
       },
     });
 
-    if (!result)
+    if (!result) {
       throw new AppError("Data gagal diproses", 400, [
         "PenggunaInternalServices.findByIdentifier",
       ]);
+    }
 
     return {
       ...result,
@@ -75,6 +79,7 @@ export class PenggunaInternalServices {
     };
   }
 
+  // FIND BY ID AND ROLE
   static async findByIdAndRole(data: {
     id: number;
     role: ROLE_INTERNAL_TYPE;
@@ -95,17 +100,19 @@ export class PenggunaInternalServices {
       },
     });
 
-    if (!result)
+    if (!result) {
       throw new AppError("Data gagal diproses", 400, [
         "PenggunaInternalServices.findByIdAndRole",
       ]);
+    }
 
-    return toResponsePenggunaInternal({
+    return {
       ...result,
       role: result.role as ROLE_INTERNAL_TYPE,
-    });
+    };
   }
 
+  // FIND BY ID
   static async findById(
     id: number,
   ): Promise<ResponsePenggunaInternalType | null> {
@@ -123,17 +130,19 @@ export class PenggunaInternalServices {
       },
     });
 
-    if (!result)
+    if (!result) {
       throw new AppError("Data gagal diproses", 400, [
         "PenggunaInternalServices.findById",
       ]);
+    }
 
-    return toResponsePenggunaInternal({
+    return {
       ...result,
       role: result.role as ROLE_INTERNAL_TYPE,
-    });
+    };
   }
 
+  // DELETE
   static async delete(id: number): Promise<boolean> {
     const result = await prisma.penggunaInternal.deleteMany({
       where: {
@@ -144,6 +153,7 @@ export class PenggunaInternalServices {
     return result.count > 0;
   }
 
+  // UPDATE PASSWORD
   static async updatePassword(
     id: number,
     req: { password: string },
@@ -164,20 +174,24 @@ export class PenggunaInternalServices {
       },
     });
 
-    if (!result)
+    if (!result) {
       throw new AppError("Data gagal diproses", 400, [
         "PenggunaInternalServices.updatePassword",
       ]);
+    }
 
-    return toResponsePenggunaInternal({
+    return {
       ...result,
       role: result.role as ROLE_INTERNAL_TYPE,
-    });
+    };
   }
 
+  // UPDATE NAME AND EMAIL
   static async updateNameAndEmail(params: {
     id: number;
-    data: Partial<Pick<UpdateDataPenggunaType, "email" | "nama" | "username">>;
+    data: Partial<
+      Pick<RequestUpdateDataPenggunaType, "email" | "nama" | "username">
+    >;
   }): Promise<PayloadPenggunaInternalType | null> {
     const { data, id } = params;
 
@@ -200,17 +214,19 @@ export class PenggunaInternalServices {
       },
     });
 
-    if (!result)
+    if (!result) {
       throw new AppError("Data gagal diproses", 400, [
         "PenggunaInternalServices.updateNameAndEmail",
       ]);
+    }
 
-    return toResponsePenggunaInternal({
+    return {
       ...result,
       role: result.role as ROLE_INTERNAL_TYPE,
-    });
+    };
   }
 
+  // FIND BY EMAIL
   static async findByEmail(
     email: string,
   ): Promise<PayloadPenggunaInternalType | null> {
@@ -229,11 +245,13 @@ export class PenggunaInternalServices {
       },
     });
 
-    if (!result) return null;
+    if (!result) {
+      return null;
+    }
 
-    return toResponsePenggunaInternal({
+    return {
       ...result,
       role: result.role as ROLE_INTERNAL_TYPE,
-    });
+    };
   }
 }

@@ -1,6 +1,6 @@
 import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
 
-export type ResponseTransactionPaymentOldType = {
+export interface ITransactionPaymentOldType {
   id: number;
   transactionId: number;
   ongkir: number | null;
@@ -8,4 +8,6 @@ export type ResponseTransactionPaymentOldType = {
   totalBayar: number;
   totalDiBayar: number;
   metodePembayaran: PAYMENT_METHOD_TYPE | null;
-};
+}
+
+export type ResponseTransactionPaymentOldType = ITransactionPaymentOldType;

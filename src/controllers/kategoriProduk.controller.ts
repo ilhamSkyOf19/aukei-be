@@ -1,19 +1,20 @@
 import { NextFunction, Request, Response } from "express";
 import {
-  CreateKategoriProdukType,
-  KategoriProdukResponseType,
-  ResponseKategoriProdukChooseType,
+  RequestCreateKategoriProdukType,
+  RequestUpdateKategoriProdukType,
+  ResponseKategoriProdukType,
+  ResponseKategoriProdukOptionType,
   ResponseKategoriProdukWithMetaType,
-  UpdateKategoriProdukType,
 } from "../models/kategoriProduk.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { KategoriProdukServices } from "../services/ketegoriProduk.service";
 import { PaginationType } from "../models/pagination.model";
 
 export class KategoriProdukController {
+  // CREATE
   static async create(
-    req: Request<{}, {}, CreateKategoriProdukType>,
-    res: Response<ResponseStructure<KategoriProdukResponseType | null>>,
+    req: Request<{}, {}, RequestCreateKategoriProdukType>,
+    res: Response<ResponseStructure<ResponseKategoriProdukType | null>>,
     next: NextFunction,
   ) {
     try {
@@ -26,29 +27,28 @@ export class KategoriProdukController {
         }),
       });
 
-      return ResponseResult.success<KategoriProdukResponseType | null>(
+      return ResponseResult.success<ResponseKategoriProdukType | null>(
         service,
         res,
         201,
-        "success create kategori produk",
+        "Kategori produk berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // UPDATE
   static async update(
-    req: Request<{}, {}, UpdateKategoriProdukType>,
+    req: Request<{}, {}, RequestUpdateKategoriProdukType>,
     res: Response<
-      ResponseStructure<KategoriProdukResponseType | null>,
+      ResponseStructure<ResponseKategoriProdukType | null>,
       { validatedParams: { id: number } }
     >,
     next: NextFunction,
   ) {
     try {
       const { id } = res.locals.validatedParams;
-
-      //   get body request
       const body = req.body;
 
       const service = await KategoriProdukServices.update({
@@ -56,17 +56,18 @@ export class KategoriProdukController {
         req: body,
       });
 
-      return ResponseResult.success<KategoriProdukResponseType | null>(
+      return ResponseResult.success<ResponseKategoriProdukType | null>(
         service,
         res,
         200,
-        "success update kategori produk",
+        "Kategori produk berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND ALL
   static async findAll(
     _req: Request,
     res: Response<
@@ -78,7 +79,6 @@ export class KategoriProdukController {
     next: NextFunction,
   ) {
     try {
-      // get query
       const { limit, page, search, sort } = res.locals.validatedQuery;
 
       const service = await KategoriProdukServices.findAll({
@@ -92,38 +92,38 @@ export class KategoriProdukController {
         service,
         res,
         200,
-        "success get kategori produk",
+        "Data kategori produk berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // find for choose
+  // FIND FOR CHOOSE
   static async forChoose(
     _req: Request,
-    res: Response<ResponseStructure<ResponseKategoriProdukChooseType[] | null>>,
+    res: Response<ResponseStructure<ResponseKategoriProdukOptionType[] | null>>,
     next: NextFunction,
   ) {
     try {
-      // call service
       const service = await KategoriProdukServices.forChoose();
 
-      return ResponseResult.success<ResponseKategoriProdukChooseType[] | null>(
+      return ResponseResult.success<ResponseKategoriProdukOptionType[] | null>(
         service,
         res,
         200,
-        "success get kategori produk",
+        "Daftar kategori produk berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND BY ID
   static async findById(
-    req: Request,
+    _req: Request,
     res: Response<
-      ResponseStructure<KategoriProdukResponseType | null>,
+      ResponseStructure<ResponseKategoriProdukType | null>,
       { validatedParams: { id: number } }
     >,
     next: NextFunction,
@@ -137,23 +137,24 @@ export class KategoriProdukController {
         return ResponseResult.error(
           res,
           404,
-          "kategori produk tidak ditemukan",
+          "Data kategori produk tidak ditemukan",
         );
       }
 
-      return ResponseResult.success<KategoriProdukResponseType | null>(
+      return ResponseResult.success<ResponseKategoriProdukType | null>(
         service,
         res,
         200,
-        "success get kategori produk",
+        "Data kategori produk berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // DELETE
   static async delete(
-    req: Request,
+    _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
     next: NextFunction,
   ) {
@@ -166,7 +167,7 @@ export class KategoriProdukController {
         return ResponseResult.error(
           res,
           404,
-          "kategori produk tidak ditemukan",
+          "Data kategori produk tidak ditemukan",
         );
       }
 
@@ -174,7 +175,7 @@ export class KategoriProdukController {
         null,
         res,
         200,
-        "success delete kategori produk",
+        "Kategori produk berhasil dihapus",
       );
     } catch (error) {
       next(error);

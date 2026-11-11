@@ -1,4 +1,8 @@
 import { Router } from "express";
+import {
+  RequestActivationCodeType,
+  RequestSendEmailType,
+} from "../models/activationCode.model";
 import { ActivationCodeValidation } from "../validations/activationCode.validation";
 import { ActivationCodeController } from "../controllers/activationCode.controller";
 import LimiterMiddleware from "../middlewares/limiter.middleware";
@@ -10,21 +14,23 @@ const activationCodeRoute: Router = Router();
 activationCodeRoute.post(
   "/send-code",
   LimiterMiddleware.activation(),
-  validation<{ email: string }>(ActivationCodeValidation.CREATE),
+  validation<RequestSendEmailType>(ActivationCodeValidation.CREATE),
   ActivationCodeController.create,
 );
 
 activationCodeRoute.post(
   "/resend-code",
   LimiterMiddleware.activation(),
-  validation<{ email: string }>(ActivationCodeValidation.CREATE),
+  validation<RequestSendEmailType>(ActivationCodeValidation.CREATE),
   ActivationCodeController.resend,
 );
 
 activationCodeRoute.post(
   "/verify",
   LimiterMiddleware.activation(),
-  validation<{ email: string; code: number }>(ActivationCodeValidation.VERIFY),
+  validation<RequestSendEmailType & RequestActivationCodeType>(
+    ActivationCodeValidation.VERIFY,
+  ),
   ActivationCodeController.verifyCode,
 );
 

@@ -1,15 +1,7 @@
 import { MetaType, RETURN_STATUS } from "../types/constant.types";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 
-export interface CreateRiwayatPengajuanReturnType {
-  keterangan: string;
-  authorId: number;
-  returnTransactionId: number;
-  status: RETURN_STATUS;
-}
-
-// response
-export interface ResponseRiwayatPengajuanReturnType {
+export interface IRiwayatPengajuanReturnType {
   id: number;
   returnTransactionId: number;
   author: Pick<IPenggunaInternalType, "id" | "nama" | "role">;
@@ -19,9 +11,17 @@ export interface ResponseRiwayatPengajuanReturnType {
   keterangan: string;
 }
 
-// response with meta type
+export interface ServiceCreateRiwayatPengajuanReturnType {
+  keterangan: string;
+  authorId: number;
+  returnTransactionId: number;
+  status: RETURN_STATUS;
+}
+
+export type ResponseRiwayatPengajuanReturnType = IRiwayatPengajuanReturnType;
+
 export interface ResponseRiwayatPengajuanReturnWithMetaType {
-  data: Array<ResponseRiwayatPengajuanReturnType>;
+  data: ResponseRiwayatPengajuanReturnType[];
   meta: MetaType;
 }
 
@@ -31,6 +31,6 @@ export interface ResponseRiwayatPengajuanReturnForHighlightType extends Response
 }
 
 export interface ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType {
-  data: Array<ResponseRiwayatPengajuanReturnForHighlightType>;
+  data: ResponseRiwayatPengajuanReturnForHighlightType[];
   meta: MetaType;
 }

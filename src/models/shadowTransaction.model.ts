@@ -1,160 +1,148 @@
-export type CreateShadowTransactionType = {
+export interface RequestCreateShadowTransactionType {
   shadowFeatureId: number;
   startDate: Date;
   endDate: Date;
-};
+}
 
-export type CreateShadowCutTransactionType = {
+export interface RequestCreateShadowCutTransactionType {
   shadowFeatureId: number;
   periode: number;
   customOmzet: number;
-};
+}
 
-export type ShadowTransactionDetailResponseType = {
+export interface IShadowTransactionDetailType {
   id: number;
   transactionDetailId: number;
-
   produkId: number;
   quantity: number;
-
   originalHargaJual: number;
   originalTotalHarga: number;
   originalDiskon: number;
   originalSubtotal: number;
-
   shadowHargaJual: number;
   shadowTotalHarga: number;
   shadowDiskon: number;
   shadowSubtotal: number;
-
   hpp: number | null;
   shadowLaba: number | null;
-};
+}
 
-export type ShadowTempoResponseType = {
+export type ResponseShadowTransactionDetailType = IShadowTransactionDetailType;
+
+export interface IShadowTempoType {
   id: number;
   tempoId: number;
-
   originalTotalTagihan: number;
   originalUangMuka: number;
-
   shadowTotalTagihan: number;
   shadowUangMuka: number;
-
   periode: number;
   jumlahCicilan: number;
   status: string;
+  installments: IShadowTempoInstallmentType[];
+}
 
-  installments: ShadowTempoInstallmentResponseType[];
-};
+export type ResponseShadowTempoType = IShadowTempoType;
 
-export type ShadowTransactionPaymentResponseType = {
+export interface IShadowTransactionPaymentType {
   id: number;
   transactionPaymentId: number;
-
   jenis: string;
   metodePembayaran: string;
-
   originalDibayar: number;
   originalKembalian: number;
   originalNominal: number;
-
   shadowDibayar: number;
   shadowKembalian: number;
   shadowNominal: number;
-};
+}
 
-export type ShadowTempoInstallmentResponseType = {
+export type ResponseShadowTransactionPaymentType =
+  IShadowTransactionPaymentType;
+
+export interface IShadowTempoInstallmentType {
   id: number;
   tempoInstallmentId: number;
-
   cicilanKe: number;
   jatuhTempo: Date;
-
   originalNominal: number;
   shadowNominal: number;
-
   status: string;
   tanggalLunas: Date | null;
+  payments: IShadowTempoPaymentType[];
+}
 
-  payments: ShadowTempoPaymentResponseType[];
-};
+export type ResponseShadowTempoInstallmentType = IShadowTempoInstallmentType;
 
-export type ShadowTempoPaymentResponseType = {
+export interface IShadowTempoPaymentType {
   id: number;
   tempoPaymentId: number;
-
   originalNominal: number;
   shadowNominal: number;
-
   metodePembayaran: string;
   tanggalBayar: Date;
   keterangan: string | null;
-};
+}
 
-export type ShadowTransactionResponseType = {
+export type ResponseShadowTempoPaymentType = IShadowTempoPaymentType;
+
+export interface IShadowTransactionType {
   id: number;
   transactionId: number;
   shadowFeatureId: number;
-
   originalTotalDiskon: number;
   originalTotalBayar: number;
   originalTotalDiBayar: number;
-
   shadowTotalDiskon: number;
   shadowTotalBayar: number;
   shadowTotalDiBayar: number;
-
   ongkir: number;
+  details: IShadowTransactionDetailType[];
+  payments: IShadowTransactionPaymentType[];
+  tempo: IShadowTempoType | null;
+}
 
-  details: ShadowTransactionDetailResponseType[];
-  payments: ShadowTransactionPaymentResponseType[];
+export type ResponseShadowTransactionType = IShadowTransactionType;
 
-  tempo: ShadowTempoResponseType | null;
-};
-export type ResponseCreateShadowTransactionType = {
+export interface ResponseCreateShadowTransactionType {
   shadowFeatureId: number;
-
   startDate: Date;
   endDate: Date;
-
   totalTransaction: number;
   totalCreated: number;
   totalSkipped: number;
+  transactions: ResponseShadowTransactionType[];
+}
 
-  transactions: ShadowTransactionResponseType[];
-};
-
-export type CandidateTransaction = {
+export interface ICandidateTransactionType {
   id: number;
   completedAt: Date | null;
   omzet: number;
-};
+}
 
-export type SelectedTransaction = CandidateTransaction;
+export type SelectedTransaction = ICandidateTransactionType;
 
-export type ShadowTransactionSelectionResponseType = {
+export interface IShadowTransactionSelectionType {
   id: number;
   shadowFeatureId: number;
   transactionId: number;
   createdAt: Date;
-};
+}
 
-export type CustomShadowTransactionResponseType = {
+export type ResponseShadowTransactionSelectionType =
+  IShadowTransactionSelectionType;
+
+export interface ResponseCustomShadowTransactionType {
   shadowFeatureId: number;
   periode: number;
-
   targetOmzet: number;
   actualOmzet: number;
   selisihOmzet: number;
-
   actualModal: number;
   actualLaba: number;
-
   totalTransaction: number;
   totalAvailable: number;
   totalSelected: number;
   totalSkipped: number;
-
-  transactions: ShadowTransactionSelectionResponseType[];
-};
+  transactions: ResponseShadowTransactionSelectionType[];
+}

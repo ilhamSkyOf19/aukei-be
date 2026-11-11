@@ -4,9 +4,9 @@ import { aclMiddleware } from "../middlewares/acl.middleware";
 import LimiterMiddleware from "../middlewares/limiter.middleware";
 import { validation } from "../middlewares/validation.middleware";
 import {
-  LoginPenggunaInternalType,
-  RegisterPenggunaInternalType,
-  UpdateDataPenggunaType,
+  RequestLoginPenggunaInternalType,
+  RequestRegisterPenggunaInternalType,
+  RequestUpdateDataPenggunaType,
 } from "../models/penggunaInternal.model";
 import { AuthValidations } from "../validations/auth.validation";
 import { AuthControllers } from "../controllers/auth.controller";
@@ -22,7 +22,7 @@ authRoute.get("/me", authMiddleware, AuthControllers.me);
 authRoute.post(
   "/login",
   LimiterMiddleware.login(),
-  validation<LoginPenggunaInternalType>(AuthValidations.LOGIN),
+  validation<RequestLoginPenggunaInternalType>(AuthValidations.LOGIN),
   AuthControllers.login,
 );
 
@@ -31,7 +31,7 @@ authRoute.post("/refresh", LimiterMiddleware.login(), AuthControllers.refresh);
 authRoute.post(
   "/register",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validation<RegisterPenggunaInternalType>(AuthValidations.CREATE),
+  validation<RequestRegisterPenggunaInternalType>(AuthValidations.CREATE),
   AuthControllers.register,
 );
 
@@ -55,7 +55,7 @@ authRoute.patch(
   "/data-pengguna",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validation<
-    Partial<Pick<UpdateDataPenggunaType, "email" | "nama" | "username">>
+    Partial<Pick<RequestUpdateDataPenggunaType, "email" | "nama" | "username">>
   >(AuthValidations.UPDATE_DATA_PENGGUNA),
   AuthControllers.updateDataPengguna,
 );

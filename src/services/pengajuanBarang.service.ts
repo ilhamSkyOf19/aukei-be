@@ -6,7 +6,6 @@ import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
   ResponsePengajuanBarangType,
   ResponsePengajuanBarangWithMetaType,
-  toResponsePengajuanBarangType,
 } from "../models/pengajuanBarang.model";
 
 import {
@@ -78,7 +77,7 @@ export class PengajuanBarangServices {
       result.barangMasuk?.status ??
       STATUS_INVENTORI_TYPE.PENDING) as STATUS_INVENTORI_TYPE;
 
-    return toResponsePengajuanBarangType({
+    return {
       ...result,
 
       barangMasukId: result.barangMasuk?.id,
@@ -92,7 +91,7 @@ export class PengajuanBarangServices {
 
         role: result.author.role as ROLE_INTERNAL_TYPE,
       },
-    });
+    };
   }
 
   // ============================================================

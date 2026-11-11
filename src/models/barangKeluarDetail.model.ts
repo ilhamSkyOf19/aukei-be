@@ -1,14 +1,8 @@
 import { IProduk } from "./produk.model";
 
-// ============================================================
-// BARANG KELUAR DETAIL
-// ============================================================
-
 export interface IBarangKeluarDetailType {
   id: number;
-
   barangKeluarId: number;
-
   produk: Pick<
     IProduk,
     | "id"
@@ -21,48 +15,21 @@ export interface IBarangKeluarDetailType {
     | "isiPerBox"
     | "hargaModalRataRata"
   >;
-
   jumlahStok: number;
-
-  /**
-   * Snapshot modal rata-rata produk
-   * ketika barang keluar diposting.
-   */
   hargaModalSatuan: number;
-
   createdAt: Date;
   updatedAt: Date;
 }
 
-// ============================================================
-// CREATE
-// ============================================================
-
-export interface CreateBarangKeluarDetailType extends Pick<
+export type RequestCreateBarangKeluarDetailType = Pick<
   IBarangKeluarDetailType,
   "barangKeluarId" | "jumlahStok"
-> {
+> & {
   produkId: number;
-}
+};
 
-// ============================================================
-// UPDATE
-// ============================================================
+export type RequestUpdateBarangKeluarDetailType = Partial<
+  Omit<RequestCreateBarangKeluarDetailType, "barangKeluarId">
+>;
 
-export interface UpdateBarangKeluarDetailType extends Partial<
-  Omit<CreateBarangKeluarDetailType, "barangKeluarId">
-> {}
-
-// ============================================================
-// RESPONSE
-// ============================================================
-
-export interface ResponseBarangKeluarDetailType extends IBarangKeluarDetailType {}
-
-// ============================================================
-// TO RESPONSE
-// ============================================================
-
-export const toResponseBarangKeluarDetail = (
-  barangKeluarDetail: ResponseBarangKeluarDetailType,
-): ResponseBarangKeluarDetailType => barangKeluarDetail;
+export type ResponseBarangKeluarDetailType = IBarangKeluarDetailType;

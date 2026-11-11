@@ -1,17 +1,16 @@
 import { endOfDay } from "date-fns";
 import prisma from "../libs/prisma";
 import {
-  CreateTempoForServiceType,
-  CreateTempoNonWithInstallmentForServiceType,
-  DataTempoForResponseType,
+  ServiceCreateTempoType,
+  ServiceCreateNonInstallmentTempoType,
+  ResponseTempoDataType,
   ResponseNonInstallmentTempoType,
-  ResponseStatistikTempo,
+  ResponseStatistikTempoType,
   ResponseTempoType,
-  ResponseTempoWithInstallment,
+  ResponseTempoWithInstallmentType,
   ResponseTempoWithPelangganDetailType,
   ResponseTempoWithPelangganDetailWithMetaType,
   ResponseTempoWithPelangganWithMetaType,
-  toResponseTempo,
 } from "../models/tempo.model";
 import {
   INSTALLMENT_STATUS_TYPE,
@@ -39,7 +38,7 @@ export class TempoServices {
   static async getStatistikTempo(params: {
     pelangganId?: number;
     transactionIds?: number[];
-  }): Promise<ResponseStatistikTempo> {
+  }): Promise<ResponseStatistikTempoType> {
     const result = await prisma.tempo.findMany({
       where: {
         ...(params.pelangganId !== undefined && {
@@ -129,7 +128,7 @@ export class TempoServices {
 
   // create
   static async create(
-    data: CreateTempoForServiceType,
+    data: ServiceCreateTempoType,
   ): Promise<ResponseTempoType | null> {
     const {
       installments,
@@ -486,7 +485,7 @@ export class TempoServices {
 
   // create non with installment
   static async createNonWithInstallment(
-    data: CreateTempoNonWithInstallmentForServiceType,
+    data: ServiceCreateNonInstallmentTempoType,
   ): Promise<ResponseNonInstallmentTempoType | null> {
     // get data
     const { periode, jumlahCicilan, uangMuka, transactionId, totalTagihan } =
@@ -527,7 +526,7 @@ export class TempoServices {
   // // find with pelanggan
   static async statistik(params: {
     pelangganId?: number;
-  }): Promise<ResponseStatistikTempo> {
+  }): Promise<ResponseStatistikTempoType> {
     return TempoServices.getStatistikTempo(params);
   }
 
@@ -628,7 +627,7 @@ export class TempoServices {
       return null;
     }
 
-    const data: DataTempoForResponseType[] = result
+    const data: ResponseTempoDataType[] = result
       .filter(
         (
           transaction,
@@ -846,7 +845,7 @@ export class TempoServices {
   // find with installments by tempo id
   static async findWithInstallmentsByTempoId(params: {
     tempoId: number;
-  }): Promise<ResponseTempoWithInstallment | null> {
+  }): Promise<ResponseTempoWithInstallmentType | null> {
     const result = await prisma.tempo.findUnique({
       where: {
         id: params.tempoId,

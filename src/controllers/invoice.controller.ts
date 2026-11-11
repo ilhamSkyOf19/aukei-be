@@ -1,14 +1,14 @@
 import { Request, Response } from "express";
 import {
   DiskonType,
-  InvoiceDataType,
-  InvoiceItem,
-  InvoiceKirimDataType,
-  InvoiceKirimItem,
-  InvoiceKreditDataType,
-  InvoiceTempoPaymentDataType,
-  PaymentDataType,
-  TempoScheduleItem,
+  IInvoiceDataType,
+  IInvoiceItemType,
+  IInvoiceKirimDataType,
+  IInvoiceKirimItemType,
+  IInvoiceKreditDataType,
+  IInvoiceTempoPaymentDataType,
+  IPaymentDataType,
+  ITempoScheduleItemType,
 } from "../models/invoice.model";
 import { paginate } from "../helpers/paginate";
 import { InvoiceServices } from "../services/invoice.service";
@@ -36,9 +36,9 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { AuthRequest } from "../types/request.type";
 
 export class InvoiceControllers {
-  // render invoice print
-  static renderInvoicePrint(invoice: InvoiceDataType, res: Response): void {
-    const pages = paginate<InvoiceItem>(invoice.items, 14, 7);
+  // RENDER INVOICE TRANSAKSI
+  static renderInvoicePrint(invoice: IInvoiceDataType, res: Response): void {
+    const pages = paginate<IInvoiceItemType>(invoice.items, 14, 7);
     const totalPages = pages.length;
 
     res.render("invoice", {
@@ -58,12 +58,12 @@ export class InvoiceControllers {
     });
   }
 
-  // render invoice kirim barang
+  // RENDER INVOICE PENGIRIMAN BARANG
   static renderInvoicePrintKirimBarang(
-    invoice: InvoiceKirimDataType,
+    invoice: IInvoiceKirimDataType,
     res: Response,
   ): void {
-    const pages = paginate<InvoiceKirimItem>(invoice.items, 13, 8);
+    const pages = paginate<IInvoiceKirimItemType>(invoice.items, 13, 8);
     const totalPages = pages.length;
 
     res.render("invoice-kirim-barang", {
@@ -80,13 +80,12 @@ export class InvoiceControllers {
     });
   }
 
-  // render invoice kredit print
+  // RENDER INVOICE KREDIT
   static renderInvoicePrintKredit(
-    invoice: InvoiceKreditDataType,
+    invoice: IInvoiceKreditDataType,
     res: Response,
   ): void {
-    const pages = paginate<TempoScheduleItem>(invoice.items, 11, 6);
-
+    const pages = paginate<ITempoScheduleItemType>(invoice.items, 11, 6);
     const totalPages = pages.length;
 
     res.render("invoice-kredit", {
@@ -98,10 +97,9 @@ export class InvoiceControllers {
       kasir: invoice.kasir,
       installments: invoice.items,
       company: {
-        name: "AUKEI",
-        address:
-          "Jl. Ethanol, Tunggal Warga, Kec. Banjar Agung, Kab. Tulang Bawang, Lampung 34684",
-        phone: "0821-8409-0302",
+        name: COMPANY_INFO.name,
+        address: COMPANY_INFO.address,
+        phone: COMPANY_INFO.phone,
       },
       pages,
       totalPages,
@@ -109,13 +107,12 @@ export class InvoiceControllers {
     });
   }
 
-  // render invoice kredit payment print
+  // RENDER INVOICE PEMBAYARAN KREDIT
   static renderInvoicePrintKreditPayment(
-    invoice: InvoiceTempoPaymentDataType,
+    invoice: IInvoiceTempoPaymentDataType,
     res: Response,
   ): void {
-    const pages = paginate<PaymentDataType>(invoice.payments, 12, 6);
-
+    const pages = paginate<IPaymentDataType>(invoice.payments, 12, 6);
     const totalPages = pages.length;
 
     res.render("invoice-payment", {
@@ -132,10 +129,9 @@ export class InvoiceControllers {
       },
       payments: invoice.payments,
       company: {
-        name: "AUKEI",
-        address:
-          "Jl. Ethanol, Tunggal Warga, Kec. Banjar Agung, Kab. Tulang Bawang, Lampung 34684",
-        phone: "0821-8409-0302",
+        name: COMPANY_INFO.name,
+        address: COMPANY_INFO.address,
+        phone: COMPANY_INFO.phone,
       },
       pages,
       totalPages,
@@ -143,7 +139,7 @@ export class InvoiceControllers {
     });
   }
 
-  // render invoice barang masuk
+  // RENDER INVOICE BARANG MASUK
   static renderInvoiceBarangMasuk(
     invoice: ResponseBarangMasukWithDetailType,
     res: Response,
@@ -191,6 +187,7 @@ export class InvoiceControllers {
     });
   }
 
+  // RENDER INVOICE BARANG KELUAR
   static renderInvoiceBarangKeluar(
     invoice: ResponseBarangKeluarWithDetailType,
     res: Response,
@@ -235,7 +232,7 @@ export class InvoiceControllers {
     });
   }
 
-  // print invoice
+  // CETAK INVOICE TRANSAKSI
   static async print(
     _req: Request,
     res: Response<
@@ -246,13 +243,9 @@ export class InvoiceControllers {
       }
     >,
   ) {
-    // get id
     const { id } = res.locals.validatedParams;
-
-    // get diskon type from query
     const { diskonType = "RUPIAH" } = res.locals.validatedQuery;
 
-    // service
     const invoice = await InvoiceServices.findInvoiceByTransactionId({
       transactionId: id,
       diskonType,
@@ -265,15 +258,13 @@ export class InvoiceControllers {
     InvoiceControllers.renderInvoicePrint(invoice, res);
   }
 
-  // print invoice
+  // CETAK INVOICE PENGIRIMAN BARANG
   static async printInvoiceKirimBarang(
     _req: Request,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ) {
-    // get id
     const { id } = res.locals.validatedParams;
 
-    // service
     const invoice = await InvoiceServices.findInvoiceKirimByTransactionId({
       transactionId: id,
     });
@@ -285,90 +276,87 @@ export class InvoiceControllers {
     InvoiceControllers.renderInvoicePrintKirimBarang(invoice, res);
   }
 
-  // print kredit
+  // CETAK INVOICE KREDIT
   static async printInvoiceKredit(
     _req: Request,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ) {
-    // get id
     const { id } = res.locals.validatedParams;
 
-    // service
     const invoice = await InvoiceServices.findTempoScheduleByTransactionId({
       transactionId: id,
     });
 
     if (!invoice) {
-      return res.status(404).json({ message: "Invoice tidak ditemukan" });
+      return res
+        .status(404)
+        .json({ message: "Invoice kredit tidak ditemukan" });
     }
 
     InvoiceControllers.renderInvoicePrintKredit(invoice, res);
   }
 
-  // print kredit payment
+  // CETAK INVOICE PEMBAYARAN KREDIT
   static async printInvoiceKreditPayment(
     _req: Request,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ) {
-    // get id
     const { id: installmentId } = res.locals.validatedParams;
 
-    // service
     const invoice = await InvoiceServices.findInvoiceTempoPayment({
       installmentId,
     });
 
     if (!invoice) {
-      return res.status(404).json({ message: "Invoice tidak ditemukan" });
+      return res.status(404).json({
+        message: "Invoice pembayaran kredit tidak ditemukan",
+      });
     }
 
     InvoiceControllers.renderInvoicePrintKreditPayment(invoice, res);
   }
 
-  // print invoice barang masuk
+  // CETAK INVOICE BARANG MASUK
   static async printInvoiceBarangMasuk(
     req: AuthRequest,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
   ) {
-    // get id
     const { id } = res.locals.validatedParams;
+    const role = req.data?.role;
 
-    // get role
-    const role = req?.data?.role;
-
-    // service
     const invoice = await BarangMasukServices.findDetail(id);
 
     if (!invoice) {
-      return ResponseResult.error(res, 404, "Data tidak ditemukan");
+      return ResponseResult.error(
+        res,
+        404,
+        "Data barang masuk tidak ditemukan",
+      );
     }
 
-    // result
     return InvoiceControllers.renderInvoiceBarangMasuk(invoice, res, role);
   }
 
-  // print invoice barang keluar
+  // CETAK INVOICE BARANG KELUAR
   static async printInvoiceBarangKeluar(
     req: AuthRequest,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ) {
-    // get id
     const { id } = res.locals.validatedParams;
+    const role = req.data?.role;
 
-    // get role
-    const role = req?.data?.role;
-
-    // service
     const invoice = await BarangKeluarServices.findDetail(id);
 
     if (!invoice) {
-      return res.status(404).json({ message: "Data tidak ditemukan" });
+      return res.status(404).json({
+        message: "Data barang keluar tidak ditemukan",
+      });
     }
 
     InvoiceControllers.renderInvoiceBarangKeluar(invoice, res, role);
   }
 
-  // PDF DOWNLOAD
+  // UNDUH PDF INVOICE TRANSAKSI
   static downloadInvoicePdf = async (
     _req: Request,
     res: Response<
@@ -381,7 +369,6 @@ export class InvoiceControllers {
   ): Promise<void> => {
     try {
       const id = res.locals.validatedParams.id;
-
       const { diskonType } = res.locals.validatedQuery;
 
       if (!Number.isInteger(id)) {
@@ -410,9 +397,7 @@ export class InvoiceControllers {
           address: COMPANY_INFO.address,
           phone: COMPANY_INFO.phone,
         },
-
         payment: invoice.payment,
-
         meta: {
           jenisTransaksi:
             invoice.meta.jenisTransaksi === TRANSACTION_STATUS_TYPE.COMPLETED
@@ -423,31 +408,24 @@ export class InvoiceControllers {
           noTransaksi: invoice.meta.noTransaksi,
           tglPenjualan: invoice.meta.tglPenjualan,
         },
-
         customer: {
           ...invoice.customer,
           noWa: formatPhoneNumber(invoice.customer.noWa),
         },
-
         kasir: invoice.kasir,
-
         items: invoice.items,
-
         summary: invoice.summary,
       });
 
       res.setHeader("Content-Type", "application/pdf");
-
       res.setHeader(
         "Content-Disposition",
         `attachment; filename="invoice-${invoice.meta.noTransaksi}.pdf"`,
       );
-
       res.setHeader("Content-Length", pdfBuffer.length);
-
       res.end(pdfBuffer);
     } catch (error) {
-      console.error("Error download invoice PDF:", error);
+      console.error("Gagal mengunduh PDF invoice:", error);
 
       res.status(500).json({
         message: "Gagal membuat PDF invoice",
@@ -455,7 +433,7 @@ export class InvoiceControllers {
     }
   };
 
-  // download invoice kredit
+  // UNDUH PDF INVOICE KREDIT
   static downloadInvoiceKreditPdf = async (
     _req: Request,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
@@ -471,7 +449,6 @@ export class InvoiceControllers {
         res.status(404).json({
           message: "Invoice kredit tidak ditemukan",
         });
-
         return;
       }
 
@@ -481,54 +458,37 @@ export class InvoiceControllers {
           address: COMPANY_INFO.address,
           phone: COMPANY_INFO.phone,
         },
-
         meta: {
           noTransaksi: invoice.meta.noTransaksi,
-
           tglPenjualan: invoice.meta.tglPenjualan,
-
           totalTagihan: Number(invoice.meta.totalTagihan),
-
           uangMuka: Number(invoice.meta.uangMuka),
-
           sisaTagihan: Number(invoice.meta.sisaTagihan),
-
           periodeWeeks: invoice.meta.periodeWeeks,
-
           periodeDays: invoice.meta.periodeDays,
-
           jumlahCicilan: invoice.meta.jumlahCicilan,
-
           tenorWeeks: invoice.meta.tenorWeeks,
-
           tenorDays: invoice.meta.tenorDays,
         },
-
         customer: {
           nama: invoice.customer.nama,
-
           noWa: formatPhoneNumber(invoice.customer.noWa),
         },
-
         kasir: {
           nama: invoice.kasir.nama,
         },
-
         installments: invoice.items,
       });
 
       res.setHeader("Content-Type", "application/pdf");
-
       res.setHeader(
         "Content-Disposition",
         `attachment; filename="invoice-kredit-${invoice.meta.noTransaksi}.pdf"`,
       );
-
       res.setHeader("Content-Length", pdfBuffer.length);
-
       res.end(pdfBuffer);
     } catch (error) {
-      console.error("Error download invoice kredit PDF:", error);
+      console.error("Gagal mengunduh PDF invoice kredit:", error);
 
       res.status(500).json({
         message: "Gagal membuat PDF invoice kredit",
@@ -536,25 +496,21 @@ export class InvoiceControllers {
     }
   };
 
-  // download invoice barang masuk
+  // UNDUH PDF INVOICE BARANG MASUK
   static downloadInvoiceBarangMasukPdf = async (
     req: AuthRequest,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ): Promise<void> => {
     try {
       const id = res.locals.validatedParams.id;
+      const role = req.data?.role;
 
-      // get role
-      const role = req?.data?.role;
-
-      // service
       const invoice = await BarangMasukServices.findDetail(id);
 
       if (!invoice) {
         res.status(404).json({
           message: "Invoice barang masuk tidak ditemukan",
         });
-
         return;
       }
 
@@ -565,7 +521,6 @@ export class InvoiceControllers {
           address: COMPANY_INFO.address,
           phone: COMPANY_INFO.phone,
         },
-
         meta: {
           kodeReferensi: invoice.kodeReferensi,
           tanggal: invoice.tanggalMasuk,
@@ -584,17 +539,14 @@ export class InvoiceControllers {
       });
 
       res.setHeader("Content-Type", "application/pdf");
-
       res.setHeader(
         "Content-Disposition",
         `attachment; filename="invoice-barang-masuk-${invoice.kodeReferensi}.pdf"`,
       );
-
       res.setHeader("Content-Length", pdfBuffer.length);
-
       res.end(pdfBuffer);
     } catch (error) {
-      console.error("Error download invoice barang masuk PDF:", error);
+      console.error("Gagal mengunduh PDF invoice barang masuk:", error);
 
       res.status(500).json({
         message: "Gagal membuat PDF invoice barang masuk",
@@ -602,25 +554,21 @@ export class InvoiceControllers {
     }
   };
 
-  // download invoice barang keluar
+  // UNDUH PDF INVOICE BARANG KELUAR
   static downloadInvoiceBarangKeluarPdf = async (
     req: AuthRequest,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
   ): Promise<void> => {
     try {
       const id = res.locals.validatedParams.id;
+      const role = req.data?.role;
 
-      // get role
-      const role = req?.data?.role;
-
-      // service
       const invoice = await BarangKeluarServices.findDetail(id);
 
       if (!invoice) {
         res.status(404).json({
           message: "Invoice barang keluar tidak ditemukan",
         });
-
         return;
       }
 
@@ -631,7 +579,6 @@ export class InvoiceControllers {
           address: COMPANY_INFO.address,
           phone: COMPANY_INFO.phone,
         },
-
         meta: {
           kodeReferensi: invoice.kodeReferensi,
           tanggal: formatTanggalPanjang(invoice.tanggalKeluar),
@@ -651,25 +598,22 @@ export class InvoiceControllers {
       });
 
       res.setHeader("Content-Type", "application/pdf");
-
       res.setHeader(
         "Content-Disposition",
-        `attachment; filename="invoice-barang-masuk-${invoice.kodeReferensi}.pdf"`,
+        `attachment; filename="invoice-barang-keluar-${invoice.kodeReferensi}.pdf"`,
       );
-
       res.setHeader("Content-Length", pdfBuffer.length);
-
       res.end(pdfBuffer);
     } catch (error) {
-      console.error("Error download invoice barang masuk PDF:", error);
+      console.error("Gagal mengunduh PDF invoice barang keluar:", error);
 
       res.status(500).json({
-        message: "Gagal membuat PDF invoice barang masuk",
+        message: "Gagal membuat PDF invoice barang keluar",
       });
     }
   };
 
-  // download invoice payment
+  // UNDUH PDF INVOICE PEMBAYARAN KREDIT
   static downloadInvoiceKreditPaymentPdf = async (
     _req: Request,
     res: Response<{ message: string }, { validatedParams: { id: number } }>,
@@ -677,16 +621,14 @@ export class InvoiceControllers {
     try {
       const { id: installmentId } = res.locals.validatedParams;
 
-      // service
       const invoice = await InvoiceServices.findInvoiceTempoPayment({
         installmentId,
       });
 
       if (!invoice) {
         res.status(404).json({
-          message: "Invoice kredit payment tidak ditemukan",
+          message: "Invoice pembayaran kredit tidak ditemukan",
         });
-
         return;
       }
 
@@ -696,7 +638,6 @@ export class InvoiceControllers {
           address: COMPANY_INFO.address,
           phone: COMPANY_INFO.phone,
         },
-
         meta: invoice.meta,
         items: invoice.payments,
         customer: {
@@ -708,20 +649,17 @@ export class InvoiceControllers {
       });
 
       res.setHeader("Content-Type", "application/pdf");
-
       res.setHeader(
         "Content-Disposition",
-        `attachment; filename="invoice-kredit-payment-${invoice.customer.nama}.pdf"`,
+        `attachment; filename="invoice-pembayaran-kredit-${invoice.customer.nama}.pdf"`,
       );
-
       res.setHeader("Content-Length", pdfBuffer.length);
-
       res.end(pdfBuffer);
     } catch (error) {
-      console.error("Error download invoice kredit payment PDF:", error);
+      console.error("Gagal mengunduh PDF invoice pembayaran kredit:", error);
 
       res.status(500).json({
-        message: "Gagal membuat PDF invoice kredit payment",
+        message: "Gagal membuat PDF invoice pembayaran kredit",
       });
     }
   };

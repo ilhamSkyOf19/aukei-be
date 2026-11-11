@@ -1,19 +1,25 @@
 import { Router } from "express";
+
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { validationParams } from "../middlewares/validationParams.middleware";
 import { validation } from "../middlewares/validation.middleware";
+
 import { PeriodeShadowControllers } from "../controllers/periodeShadow.controller";
-import { PeriodeShadowValidation } from "../validations/periodeShadow.validation";
+
 import {
-  CreatePeriodeShadowRequestType,
-  UpdatePeriodeShadowRequestType,
+  RequestCreatePeriodeShadowType,
+  RequestUpdatePeriodeShadowType,
 } from "../models/periodeShadow.model";
+
+import { PeriodeShadowValidation } from "../validations/periodeShadow.validation";
 import { GlobalValidation } from "../validations/global.validation";
 
 const periodeShadowRoute: Router = Router();
 
+// Mendapatkan semua periode shadow
 periodeShadowRoute.get("/", authMiddleware, PeriodeShadowControllers.findAll);
 
+// Mendapatkan periode shadow berdasarkan ID
 periodeShadowRoute.get(
   "/:id",
   authMiddleware,
@@ -21,21 +27,24 @@ periodeShadowRoute.get(
   PeriodeShadowControllers.findById,
 );
 
+// Membuat periode shadow
 periodeShadowRoute.post(
   "/",
   authMiddleware,
-  validation<CreatePeriodeShadowRequestType>(PeriodeShadowValidation.CREATE),
+  validation<RequestCreatePeriodeShadowType>(PeriodeShadowValidation.CREATE),
   PeriodeShadowControllers.create,
 );
 
+// Memperbarui periode shadow
 periodeShadowRoute.patch(
   "/:id",
   authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation<UpdatePeriodeShadowRequestType>(PeriodeShadowValidation.UPDATE),
+  validation<RequestUpdatePeriodeShadowType>(PeriodeShadowValidation.UPDATE),
   PeriodeShadowControllers.update,
 );
 
+// Menghapus periode shadow
 periodeShadowRoute.delete(
   "/:id",
   authMiddleware,

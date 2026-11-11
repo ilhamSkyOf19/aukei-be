@@ -22,7 +22,7 @@ app.set("views", path.join(__dirname, "utils", "views"));
 // global origin
 app.use(
   cors({
-    origin: ["https://aukei.my.id"],
+    origin: ["https://aukei.my.id", "http://localhost:5173"],
     credentials: true,
     exposedHeaders: ["Content-Disposition"],
   }),

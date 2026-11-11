@@ -6,7 +6,6 @@ import {
   ResponseStatistikTopPelangganWithMetaType,
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikWithPersentaseType,
-  StatistikTrendType,
 } from "../models/statistik.model";
 import { formatPhoneNumber } from "../helpers/helpers";
 import { formatAngka, formatRupiah } from "../helpers/currency";

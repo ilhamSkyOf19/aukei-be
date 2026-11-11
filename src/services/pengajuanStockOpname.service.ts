@@ -7,13 +7,12 @@ import {
   STATUS_STOCK_OPNAME_TYPE,
 } from "../types/constant.types";
 import {
-  CreateRiwayatStockOpnameType,
+  ServiceCreateRiwayatStockOpnameType,
   ResponseRiwayatStockOpnameType,
   ResponseRiwayatStockOpnameWithMetaType,
 } from "../models/riwayatStockOpname.model";
 import prisma from "../libs/prisma";
 import { StockOpnameServices } from "./stockOpname.service";
-import { ResponseStockOpnameWithMetaType } from "../models/stockOpname.model";
 import { ResponsePengajuanStockOpnameWithMetaType } from "../models/pengajuanStockOpname.model";
 
 // ============================================================
@@ -460,7 +459,7 @@ export class PengajuanStockOpnameServices {
   }
 
   static async createRiwayat(
-    params: CreateRiwayatStockOpnameType & {
+    params: ServiceCreateRiwayatStockOpnameType & {
       tx?: Prisma.TransactionClient;
     },
   ): Promise<ResponseRiwayatStockOpnameType> {

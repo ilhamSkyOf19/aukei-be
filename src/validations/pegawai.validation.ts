@@ -1,8 +1,8 @@
 import z from "zod";
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import {
-  CreatePegawaiForRequestType,
-  UpdatePegawaiForRequestType,
+  RequestCreatePegawaiType,
+  RequestUpdatePegawaiType,
 } from "../models/pegawai.model";
 
 export class PegawaiValidations {
@@ -43,7 +43,7 @@ export class PegawaiValidations {
         });
       }
     })
-    .strict() satisfies z.ZodType<CreatePegawaiForRequestType>;
+    .strict() satisfies z.ZodType<RequestCreatePegawaiType>;
 
   // update
   static readonly UPDATE = z
@@ -66,7 +66,7 @@ export class PegawaiValidations {
         }
       }
     })
-    .strict() satisfies z.ZodType<UpdatePegawaiForRequestType>;
+    .strict() satisfies z.ZodType<RequestUpdatePegawaiType>;
 
   // update is active
   static readonly UPDATE_IS_ACTIVE = z

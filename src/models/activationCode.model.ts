@@ -8,17 +8,17 @@ export interface IActivationCode {
   code: number;
 }
 
-export interface SendEmailType {
+export interface RequestSendEmailType {
   email: string;
 }
 
-export interface ActivationRequestType extends Pick<IActivationCode, "code"> {}
+export type RequestActivationCodeType = Pick<IActivationCode, "code">;
 
-export interface ResponseActivationType extends Omit<
+export type ResponseActivationCodeType = Omit<
   IActivationCode,
   "code" | "resetToken"
-> {}
+>;
 
-export const toResponseActivationType = (
-  activation: ResponseActivationType,
-): ResponseActivationType => activation;
+export const toResponseActivationCodeType = (
+  activation: ResponseActivationCodeType,
+): ResponseActivationCodeType => activation;

@@ -1,19 +1,18 @@
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import {
-  CreateKategoriProdukType,
-  KategoriProdukResponseType,
-  ResponseKategoriProdukChooseType,
+  RequestCreateKategoriProdukType,
+  ResponseKategoriProdukType,
+  ResponseKategoriProdukOptionType,
   ResponseKategoriProdukWithMetaType,
-  toKategoriProdukResponse,
-  UpdateKategoriProdukType,
+  RequestUpdateKategoriProdukType,
 } from "../models/kategoriProduk.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 
 export class KategoriProdukServices {
   static async create(
-    req: CreateKategoriProdukType,
-  ): Promise<KategoriProdukResponseType | null> {
+    req: RequestCreateKategoriProdukType,
+  ): Promise<ResponseKategoriProdukType | null> {
     const result = await prisma.kategoriProduk.create({
       data: {
         nama: req.nama,
@@ -21,13 +20,13 @@ export class KategoriProdukServices {
       },
     });
 
-    return toKategoriProdukResponse(result);
+    return result;
   }
 
   static async update(params: {
     id: number;
-    req: UpdateKategoriProdukType;
-  }): Promise<KategoriProdukResponseType | null> {
+    req: RequestUpdateKategoriProdukType;
+  }): Promise<ResponseKategoriProdukType | null> {
     const { id, req } = params;
 
     const result = await prisma.kategoriProduk.update({
@@ -44,7 +43,7 @@ export class KategoriProdukServices {
       },
     });
 
-    return toKategoriProdukResponse(result);
+    return result;
   }
 
   static async findAll(
@@ -80,7 +79,7 @@ export class KategoriProdukServices {
     });
 
     return {
-      data: result.map(toKategoriProdukResponse),
+      data: result,
       meta: {
         currentPage,
         limit,
@@ -91,7 +90,7 @@ export class KategoriProdukServices {
   }
 
   // find for choose
-  static async forChoose(): Promise<ResponseKategoriProdukChooseType[] | null> {
+  static async forChoose(): Promise<ResponseKategoriProdukOptionType[] | null> {
     const result = await prisma.kategoriProduk.findMany({
       select: {
         id: true,
@@ -104,7 +103,7 @@ export class KategoriProdukServices {
 
   static async findById(
     id: number,
-  ): Promise<KategoriProdukResponseType | null> {
+  ): Promise<ResponseKategoriProdukType | null> {
     const result = await prisma.kategoriProduk.findUnique({
       where: {
         id,
@@ -113,7 +112,7 @@ export class KategoriProdukServices {
 
     if (!result) return null;
 
-    return toKategoriProdukResponse(result);
+    return result;
   }
 
   static async delete(id: number): Promise<boolean> {

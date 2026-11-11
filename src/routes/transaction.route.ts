@@ -1,59 +1,64 @@
 import { Router } from "express";
+
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { aclMiddleware } from "../middlewares/acl.middleware";
+import { validation } from "../middlewares/validation.middleware";
+import { validationParams } from "../middlewares/validationParams.middleware";
+import { validationQuery } from "../middlewares/validationQuery.model";
+
 import {
   PAYMENT_METHOD_TYPE,
   ROLE_INTERNAL_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
-import { validation } from "../middlewares/validation.middleware";
-import {
-  CreateTransactionForRequestType,
-  TambahProdukDetailForReqeustType,
-  UpdateProdukDetail,
-} from "../models/transaction.model";
-import { TransactionValidation } from "../validations/transaction.validation";
-import { TransactionControllers } from "../controllers/transaction.controller";
-import { validationParams } from "../middlewares/validationParams.middleware";
-import { GlobalValidation } from "../validations/global.validation";
-import { validationQuery } from "../middlewares/validationQuery.model";
+
 import { PaginationType } from "../models/pagination.model";
+import {
+  RequestAddTransactionDetailType,
+  RequestCreateTransactionType,
+  RequestUpdateTransactionDetailType,
+} from "../models/transaction.model";
+
+import { TransactionValidation } from "../validations/transaction.validation";
+import { GlobalValidation } from "../validations/global.validation";
+
+import { TransactionControllers } from "../controllers/transaction.controller";
 
 const transactionRoute: Router = Router();
 
-// find transaksi draft
+// Mendapatkan transaksi draft
 transactionRoute.get(
   "/draft",
-  [authMiddleware],
+  authMiddleware,
   TransactionControllers.findTransaksiDraft,
 );
 
-// find transaksi draft
+// Mendapatkan transaksi completed untuk update
 transactionRoute.get(
   "/:id/complate",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   TransactionControllers.findTransactionComplateForUpdateById,
 );
 
-// find transaksi draft
+// Mendapatkan draft cart berdasarkan ID transaksi
 transactionRoute.get(
   "/:id/draft-cart",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   TransactionControllers.findTransaksiDraftCartById,
 );
 
-// create
+// Membuat transaksi
 transactionRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
-  validation<CreateTransactionForRequestType>(TransactionValidation.CREATE),
+  validation<RequestCreateTransactionType>(TransactionValidation.CREATE),
   TransactionControllers.create,
 );
 
-// statistik
+// Statistik booking berdasarkan pelanggan
 transactionRoute.get(
   "/booking/statistik/pelanggan/:pelangganId",
   authMiddleware,
@@ -63,14 +68,14 @@ transactionRoute.get(
   TransactionControllers.statistikBookingByPelanggan,
 );
 
-// statistik
+// Statistik seluruh booking
 transactionRoute.get(
   "/booking/statistik",
   authMiddleware,
   TransactionControllers.statistikBookingAll,
 );
 
-// statistik
+// Kebutuhan barang booking
 transactionRoute.get(
   "/booking/kebutuhan-barang",
   authMiddleware,
@@ -80,18 +85,18 @@ transactionRoute.get(
   TransactionControllers.kebutuhanBarang,
 );
 
-// find all riwayat booking
+// Mendapatkan riwayat transaksi booking
 transactionRoute.get(
   "/booking",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<PaginationType>(GlobalValidation.QUERY),
   TransactionControllers.findRiwayatTransaksiBooking,
 );
 
-// find all  booking by pelanggan
+// Mendapatkan transaksi booking berdasarkan pelanggan
 transactionRoute.get(
   "/booking/pelanggan/:pelangganId",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ pelangganId: number }>(
     GlobalValidation.PARAMS_PELANGGAN_ID,
   ),
@@ -106,10 +111,10 @@ transactionRoute.get(
   TransactionControllers.findTransacionBookingByPelanggan,
 );
 
-// find by pelanggan id
+// Mendapatkan transaksi completed berdasarkan pelanggan
 transactionRoute.get(
   "/completed/pelanggan/:pelangganId",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ pelangganId: number }>(
     GlobalValidation.PARAMS_PELANGGAN_ID,
   ),
@@ -122,17 +127,18 @@ transactionRoute.get(
   TransactionControllers.findAllByPelanggan,
 );
 
-//  find for retur barang
+// Mendapatkan detail transaksi untuk retur barang
 transactionRoute.get(
   "/:id/for-retur-barang",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   TransactionControllers.findDetailForReturBarang,
 );
 
+// Mendapatkan riwayat seluruh transaksi
 transactionRoute.get(
   "/",
-  [authMiddleware],
+  authMiddleware,
   validationQuery<
     PaginationType & {
       startDate?: string;
@@ -145,15 +151,15 @@ transactionRoute.get(
   TransactionControllers.findRiwayatTransaksi,
 );
 
-// find by id
+// Mendapatkan transaksi berdasarkan ID
 transactionRoute.get(
   "/:id",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   TransactionControllers.findById,
 );
 
-// pilih pelanggan
+// Memilih pelanggan
 transactionRoute.post(
   "/pilih-pelanggan",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -161,26 +167,30 @@ transactionRoute.post(
   TransactionControllers.pilihPelanggan,
 );
 
-// creat or update pelanggan
+// Membuat pelanggan sekaligus memilih pelanggan untuk transaksi
 transactionRoute.post(
   "/fast-create-customer",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
-  validation<{ pelangganId: number; nama: string; transactionId: number }>(
-    TransactionValidation.CREATE_FAST_PELANGGAN,
-  ),
+  validation<{
+    pelangganId: number;
+    nama: string;
+    transactionId: number;
+  }>(TransactionValidation.CREATE_FAST_PELANGGAN),
   TransactionControllers.createAndChoosePelanggan,
 );
 
-// update pelanggan
+// Memperbarui pelanggan yang dipilih
 transactionRoute.patch(
   "/:id/pilih-pelanggan",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation(TransactionValidation.UPDATE_PILIH_PELANGGAN),
+  validation<{ pelangganId: number }>(
+    TransactionValidation.UPDATE_PILIH_PELANGGAN,
+  ),
   TransactionControllers.updatePilihPelanggan,
 );
 
-// update pembayaran transaction complete
+// Memperbarui pembayaran transaksi completed
 transactionRoute.patch(
   "/:id/update-pembayaran",
   authMiddleware,
@@ -189,6 +199,7 @@ transactionRoute.patch(
   TransactionControllers.updatePembayaran,
 );
 
+// Membatalkan update pembayaran
 transactionRoute.patch(
   "/:id/cancel-update-pembayaran",
   authMiddleware,
@@ -196,28 +207,28 @@ transactionRoute.patch(
   TransactionControllers.cancelUpdatePembayaran,
 );
 
-// tambah produk detail
+// Menambahkan produk ke transaksi
 transactionRoute.post(
   "/tambah-produk",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
-  validation<Pick<TambahProdukDetailForReqeustType, "detail">>(
+  validation<Pick<RequestAddTransactionDetailType, "detail">>(
     TransactionValidation.TAMBAH_PRODUK_DETAIL,
   ),
   TransactionControllers.tambahProdukDetail,
 );
 
-// tambah produk by id transaction
+// Menambahkan produk berdasarkan ID transaksi
 transactionRoute.post(
   "/tambah-produk-by-transaction/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation<Pick<TambahProdukDetailForReqeustType, "detail">>(
+  validation<Pick<RequestAddTransactionDetailType, "detail">>(
     TransactionValidation.TAMBAH_PRODUK_DETAIL,
   ),
   TransactionControllers.tambahProdukByTransactionId,
 );
 
-// update produk detail
+// Memperbarui metode pembayaran
 transactionRoute.patch(
   "/:id/metode-pembayaran",
   authMiddleware,
@@ -228,6 +239,7 @@ transactionRoute.patch(
   TransactionControllers.updateMetodePembayaran,
 );
 
+// Memperbarui ongkir
 transactionRoute.patch(
   "/:id/ongkir",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -236,18 +248,20 @@ transactionRoute.patch(
   TransactionControllers.updateOngkir,
 );
 
-// update produk detail
+// Memperbarui detail produk transaksi
 transactionRoute.patch(
   "/detail/:detailId",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ detailId: number }>(
     TransactionValidation.PARAMS_DETAIL_ID,
   ),
-  validation<UpdateProdukDetail>(TransactionValidation.UPDATE_PRODUK_DETAIL),
+  validation<RequestUpdateTransactionDetailType>(
+    TransactionValidation.UPDATE_PRODUK_DETAIL,
+  ),
   TransactionControllers.updateProdukDetail,
 );
 
-// hapus produk detail
+// Menghapus detail produk transaksi
 transactionRoute.delete(
   "/detail/:detailId",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -257,7 +271,7 @@ transactionRoute.delete(
   TransactionControllers.deleteProdukDetail,
 );
 
-// hapus produk detail
+// Menghapus seluruh detail produk transaksi
 transactionRoute.delete(
   "/:id/all-detail",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -265,7 +279,7 @@ transactionRoute.delete(
   TransactionControllers.deleteAllProdukDetail,
 );
 
-// cancel transaction
+// Membatalkan transaksi
 transactionRoute.patch(
   "/:id/cancel",
   authMiddleware,
@@ -273,5 +287,4 @@ transactionRoute.patch(
   TransactionControllers.cancelTransaction,
 );
 
-// exp
 export default transactionRoute;

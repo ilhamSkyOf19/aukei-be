@@ -1,32 +1,31 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
-  CreateTransactionForRequestType,
-  ResponseForReturBarang,
+  RequestCreateTransactionType,
+  RequestAddTransactionDetailType,
+  RequestUpdateTransactionDetailType,
+  RequestUpdateTransactionPaymentType,
+  ResponseTransactionForReturType,
   ResponsePilihPelangganType,
-  ResponseProdukDetailType,
   ResponseRiwayatTransactionType,
   ResponseRiwayatTransaksiPelangganType,
   ResponseStatistikBookingType,
-  ResponseStatistikKebutuhanBarang,
+  ResponseStatistikKebutuhanBarangType,
   ResponseTransactionType,
-  ResponseTransactionWithMetaType,
   ResponseTransaksiBookingByPelangganType,
   ResponseTransaksiBookingWithPelangganWithMetaType,
   ResponseTransaksiDraftType,
-  TambahProdukDetailForReqeustType,
-  UpdatePembayaran,
-  UpdateProdukDetail,
+  ResponseTransactionDetailType,
 } from "../models/transaction.model";
 import { PelangganServices } from "../services/pelanggan.service";
 import { TransactionServices } from "../services/transaction.service";
 import {
-  CreateTransactionDetailForServiceType,
+  ServiceCreateTransactionDetailType,
   ITransactionDetailType,
 } from "../models/transactionDetail.model";
 import { ProdukServices } from "../services/produk.service";
 import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
-import { PushNotifikasiProdukType } from "../models/notifikasiProduk.model";
+import { ServicePushNotifikasiProdukType } from "../models/notifikasiProduk.model";
 import { generateJenisNotifikasiProduk } from "../helpers/helpers";
 import { formatRangeDate } from "../helpers/date";
 import {
@@ -40,15 +39,8 @@ import { PenggunaInternalServices } from "../services/penggunaInternal.service";
 import { AuthRequest } from "../types/request.type";
 import { ResponsePelangganType } from "../models/pelanggan.model";
 
-// interface FifoResult {
-//   batchId: number;
-//   quantity: number;
-//   hargaBeli: number;
-//   subtotalHpp: number;
-// }
-
 export class TransactionControllers {
-  // details
+  // PERHITUNGAN DETAIL TRANSAKSI
   static async details(params: {
     statusTransaction?: TRANSACTION_STATUS_TYPE;
     details: (Pick<
@@ -60,7 +52,7 @@ export class TransactionControllers {
   }) {
     const { details, statusTransaction } = params;
 
-    const dataDetails: CreateTransactionDetailForServiceType[] = [];
+    const dataDetails: ServiceCreateTransactionDetailType[] = [];
 
     const notShouldCalculateHpp =
       statusTransaction === TRANSACTION_STATUS_TYPE.BOOKING ||
@@ -79,105 +71,50 @@ export class TransactionControllers {
       }
 
       if (item.quantity <= 0) {
-        throw new Error(`${produk.nama} quantity harus lebih dari 0.`);
+        throw new Error(`Jumlah produk ${produk.nama} harus lebih dari 0`);
       }
 
-      // ==============================================
-      // TOTAL HARGA
-      // ==============================================
-
       const totalHarga = item.quantity * item.hargaJual;
-
-      // ==============================================
-      // SUBTOTAL
-      // ==============================================
-
       const subtotal = totalHarga - item.diskon;
 
-      // ==============================================
-      // HPP & LABA
-      // ==============================================
-
       let hpp = 0;
-
       let laba = subtotal;
 
       if (!notShouldCalculateHpp) {
-        // ============================================
-        // VALIDASI STOK
-        // ============================================
-
         if (produk.stok < item.quantity) {
-          throw new Error(`${produk.nama} stok tidak mencukupi.`);
+          throw new Error(`Stok produk ${produk.nama} tidak mencukupi`);
         }
-
-        // ============================================
-        // HPP NON-FIFO
-        //
-        // HPP = quantity × hargaModalRataRata
-        // ============================================
 
         const hargaModalRataRata = Number(produk.hargaModalRataRata);
 
         hpp = item.quantity * hargaModalRataRata;
-
-        // ============================================
-        // LABA
-        // ============================================
-
         laba = subtotal - hpp;
       }
 
-      // ==============================================
-      // DATA DETAIL
-      // ==============================================
-
       dataDetails.push({
         produkId: produk.id,
-
         namaProduk: produk.nama,
-
         kodeProduk: produk.kode,
-
         quantity: item.quantity,
-
         hargaJual: item.hargaJual,
-
         totalHarga,
-
         diskon: item.diskon,
-
         subtotal,
-
         hpp,
-
         laba,
-
         totalRetur: 0,
       });
     }
-
-    // ================================================
-    // TOTAL DISKON
-    // ================================================
 
     const totalDiskonAll = dataDetails.reduce(
       (total, item) => total + item.diskon,
       0,
     );
 
-    // ================================================
-    // TOTAL BAYAR
-    // ================================================
-
     const totalBayarAll = dataDetails.reduce(
       (total, item) => total + item.subtotal,
       0,
     );
-
-    // ================================================
-    // TOTAL ITEM
-    // ================================================
 
     const totalItem = dataDetails.reduce(
       (total, item) => total + item.quantity,
@@ -186,18 +123,15 @@ export class TransactionControllers {
 
     return {
       dataDetails,
-
       totalDiskonAll,
-
       totalBayarAll,
-
       totalItem,
     };
   }
 
-  // create
+  // CREATE TRANSACTION
   static async create(
-    req: Request<{}, {}, CreateTransactionForRequestType>,
+    req: Request<{}, {}, RequestCreateTransactionType>,
     res: Response<ResponseStructure<ResponseTransactionType | null>>,
     next: NextFunction,
   ) {
@@ -213,10 +147,7 @@ export class TransactionControllers {
         kembalian,
       } = req.body;
 
-      // ==============================================
-      // CHECK EXISTING TRANSACTION
-      // ==============================================
-
+      // Validasi transaksi jika ID tersedia
       if (id) {
         const existing = await TransactionServices.checkExistingById(id);
 
@@ -224,39 +155,27 @@ export class TransactionControllers {
           return ResponseResult.error(
             res,
             404,
-            "Data transaksi tidak tersedia",
+            "Data transaksi tidak ditemukan",
             ["not_existing_transaction"],
           );
         }
       }
 
-      // ==============================================
-      // CHECK PELANGGAN
-      // ==============================================
-
+      // Validasi pelanggan
       const pelanggan = await PelangganServices.findById(pelangganId);
 
       if (!pelanggan) {
         return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
       }
 
-      // ==============================================
-      // CHECK KASIR
-      // ==============================================
-
+      // Validasi kasir
       const kasir = await PenggunaInternalServices.findById(kasirId);
 
       if (!kasir) {
         return ResponseResult.error(res, 400, "Kasir tidak ditemukan");
       }
 
-      // ==============================================
-      // CALCULATE TRANSACTION DETAILS
-      //
-      // NON-FIFO:
-      // HPP menggunakan Produk.hargaModalRataRata
-      // ==============================================
-
+      // Hitung detail transaksi
       const transactionDetails = await TransactionControllers.details({
         details,
         statusTransaction: status,
@@ -265,10 +184,7 @@ export class TransactionControllers {
       const { dataDetails, totalDiskonAll, totalBayarAll, totalItem } =
         transactionDetails;
 
-      // ==============================================
-      // NOMOR TRANSAKSI
-      // ==============================================
-
+      // Buat nomor transaksi
       const getLastNumber =
         await TransactionServices.findLastTodayTransaction();
 
@@ -276,49 +192,30 @@ export class TransactionControllers {
         ? String(getLastNumber.lastNumber + 1).padStart(4, "0")
         : "0001";
 
-      // ==============================================
-      // PAYMENT
-      // ==============================================
-
+      // Siapkan pembayaran
       const payment =
         diBayar > 0 && metodePembayaran !== PAYMENT_METHOD_TYPE.TEMPO
           ? {
               metodePembayaran,
-
               dibayar: diBayar,
-
               kembalian,
             }
           : undefined;
 
-      // ==============================================
-      // CREATE TRANSACTION
-      // ==============================================
-
+      // Buat transaksi
       const service = await TransactionServices.create({
         req: {
           id,
-
           nomorTransaksi,
-
           pelangganId: pelanggan.id,
-
           kasirId: kasir.id,
-
           metodePembayaran,
-
           status,
-
           totalItem,
-
           totalDiskon: totalDiskonAll,
-
           totalBayar: totalBayarAll,
-
           details: dataDetails,
-
           payment,
-
           bookingDiBayarLunas: diBayar <= 0 ? true : false,
         },
       });
@@ -327,13 +224,10 @@ export class TransactionControllers {
         return ResponseResult.error(res, 400, "Gagal membuat transaksi");
       }
 
-      // ==============================================
-      // CHECK STOCK NOTIFICATION
-      // ==============================================
-
+      // Periksa stok untuk notifikasi produk
       const shouldUpdateStock = service.status !== TRANSACTION_STATUS_TYPE.CART;
 
-      const dataNotifikasiProduk: (PushNotifikasiProdukType & {
+      const dataNotifikasiProduk: (ServicePushNotifikasiProdukType & {
         jenisNotifikasiProduk: JENIS_NOTIFIKASI_PRODUK_TYPE;
       })[] = [];
 
@@ -347,59 +241,47 @@ export class TransactionControllers {
 
           const generate = generateJenisNotifikasiProduk({
             stokCurrent: produk.stok,
-
             stokMinimum: produk.stokMinimum,
           });
 
           if (generate) {
             dataNotifikasiProduk.push({
               jenisNotifikasiProduk: generate,
-
               produkId: produk.id,
-
               stokCurrent: produk.stok,
-
               stokMinimum: produk.stokMinimum,
             });
           }
         }
       }
 
-      // ==============================================
-      // PUSH NOTIFICATION
-      // ==============================================
-
+      // Kirim notifikasi produk
       if (dataNotifikasiProduk.length > 0) {
         await NotifikasiProdukServices.pushNotifikasiAfterCheck(
           dataNotifikasiProduk,
         );
       }
 
-      // ==============================================
-      // RESPONSE
-      // ==============================================
-
       return ResponseResult.success<ResponseTransactionType | null>(
         service,
         res,
         201,
-        "success create",
+        "Transaksi berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND TRANSAKSI DRAFT
   static async findTransaksiDraft(
     _req: Request,
     res: Response<ResponseStructure<ResponseTransaksiDraftType | null>>,
     next: NextFunction,
   ) {
     try {
-      // call service
       const service = await TransactionServices.findTransaksiDraft();
 
-      // response
       return ResponseResult.success<ResponseTransaksiDraftType | null>(
         service,
         res,
@@ -409,24 +291,26 @@ export class TransactionControllers {
     }
   }
 
-  // find draft cart by id
+  // FIND TRANSAKSI DRAFT CART BY ID
   static async findTransaksiDraftCartById(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseTransaksiDraftType | null>,
-      { validatedParams: { id: number } }
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      const id = res.locals.validatedParams.id;
+      const { id } = res.locals.validatedParams;
 
-      // call service
       const service = await TransactionServices.findTransaksiDraftCartById({
         id,
       });
 
-      // response
       return ResponseResult.success<ResponseTransaksiDraftType | null>(
         service,
         res,
@@ -436,24 +320,26 @@ export class TransactionControllers {
     }
   }
 
-  // find transaction complate for update by id
+  // FIND TRANSAKSI SELESAI UNTUK DIPERBARUI
   static async findTransactionComplateForUpdateById(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseTransaksiDraftType | null>,
-      { validatedParams: { id: number } }
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      const id = res.locals.validatedParams.id;
+      const { id } = res.locals.validatedParams;
 
-      // call service
       const service = await TransactionServices.findTransaksiComplateById({
         id,
       });
 
-      // response
       return ResponseResult.success<ResponseTransaksiDraftType | null>(
         service,
         res,
@@ -463,42 +349,37 @@ export class TransactionControllers {
     }
   }
 
-  // =========================================================
   // PILIH PELANGGAN
-  // =========================================================
-
   static async pilihPelanggan(
-    req: AuthRequest<{}, {}, { pelangganId: number; transactionId?: number }>,
+    req: AuthRequest<
+      {},
+      {},
+      {
+        pelangganId: number;
+        transactionId?: number;
+      }
+    >,
     res: Response<ResponseStructure<ResponsePilihPelangganType | null>>,
     next: NextFunction,
   ) {
     try {
-      // get body
-      const { pelangganId } = req.body;
+      const { pelangganId, transactionId } = req.body;
 
-      // find pelanggan
       const pelanggan = await PelangganServices.findById(pelangganId);
 
-      // check
       if (!pelanggan) {
         return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
       }
 
-      /*
-       * Sesuaikan dengan middleware auth yang kamu gunakan.
-       * Misalnya req.user.id adalah kasir yang sedang login.
-       */
       const kasirId = req.data?.id;
 
-      // check kasir id
       if (!kasirId) {
         return ResponseResult.error(res, 400, "Kasir tidak ditemukan");
       }
 
       let result: ResponsePilihPelangganType | null = null;
 
-      if (!req.body.transactionId) {
-        // find transaksi draft
+      if (!transactionId) {
         const findTransaksiDraft =
           await TransactionServices.findTransaksiDraft();
 
@@ -515,9 +396,9 @@ export class TransactionControllers {
         }
       }
 
-      if (req.body.transactionId) {
+      if (transactionId) {
         result = await TransactionServices.updatePilihPelanggan({
-          transactionId: req.body.transactionId,
+          transactionId,
           pelangganId,
         });
       }
@@ -535,12 +416,16 @@ export class TransactionControllers {
     }
   }
 
-  // create and choose pelanggan
+  // BUAT DAN PILIH PELANGGAN
   static async createAndChoosePelanggan(
     req: AuthRequest<
       {},
       {},
-      { pelangganId: number; nama: string; transactionId: number }
+      {
+        pelangganId: number;
+        nama: string;
+        transactionId: number;
+      }
     >,
     res: Response<ResponseStructure<ResponsePilihPelangganType | null>>,
     next: NextFunction,
@@ -548,15 +433,15 @@ export class TransactionControllers {
     try {
       const { pelangganId: pelangganOld, nama, transactionId } = req.body;
 
-      const kasirId = req?.data?.id; // sesuaikan dengan struktur AuthRequest kamu
+      const kasirId = req.data?.id;
 
-      // check kasir id
       if (!kasirId) {
         return ResponseResult.error(res, 400, "Kasir tidak ditemukan");
       }
 
-      if (nama.toLowerCase().trim() === "tanpa nama")
+      if (nama.toLowerCase().trim() === "tanpa nama") {
         return ResponseResult.successNoContent(res);
+      }
 
       const pelanggan: ResponsePelangganType | null =
         await PelangganServices.create({ nama });
@@ -565,7 +450,6 @@ export class TransactionControllers {
         return ResponseResult.error(res, 400, "Gagal membuat pelanggan");
       }
 
-      // setelah dapat pelanggan, langsung jalankan pilihPelanggan
       const result = await TransactionServices.updatePilihPelanggan({
         pelangganId: pelanggan.id,
         transactionId,
@@ -575,13 +459,11 @@ export class TransactionControllers {
         return ResponseResult.error(res, 400, "Gagal membuat transaksi");
       }
 
-      // get count
       const countTransaction = await PelangganServices.getCoundTransaction({
         pelangganId: pelangganOld,
       });
 
       if (countTransaction === 0) {
-        // delete customer
         await PelangganServices.delete(pelangganOld);
       }
 
@@ -594,29 +476,25 @@ export class TransactionControllers {
     }
   }
 
-  // =========================================================
   // UPDATE PELANGGAN PADA CART
-  // =========================================================
-
   static async updatePilihPelanggan(
-    req: Request<{ pelangganId: string }>,
+    req: Request<{}, {}, { pelangganId: number }>,
     res: Response<
       ResponseStructure<ResponsePilihPelangganType | null>,
-      { validatedParams: { id: number } }
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      // get transaction id
       const transactionId = res.locals.validatedParams.id;
-
-      // get pelanggan id
       const pelangganId = Number(req.body.pelangganId);
 
-      // pelanggan id
       const findPelanggan = await PelangganServices.findById(pelangganId);
 
-      // check
       if (!findPelanggan) {
         return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
       }
@@ -627,7 +505,7 @@ export class TransactionControllers {
       });
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Gagal mengubah pelanggan");
+        return ResponseResult.error(res, 400, "Gagal memperbarui pelanggan");
       }
 
       return ResponseResult.success<ResponsePilihPelangganType | null>(
@@ -639,31 +517,29 @@ export class TransactionControllers {
     }
   }
 
-  // =========================================================
-  // TAMBAH PRODUK
-  // =========================================================
-
+  // TAMBAH PRODUK KE DRAFT
   static async tambahProdukDetail(
     req: Request<
       {},
       {},
-      Omit<TambahProdukDetailForReqeustType, "transactionId">
+      Omit<RequestAddTransactionDetailType, "transactionId">
     >,
-    res: Response<ResponseStructure<ResponseProdukDetailType | null>>,
+    res: Response<ResponseStructure<ResponseTransactionDetailType | null>>,
     next: NextFunction,
   ) {
     try {
       const { detail } = req.body;
 
-      // find transsaction draft
       const transaction = await TransactionServices.findTransaksiDraft();
 
-      // check
       if (!transaction) {
-        return ResponseResult.error(res, 400, "Silahkan pilih pelanggan");
+        return ResponseResult.error(
+          res,
+          400,
+          "Silakan pilih pelanggan terlebih dahulu",
+        );
       }
 
-      // calculated
       const calculated = await TransactionControllers.details({
         statusTransaction: TRANSACTION_STATUS_TYPE.DRAFT,
         details: [
@@ -678,22 +554,16 @@ export class TransactionControllers {
 
       const dataDetail = calculated.dataDetails[0];
 
-      /*
-       * Simpan hasil kalkulasi ke service.
-       *
-       * Service tidak perlu percaya hasil perhitungan
-       * dari frontend.
-       */
       const result = await TransactionServices.tambahProdukDetail({
         transactionId: transaction.id,
         detail: dataDetail,
       });
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Produk gagal ditambahkan");
+        return ResponseResult.error(res, 400, "Gagal menambahkan produk");
       }
 
-      return ResponseResult.success<ResponseProdukDetailType | null>(
+      return ResponseResult.success<ResponseTransactionDetailType | null>(
         result,
         res,
       );
@@ -702,28 +572,27 @@ export class TransactionControllers {
     }
   }
 
-  // tambah produk detail by transaction id
+  // TAMBAH PRODUK BERDASARKAN ID TRANSAKSI
   static async tambahProdukByTransactionId(
     req: Request<
       {},
       {},
-      Omit<TambahProdukDetailForReqeustType, "transactionId">
+      Omit<RequestAddTransactionDetailType, "transactionId">
     >,
     res: Response<
-      ResponseStructure<ResponseProdukDetailType | null>,
+      ResponseStructure<ResponseTransactionDetailType | null>,
       {
-        validatedParams: { id: number };
+        validatedParams: {
+          id: number;
+        };
       }
     >,
     next: NextFunction,
   ) {
     try {
       const { detail } = req.body;
-
-      // get id
       const { id } = res.locals.validatedParams;
 
-      // calculated
       const calculated = await TransactionControllers.details({
         statusTransaction: TRANSACTION_STATUS_TYPE.COMPLETED,
         details: [
@@ -738,22 +607,16 @@ export class TransactionControllers {
 
       const dataDetail = calculated.dataDetails[0];
 
-      /*
-       * Simpan hasil kalkulasi ke service.
-       *
-       * Service tidak perlu percaya hasil perhitungan
-       * dari frontend.
-       */
       const result = await TransactionServices.tambahProdukDetail({
         transactionId: id,
         detail: dataDetail,
       });
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Produk gagal ditambahkan");
+        return ResponseResult.error(res, 400, "Gagal menambahkan produk");
       }
 
-      return ResponseResult.success<ResponseProdukDetailType | null>(
+      return ResponseResult.success<ResponseTransactionDetailType | null>(
         result,
         res,
       );
@@ -762,21 +625,21 @@ export class TransactionControllers {
     }
   }
 
-  // =========================================================
-  // UPDATE PRODUK DETAIL
-  // =========================================================
-
+  // UPDATE DETAIL PRODUK
   static async updateProdukDetail(
-    req: Request<{}, {}, UpdateProdukDetail>,
+    req: Request<{}, {}, RequestUpdateTransactionDetailType>,
     res: Response<
-      ResponseStructure<ResponseProdukDetailType | null>,
-      { validatedParams: { detailId: number } }
+      ResponseStructure<ResponseTransactionDetailType | null>,
+      {
+        validatedParams: {
+          detailId: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      const detailId = res.locals.validatedParams.detailId;
-
+      const { detailId } = res.locals.validatedParams;
       const { qty, hargaJual, diskon } = req.body;
 
       const result = await TransactionServices.updateProdukDetail({
@@ -795,10 +658,14 @@ export class TransactionControllers {
       });
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Produk gagal diubah");
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal memperbarui detail produk",
+        );
       }
 
-      return ResponseResult.success<ResponseProdukDetailType | null>(
+      return ResponseResult.success<ResponseTransactionDetailType | null>(
         result,
         res,
       );
@@ -807,29 +674,29 @@ export class TransactionControllers {
     }
   }
 
-  // =========================================================
-  // HAPUS PRODUK DETAIL
-  // =========================================================
-
+  // HAPUS DETAIL PRODUK
   static async deleteProdukDetail(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseProdukDetailType | null>,
-      { validatedParams: { detailId: number } }
+      ResponseStructure<ResponseTransactionDetailType | null>,
+      {
+        validatedParams: {
+          detailId: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      // get id
       const { detailId } = res.locals.validatedParams;
 
       const result = await TransactionServices.deleteProdukDetail(detailId);
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Produk gagal dihapus");
+        return ResponseResult.error(res, 400, "Gagal menghapus detail produk");
       }
 
-      return ResponseResult.success<ResponseProdukDetailType | null>(
+      return ResponseResult.success<ResponseTransactionDetailType | null>(
         result,
         res,
       );
@@ -838,32 +705,34 @@ export class TransactionControllers {
     }
   }
 
-  // =========================================================
-  // HAPUS ALL PRODUK DETAIL
-  // =========================================================
-
+  // HAPUS SEMUA DETAIL PRODUK
   static async deleteAllProdukDetail(
     _req: Request,
-    res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
+    res: Response<
+      ResponseStructure<null>,
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
+    >,
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
 
-      // get transaction id
       const findTransaction = await TransactionServices.findById(id);
 
-      // check
-      if (!findTransaction)
+      if (!findTransaction) {
         return ResponseResult.error(res, 404, "Transaksi tidak ditemukan");
+      }
 
       const result = await TransactionServices.deleteAllProdukDetail(
         findTransaction.id,
       );
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Produk gagal dihapus");
+        return ResponseResult.error(res, 400, "Gagal menghapus detail produk");
       }
 
       return ResponseResult.success<null>(null, res);
@@ -872,13 +741,15 @@ export class TransactionControllers {
     }
   }
 
-  // find all
+  // RIWAYAT TRANSAKSI BERDASARKAN PELANGGAN
   static async findAllByPelanggan(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseRiwayatTransaksiPelangganType | null>,
       {
-        validatedParams: { pelangganId: number };
+        validatedParams: {
+          pelangganId: number;
+        };
         validatedQuery: PaginationType & {
           metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
         };
@@ -887,33 +758,35 @@ export class TransactionControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
       const { limit, page, search, sort, metodePembayaran } =
         res.locals.validatedQuery;
 
-      // get id
       const { pelangganId } = res.locals.validatedParams;
 
-      // check existing transaction by pelanggan id
       const checkTransaction =
-        await TransactionServices.checkExistingByPelangganId({ pelangganId });
+        await TransactionServices.checkExistingByPelangganId({
+          pelangganId,
+        });
 
       if (!checkTransaction) {
         const pelanggan = await PelangganServices.findById(pelangganId);
 
-        // check pelanggan
-        if (!pelanggan)
-          return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+        if (!pelanggan) {
+          return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+        }
 
         return ResponseResult.success<ResponseRiwayatTransaksiPelangganType>(
-          { data: { pelanggan } },
+          {
+            data: {
+              pelanggan,
+            },
+          },
           res,
           200,
-          "transaksi tidak ditemukan",
+          "Data transaksi tidak ditemukan",
         );
       }
 
-      // call service
       const service = await TransactionServices.findAllByPelanggan({
         pelangganId,
         query: {
@@ -926,12 +799,10 @@ export class TransactionControllers {
         },
       });
 
-      // check service
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+        return ResponseResult.error(res, 400, "Gagal memuat data transaksi");
       }
 
-      // response
       return ResponseResult.success<ResponseRiwayatTransaksiPelangganType | null>(
         service,
         res,
@@ -941,35 +812,35 @@ export class TransactionControllers {
     }
   }
 
-  // find by id
+  // FIND TRANSAKSI BERDASARKAN ID
   static async findById(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseTransactionType | null>,
-      { validatedParams: { id: number } }
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
 
-      // call service
       const service = await TransactionServices.findById(id);
 
-      // check service
       if (!service) {
         return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
       }
 
-      // response
       return ResponseResult.success(service, res);
     } catch (error) {
       next(error);
     }
   }
 
-  // riwayat transaksi
+  // RIWAYAT TRANSAKSI
   static async findRiwayatTransaksi(
     _req: Request,
     res: Response<
@@ -989,7 +860,6 @@ export class TransactionControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
       const {
         startDate,
         endDate,
@@ -1001,9 +871,11 @@ export class TransactionControllers {
       } = res.locals.validatedQuery;
 
       const { startDate: startDateTime, endDate: endDateTime } =
-        formatRangeDate({ startDate, endDate });
+        formatRangeDate({
+          startDate,
+          endDate,
+        });
 
-      // call service
       const service = await TransactionServices.findRiwayatTransaction({
         startDate: startDateTime,
         endDate: endDateTime,
@@ -1015,7 +887,6 @@ export class TransactionControllers {
           metodePembayaran?.toUpperCase() as PAYMENT_METHOD_TYPE,
       });
 
-      // response
       return ResponseResult.success<ResponseRiwayatTransactionType | null>(
         service,
         res,
@@ -1025,7 +896,7 @@ export class TransactionControllers {
     }
   }
 
-  // riwayat transaksi booking
+  // RIWAYAT TRANSAKSI BOOKING
   static async findRiwayatTransaksiBooking(
     _req: Request,
     res: Response<
@@ -1037,10 +908,8 @@ export class TransactionControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
       const { limit, page, search, sort } = res.locals.validatedQuery;
 
-      // call service
       const service = await TransactionServices.findBookingWithPelanggan({
         limit,
         page,
@@ -1048,7 +917,6 @@ export class TransactionControllers {
         sort,
       });
 
-      // response
       return ResponseResult.success<ResponseTransaksiBookingWithPelangganWithMetaType | null>(
         service,
         res,
@@ -1058,7 +926,7 @@ export class TransactionControllers {
     }
   }
 
-  // statsitik
+  // STATISTIK BOOKING
   static async statistikBookingAll(
     _req: Request,
     res: Response<ResponseStructure<ResponseStatistikBookingType | null>>,
@@ -1076,7 +944,7 @@ export class TransactionControllers {
     }
   }
 
-  // statsitik pelanggan
+  // STATISTIK BOOKING BERDASARKAN PELANGGAN
   static async statistikBookingByPelanggan(
     _req: Request,
     res: Response<
@@ -1090,22 +958,25 @@ export class TransactionControllers {
     next: NextFunction,
   ) {
     try {
-      // get params
       const { pelangganId } = res.locals.validatedParams;
 
-      // find pelanggan
       const findPelanggan = await PelangganServices.findById(pelangganId);
 
-      // check
-      if (!findPelanggan)
-        return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+      if (!findPelanggan) {
+        return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+      }
 
       const service = await TransactionServices.statistikTransaksiBooking({
         pelangganId,
       });
 
-      if (!service)
-        return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+      if (!service) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Data statistik booking pelanggan tidak ditemukan",
+        );
+      }
 
       return ResponseResult.success<ResponseStatistikBookingType | null>(
         {
@@ -1124,13 +995,15 @@ export class TransactionControllers {
     }
   }
 
-  // find all
+  // TRANSAKSI BOOKING BERDASARKAN PELANGGAN
   static async findTransacionBookingByPelanggan(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseTransaksiBookingByPelangganType | null>,
       {
-        validatedParams: { pelangganId: number };
+        validatedParams: {
+          pelangganId: number;
+        };
         validatedQuery: PaginationType & {
           startDate?: string;
           endDate?: string;
@@ -1142,7 +1015,6 @@ export class TransactionControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
       const {
         limit,
         page,
@@ -1154,13 +1026,14 @@ export class TransactionControllers {
         metodePembayaran,
       } = res.locals.validatedQuery;
 
-      // get id
       const { pelangganId } = res.locals.validatedParams;
 
       const { startDate: startDateTime, endDate: endDateTime } =
-        formatRangeDate({ startDate, endDate });
+        formatRangeDate({
+          startDate,
+          endDate,
+        });
 
-      // call service
       const service =
         await TransactionServices.findRiwayatTransaksiBookingByPelanggan({
           pelangganId,
@@ -1177,12 +1050,10 @@ export class TransactionControllers {
           },
         });
 
-      // check service
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menampilkan transaksi");
+        return ResponseResult.error(res, 400, "Gagal memuat data transaksi");
       }
 
-      // response
       return ResponseResult.success<ResponseTransaksiBookingByPelangganType | null>(
         service,
         res,
@@ -1192,49 +1063,51 @@ export class TransactionControllers {
     }
   }
 
-  // statistik kebutuhan barang booking
+  // STATISTIK KEBUTUHAN BARANG BOOKING
   static async kebutuhanBarang(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseStatistikKebutuhanBarang[] | null>,
-      { validatedQuery: { transactionId?: number } }
+      ResponseStructure<ResponseStatistikKebutuhanBarangType[] | null>,
+      {
+        validatedQuery: {
+          transactionId?: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      // get query
       const { transactionId } = res.locals.validatedQuery;
 
-      // call service
       const service = await TransactionServices.kebutuhanBarang(transactionId);
 
-      // response
-      return ResponseResult.success<ResponseStatistikKebutuhanBarang[] | null>(
-        service,
-        res,
-      );
+      return ResponseResult.success<
+        ResponseStatistikKebutuhanBarangType[] | null
+      >(service, res);
     } catch (error) {
       next(error);
     }
   }
 
+  // DETAIL TRANSAKSI UNTUK RETUR BARANG
   static async findDetailForReturBarang(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseForReturBarang | null>,
-      { validatedParams: { id: number } }
+      ResponseStructure<ResponseTransactionForReturType | null>,
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      // get query
       const { id } = res.locals.validatedParams;
 
-      // call service
       const service = await TransactionServices.findDetailForReturBarang(id);
 
-      // response
-      return ResponseResult.success<ResponseForReturBarang | null>(
+      return ResponseResult.success<ResponseTransactionForReturType | null>(
         service,
         res,
       );
@@ -1243,22 +1116,30 @@ export class TransactionControllers {
     }
   }
 
-  // update metode pembayaran
+  // UPDATE METODE PEMBAYARAN
   static async updateMetodePembayaran(
-    req: Request<{}, {}, { metodePembayaran: PAYMENT_METHOD_TYPE }>,
+    req: Request<
+      {},
+      {},
+      {
+        metodePembayaran: PAYMENT_METHOD_TYPE;
+      }
+    >,
     res: Response<
       ResponseStructure<{
         transactionId: number;
         metodePembayaran: PAYMENT_METHOD_TYPE;
       } | null>,
-      { validatedParams: { id: number } }
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      // get transaction id
       const transactionId = res.locals.validatedParams.id;
-
       const { metodePembayaran } = req.body;
 
       const result = await TransactionServices.updateMetodePembayaran({
@@ -1267,7 +1148,11 @@ export class TransactionControllers {
       });
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Gagal mengubah pelanggan");
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal memperbarui metode pembayaran",
+        );
       }
 
       return ResponseResult.success<{
@@ -1279,6 +1164,7 @@ export class TransactionControllers {
     }
   }
 
+  // UPDATE ONGKIR
   static async updateOngkir(
     req: Request<{}, {}, { ongkir: number }>,
     res: Response<
@@ -1286,14 +1172,16 @@ export class TransactionControllers {
         transactionId: number;
         ongkir: number;
       } | null>,
-      { validatedParams: { id: number } }
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      // get transaction id
       const transactionId = res.locals.validatedParams.id;
-
       const { ongkir } = req.body;
 
       const result = await TransactionServices.updateOngkir({
@@ -1302,7 +1190,7 @@ export class TransactionControllers {
       });
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Gagal mengubah ongkir");
+        return ResponseResult.error(res, 400, "Gagal memperbarui ongkos kirim");
       }
 
       return ResponseResult.success<{
@@ -1314,21 +1202,23 @@ export class TransactionControllers {
     }
   }
 
-  // update pembayaran
+  // UPDATE PEMBAYARAN
   static async updatePembayaran(
-    req: Request<{}, {}, UpdatePembayaran>,
+    req: Request<{}, {}, RequestUpdateTransactionPaymentType>,
     res: Response<
       ResponseStructure<{
         nominal: number;
       } | null>,
-      { validatedParams: { id: number } }
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      // get transaction id
       const transactionId = res.locals.validatedParams.id;
-
       const { nominal } = req.body;
 
       const result = await TransactionServices.updatePembayaran({
@@ -1337,7 +1227,7 @@ export class TransactionControllers {
       });
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Gagal mengubah ongkir");
+        return ResponseResult.error(res, 400, "Gagal memperbarui pembayaran");
       }
 
       return ResponseResult.success<{
@@ -1348,17 +1238,23 @@ export class TransactionControllers {
     }
   }
 
-  // cancel transaction
+  // BATALKAN TRANSAKSI
   static async cancelTransaction(
     _req: Request,
     res: Response<
-      ResponseStructure<{ id: number; status: TRANSACTION_STATUS_TYPE } | null>,
-      { validatedParams: { id: number } }
+      ResponseStructure<{
+        id: number;
+        status: TRANSACTION_STATUS_TYPE;
+      } | null>,
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
-      // get transaction id
       const { id } = res.locals.validatedParams;
 
       const result = await TransactionServices.cancelTransaction({
@@ -1366,7 +1262,7 @@ export class TransactionControllers {
       });
 
       if (!result) {
-        return ResponseResult.error(res, 400, "Gagal mengubah ongkir");
+        return ResponseResult.error(res, 400, "Gagal membatalkan transaksi");
       }
 
       return ResponseResult.success<{
@@ -1378,21 +1274,24 @@ export class TransactionControllers {
     }
   }
 
+  // BATALKAN PEMBARUAN PEMBAYARAN
   static async cancelUpdatePembayaran(
     _req: Request,
     res: Response<
-      ResponseStructure<{ success: boolean } | null>,
+      ResponseStructure<{
+        success: boolean;
+      } | null>,
       {
-        validatedParams: { id: number };
+        validatedParams: {
+          id: number;
+        };
       }
     >,
     next: NextFunction,
   ) {
     try {
-      // get params
       const { id: transactionId } = res.locals.validatedParams;
 
-      // cancel update pembayaran
       const service = await TransactionServices.cancelUpdatePembayaran({
         transactionId,
       });

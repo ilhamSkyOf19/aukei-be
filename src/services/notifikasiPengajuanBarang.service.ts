@@ -1,9 +1,9 @@
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import {
-  PushNotifikasiPengajuanBarangType,
+  ServicePushNotifikasiPengajuanBarangType,
   ResponseNotifikasiPengajuanBarangWithMetaType,
-  ResponseNotifkasiPengajuanBarangType,
+  ResponseNotifikasiPengajuanBarangType,
 } from "../models/notifikasiPengajuanBarang.model";
 import { PaginationType } from "../models/pagination.model";
 import {
@@ -14,8 +14,8 @@ import {
 export class NotifikasiPengajuanBarangServices {
   // push notifikasi barang masuk
   static async upsertBarangMasuk(
-    req: PushNotifikasiPengajuanBarangType,
-  ): Promise<ResponseNotifkasiPengajuanBarangType | null> {
+    req: ServicePushNotifikasiPengajuanBarangType,
+  ): Promise<ResponseNotifikasiPengajuanBarangType | null> {
     const { authorId, keterangan, status, barangMasukId } = req;
 
     const result = await prisma.notifkasiPengajuanBarang.upsert({
@@ -73,8 +73,8 @@ export class NotifikasiPengajuanBarangServices {
 
   // push notifikasi barang keluar
   static async upsertBarangKeluar(
-    req: PushNotifikasiPengajuanBarangType,
-  ): Promise<ResponseNotifkasiPengajuanBarangType | null> {
+    req: ServicePushNotifikasiPengajuanBarangType,
+  ): Promise<ResponseNotifikasiPengajuanBarangType | null> {
     const { authorId, keterangan, status, barangKeluarId } = req;
 
     const result = await prisma.notifkasiPengajuanBarang.upsert({

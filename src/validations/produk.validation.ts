@@ -1,8 +1,8 @@
 import z from "zod";
 import {
-  CreateProdukType,
-  UpdateProdukType,
-  UpdateStatusType,
+  RequestCreateProdukType,
+  RequestUpdateProdukType,
+  RequestUpdateStatusProdukType,
 } from "../models/produk.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 
@@ -31,7 +31,7 @@ export class ProdukValidation {
 
       stokMinimum: this.numberSchema(),
     })
-    .strict() satisfies z.ZodType<CreateProdukType>;
+    .strict() satisfies z.ZodType<RequestCreateProdukType>;
 
   static readonly UPDATE = z
     .object({
@@ -51,7 +51,7 @@ export class ProdukValidation {
 
       stokMinimum: this.numberSchema().optional(),
     })
-    .strict() satisfies z.ZodType<UpdateProdukType>;
+    .strict() satisfies z.ZodType<RequestUpdateProdukType>;
 
   static readonly QUERY_WITH_KATEGORI = z
     .object({
@@ -79,7 +79,7 @@ export class ProdukValidation {
     .object({
       status: z.boolean(),
     })
-    .strict() satisfies z.ZodType<UpdateStatusType>;
+    .strict() satisfies z.ZodType<RequestUpdateStatusProdukType>;
 
   // query search
   static readonly QUERY_SEARCH_AND_KATEGORI = z

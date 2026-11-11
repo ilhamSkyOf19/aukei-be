@@ -5,7 +5,7 @@ import {
 } from "../helpers/helpers";
 import prisma from "../libs/prisma";
 import {
-  PushNotifikasiProdukType,
+  ServicePushNotifikasiProdukType,
   ResponseNotifikasiProdukWithMetaType,
 } from "../models/notifikasiProduk.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
@@ -13,43 +13,9 @@ import { JENIS_NOTIFIKASI_PRODUK_TYPE } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
 
 export class NotifikasiProdukServices {
-  // create
-  // static async create(
-  //   req: CreateNotifikasiProdukType,
-  // ): Promise<ResponseNotifikasiProdukType | null> {
-  //   const { jenisNotifikasiProduk, produkId } = req;
-
-  //   const result = await prisma.notifikasiProduk.create({
-  //     data: {
-  //       jenisNotifikasiProduk,
-  //       produkId,
-  //     },
-  //     select: {
-  //       id: true,
-  //       jenisNotifikasiProduk: true,
-  //       createdAt: true,
-  //       updatedAt: true,
-  //       produk: {
-  //         select: {
-  //           id: true,
-  //           nama: true,
-  //           kode: true,
-  //         },
-  //       },
-  //     },
-  //   });
-
-  //   return toResponseNotifikasiProdukType({
-  //     ...result,
-  //     jenisNotifikasiProduk:
-  //       result.jenisNotifikasiProduk as JENIS_NOTIFIKASI_PRODUK_TYPE,
-  //     produk: result.produk,
-  //   });
-  // }
-
   // push notifikasi no raw
   static async pushNotifikasiAfterCheck(
-    req: (PushNotifikasiProdukType & {
+    req: (ServicePushNotifikasiProdukType & {
       jenisNotifikasiProduk: JENIS_NOTIFIKASI_PRODUK_TYPE;
     })[],
   ): Promise<void> {
@@ -77,7 +43,7 @@ export class NotifikasiProdukServices {
 
   // push notifikasi raw
   static async pushNotifikasiRaw(
-    req: PushNotifikasiProdukType[],
+    req: ServicePushNotifikasiProdukType[],
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
     const produkIdForDelete: number[] = [];

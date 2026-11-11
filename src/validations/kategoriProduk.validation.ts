@@ -1,7 +1,7 @@
 import z from "zod";
 import {
-  CreateKategoriProdukType,
-  UpdateKategoriProdukType,
+  RequestCreateKategoriProdukType,
+  RequestUpdateKategoriProdukType,
 } from "../models/kategoriProduk.model";
 
 export class KategoriProdukValidations {
@@ -10,12 +10,12 @@ export class KategoriProdukValidations {
       nama: z.string().trim().min(1).max(100),
       keterangan: z.string().trim().min(1).max(100).optional(),
     })
-    .strict() satisfies z.ZodType<CreateKategoriProdukType>;
+    .strict() satisfies z.ZodType<RequestCreateKategoriProdukType>;
 
   static readonly UPDATE = z
     .object({
       nama: z.string().trim().min(1).max(100).optional(),
       keterangan: z.string().trim().min(1).max(100).optional(),
     })
-    .strict() satisfies z.ZodType<UpdateKategoriProdukType>;
+    .strict() satisfies z.ZodType<RequestUpdateKategoriProdukType>;
 }

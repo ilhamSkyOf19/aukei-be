@@ -1,33 +1,30 @@
 import { NextFunction, Request, Response } from "express";
 import {
+  RequestUpdateTransactionDetailType,
   ResponseTransactionDetailType,
-  UpdateHargaAndDiskonForRequestType,
-  UpdateTransactionDetailOldType,
 } from "../models/transactionDetail.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { TransactionDetailServices } from "../services/transactionDetail.service";
 import { TransactionServices } from "../services/transaction.service";
 
 export class TransactionDetailControllers {
-  // update
-  static async updateHargaAndDiskon(
-    req: Request<{}, {}, UpdateHargaAndDiskonForRequestType>,
+  // UPDATE HARGA, DISKON, DAN JUMLAH
+  static async updateHargaAndDiskonAndQty(
+    req: Request<{}, {}, RequestUpdateTransactionDetailType>,
     res: Response<
       ResponseStructure<ResponseTransactionDetailType | null>,
       {
-        validatedParams: { id: number };
+        validatedParams: {
+          id: number;
+        };
       }
     >,
     next: NextFunction,
   ) {
     try {
-      // get params
       const { id: transactionDetailId } = res.locals.validatedParams;
+      const { hargaJual, diskon, quantity } = req.body;
 
-      // get body
-      const { hargaJual, diskon } = req.body;
-
-      // get transaction detail
       const findTransactionDetail = await TransactionDetailServices.findById({
         id: transactionDetailId,
       });
@@ -36,35 +33,28 @@ export class TransactionDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Data transaksi detail tidak ditemukan",
+          "Detail transaksi tidak ditemukan",
         );
       }
 
       const finalHargaJual = hargaJual ?? findTransactionDetail.hargaJual;
+
       const finalDiskon = diskon ?? findTransactionDetail.diskon;
 
-      // Total transaksi (seluruh pesanan)
-      const totalHarga = finalHargaJual * findTransactionDetail.quantity;
+      const finalQty = quantity ?? findTransactionDetail.quantity;
+
+      // Hitung total harga dan subtotal
+      const totalHarga = finalHargaJual * finalQty;
       const subtotal = totalHarga - finalDiskon;
 
-      // Laba hanya dari barang yang sudah dikirim
-      let laba: number = totalHarga - (findTransactionDetail.hpp ?? 0);
+      // Hitung laba
+      const laba = totalHarga - (findTransactionDetail.hpp ?? 0);
 
-      // if (
-      //   findTransactionDetail.quantityDelivered > 0 &&
-      //   findTransactionDetail.hpp !== null
-      // ) {
-      //   const totalHargaDelivered =
-      //     finalHargaJual * findTransactionDetail.quantityDelivered;
-
-      //   laba = totalHargaDelivered - findTransactionDetail.hpp - finalDiskon;
-      // }
-
-      // update detail
       const service = await TransactionDetailServices.update({
         transactionDetailId,
         hargaJual: finalHargaJual,
         diskon: finalDiskon,
+        quantity: finalQty,
         totalHarga,
         subtotal,
         laba,
@@ -74,11 +64,11 @@ export class TransactionDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Data transaksi detail tidak ditemukan",
+          "Gagal memperbarui detail transaksi",
         );
       }
 
-      // Ambil ulang seluruh detail transaksi
+      // Ambil seluruh detail transaksi
       const transactionDetails =
         await TransactionDetailServices.findManyByTransactionId({
           transactionId: findTransactionDetail.transactionId,
@@ -88,17 +78,21 @@ export class TransactionDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Data transaksi detail tidak ditemukan",
+          "Data detail transaksi tidak ditemukan",
         );
       }
 
-      let totalBayar = 0;
-      let totalDiskon = 0;
-
-      for (const item of transactionDetails) {
-        totalBayar += item.subtotal;
-        totalDiskon += item.diskon;
-      }
+      // Hitung ulang total pembayaran dan diskon
+      const { totalBayar, totalDiskon } = transactionDetails.reduce(
+        (total, item) => ({
+          totalBayar: total.totalBayar + item.subtotal,
+          totalDiskon: total.totalDiskon + item.diskon,
+        }),
+        {
+          totalBayar: 0,
+          totalDiskon: 0,
+        },
+      );
 
       await TransactionServices.updateTotalBayarAndDiskon({
         transactionId: findTransactionDetail.transactionId,
@@ -112,21 +106,22 @@ export class TransactionDetailControllers {
     }
   }
 
+  // UPDATE MENGGUNAKAN DATA DETAIL LAMA
   static async updateOld(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseTransactionDetailType[] | null>,
       {
-        validatedParams: { id: number };
+        validatedParams: {
+          id: number;
+        };
       }
     >,
     next: NextFunction,
   ) {
     try {
-      // get params
       const { id: transactionId } = res.locals.validatedParams;
 
-      // update transaction details dengan data lama
       const service = await TransactionDetailServices.updateOld({
         transactionId,
       });
@@ -135,11 +130,11 @@ export class TransactionDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Data transaksi detail lama tidak ditemukan",
+          "Data detail transaksi lama tidak ditemukan",
         );
       }
 
-      // Ambil ulang seluruh detail transaksi
+      // Ambil seluruh detail transaksi
       const transactionDetails =
         await TransactionDetailServices.findManyByTransactionId({
           transactionId,
@@ -149,17 +144,21 @@ export class TransactionDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Data transaksi detail tidak ditemukan",
+          "Data detail transaksi tidak ditemukan",
         );
       }
 
-      let totalBayar = 0;
-      let totalDiskon = 0;
-
-      for (const item of transactionDetails) {
-        totalBayar += item.subtotal;
-        totalDiskon += item.diskon;
-      }
+      // Hitung ulang total pembayaran dan diskon
+      const { totalBayar, totalDiskon } = transactionDetails.reduce(
+        (total, item) => ({
+          totalBayar: total.totalBayar + item.subtotal,
+          totalDiskon: total.totalDiskon + item.diskon,
+        }),
+        {
+          totalBayar: 0,
+          totalDiskon: 0,
+        },
+      );
 
       await TransactionServices.updateTotalBayarAndDiskon({
         transactionId,

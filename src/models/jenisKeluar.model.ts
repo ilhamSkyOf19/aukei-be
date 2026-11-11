@@ -5,18 +5,9 @@ export interface IJenisKeluarType {
   updatedAt: Date;
 }
 
-// create
-export interface CreateJenisKeluarType extends Pick<IJenisKeluarType, "nama"> {}
+export type RequestCreateJenisKeluarType = Pick<IJenisKeluarType, "nama">;
 
-// update
-export interface UpdateJenisKeluarType extends Partial<CreateJenisKeluarType> {
-  id: number;
-}
+export type RequestUpdateJenisKeluarType =
+  Partial<RequestCreateJenisKeluarType>;
 
-// response
-export interface ResponseJenisKeluarType extends IJenisKeluarType {}
-
-// to response
-export const toResponseJenisKeluar = (
-  jenisKeluar: ResponseJenisKeluarType,
-): ResponseJenisKeluarType => jenisKeluar;
+export type ResponseJenisKeluarType = IJenisKeluarType;

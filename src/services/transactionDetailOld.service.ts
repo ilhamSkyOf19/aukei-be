@@ -1,6 +1,6 @@
 import prisma from "../libs/prisma";
 import {
-  CreateTransactionDetailsOldType,
+  RequestCreateTransactionDetailsOldType,
   ResponseTransactionDetailOldType,
 } from "../models/transactionDetailOld.model";
 import { TRANSACTION_PAYMENT_STATUS_TYPE } from "../types/constant.types";
@@ -8,7 +8,7 @@ import { TRANSACTION_PAYMENT_STATUS_TYPE } from "../types/constant.types";
 export class TransactiondetailOldServices {
   // CREATE
   static async createMany(
-    req: CreateTransactionDetailsOldType,
+    req: RequestCreateTransactionDetailsOldType,
   ): Promise<ResponseTransactionDetailOldType[]> {
     if (!req.length) {
       return [];
@@ -136,26 +136,30 @@ export class TransactiondetailOldServices {
           continue;
         }
 
-        // OLD dan CURRENT memiliki quantity yang sama.
-        // Tidak perlu mengubah stok.
-        if (oldDetail.quantity === currentDetail.quantity) {
+        // Hitung selisih quantity.
+        const difference = currentDetail.quantity - oldDetail.quantity;
+
+        // Tidak ada perubahan quantity.
+        if (difference === 0) {
           continue;
         }
 
         // OLD dan CURRENT berbeda.
-        // Gunakan quantity CURRENT sebagai stok yang harus dikurangi.
-        if (currentDetail.quantity > 0) {
-          await tx.produk.update({
-            where: {
-              id: currentDetail.produkId,
-            },
-            data: {
-              stok: {
-                decrement: currentDetail.quantity,
-              },
-            },
-          });
-        }
+        await tx.produk.update({
+          where: {
+            id: currentDetail.produkId,
+          },
+          data: {
+            stok:
+              difference > 0
+                ? {
+                    decrement: difference,
+                  }
+                : {
+                    increment: Math.abs(difference),
+                  },
+          },
+        });
       }
 
       // CURRENT ADA + OLD TIDAK ADA

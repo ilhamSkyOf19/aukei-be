@@ -1,14 +1,14 @@
 import { Router } from "express";
-import { authMiddleware } from "../middlewares/auth.middleware";
 import { NotifikasiGlobalControllers } from "../controllers/notifikasiGlobal.controller";
+import { RiwayatStockOpnameControllers } from "../controllers/riwayatStockOpname.controller";
+import { authMiddleware } from "../middlewares/auth.middleware";
 import { validationQuery } from "../middlewares/validationQuery.model";
 import { PaginationType } from "../models/pagination.model";
 import { GlobalValidation } from "../validations/global.validation";
-import { RiwayatStockOpnameControllers } from "../controllers/riwayatStockOpname.controller";
 
 const notifikasiGlobalRoute: Router = Router();
 
-// find all notifikasi produk
+// FIND ALL NOTIFIKASI PRODUK
 notifikasiGlobalRoute.get(
   "/produk",
   authMiddleware,
@@ -16,7 +16,7 @@ notifikasiGlobalRoute.get(
   NotifikasiGlobalControllers.findAllNotifikasiProduk,
 );
 
-// find all ntofikasi tempo
+// FIND ALL NOTIFIKASI TEMPO
 notifikasiGlobalRoute.get(
   "/tempo",
   authMiddleware,
@@ -24,7 +24,7 @@ notifikasiGlobalRoute.get(
   NotifikasiGlobalControllers.findAllNotifikasiTempo,
 );
 
-// find all notifikasi pengajuan barang
+// FIND ALL NOTIFIKASI PENGAJUAN BARANG
 notifikasiGlobalRoute.get(
   "/notifikasi-pengajuan-barang",
   authMiddleware,
@@ -32,7 +32,7 @@ notifikasiGlobalRoute.get(
   NotifikasiGlobalControllers.findAllNotifikasiPengajuanBarang,
 );
 
-// find all notifikasi return
+// FIND ALL NOTIFIKASI RETURN
 notifikasiGlobalRoute.get(
   "/notifikasi-return",
   authMiddleware,
@@ -40,7 +40,7 @@ notifikasiGlobalRoute.get(
   NotifikasiGlobalControllers.findAllNotifikasiReturn,
 );
 
-// find all notifikasi return
+// FIND ALL NOTIFIKASI STOCK OPNAME
 notifikasiGlobalRoute.get(
   "/notifikasi-stock-opname",
   authMiddleware,
@@ -48,20 +48,11 @@ notifikasiGlobalRoute.get(
   RiwayatStockOpnameControllers.findAllForNotifikasi,
 );
 
-// find all notifikasi return
-notifikasiGlobalRoute.get(
-  "/notifikasi-return",
-  authMiddleware,
-  validationQuery<PaginationType>(GlobalValidation.QUERY),
-  NotifikasiGlobalControllers.findAllNotifikasiReturn,
-);
-
-// find all
+// FIND ALL NOTIFIKASI GLOBAL
 notifikasiGlobalRoute.get(
   "/",
   authMiddleware,
   NotifikasiGlobalControllers.findAll,
 );
 
-// exp
 export default notifikasiGlobalRoute;

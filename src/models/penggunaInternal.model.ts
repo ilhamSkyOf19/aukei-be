@@ -12,52 +12,36 @@ export interface IPenggunaInternalType {
   updatedAt: Date;
 }
 
-export interface RegisterPenggunaInternalType extends Omit<
+export type RequestRegisterPenggunaInternalType = Omit<
   IPenggunaInternalType,
   "id" | "createdAt" | "updatedAt" | "role" | "isActive" | "email"
-> {
+> & {
   role: Exclude<ROLE_INTERNAL_TYPE, "OWNER">;
   confirmPassword: string;
-}
-
-export interface LoginPenggunaInternalType extends Pick<
-  IPenggunaInternalType,
-  "password"
-> {
-  identifier: string;
-}
-
-export interface CreatePenggunaInternalType extends Omit<
-  IPenggunaInternalType,
-  "id" | "createdAt" | "updatedAt" | "role" | "isActive" | "email"
-> {
-  role: ROLE_INTERNAL_TYPE;
-}
-
-export interface PayloadPenggunaInternalType extends Omit<
-  IPenggunaInternalType,
-  "password" | "createdAt" | "updatedAt"
-> {}
-
-export interface ResponsePenggunaInternalType extends Omit<
-  IPenggunaInternalType,
-  "password" | "createdAt" | "updatedAt"
-> {}
-
-export const toResponsePenggunaInternal = (
-  pengguna: ResponsePenggunaInternalType,
-): ResponsePenggunaInternalType => {
-  return {
-    id: pengguna.id,
-    nama: pengguna.nama,
-    username: pengguna.username,
-    isActive: pengguna.isActive,
-    email: pengguna.email,
-    role: pengguna.role,
-  };
 };
 
-export interface UpdateDataPenggunaType {
+export type RequestLoginPenggunaInternalType = Pick<
+  IPenggunaInternalType,
+  "password"
+> & {
+  identifier: string;
+};
+
+export type ServiceCreatePenggunaInternalType = Omit<
+  IPenggunaInternalType,
+  "id" | "createdAt" | "updatedAt" | "role" | "isActive" | "email"
+> & {
+  role: ROLE_INTERNAL_TYPE;
+};
+
+export type PayloadPenggunaInternalType = Omit<
+  IPenggunaInternalType,
+  "password" | "createdAt" | "updatedAt"
+>;
+
+export type ResponsePenggunaInternalType = PayloadPenggunaInternalType;
+
+export interface RequestUpdateDataPenggunaType {
   username: string;
   nama: string;
   email: string;

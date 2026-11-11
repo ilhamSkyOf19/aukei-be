@@ -1,8 +1,8 @@
 import z from "zod";
 import {
-  CreateTransactionForRequestType,
-  DetailsForCreate,
-  UpdateProdukDetail,
+  RequestCreateTransactionType,
+  RequestCreateTransactionDetailType,
+  RequestUpdateTransactionDetailType,
 } from "../models/transaction.model";
 import {
   INSTALLMENT_STATUS_TYPE,
@@ -11,8 +11,7 @@ import {
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
-import { DataTempoType } from "../models/tempo.model";
-import { CreateInstallmentType } from "../models/tempoInstallment.model";
+import { RequestCreateTempoInstallmentType } from "../models/tempoInstallment.model";
 
 export class TransactionValidation {
   private static readonly detailsSchema = z
@@ -23,7 +22,7 @@ export class TransactionValidation {
       quantity: z.number().int().max(2147483647),
       quantityDelivered: z.number().int().max(2147483647).optional(),
     })
-    .strict() satisfies z.ZodType<DetailsForCreate>;
+    .strict() satisfies z.ZodType<RequestCreateTransactionDetailType>;
 
   // schema installments
   static readonly installmentsSchema = z
@@ -38,7 +37,7 @@ export class TransactionValidation {
       nominal: z.number().int().max(2147483647),
       status: z.enum(INSTALLMENT_STATUS_TYPE),
     })
-    .strict() satisfies z.ZodType<CreateInstallmentType>;
+    .strict() satisfies z.ZodType<RequestCreateTempoInstallmentType>;
 
   // create
   static readonly CREATE = z
@@ -102,7 +101,7 @@ export class TransactionValidation {
         }
       }
     })
-    .strict() satisfies z.ZodType<CreateTransactionForRequestType>;
+    .strict() satisfies z.ZodType<RequestCreateTransactionType>;
 
   static readonly QUERY = z
     .object({
@@ -297,7 +296,7 @@ export class TransactionValidation {
       }),
     })
     .strict() satisfies z.ZodType<{
-    detail: DetailsForCreate;
+    detail: RequestCreateTransactionDetailType;
   }>;
 
   // update produk detail
@@ -318,7 +317,7 @@ export class TransactionValidation {
       {
         message: "Minimal satu data harus diisi",
       },
-    ) satisfies z.ZodType<UpdateProdukDetail>;
+    ) satisfies z.ZodType<RequestUpdateTransactionDetailType>;
 
   // params detail id
   static readonly PARAMS_DETAIL_ID = z

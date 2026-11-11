@@ -8,53 +8,43 @@ export interface IBarangMasukType {
   tanggalMasuk: Date;
   keterangan: string | null;
   status: STATUS_INVENTORI_TYPE;
-
   detailBarangMasuks: Omit<IBarangMasukDetailType, "barangMasukId">[];
-
   totalNilai: number;
-
   postedAt?: Date | null;
-
   author?: Pick<
     IPenggunaInternalType,
     "id" | "nama" | "username" | "isActive"
   > | null;
-
   createdAt: Date;
   updatedAt: Date;
 }
 
-export interface CreateBarangMasukForRequestType extends Pick<
+export type RequestCreateBarangMasukType = Pick<
   IBarangMasukType,
   "tanggalMasuk"
-> {
+> & {
   keterangan?: string;
-}
+};
 
-export interface UpdateBarangMasukForRequestType extends Partial<CreateBarangMasukForRequestType> {}
+export type RequestUpdateBarangMasukType =
+  Partial<RequestCreateBarangMasukType>;
 
-export interface CreateBarangMasukType extends Pick<
+export type ServiceCreateBarangMasukType = Pick<
   IBarangMasukType,
   "tanggalMasuk"
-> {
+> & {
   keterangan?: string;
   kodeReferensi?: string;
-}
+};
 
-export interface UpdateBarangMasukType extends Partial<
-  Omit<CreateBarangMasukType, "kodeReferensi">
-> {}
+export type ServiceUpdateBarangMasukType = Partial<
+  Omit<ServiceCreateBarangMasukType, "kodeReferensi">
+>;
 
-export interface ResponseBarangMasukType extends Omit<
+export type ResponseBarangMasukType = Omit<
   IBarangMasukType,
-  "detailBarangMasuks" | "totalNilai"
-> {
-  totalNilai: number;
-}
-
-export const toResponseBarangMasuk = (
-  barangMasuk: ResponseBarangMasukType,
-): ResponseBarangMasukType => barangMasuk;
+  "detailBarangMasuks"
+>;
 
 export interface ResponseBarangMasukWithMetaType {
   data: Array<
@@ -63,7 +53,6 @@ export interface ResponseBarangMasukWithMetaType {
       tanggalDiajukan?: Date | null;
     }
   >;
-
   meta: MetaType;
 }
 
@@ -73,25 +62,14 @@ export interface ResponseBarangMasukWithDetailType extends ResponseBarangMasukTy
       stokMinimum?: number;
     }
   >;
-
   ownerAuthor?: Pick<
     IPenggunaInternalType,
     "id" | "nama" | "username" | "role"
   > | null;
-
   tanggalDiajukan?: Date | null;
 }
 
-export const toResponseBarangMasukWithDetail = (
-  barangMasuk: ResponseBarangMasukWithDetailType,
-): ResponseBarangMasukWithDetailType => barangMasuk;
-
-//
-//
-//
-//
-
-export interface PostedBarangMasukForServiceType {
+export interface ServicePostedBarangMasukType {
   barangMasukId: number;
   status: STATUS_INVENTORI_TYPE;
 }

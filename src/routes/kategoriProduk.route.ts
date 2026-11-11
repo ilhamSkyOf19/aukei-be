@@ -6,8 +6,8 @@ import { validationParams } from "../middlewares/validationParams.middleware";
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { KategoriProdukController } from "../controllers/kategoriProduk.controller";
 import {
-  CreateKategoriProdukType,
-  UpdateKategoriProdukType,
+  RequestCreateKategoriProdukType,
+  RequestUpdateKategoriProdukType,
 } from "../models/kategoriProduk.model";
 import { KategoriProdukValidations } from "../validations/kategoriProduk.validation";
 import { validationQuery } from "../middlewares/validationQuery.model";
@@ -16,6 +16,7 @@ import { GlobalValidation } from "../validations/global.validation";
 
 const kategoriProdukRoute: Router = Router();
 
+// FIND ALL
 kategoriProdukRoute.get(
   "/",
   authMiddleware,
@@ -23,12 +24,14 @@ kategoriProdukRoute.get(
   KategoriProdukController.findAll,
 );
 
+// FIND FOR CHOOSE
 kategoriProdukRoute.get(
   "/for-choose",
   authMiddleware,
   KategoriProdukController.forChoose,
 );
 
+// FIND BY ID
 kategoriProdukRoute.get(
   "/:id",
   authMiddleware,
@@ -36,21 +39,24 @@ kategoriProdukRoute.get(
   KategoriProdukController.findById,
 );
 
+// CREATE
 kategoriProdukRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validation<CreateKategoriProdukType>(KategoriProdukValidations.CREATE),
+  validation<RequestCreateKategoriProdukType>(KategoriProdukValidations.CREATE),
   KategoriProdukController.create,
 );
 
+// UPDATE
 kategoriProdukRoute.patch(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation<UpdateKategoriProdukType>(KategoriProdukValidations.UPDATE),
+  validation<RequestUpdateKategoriProdukType>(KategoriProdukValidations.UPDATE),
   KategoriProdukController.update,
 );
 
+// DELETE
 kategoriProdukRoute.delete(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],

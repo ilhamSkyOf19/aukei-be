@@ -2,19 +2,15 @@ import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 
 import {
-  CreateBarangKeluarDetailType,
+  RequestCreateBarangKeluarDetailType,
   ResponseBarangKeluarDetailType,
-  toResponseBarangKeluarDetail,
-  UpdateBarangKeluarDetailType,
+  RequestUpdateBarangKeluarDetailType,
 } from "../models/barangKeluarDetail.model";
 
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 export class BarangKeluarDetailServices {
-  // ============================================================
   // SELECT
-  // ============================================================
-
   private static select = {
     id: true,
     jumlahStok: true,
@@ -46,10 +42,7 @@ export class BarangKeluarDetailServices {
     },
   };
 
-  // ============================================================
   // FORMAT RESPONSE
-  // ============================================================
-
   private static toResponse(data: {
     id: number;
     jumlahStok: number;
@@ -73,35 +66,19 @@ export class BarangKeluarDetailServices {
       img: string;
     };
   }): ResponseBarangKeluarDetailType {
-    return toResponseBarangKeluarDetail({
+    return {
       ...data,
-
       hargaModalSatuan: Number(data.hargaModalSatuan),
-
       produk: {
         ...data.produk,
-
         hargaModalRataRata: Number(data.produk.hargaModalRataRata),
       },
-    });
+    };
   }
 
-  // ============================================================
   // ADD BARANG KELUAR
-  // ============================================================
-  //
-  // Saat detail dibuat:
-  //
-  // - tidak mengambil HPP dari request
-  // - tidak mengurangi stok
-  // - tidak mengubah hargaModalRataRata
-  //
-  // HPP baru ditentukan ketika POSTED.
-  //
-  // ============================================================
-
   static async addBarangKeluar(params: {
-    req: CreateBarangKeluarDetailType & { hargaModal: number };
+    req: RequestCreateBarangKeluarDetailType & { hargaModal: number };
     tx?: Prisma.TransactionClient;
   }): Promise<ResponseBarangKeluarDetailType | null> {
     const { barangKeluarId, produkId, jumlahStok, hargaModal } = params.req;
@@ -117,28 +94,17 @@ export class BarangKeluarDetailServices {
         barangKeluarId,
         produkId,
         jumlahStok,
-
-        /*
-         * HPP belum diketahui secara final
-         * sampai transaksi diposting.
-         *
-         * Database harus menerima null.
-         */
         hargaModalSatuan: hargaModal,
       },
-
       select: this.select,
     });
 
     return this.toResponse(result);
   }
 
-  // ============================================================
   // ADD MANY BARANG KELUAR
-  // ============================================================
-
   static async addManyBarangKeluar(params: {
-    req: CreateBarangKeluarDetailType[];
+    req: RequestCreateBarangKeluarDetailType[];
     tx?: Prisma.TransactionClient;
   }): Promise<ResponseBarangKeluarDetailType[]> {
     const { req, tx } = params;
@@ -159,14 +125,10 @@ export class BarangKeluarDetailServices {
       const result = await db.detailBarangKeluar.create({
         data: {
           barangKeluarId: item.barangKeluarId,
-
           produkId: item.produkId,
-
           jumlahStok: item.jumlahStok,
-
           hargaModalSatuan: 0,
         },
-
         select: this.select,
       });
 
@@ -176,10 +138,7 @@ export class BarangKeluarDetailServices {
     return response;
   }
 
-  // ============================================================
   // GET STATUS BY ID
-  // ============================================================
-
   static async getStatusById(
     id: number,
     tx?: Prisma.TransactionClient,
@@ -188,7 +147,6 @@ export class BarangKeluarDetailServices {
       where: {
         id,
       },
-
       select: {
         status: true,
       },
@@ -201,19 +159,12 @@ export class BarangKeluarDetailServices {
     return result.status as STATUS_INVENTORI_TYPE;
   }
 
-  // ============================================================
   // UPDATE BARANG KELUAR DETAIL
-  // ============================================================
-  //
-  // Hanya boleh dilakukan ketika DRAFT / REJECTED.
-  //
-  // hargaModalSatuan tidak boleh diubah dari request.
-  //
-  // ============================================================
-
   static async updateBarangKeluar(params: {
     id: number;
-    req: UpdateBarangKeluarDetailType & { hargaModalRataRata?: number };
+    req: RequestUpdateBarangKeluarDetailType & {
+      hargaModalRataRata?: number;
+    };
   }): Promise<ResponseBarangKeluarDetailType | null> {
     const { id, req } = params;
 
@@ -226,14 +177,12 @@ export class BarangKeluarDetailServices {
     const result = await prisma.detailBarangKeluar.update({
       where: {
         id,
-
         barangKeluar: {
           status: {
             in: [STATUS_INVENTORI_TYPE.DRAFT, STATUS_INVENTORI_TYPE.REJECTED],
           },
         },
       },
-
       data: {
         ...(produkId !== undefined && {
           produkId,
@@ -243,18 +192,7 @@ export class BarangKeluarDetailServices {
         ...(jumlahStok !== undefined && {
           jumlahStok,
         }),
-
-        /*
-         * Jangan pernah menerima:
-         *
-         * hargaModalSatuan
-         *
-         * dari request.
-         *
-         * HPP ditentukan ketika POSTED.
-         */
       },
-
       select: this.select,
     });
 
@@ -265,17 +203,7 @@ export class BarangKeluarDetailServices {
     return this.toResponse(result);
   }
 
-  // ============================================================
   // UPDATE HPP SAAT POSTED
-  // ============================================================
-  //
-  // Dipanggil oleh BarangKeluarServices.posted().
-  //
-  // hargaModalRataRata produk pada saat posting
-  // disimpan sebagai snapshot ke detail.
-  //
-  // ============================================================
-
   static async updateHargaModalSatuan(params: {
     id: number;
     hargaModalSatuan: number;
@@ -287,11 +215,9 @@ export class BarangKeluarDetailServices {
       where: {
         id,
       },
-
       data: {
         hargaModalSatuan,
       },
-
       select: this.select,
     });
 
@@ -302,10 +228,7 @@ export class BarangKeluarDetailServices {
     return this.toResponse(result);
   }
 
-  // ============================================================
   // FIND BY ID
-  // ============================================================
-
   static async findById(
     id: number,
     tx?: Prisma.TransactionClient,
@@ -314,7 +237,6 @@ export class BarangKeluarDetailServices {
       where: {
         id,
       },
-
       select: this.select,
     });
 
@@ -325,10 +247,7 @@ export class BarangKeluarDetailServices {
     return this.toResponse(result);
   }
 
-  // ============================================================
   // FIND MANY BY IDS
-  // ============================================================
-
   static async findManyByIds(
     ids: number[],
     tx?: Prisma.TransactionClient,
@@ -343,7 +262,6 @@ export class BarangKeluarDetailServices {
           in: ids,
         },
       },
-
       select: this.select,
     });
 
@@ -354,10 +272,7 @@ export class BarangKeluarDetailServices {
     return result.map((item) => this.toResponse(item));
   }
 
-  // ============================================================
   // FIND BY BARANG KELUAR
-  // ============================================================
-
   static async findByBarangKeluarId(
     barangKeluarId: number,
     tx?: Prisma.TransactionClient,
@@ -366,9 +281,7 @@ export class BarangKeluarDetailServices {
       where: {
         barangKeluarId,
       },
-
       select: this.select,
-
       orderBy: {
         id: "asc",
       },
@@ -377,17 +290,7 @@ export class BarangKeluarDetailServices {
     return result.map((item) => this.toResponse(item));
   }
 
-  // ============================================================
   // DELETE BY ID
-  // ============================================================
-  //
-  // Hanya menghapus detail.
-  //
-  // totalNilai dihitung ulang dari seluruh detail
-  // oleh service/controller barang keluar.
-  //
-  // ============================================================
-
   static async deleteById(params: {
     id: number;
     tx?: Prisma.TransactionClient;

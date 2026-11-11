@@ -1,21 +1,26 @@
 import crypto from "crypto";
 import { NextFunction, Request, Response } from "express";
 import { generateCode } from "../helpers/code";
-import { ResponseResult, ResponseStructure } from "../types/response.type";
-import { ResponseActivationType } from "../models/activationCode.model";
+import {
+  RequestActivationCodeType,
+  RequestSendEmailType,
+  ResponseActivationCodeType,
+} from "../models/activationCode.model";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
 import { ActivationCodeService } from "../services/activationCode.service";
+import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { renderMailHtml, sendEmail } from "../utils/mail/mail";
 import { ENV } from "../utils/env/env";
 
 export class ActivationCodeController {
+  // CREATE
   static async create(
-    req: Request<{}, {}, { email: string }>,
-    res: Response<ResponseStructure<ResponseActivationType | null>>,
+    req: Request<{}, {}, RequestSendEmailType>,
+    res: Response<ResponseStructure<ResponseActivationCodeType | null>>,
     next: NextFunction,
   ) {
     try {
-      const email = req.body.email;
+      const { email } = req.body;
 
       const findPengguna = await PenggunaInternalServices.findByEmail(
         email.trim(),
@@ -64,7 +69,7 @@ export class ActivationCodeController {
         subject: "Reset Password",
       });
 
-      return ResponseResult.success<ResponseActivationType | null>(
+      return ResponseResult.success<ResponseActivationCodeType | null>(
         service,
         res,
         200,
@@ -75,13 +80,14 @@ export class ActivationCodeController {
     }
   }
 
+  // RESEND
   static async resend(
-    req: Request<{}, {}, { email: string }>,
-    res: Response<ResponseStructure<ResponseActivationType | null>>,
+    req: Request<{}, {}, RequestSendEmailType>,
+    res: Response<ResponseStructure<ResponseActivationCodeType | null>>,
     next: NextFunction,
   ) {
     try {
-      const email = req.body.email;
+      const { email } = req.body;
 
       const findPengguna = await PenggunaInternalServices.findByEmail(
         email.trim(),
@@ -126,7 +132,7 @@ export class ActivationCodeController {
         subject: "Reset Password",
       });
 
-      return ResponseResult.success<ResponseActivationType | null>(
+      return ResponseResult.success<ResponseActivationCodeType | null>(
         service,
         res,
         200,
@@ -137,9 +143,10 @@ export class ActivationCodeController {
     }
   }
 
+  // VERIFY CODE
   static async verifyCode(
-    req: Request<{}, {}, { email: string; code: number }>,
-    res: Response<ResponseStructure<ResponseActivationType | null>>,
+    req: Request<{}, {}, RequestSendEmailType & RequestActivationCodeType>,
+    res: Response<ResponseStructure<ResponseActivationCodeType | null>>,
     next: NextFunction,
   ) {
     try {
@@ -177,7 +184,7 @@ export class ActivationCodeController {
         path: "/api",
       });
 
-      return ResponseResult.success<ResponseActivationType | null>(
+      return ResponseResult.success<ResponseActivationCodeType | null>(
         findActivation,
         res,
         200,
@@ -188,6 +195,7 @@ export class ActivationCodeController {
     }
   }
 
+  // CHECK TOKEN
   static async cekToken(
     _req: Request,
     res: Response<ResponseStructure<null>>,

@@ -1,14 +1,14 @@
 import { NextFunction, Request, Response } from "express";
 import {
-  CreateJenisKeluarType,
+  RequestCreateJenisKeluarType,
+  RequestUpdateJenisKeluarType,
   ResponseJenisKeluarType,
-  UpdateJenisKeluarType,
 } from "../models/jenisKeluar.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { JenisKeluarServices } from "../services/jenisKeluar.service";
 
 export class JenisKeluarControllers {
-  // find by id
+  // FIND BY ID
   static async findById(
     _req: Request,
     res: Response<
@@ -18,75 +18,76 @@ export class JenisKeluarControllers {
     next: NextFunction,
   ) {
     try {
-      // get id from params
       const { id } = res.locals.validatedParams;
 
-      // call service
       const service = await JenisKeluarServices.findById(id);
 
-      // return
+      if (!service) {
+        return ResponseResult.error(
+          res,
+          404,
+          "Data jenis keluar tidak ditemukan",
+        );
+      }
+
       return ResponseResult.success(
         service,
         res,
         200,
-        "Success get jenis keluar",
+        "Data jenis keluar berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
-  // find all
+
+  // FIND ALL
   static async findAll(
     _req: Request,
     res: Response<ResponseStructure<ResponseJenisKeluarType[] | null>>,
     next: NextFunction,
   ) {
     try {
-      // call service
       const service = await JenisKeluarServices.findAll();
 
-      // return
       return ResponseResult.success(
         service,
         res,
         200,
-        "Success get all jenis keluar",
+        "Data jenis keluar berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // create
+  // CREATE
   static async create(
-    req: Request<{}, {}, CreateJenisKeluarType>,
+    req: Request<{}, {}, RequestCreateJenisKeluarType>,
     res: Response<ResponseStructure<ResponseJenisKeluarType | null>>,
     next: NextFunction,
   ) {
     try {
-      // get body
       const body = req.body;
 
-      // call service
       const service = await JenisKeluarServices.create({
         nama: body.nama.trim().toLowerCase(),
       });
 
-      // return
       return ResponseResult.success(
         service,
         res,
         201,
-        "Success create jenis keluar",
+        "Jenis keluar berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // update
+  // UPDATE
   static async update(
-    req: Request<{}, {}, Pick<UpdateJenisKeluarType, "nama">>,
+    req: Request<{}, {}, RequestUpdateJenisKeluarType>,
     res: Response<
       ResponseStructure<ResponseJenisKeluarType | null>,
       { validatedParams: { id: number } }
@@ -94,59 +95,65 @@ export class JenisKeluarControllers {
     next: NextFunction,
   ) {
     try {
-      // get body
+      const { id } = res.locals.validatedParams;
       const body = req.body;
 
-      // get params
-      const { id } = res.locals.validatedParams;
+      const existingData = await JenisKeluarServices.findById(id);
 
-      // find by id
-      const findById = await JenisKeluarServices.findById(id);
-
-      // not found
-      if (!findById) {
-        return ResponseResult.error(res, 404, "jenis keluar not found");
+      if (!existingData) {
+        return ResponseResult.error(
+          res,
+          404,
+          "Data jenis keluar tidak ditemukan",
+        );
       }
 
-      // call service
       const service = await JenisKeluarServices.update({
-        id: id,
-        nama: body?.nama?.trim().toLowerCase(),
+        id,
+        nama: body.nama?.trim().toLowerCase(),
       });
 
       return ResponseResult.success(
         service,
         res,
         200,
-        "Success update jenis keluar",
+        "Jenis keluar berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // delete
+  // DELETE
   static async delete(
     _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
     next: NextFunction,
   ) {
     try {
-      // get id from params
       const { id } = res.locals.validatedParams;
 
-      // check
+      const existingData = await JenisKeluarServices.findById(id);
+
+      if (!existingData) {
+        return ResponseResult.error(
+          res,
+          404,
+          "Data jenis keluar tidak ditemukan",
+        );
+      }
+
       const checkRelation =
         await JenisKeluarServices.checkJenisKeluarInBarang(id);
 
-      if (checkRelation)
+      if (checkRelation) {
         return ResponseResult.error(
           res,
           400,
-          "Jenis keluar tidak dapat dihapus karena memiliki relasi data barang keluar",
+          "Jenis keluar tidak dapat dihapus karena masih digunakan pada data barang keluar",
         );
+      }
 
-      // get service
       await JenisKeluarServices.delete(id);
 
       return ResponseResult.successNoContent(res);

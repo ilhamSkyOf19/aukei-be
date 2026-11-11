@@ -1,23 +1,3 @@
-/**
- * invoiceBarangMasukPdfService.ts
- *
- * Service generate PDF "Barang Masuk" menggunakan PDFKit.
- *
- * Layout disesuaikan dengan:
- * - invoice-barang-masuk.ejs
- * - invoice-barang-masuk.css
- *
- * Ukuran halaman:
- * - 9.5in x 6in
- *
- * Pagination:
- * - halaman normal: maksimal 14 item
- * - halaman terakhir: maksimal 8 item
- *
- * Konversi:
- * - 1 CSS px = 0.75 pt
- */
-
 import PDFDocument from "pdfkit";
 
 import { paginate } from "../helpers/paginate";
@@ -156,24 +136,6 @@ const COLOR_BLACK = "#000000";
  * FONT SIZE
  * ========================================================== */
 
-/**
- * Mengikuti CSS terbaru:
- *
- * global       15px
- * brand        22px
- * ket          13px
- * address      11px
- * info         14px
- * table header 14px
- * table body   14px
- * nama barang  14px
- * summary      18px
- * keterangan   13px
- * terbilang    13px
- * signature    15px
- * page         15px
- */
-
 const FS_BRAND = px(22);
 
 const FS_KET = px(13);
@@ -244,24 +206,6 @@ const TABLE_CELL_PADDING_X = px(3);
 
 const TABLE_HEADER_LINE_WIDTH = 1.125;
 
-/**
- * ========================================================
- * OWNER
- * ========================================================
- *
- * Sesuai CSS:
- *
- * No          5%
- * Nama       32%
- * Harga      14%
- * Isi        12%
- * Box         9%
- * Item       12%
- * Nilai      16%
- *
- * Total = 100%
- */
-
 const TABLE_COLUMNS_OWNER: TableColumn[] = [
   {
     label: "No",
@@ -306,26 +250,6 @@ const TABLE_COLUMNS_OWNER: TableColumn[] = [
   },
 ];
 
-/**
- * ========================================================
- * NON OWNER
- * ========================================================
- *
- * Kolom yang tampil:
- *
- * No
- * Nama Barang
- * Isi Box
- * Jml. Box
- * Total Item
- *
- * CSS terbaru tidak memberikan width khusus
- * yang terpisah untuk mode non-owner.
- *
- * Oleh karena itu width mengikuti proporsi
- * kolom yang tersedia dari CSS.
- */
-
 const TABLE_COLUMNS_PUBLIC: TableColumn[] = [
   {
     label: "No",
@@ -362,18 +286,6 @@ function getTableColumns(owner: boolean): TableColumn[] {
   const columns = owner ? TABLE_COLUMNS_OWNER : TABLE_COLUMNS_PUBLIC;
 
   const totalPct = columns.reduce((total, column) => total + column.pct, 0);
-
-  /**
-   * Normalisasi menjadi 100%.
-   *
-   * Owner sudah 100%.
-   *
-   * Non-owner:
-   * 5 + 32 + 12 + 9 + 12 = 70
-   *
-   * Dinormalisasi agar memenuhi
-   * lebar tabel PDF 100%.
-   */
 
   return columns.map((column) => ({
     ...column,
@@ -433,16 +345,6 @@ const PAGE_WIDTH_RESERVED = px(80);
 /* ==========================================================
  * PAGINATION
  * ========================================================== */
-
-/**
- * Halaman normal:
- * maksimal 14 item.
- *
- * Halaman terakhir:
- * maksimal 8 item.
- *
- * Summary hanya berada di halaman terakhir.
- */
 
 const ROWS_PER_PAGE = 14;
 
@@ -778,13 +680,6 @@ function drawTableRow(
 ): number {
   const totalNilai = Number(item.produk.hargaBeli) * Number(item.jumlahStok);
 
-  /**
-   * Kode barang sengaja tidak digunakan.
-   *
-   * EJS terbaru sudah menghapus
-   * kolom Kode Barang.
-   */
-
   const cells = owner
     ? [
         String(rowOffset + index + 1),
@@ -845,17 +740,6 @@ function drawTableRow(
 
   const lineY = y + TABLE_ROW_HEIGHT;
 
-  /**
-   * Border bawah hanya pada
-   * row terakhir halaman.
-   *
-   * Sesuai:
-   *
-   * .items-table tbody tr.row-akhir {
-   *   border-bottom: 1.5px solid #000;
-   * }
-   */
-
   if (isLastRow) {
     doc
       .save()
@@ -911,21 +795,6 @@ function drawSummaryRow(
   /* ========================================================
    * KETERANGAN
    * ======================================================== */
-
-  /**
-   * OWNER:
-   *
-   * No + Nama + Harga
-   *
-   * = sampai sebelum Isi Box
-   *
-   *
-   * NON OWNER:
-   *
-   * No + Nama
-   *
-   * = sampai sebelum Isi Box
-   */
 
   const notesEndIndex = owner ? 3 : 2;
 
@@ -1067,14 +936,6 @@ function drawTerbilangAndGrandTotal(
    * ======================================================== */
 
   if (summary.terbilang) {
-    /**
-     * Terbilang mengambil area
-     * sebelah kiri.
-     *
-     * Grand Total tetap berada
-     * di kolom Total Item + Total Nilai.
-     */
-
     const terbilangWidth =
       getColumnX(5, columns) - PADDING_X - TABLE_CELL_PADDING_X * 2;
 
@@ -1093,14 +954,6 @@ function drawTerbilangAndGrandTotal(
         },
       );
   }
-
-  /**
-   * Tidak ada border-top.
-   *
-   * Sesuai CSS terbaru:
-   * Grand Total tidak diberi
-   * garis atas tambahan.
-   */
 
   return y + SUMMARY_ROW_HEIGHT;
 }

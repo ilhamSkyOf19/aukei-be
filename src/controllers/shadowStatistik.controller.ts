@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
-import { ResponseStatistikTempo } from "../models/tempo.model";
+import { ResponseStatistikTempoType } from "../models/tempo.model";
 import {
   ResponseChartType,
   ResponseDaftarLaporanProdukByKategoriType,
@@ -15,26 +15,23 @@ import { ShadowStatistikServices } from "../services/shadowStatistik.service";
 import { PaginationType } from "../models/pagination.model";
 
 export class ShadowStatistikControllers {
+  // STATISTIK TEMPO
   static async tempoStatistik(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseStatistikTempo | null>,
-      {
-        validatedParams: {
-          id: number;
-        };
-      }
+      ResponseStructure<ResponseStatistikTempoType | null>,
+      { validatedParams: { id: number } }
     >,
     next: NextFunction,
   ) {
     try {
-      // get params
       const { id: shadowId } = res.locals.validatedParams;
+
       const service = await ShadowStatistikServices.tempoStatistik({
         shadowFeatureId: shadowId,
       });
 
-      return ResponseResult.success<ResponseStatistikTempo | null>(
+      return ResponseResult.success<ResponseStatistikTempoType | null>(
         service,
         res,
       );
@@ -43,15 +40,13 @@ export class ShadowStatistikControllers {
     }
   }
 
-  // find statistik with persentase
+  // STATISTIK DENGAN PERSENTASE
   static async findShadowStatistikWithPersentaseType(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseStatistikWithPersentaseType | null>,
       {
-        validatedParams: {
-          id: number;
-        };
+        validatedParams: { id: number };
         validatedQuery: {
           startDate?: string;
           endDate?: string;
@@ -61,11 +56,8 @@ export class ShadowStatistikControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
-      const { startDate, endDate } = res.locals.validatedQuery;
-
-      // get params
       const { id: shadowId } = res.locals.validatedParams;
+      const { startDate, endDate } = res.locals.validatedQuery;
 
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
@@ -76,7 +68,6 @@ export class ShadowStatistikControllers {
         shadowId,
       );
 
-      // check
       if (result === null) {
         return ResponseResult.error(res, 400, "Data transaksi tidak ditemukan");
       }
@@ -87,15 +78,13 @@ export class ShadowStatistikControllers {
     }
   }
 
-  // chart shadow omzet
+  // GRAFIK OMZET
   static async chartShadowOmzet(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseChartType[] | null>,
       {
-        validatedParams: {
-          id: number;
-        };
+        validatedParams: { id: number };
         validatedQuery: {
           startDate?: string;
           endDate?: string;
@@ -105,10 +94,8 @@ export class ShadowStatistikControllers {
     next: NextFunction,
   ) {
     try {
-      const { startDate, endDate } = res.locals.validatedQuery;
-
-      // get params id
       const { id: shadowId } = res.locals.validatedParams;
+      const { startDate, endDate } = res.locals.validatedQuery;
 
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
@@ -125,15 +112,13 @@ export class ShadowStatistikControllers {
     }
   }
 
-  // chart kas masuk shadow
+  // GRAFIK KAS MASUK
   static async chartKasMasuk(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseChartType[] | null>,
       {
-        validatedParams: {
-          id: number;
-        };
+        validatedParams: { id: number };
         validatedQuery: {
           startDate?: string;
           endDate?: string;
@@ -143,16 +128,11 @@ export class ShadowStatistikControllers {
     next: NextFunction,
   ) {
     try {
+      const { id: shadowFeatureId } = res.locals.validatedParams;
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      // get params id
-      const { id: shadowFeatureId } = res.locals.validatedParams;
-
       const { startDate: startDateTime, endDate: endDateTime } =
-        formatRangeDate({
-          startDate,
-          endDate,
-        });
+        formatRangeDate({ startDate, endDate });
 
       const result = await ShadowStatistikServices.chartShadowKasMasuk(
         shadowFeatureId,
@@ -166,15 +146,13 @@ export class ShadowStatistikControllers {
     }
   }
 
-  // chart modal shadow
+  // GRAFIK MODAL
   static async chartModal(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseChartType[] | null>,
       {
-        validatedParams: {
-          id: number;
-        };
+        validatedParams: { id: number };
         validatedQuery: {
           startDate?: string;
           endDate?: string;
@@ -184,16 +162,11 @@ export class ShadowStatistikControllers {
     next: NextFunction,
   ) {
     try {
+      const { id: shadowFeatureId } = res.locals.validatedParams;
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      // get params id
-      const { id: shadowFeatureId } = res.locals.validatedParams;
-
       const { startDate: startDateTime, endDate: endDateTime } =
-        formatRangeDate({
-          startDate,
-          endDate,
-        });
+        formatRangeDate({ startDate, endDate });
 
       const result = await ShadowStatistikServices.chartShadowModal(
         shadowFeatureId,
@@ -207,15 +180,13 @@ export class ShadowStatistikControllers {
     }
   }
 
-  // chart laba shadow
+  // GRAFIK LABA
   static async chartLaba(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseChartType[] | null>,
       {
-        validatedParams: {
-          id: number;
-        };
+        validatedParams: { id: number };
         validatedQuery: {
           startDate?: string;
           endDate?: string;
@@ -225,16 +196,11 @@ export class ShadowStatistikControllers {
     next: NextFunction,
   ) {
     try {
+      const { id: shadowFeatureId } = res.locals.validatedParams;
       const { startDate, endDate } = res.locals.validatedQuery;
 
-      // get params id
-      const { id: shadowFeatureId } = res.locals.validatedParams;
-
       const { startDate: startDateTime, endDate: endDateTime } =
-        formatRangeDate({
-          startDate,
-          endDate,
-        });
+        formatRangeDate({ startDate, endDate });
 
       const result = await ShadowStatistikServices.chartShadowLaba(
         shadowFeatureId,
@@ -248,14 +214,13 @@ export class ShadowStatistikControllers {
     }
   }
 
+  // STATISTIK PELANGGAN TERATAS
   static async statistikTopPelanggan(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseStatistikTopPelangganWithMetaType | null>,
       {
-        validatedParams: {
-          id: number;
-        };
+        validatedParams: { id: number };
         validatedQuery: Pick<PaginationType, "limit" | "page" | "search"> & {
           startDate?: string;
           endDate?: string;
@@ -267,6 +232,8 @@ export class ShadowStatistikControllers {
     next: NextFunction,
   ) {
     try {
+      const { id: shadowId } = res.locals.validatedParams;
+
       const {
         page,
         limit,
@@ -276,9 +243,6 @@ export class ShadowStatistikControllers {
         sortTotalNilaiTransaksi,
         sortTotalTransaksi,
       } = res.locals.validatedQuery;
-
-      // get params id
-      const { id: shadowId } = res.locals.validatedParams;
 
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
@@ -305,14 +269,13 @@ export class ShadowStatistikControllers {
     }
   }
 
+  // STATISTIK PRODUK TERATAS
   static async statistikTopProduk(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseStatistikTopProdukWithMetaType | null>,
       {
-        validatedParams: {
-          id: number;
-        };
+        validatedParams: { id: number };
         validatedQuery: Pick<PaginationType, "page" | "limit" | "search"> & {
           startDate?: string;
           endDate?: string;
@@ -325,6 +288,8 @@ export class ShadowStatistikControllers {
     next: NextFunction,
   ) {
     try {
+      const { id: shadowFeatureId } = res.locals.validatedParams;
+
       const {
         page,
         limit,
@@ -336,28 +301,20 @@ export class ShadowStatistikControllers {
         endDate,
       } = res.locals.validatedQuery;
 
-      // get id
-      const { id: shadowFeatureId } = res.locals.validatedParams;
-
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
-
-      const query = {
-        page,
-        limit,
-        search,
-        kategori,
-        sortOmzet,
-        sortQty,
-
-        startDate: startDateTime,
-        endDate: endDateTime,
-      };
 
       const result = await ShadowStatistikServices.statistikShadowTopProduk(
         shadowFeatureId,
         {
-          ...query,
+          page,
+          limit,
+          search,
+          kategori,
+          sortOmzet,
+          sortQty,
+          startDate: startDateTime,
+          endDate: endDateTime,
         },
       );
 
@@ -370,14 +327,13 @@ export class ShadowStatistikControllers {
     }
   }
 
+  // LAPORAN PENJUALAN PRODUK
   static async laporanPenjualanProduk(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseLaporanProdukByKategoriType | null>,
       {
-        validatedParams: {
-          id: number;
-        };
+        validatedParams: { id: number };
         validatedQuery: {
           startDate?: string;
           endDate?: string;
@@ -390,11 +346,10 @@ export class ShadowStatistikControllers {
     next: NextFunction,
   ) {
     try {
+      const { id: shadowFeatureId } = res.locals.validatedParams;
+
       const { startDate, endDate, sortQty, sortOmzet, sortLaba } =
         res.locals.validatedQuery;
-
-      // get params id
-      const { id: shadowFeatureId } = res.locals.validatedParams;
 
       const { startDate: startDateTime, endDate: endDateTime } =
         formatRangeDate({ startDate, endDate });
@@ -420,6 +375,7 @@ export class ShadowStatistikControllers {
     }
   }
 
+  // LAPORAN PENJUALAN PRODUK BERDASARKAN KATEGORI
   static async laporanPenjualanProdukByKategori(
     _req: Request,
     res: Response<
@@ -441,7 +397,6 @@ export class ShadowStatistikControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const { kategoriId, shadowId } = res.locals.validatedParams;
 
       const { startDate, endDate, sortQty, sortOmzet, sortLaba } =

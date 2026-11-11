@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
-  CreateBarangKeluarForRequestType,
-  UpdateBarangKeluarForRequestType,
+  RequestCreateBarangKeluarType,
+  RequestUpdateBarangKeluarType,
 } from "../models/barangKeluar.model";
 
 export class BarangKeluarValidation {
@@ -17,7 +17,7 @@ export class BarangKeluarValidation {
       keterangan: z.string().trim().max(300).optional(),
       jenisKeluarId: z.number().int().positive().max(2147483647),
     })
-    .strict() satisfies z.ZodType<CreateBarangKeluarForRequestType>;
+    .strict() satisfies z.ZodType<RequestCreateBarangKeluarType>;
 
   // update
   static readonly UPDATE = z
@@ -33,5 +33,5 @@ export class BarangKeluarValidation {
       keterangan: z.string().trim().max(300).optional(),
       jenisKeluarId: z.number().int().positive().max(2147483647).optional(),
     })
-    .strict() satisfies z.ZodType<UpdateBarangKeluarForRequestType>;
+    .strict() satisfies z.ZodType<RequestUpdateBarangKeluarType>;
 }

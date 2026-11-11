@@ -1,8 +1,10 @@
 import { Router } from "express";
 
 import { authMiddleware } from "../middlewares/auth.middleware";
-
 import { aclMiddleware } from "../middlewares/acl.middleware";
+import { validation } from "../middlewares/validation.middleware";
+import { validationParams } from "../middlewares/validationParams.middleware";
+import { validationQuery } from "../middlewares/validationQuery.model";
 
 import {
   PAYMENT_METHOD_TYPE,
@@ -11,42 +13,32 @@ import {
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 
-import { validation } from "../middlewares/validation.middleware";
-
-import { CreateShadowCutTransactionType } from "../models/shadowTransaction.model";
+import { PaginationType } from "../models/pagination.model";
+import { RequestCreateShadowCutTransactionType } from "../models/shadowTransaction.model";
 
 import { ShadowTransactionValidation } from "../validations/shadowTransaction.validation";
-
 import { TransactionValidation } from "../validations/transaction.validation";
-import { ShadowTransactionControllers } from "../controllers/shadowTransaction.controller";
-import { validationParams } from "../middlewares/validationParams.middleware";
 import { GlobalValidation } from "../validations/global.validation";
-import { validationQuery } from "../middlewares/validationQuery.model";
-import { PaginationType } from "../models/pagination.model";
+
+import { ShadowTransactionControllers } from "../controllers/shadowTransaction.controller";
 
 const shadowTransactionRoute: Router = Router();
 
-// =========================================================
-// CREATE SHADOW TRANSACTIONS BY PERIOD
-// =========================================================
-
+// Membuat shadow transaction berdasarkan periode
 shadowTransactionRoute.post(
   "/cut-all",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-
-  validation<CreateShadowCutTransactionType>(
+  validation<RequestCreateShadowCutTransactionType>(
     ShadowTransactionValidation.CUT_ALL,
   ),
-
   ShadowTransactionControllers.cutAll,
 );
 
+// Mendapatkan riwayat transaksi shadow
 shadowTransactionRoute.get(
   "/riwayat-transaction/shadow/:id",
   authMiddleware,
-
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-
   validationQuery<
     PaginationType & {
       startDate?: string;
@@ -56,10 +48,10 @@ shadowTransactionRoute.get(
       metodePembayaran?: Lowercase<PAYMENT_METHOD_TYPE>;
     }
   >(TransactionValidation.QUERY),
-
   ShadowTransactionControllers.findRiwayatTransaksi,
 );
 
+// Mendapatkan transaksi completed berdasarkan pelanggan
 shadowTransactionRoute.get(
   "/transaction-completed/pelanggan/:pelangganId/shadow/:shadowId",
   authMiddleware,
@@ -75,6 +67,7 @@ shadowTransactionRoute.get(
   ShadowTransactionControllers.findAllByPelanggan,
 );
 
+// Mendapatkan pelanggan beserta riwayat transaksi shadow
 shadowTransactionRoute.get(
   "/pelanggan-with-riwayat/shadow/:id",
   authMiddleware,

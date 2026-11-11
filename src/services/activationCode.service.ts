@@ -1,18 +1,37 @@
+import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import {
-  ResponseActivationType,
-  toResponseActivationType,
+  ResponseActivationCodeType,
+  toResponseActivationCodeType,
 } from "../models/activationCode.model";
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 
 export class ActivationCodeService {
+  private static select: Prisma.ActivationCodeSelect = {
+    id: true,
+    expiredAt: true,
+    pengguna: {
+      select: {
+        id: true,
+        nama: true,
+        username: true,
+        email: true,
+        isActive: true,
+        role: true,
+      },
+    },
+  };
+
+  private static getExpiredAt(): Date {
+    return new Date(Date.now() + 5 * 60 * 1000);
+  }
+
   static async create(params: {
     code: number;
     penggunaId: number;
-  }): Promise<ResponseActivationType | null> {
+  }): Promise<ResponseActivationCodeType | null> {
     const { code, penggunaId } = params;
-
-    const AddFiveMinutes = new Date(Date.now() + 5 * 60 * 1000);
+    const expiredAt = this.getExpiredAt();
 
     const result = await prisma.activationCode.upsert({
       where: {
@@ -21,34 +40,19 @@ export class ActivationCodeService {
       create: {
         code: code.toString(),
         penggunaId,
-        expiredAt: AddFiveMinutes,
+        expiredAt,
       },
       update: {
         code: code.toString(),
-        expiredAt: AddFiveMinutes,
+        expiredAt,
         resetToken: null,
       },
-      select: {
-        id: true,
-        expiredAt: true,
-        pengguna: {
-          select: {
-            id: true,
-            nama: true,
-            username: true,
-            email: true,
-            isActive: true,
-            role: true,
-          },
-        },
-      },
+      select: this.select,
     });
 
-    if (!result) return null;
-
-    return toResponseActivationType({
-      expiredAt: result.expiredAt,
+    return toResponseActivationCodeType({
       id: result.id,
+      expiredAt: result.expiredAt,
       pengguna: {
         ...result.pengguna,
         role: result.pengguna.role as ROLE_INTERNAL_TYPE,
@@ -66,20 +70,20 @@ export class ActivationCodeService {
           gte: new Date(),
         },
       },
+      select: {
+        id: true,
+      },
     });
 
-    if (!result) return false;
-
-    return true;
+    return Boolean(result);
   }
 
   static async resend(params: {
     penggunaId: number;
     code: number;
-  }): Promise<ResponseActivationType | null> {
+  }): Promise<ResponseActivationCodeType | null> {
     const { penggunaId, code } = params;
-
-    const AddFiveMinutes = new Date(Date.now() + 5 * 60 * 1000);
+    const expiredAt = this.getExpiredAt();
 
     const result = await prisma.activationCode.update({
       where: {
@@ -87,30 +91,15 @@ export class ActivationCodeService {
       },
       data: {
         code: code.toString(),
-        expiredAt: AddFiveMinutes,
+        expiredAt,
         resetToken: null,
       },
-      select: {
-        id: true,
-        expiredAt: true,
-        pengguna: {
-          select: {
-            id: true,
-            nama: true,
-            username: true,
-            email: true,
-            isActive: true,
-            role: true,
-          },
-        },
-      },
+      select: this.select,
     });
 
-    if (!result) return null;
-
-    return toResponseActivationType({
-      expiredAt: result.expiredAt,
+    return toResponseActivationCodeType({
       id: result.id,
+      expiredAt: result.expiredAt,
       pengguna: {
         ...result.pengguna,
         role: result.pengguna.role as ROLE_INTERNAL_TYPE,
@@ -121,7 +110,7 @@ export class ActivationCodeService {
   static async findActivationCode(params: {
     code: number;
     penggunaId: number;
-  }): Promise<ResponseActivationType | null> {
+  }): Promise<ResponseActivationCodeType | null> {
     const { code, penggunaId } = params;
 
     const result = await prisma.activationCode.findFirst({
@@ -132,27 +121,14 @@ export class ActivationCodeService {
           gte: new Date(),
         },
       },
-      select: {
-        id: true,
-        expiredAt: true,
-        pengguna: {
-          select: {
-            id: true,
-            nama: true,
-            username: true,
-            email: true,
-            isActive: true,
-            role: true,
-          },
-        },
-      },
+      select: this.select,
     });
 
     if (!result) return null;
 
-    return toResponseActivationType({
-      expiredAt: result.expiredAt,
+    return toResponseActivationCodeType({
       id: result.id,
+      expiredAt: result.expiredAt,
       pengguna: {
         ...result.pengguna,
         role: result.pengguna.role as ROLE_INTERNAL_TYPE,
@@ -162,34 +138,21 @@ export class ActivationCodeService {
 
   static async findByResetToken(params: {
     resetToken: string;
-  }): Promise<ResponseActivationType | null> {
+  }): Promise<ResponseActivationCodeType | null> {
     const { resetToken } = params;
 
     const result = await prisma.activationCode.findFirst({
       where: {
         resetToken,
       },
-      select: {
-        id: true,
-        expiredAt: true,
-        pengguna: {
-          select: {
-            id: true,
-            nama: true,
-            username: true,
-            email: true,
-            isActive: true,
-            role: true,
-          },
-        },
-      },
+      select: this.select,
     });
 
     if (!result) return null;
 
-    return toResponseActivationType({
-      expiredAt: result.expiredAt,
+    return toResponseActivationCodeType({
       id: result.id,
+      expiredAt: result.expiredAt,
       pengguna: {
         ...result.pengguna,
         role: result.pengguna.role as ROLE_INTERNAL_TYPE,
@@ -200,7 +163,7 @@ export class ActivationCodeService {
   static async updateResetToken(params: {
     id: number;
     resetToken: string;
-  }): Promise<ResponseActivationType | null> {
+  }): Promise<ResponseActivationCodeType | null> {
     const { id, resetToken } = params;
 
     const result = await prisma.activationCode.update({
@@ -211,27 +174,12 @@ export class ActivationCodeService {
         code: "",
         resetToken,
       },
-      select: {
-        id: true,
-        expiredAt: true,
-        pengguna: {
-          select: {
-            id: true,
-            nama: true,
-            username: true,
-            email: true,
-            isActive: true,
-            role: true,
-          },
-        },
-      },
+      select: this.select,
     });
 
-    if (!result) return null;
-
-    return toResponseActivationType({
-      expiredAt: result.expiredAt,
+    return toResponseActivationCodeType({
       id: result.id,
+      expiredAt: result.expiredAt,
       pengguna: {
         ...result.pengguna,
         role: result.pengguna.role as ROLE_INTERNAL_TYPE,
@@ -242,13 +190,11 @@ export class ActivationCodeService {
   static async delete(params: { penggunaId: number }): Promise<boolean> {
     const { penggunaId } = params;
 
-    const result = await prisma.activationCode.delete({
+    await prisma.activationCode.delete({
       where: {
         penggunaId,
       },
     });
-
-    if (!result) return false;
 
     return true;
   }

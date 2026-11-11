@@ -8,27 +8,24 @@ export interface IKategoriProdukType {
   updatedAt: Date;
 }
 
-export interface CreateKategoriProdukType extends Pick<
+export type RequestCreateKategoriProdukType = Pick<
   IKategoriProdukType,
   "nama"
-> {
+> & {
   keterangan?: string;
-}
+};
 
-export interface UpdateKategoriProdukType extends Partial<CreateKategoriProdukType> {}
+export type RequestUpdateKategoriProdukType =
+  Partial<RequestCreateKategoriProdukType>;
 
-export interface KategoriProdukResponseType extends IKategoriProdukType {}
-
-export const toKategoriProdukResponse = (
-  kategoriProduk: IKategoriProdukType,
-): KategoriProdukResponseType => kategoriProduk;
+export type ResponseKategoriProdukType = IKategoriProdukType;
 
 export interface ResponseKategoriProdukWithMetaType {
   meta: MetaType;
-  data: KategoriProdukResponseType[];
+  data: ResponseKategoriProdukType[];
 }
 
-export interface ResponseKategoriProdukChooseType {
-  id: number;
-  nama: string;
-}
+export type ResponseKategoriProdukOptionType = Pick<
+  IKategoriProdukType,
+  "id" | "nama"
+>;

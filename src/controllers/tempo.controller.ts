@@ -1,20 +1,15 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
-  CreateTempoForRequestType,
-  CreateTempoForServiceType,
-  ResponseStatistikTempo,
+  RequestCreateTempoType,
+  ResponseStatistikTempoType,
   ResponseTempoType,
-  ResponseTempoWithInstallment,
-  ResponseTempoWithPelangganDetailType,
+  ResponseTempoWithInstallmentType,
   ResponseTempoWithPelangganDetailWithMetaType,
   ResponseTempoWithPelangganWithMetaType,
 } from "../models/tempo.model";
 import { PaginationType } from "../models/pagination.model";
-import {
-  PAYMENT_METHOD_TYPE,
-  TEMPO_STATUS_TYPE,
-} from "../types/constant.types";
+import { TEMPO_STATUS_TYPE } from "../types/constant.types";
 import { TempoServices } from "../services/tempo.service";
 import { PelangganServices } from "../services/pelanggan.service";
 import { ResponseHistoryPaymentWithMetaType } from "../models/tempoInstallment.model";
@@ -23,7 +18,7 @@ import { TransactionServices } from "../services/transaction.service";
 import { AuthRequest } from "../types/request.type";
 
 export class TempoControllers {
-  // find tempo with pelanggan
+  // FIND ALL
   static async findAll(
     _req: Request,
     res: Response<
@@ -37,13 +32,12 @@ export class TempoControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
       const { status, limit, page, search, sort } = res.locals.validatedQuery;
 
-      // call service
-
       const service = await TempoServices.findWithPelanggan({
-        ...(status && { status: status.toUpperCase() as TEMPO_STATUS_TYPE }),
+        ...(status && {
+          status: status.toUpperCase() as TEMPO_STATUS_TYPE,
+        }),
         limit,
         page,
         search,
@@ -59,8 +53,9 @@ export class TempoControllers {
     }
   }
 
+  // CREATE TEMPO
   static async createTempo(
-    req: AuthRequest<{}, {}, CreateTempoForRequestType>,
+    req: AuthRequest<{}, {}, RequestCreateTempoType>,
     res: Response<ResponseStructure<ResponseTempoType | null>>,
     next: NextFunction,
   ) {
@@ -76,36 +71,29 @@ export class TempoControllers {
 
       const kasirId = req.data?.id;
 
-      // chekc
       if (!kasirId) {
         return ResponseResult.error(res, 400, "Kasir tidak ditemukan");
       }
 
-      // check transaction
       const transaction = await TransactionServices.findById(transactionId);
 
       if (!transaction) {
-        return ResponseResult.error(res, 404, "Data transaksi tidak tersedia", [
-          "not_existing_transaction",
-        ]);
+        return ResponseResult.error(
+          res,
+          404,
+          "Data transaksi tidak ditemukan",
+          ["not_existing_transaction"],
+        );
       }
 
-      // create / overwrite tempo
       const result = await TempoServices.create({
         kasirId,
-
         paymentUangMuka,
-
-        transactionId: transactionId,
-
-        periode: periode,
-
-        jumlahCicilan: jumlahCicilan,
-
+        transactionId,
+        periode,
+        jumlahCicilan,
         totalTagihan: Number(transaction.totalBayar) - Number(uangMuka ?? 0),
-
         uangMuka: uangMuka ?? 0,
-
         installments: installments ?? [],
       });
 
@@ -117,13 +105,14 @@ export class TempoControllers {
         result,
         res,
         201,
-        "success create tempo",
+        "Tempo berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND ALL BY PELANGGAN
   static async findAllByPelanggan(
     _req: Request,
     res: Response<
@@ -140,19 +129,16 @@ export class TempoControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
       const { status, limit, page, search, sort } = res.locals.validatedQuery;
 
-      // get params
       const { pelangganId } = res.locals.validatedParams;
 
-      // chekc pelanggan
       const findPelanggan = await PelangganServices.findById(pelangganId);
 
-      if (!findPelanggan)
-        return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+      if (!findPelanggan) {
+        return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+      }
 
-      // call service
       const service = await TempoServices.findByPelangganId({
         pelangganId: findPelanggan.id,
         query: {
@@ -178,16 +164,16 @@ export class TempoControllers {
     }
   }
 
-  // statsitik
+  // STATISTIK TEMPO
   static async statistik(
     _req: Request,
-    res: Response<ResponseStructure<ResponseStatistikTempo | null>>,
+    res: Response<ResponseStructure<ResponseStatistikTempoType | null>>,
     next: NextFunction,
   ) {
     try {
       const service = await TempoServices.statistik({});
 
-      return ResponseResult.success<ResponseStatistikTempo | null>(
+      return ResponseResult.success<ResponseStatistikTempoType | null>(
         service,
         res,
       );
@@ -196,11 +182,11 @@ export class TempoControllers {
     }
   }
 
-  // statsitik pelanggan
+  // STATISTIK TEMPO PELANGGAN
   static async statistikDetailPelanggan(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseStatistikTempo | null>,
+      ResponseStructure<ResponseStatistikTempoType | null>,
       {
         validatedParams: {
           pelangganId: number;
@@ -210,22 +196,21 @@ export class TempoControllers {
     next: NextFunction,
   ) {
     try {
-      // get params
       const { pelangganId } = res.locals.validatedParams;
 
-      // find pelanggan
       const findPelanggan = await PelangganServices.findById(pelangganId);
 
-      // check
-      if (!findPelanggan)
-        return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+      if (!findPelanggan) {
+        return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+      }
 
       const service = await TempoServices.statistik({ pelangganId });
 
-      if (!service)
+      if (!service) {
         return ResponseResult.error(res, 400, "Pelanggan tidak ditemukan");
+      }
 
-      return ResponseResult.success<ResponseStatistikTempo | null>(
+      return ResponseResult.success<ResponseStatistikTempoType | null>(
         {
           ...service,
           pelanggan: {
@@ -242,11 +227,11 @@ export class TempoControllers {
     }
   }
 
-  // find tempo with installmenst by tempo id
+  // FIND TEMPO WITH INSTALLMENTS
   static async findWithInstallmentsByTempoId(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseTempoWithInstallment | null>,
+      ResponseStructure<ResponseTempoWithInstallmentType | null>,
       {
         validatedParams: {
           id: number;
@@ -256,14 +241,13 @@ export class TempoControllers {
     next: NextFunction,
   ) {
     try {
-      // get id from params
       const { id: tempoId } = res.locals.validatedParams;
 
       const service = await TempoServices.findWithInstallmentsByTempoId({
         tempoId,
       });
 
-      return ResponseResult.success<ResponseTempoWithInstallment | null>(
+      return ResponseResult.success<ResponseTempoWithInstallmentType | null>(
         service,
         res,
       );
@@ -272,7 +256,7 @@ export class TempoControllers {
     }
   }
 
-  // find history payment installment
+  // FIND HISTORY PAYMENT INSTALLMENT
   static async findHistoryPaymentInstallmentByTempoId(
     _req: Request,
     res: Response<
@@ -289,15 +273,12 @@ export class TempoControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id: tempoId } = res.locals.validatedParams;
 
-      // get query
       const { cicilanKe, limit, page, sort } = res.locals.validatedQuery;
 
-      // call service
       const service = await InstallmentServices.historyPayment({
-        tempoId: tempoId!,
+        tempoId,
         query: {
           cicilanKe,
           limit,

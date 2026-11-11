@@ -2,7 +2,7 @@ import { dmmfToRuntimeDataModel } from "@prisma/client/runtime/client";
 import prisma from "../libs/prisma";
 import {
   ResponseHistoryPaymentWithMetaType,
-  ResponseInstallmentType,
+  ResponseTempoInstallmentType,
 } from "../models/tempoInstallment.model";
 import {
   INSTALLMENT_STATUS_TYPE,
@@ -16,7 +16,7 @@ export class InstallmentServices {
   static async findById(params: {
     id: number;
   }): Promise<
-    (ResponseInstallmentType & { tempoId: number; isLast: boolean }) | null
+    (ResponseTempoInstallmentType & { tempoId: number; isLast: boolean }) | null
   > {
     const result = await prisma.tempoInstallment.findUnique({
       where: {
@@ -69,7 +69,7 @@ export class InstallmentServices {
     id: number;
     status: INSTALLMENT_STATUS_TYPE;
     tx?: Prisma.TransactionClient;
-  }): Promise<ResponseInstallmentType | null> {
+  }): Promise<ResponseTempoInstallmentType | null> {
     const result = await (params.tx ?? prisma).tempoInstallment.update({
       where: {
         id: params.id,

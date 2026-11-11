@@ -1,80 +1,67 @@
 import { Router } from "express";
 
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { aclMiddleware } from "../middlewares/acl.middleware";
-
-import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
-
 import { validation } from "../middlewares/validation.middleware";
-
-import {
-  CreateStockOpnameForRequestType,
-  UpdateStockOpnameForRequestType,
-} from "../models/stockOpname.model";
-
-import { StockOpnameValidation } from "../validations/stockOpname.validation";
-
-import { StockOpnameControllers } from "../controllers/stockOpname.controller";
-
 import { validationParams } from "../middlewares/validationParams.middleware";
-
 import { validationQuery } from "../middlewares/validationQuery.model";
 
 import { PaginationType } from "../models/pagination.model";
+import {
+  RequestCreateStockOpnameType,
+  RequestUpdateStockOpnameType,
+} from "../models/stockOpname.model";
 
+import { StockOpnameValidation } from "../validations/stockOpname.validation";
 import { GlobalValidation } from "../validations/global.validation";
+
+import { StockOpnameControllers } from "../controllers/stockOpname.controller";
 
 const stockOpnameRoute: Router = Router();
 
-// ==================================================
-// CREATE
-// ==================================================
-
+// Membuat stock opname
 stockOpnameRoute.post(
   "/",
   authMiddleware,
-  validation<CreateStockOpnameForRequestType>(StockOpnameValidation.CREATE),
+  validation<RequestCreateStockOpnameType>(StockOpnameValidation.CREATE),
   StockOpnameControllers.create,
 );
 
-// ==================================================
-// UPDATE
-// ==================================================
-
+// Memperbarui stock opname
 stockOpnameRoute.patch(
   "/:id",
   authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation<UpdateStockOpnameForRequestType>(StockOpnameValidation.UPDATE),
+  validation<RequestUpdateStockOpnameType>(StockOpnameValidation.UPDATE),
   StockOpnameControllers.update,
 );
 
-// ==================================================
-// FIND ALL WITH AUTHOR
-// ==================================================
-
+// Mendapatkan stock opname beserta author
 stockOpnameRoute.get(
   "/author",
   authMiddleware,
-  validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
-  StockOpnameControllers.findAllWithAuthor, 
+  validationQuery<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+    }
+  >(GlobalValidation.QUERY_WITH_RANGE_DATE),
+  StockOpnameControllers.findAllWithAuthor,
 );
 
-// ==================================================
-// FIND ALL BY AUTHOR
-// ==================================================
-
+// Mendapatkan stock opname berdasarkan author
 stockOpnameRoute.get(
   "/by-author",
   authMiddleware,
-  validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
+  validationQuery<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+    }
+  >(GlobalValidation.QUERY_WITH_RANGE_DATE),
   StockOpnameControllers.findAllByAuthor,
 );
 
-// ==================================================
-// FIND DETAIL
-// ==================================================
-
+// Mendapatkan detail stock opname berdasarkan ID
 stockOpnameRoute.get(
   "/:id",
   authMiddleware,
@@ -82,18 +69,20 @@ stockOpnameRoute.get(
   StockOpnameControllers.findDetail,
 );
 
-// ==================================================
-// FIND ALL
-// ==================================================
-
+// Mendapatkan semua stock opname
 stockOpnameRoute.get(
   "/",
   authMiddleware,
-  validationQuery<PaginationType>(GlobalValidation.QUERY_WITH_RANGE_DATE),
+  validationQuery<
+    PaginationType & {
+      startDate?: string;
+      endDate?: string;
+    }
+  >(GlobalValidation.QUERY_WITH_RANGE_DATE),
   StockOpnameControllers.findAll,
 );
 
-// delete
+// Menghapus stock opname
 stockOpnameRoute.delete(
   "/:id",
   authMiddleware,
@@ -101,36 +90,20 @@ stockOpnameRoute.delete(
   StockOpnameControllers.delete,
 );
 
-// ============================================================
-// POSTED
-// ============================================================
-
+// Posting stock opname
 stockOpnameRoute.put(
   "/:id/posted",
-
   authMiddleware,
-
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-
   StockOpnameControllers.posted,
 );
 
-// ============================================================
-// CANCEL POSTED
-// ============================================================
-
+// Membatalkan posting stock opname
 stockOpnameRoute.put(
   "/:id/cancel-posted",
-
   authMiddleware,
-
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-
   StockOpnameControllers.cancelPosted,
 );
-
-// ==================================================
-// EXPORT
-// ==================================================
 
 export default stockOpnameRoute;

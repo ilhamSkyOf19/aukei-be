@@ -5,8 +5,9 @@ import {
 import { IPelangganType } from "./pelanggan.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 
-// Satu baris barang di dalam struk.
-export interface InvoiceItem {
+export type DiskonType = "RUPIAH" | "PERSEN";
+
+export interface IInvoiceItemType {
   no: number;
   namaBarang: string;
   qty: number;
@@ -15,27 +16,25 @@ export interface InvoiceItem {
   jumlah: number;
 }
 
-// Informasi identitas transaksi (bagian kiri header invoice).
-interface InvoiceMeta {
+export interface IInvoiceMetaType {
   noTransaksi: string;
   tglPenjualan: string;
   jenisTransaksi: TRANSACTION_STATUS_TYPE;
 }
 
-interface PaymentInfo {
+export interface IInvoicePaymentType {
   method: PAYMENT_METHOD_TYPE;
   lunas?: boolean;
   dibayar?: number;
 }
 
-// Identitas perusahaan/brand yang tampil di header setiap halaman.
-interface CompanyInfo {
+export interface ICompanyInfoType {
   name: string;
   address: string;
   phone: string;
 }
 
-interface InvoiceSummary {
+export interface IInvoiceSummaryType {
   totalQty: number;
   grandTotal: number;
   terbilangText: string;
@@ -45,22 +44,19 @@ interface InvoiceSummary {
   ongkir: number;
 }
 
-export type DiskonType = "RUPIAH" | "PERSEN";
-// Struktur lengkap satu invoice/struk.
-export interface InvoiceDataType {
+export interface IInvoiceDataType {
   diskonType: DiskonType;
-  company: CompanyInfo;
-  meta: InvoiceMeta;
+  company: ICompanyInfoType;
+  meta: IInvoiceMetaType;
   customer: Pick<IPelangganType, "nama" | "noWa">;
   kasir: Pick<IPenggunaInternalType, "nama">;
-  items: InvoiceItem[];
-  payment: PaymentInfo;
-  summary: InvoiceSummary;
+  items: IInvoiceItemType[];
+  payment: IInvoicePaymentType;
+  summary: IInvoiceSummaryType;
 }
 
-// invoice meta kredit
-interface InvoiceMetaKredit extends Pick<
-  InvoiceMeta,
+export interface IInvoiceMetaKreditType extends Pick<
+  IInvoiceMetaType,
   "noTransaksi" | "tglPenjualan"
 > {
   totalTagihan: number;
@@ -73,8 +69,7 @@ interface InvoiceMetaKredit extends Pick<
   tenorDays: number;
 }
 
-// invoice tempo
-export interface TempoScheduleItem {
+export interface ITempoScheduleItemType {
   no: number;
   cicilanKe: number;
   jatuhTempo: string;
@@ -83,68 +78,53 @@ export interface TempoScheduleItem {
   tanggalLunas?: string;
 }
 
-export interface InvoiceKreditDataType {
-  company: CompanyInfo;
-  meta: InvoiceMetaKredit;
+export interface IInvoiceKreditDataType {
+  company: ICompanyInfoType;
+  meta: IInvoiceMetaKreditType;
   customer: Pick<IPelangganType, "nama" | "noWa">;
   kasir: Pick<IPenggunaInternalType, "nama">;
-  items: TempoScheduleItem[];
+  items: ITempoScheduleItemType[];
 }
 
-export interface PaymentDataType {
+export interface IPaymentDataType {
   no: number;
   dibayar: number;
   metodePembayaran: PAYMENT_METHOD_TYPE;
   tanggal: string;
 }
 
-export interface InvoiceTempoPaymentDataType {
-  company: CompanyInfo;
-
-  meta: {
-    noTransaksi: string;
-    tglPenjualan: string;
-  };
-
+export interface IInvoiceTempoPaymentDataType {
+  company: ICompanyInfoType;
+  meta: Pick<IInvoiceMetaType, "noTransaksi" | "tglPenjualan">;
   customer: Pick<IPelangganType, "nama" | "noWa">;
-
   kasir: Pick<IPenggunaInternalType, "nama">;
-
   installment: {
     status: "LUNAS" | "BELUM_LUNAS";
     cicilanKe: number;
     tagihan: number;
     jatuhTempo: string;
   };
-
-  payments: PaymentDataType[];
-
+  payments: IPaymentDataType[];
   summary: {
     totalPembayaran: number;
     sisaTagihan: number;
   };
 }
 
-export interface InvoiceKirimItem {
+export interface IInvoiceKirimItemType {
   no: number;
   namaBarang: string;
   qty: number;
 }
 
-export interface InvoiceKirimDataType {
-  company: {
-    name: string;
-    address: string;
-  };
+export interface IInvoiceKirimDataType {
+  company: Pick<ICompanyInfoType, "name" | "address">;
   meta: {
     tglKirim: string;
     ongkir: number;
   };
-  customer: {
-    nama: string;
-    noWa: string;
-  };
-  items: InvoiceKirimItem[];
+  customer: Pick<IPelangganType, "nama" | "noWa">;
+  items: IInvoiceKirimItemType[];
   summary: {
     totalQty: number;
   };

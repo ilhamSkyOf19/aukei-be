@@ -1,10 +1,9 @@
 import prisma from "../libs/prisma";
 import { Prisma } from "../../generated/prisma/client";
 import {
-  CreateStockOpnameDetailItemType,
-  FindStockOpnameDetailType,
+  RequestCreateStockOpnameDetailItemType,
   ResponseStockOpnameDetailType,
-  UpdateStockOpnameDetailType,
+  RequestUpdateStockOpnameDetailType,
 } from "../models/stokOpnameDetail.model";
 import {
   JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE,
@@ -302,7 +301,7 @@ export class StockOpnameDetailServices {
   // ============================================================
   static async createMany(params: {
     req: Array<
-      CreateStockOpnameDetailItemType & {
+      RequestCreateStockOpnameDetailItemType & {
         stockOpnameId: number;
         stokSistem: number;
         hargaModalSatuan: number;
@@ -379,7 +378,7 @@ export class StockOpnameDetailServices {
   static async update(params: {
     id: number;
 
-    req: UpdateStockOpnameDetailType & {
+    req: RequestUpdateStockOpnameDetailType & {
       stokSistem?: number;
       hargaModalSatuan?: number;
     };

@@ -2,12 +2,12 @@ import { formatDate } from "date-fns";
 import prisma from "../libs/prisma";
 import {
   DiskonType,
-  InvoiceDataType,
-  InvoiceItem,
-  InvoiceKirimDataType,
-  InvoiceKirimItem,
-  InvoiceKreditDataType,
-  InvoiceTempoPaymentDataType,
+  IInvoiceDataType,
+  IInvoiceItemType,
+  IInvoiceKirimDataType,
+  IInvoiceKirimItemType,
+  IInvoiceKreditDataType,
+  IInvoiceTempoPaymentDataType,
 } from "../models/invoice.model";
 import {
   COMPANY_INFO,
@@ -23,7 +23,7 @@ export class InvoiceServices {
   static async findInvoiceByTransactionId(params: {
     diskonType: DiskonType;
     transactionId: number;
-  }): Promise<InvoiceDataType | null> {
+  }): Promise<IInvoiceDataType | null> {
     const transaction = await prisma.transaction.findUnique({
       where: {
         id: params.transactionId,
@@ -95,7 +95,7 @@ export class InvoiceServices {
       kembalian += Number(payment.kembalian);
     }
 
-    const items: InvoiceItem[] = transaction.details.map((item, index) => {
+    const items: IInvoiceItemType[] = transaction.details.map((item, index) => {
       const harga = Number(item.hargaJual);
       const qty = item.quantity;
       const totalHarga = Number(item.totalHarga);
@@ -188,7 +188,7 @@ export class InvoiceServices {
 
   static async findInvoiceKirimByTransactionId(params: {
     transactionId: number;
-  }): Promise<InvoiceKirimDataType | null> {
+  }): Promise<IInvoiceKirimDataType | null> {
     const transaction = await prisma.transaction.findUnique({
       where: {
         id: params.transactionId,
@@ -222,7 +222,7 @@ export class InvoiceServices {
       return null;
     }
 
-    const items: InvoiceKirimItem[] = transaction.details.map(
+    const items: IInvoiceKirimItemType[] = transaction.details.map(
       (item, index) => ({
         no: index + 1,
         kodeBarang: item.kodeProduk,
@@ -269,7 +269,7 @@ export class InvoiceServices {
 
   static async findTempoScheduleByTransactionId(params: {
     transactionId: number;
-  }): Promise<InvoiceKreditDataType | null> {
+  }): Promise<IInvoiceKreditDataType | null> {
     const transaction = await prisma.transaction.findUnique({
       where: {
         id: params.transactionId,
@@ -399,7 +399,7 @@ export class InvoiceServices {
 
   static async findInvoiceTempoPayment(params: {
     installmentId: number;
-  }): Promise<InvoiceTempoPaymentDataType | null> {
+  }): Promise<IInvoiceTempoPaymentDataType | null> {
     const where: Prisma.TempoPaymentWhereInput = {
       tempoInstallmentId: params.installmentId,
     };

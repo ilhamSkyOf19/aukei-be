@@ -6,10 +6,12 @@ import {
 import { ResponseTransactionPaymentType } from "./paymentTransaction.model";
 import { IPelangganType } from "./pelanggan.model";
 import {
-  CreateInstallmentType,
+  RequestCreateTempoInstallmentType,
   ITempoInstallmentType,
-  ResponseInstallmentType,
+  ResponseTempoInstallmentType,
 } from "./tempoInstallment.model";
+
+// TEMPO
 
 export interface ITempo {
   id: number;
@@ -24,33 +26,16 @@ export interface ITempo {
   updatedAt: Date;
 }
 
-// create
-interface CreateTempoType extends Pick<
+// REQUEST
+
+export type RequestCreateTempoDataType = Pick<
   ITempo,
   "uangMuka" | "periode" | "jumlahCicilan"
-> {}
+> & {
+  installments?: RequestCreateTempoInstallmentType[];
+};
 
-export interface DataTempoType extends CreateTempoType {
-  installments?: CreateInstallmentType[];
-}
-
-// // create for service
-
-export interface CreateTempoForServiceType extends Pick<
-  ITempo,
-  "periode" | "totalTagihan" | "transactionId" | "uangMuka" | "jumlahCicilan"
-> {
-  paymentUangMuka?: {
-    metodePaymentUangMuka: PAYMENT_METHOD_TYPE;
-    dibayar: number;
-    kembalian: number;
-  };
-  installments: CreateInstallmentType[];
-  kasirId: number;
-}
-
-// create for service
-export interface CreateTempoForRequestType extends Pick<
+export interface RequestCreateTempoType extends Pick<
   ITempo,
   "periode" | "transactionId" | "uangMuka" | "jumlahCicilan"
 > {
@@ -59,27 +44,36 @@ export interface CreateTempoForRequestType extends Pick<
     dibayar: number;
     kembalian: number;
   };
-  installments: CreateInstallmentType[];
+  installments: RequestCreateTempoInstallmentType[];
 }
 
-export interface CreateTempoNonWithInstallmentForServiceType extends Pick<
+// SERVICE
+
+export interface ServiceCreateTempoType extends Pick<
   ITempo,
   "periode" | "totalTagihan" | "transactionId" | "uangMuka" | "jumlahCicilan"
-> {}
+> {
+  paymentUangMuka?: {
+    metodePaymentUangMuka: PAYMENT_METHOD_TYPE;
+    dibayar: number;
+    kembalian: number;
+  };
+  installments: RequestCreateTempoInstallmentType[];
+  kasirId: number;
+}
 
-// response tempo
-export interface ResponseTempoType extends ITempo {}
-
-// to response
-export const toResponseTempo = (tempo: ResponseTempoType): ResponseTempoType =>
-  tempo;
-
-export interface ResponseNonInstallmentTempoType extends Omit<
+export type ServiceCreateNonInstallmentTempoType = Pick<
   ITempo,
-  "installments"
-> {}
+  "periode" | "totalTagihan" | "transactionId" | "uangMuka" | "jumlahCicilan"
+>;
 
-export interface DataTempoForResponseType {
+// RESPONSE
+
+export type ResponseTempoType = ITempo;
+
+export type ResponseNonInstallmentTempoType = Omit<ITempo, "installments">;
+
+export interface ResponseTempoDataType {
   id: number;
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
   totalTransaksiTempo: number;
@@ -89,14 +83,12 @@ export interface DataTempoForResponseType {
   status: TEMPO_STATUS_TYPE;
 }
 
-// response tempo with pelanggan
 export interface ResponseTempoWithPelangganWithMetaType {
-  data: DataTempoForResponseType[];
+  data: ResponseTempoDataType[];
   meta: MetaType;
 }
 
-// response statistik
-export interface ResponseStatistikTempo {
+export interface ResponseStatistikTempoType {
   pelanggan?: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
   totalPelanggan: number;
   totalTagihanBelumSelesai: number;
@@ -121,14 +113,12 @@ export interface ResponseTempoWithPelangganDetailType {
   status: TEMPO_STATUS_TYPE;
 }
 
-// tempo detail
 export interface ResponseTempoWithPelangganDetailWithMetaType {
   data: ResponseTempoWithPelangganDetailType[];
   meta: MetaType;
 }
 
-// response
-export interface ResponseTempoWithInstallment extends Pick<
+export interface ResponseTempoWithInstallmentType extends Pick<
   ITempo,
   "uangMuka" | "jumlahCicilan" | "periode"
 > {
@@ -142,7 +132,7 @@ export interface ResponseTempoWithInstallment extends Pick<
   totalTagihan: number;
   sisaTagihan: number;
   totalTagihanLunas: number;
-  installments: ResponseInstallmentType[];
+  installments: ResponseTempoInstallmentType[];
   paymentTransactions?: Pick<
     ResponseTransactionPaymentType,
     "metodePembayaran" | "nominal" | "diBayar" | "kembalian"

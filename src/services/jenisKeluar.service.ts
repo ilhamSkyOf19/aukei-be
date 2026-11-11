@@ -1,15 +1,14 @@
 import prisma from "../libs/prisma";
+
 import {
-  CreateJenisKeluarType,
+  RequestCreateJenisKeluarType,
   ResponseJenisKeluarType,
-  toResponseJenisKeluar,
-  UpdateJenisKeluarType,
+  RequestUpdateJenisKeluarType,
 } from "../models/jenisKeluar.model";
 
 export class JenisKeluarServices {
-  // find all
+  // FIND ALL
   static async findAll(): Promise<ResponseJenisKeluarType[] | null> {
-    // call db
     const result = await prisma.jenisKeluar.findMany({
       select: {
         id: true,
@@ -19,12 +18,11 @@ export class JenisKeluarServices {
       },
     });
 
-    return result.map((item) => toResponseJenisKeluar(item));
+    return result;
   }
 
-  // find by id
+  // FIND BY ID
   static async findById(id: number): Promise<ResponseJenisKeluarType | null> {
-    // call db
     const result = await prisma.jenisKeluar.findUnique({
       where: {
         id,
@@ -37,20 +35,17 @@ export class JenisKeluarServices {
       },
     });
 
-    // not found
     if (!result) {
       return null;
     }
 
-    // return
-    return toResponseJenisKeluar(result);
+    return result;
   }
 
-  // create
+  // CREATE
   static async create(
-    req: CreateJenisKeluarType,
+    req: RequestCreateJenisKeluarType,
   ): Promise<ResponseJenisKeluarType | null> {
-    // call db
     const result = await prisma.jenisKeluar.create({
       data: req,
       select: {
@@ -61,15 +56,15 @@ export class JenisKeluarServices {
       },
     });
 
-    // return
-    return toResponseJenisKeluar(result);
+    return result;
   }
 
-  // update
+  // UPDATE
   static async update(
-    req: UpdateJenisKeluarType,
+    req: RequestUpdateJenisKeluarType & {
+      id: number;
+    },
   ): Promise<ResponseJenisKeluarType | null> {
-    // call db
     const result = await prisma.jenisKeluar.update({
       where: {
         id: req.id,
@@ -84,13 +79,12 @@ export class JenisKeluarServices {
         updatedAt: true,
       },
     });
-    // return
-    return toResponseJenisKeluar(result);
+
+    return result;
   }
 
-  // detele
+  // DELETE
   static async delete(id: number): Promise<ResponseJenisKeluarType | null> {
-    // call db
     const result = await prisma.jenisKeluar.delete({
       where: {
         id,
@@ -103,13 +97,11 @@ export class JenisKeluarServices {
       },
     });
 
-    // return
-    return toResponseJenisKeluar(result);
+    return result;
   }
 
-  // check jenis keluar in barang keluar
+  // CHECK JENIS KELUAR IN BARANG KELUAR
   static async checkJenisKeluarInBarang(id: number): Promise<boolean> {
-    // call db
     const result = await prisma.barangKeluar.count({
       where: {
         jenisKeluarId: id,

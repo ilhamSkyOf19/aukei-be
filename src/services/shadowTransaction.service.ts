@@ -1,17 +1,9 @@
 import { endOfDay, endOfYear, startOfDay, startOfYear } from "date-fns";
 
 import {
-  CandidateTransaction,
-  CreateShadowTransactionType,
-  CustomShadowTransactionResponseType,
-  ResponseCreateShadowTransactionType,
+  ICandidateTransactionType,
+  ResponseCustomShadowTransactionType,
   SelectedTransaction,
-  ShadowTempoInstallmentResponseType,
-  ShadowTempoPaymentResponseType,
-  ShadowTempoResponseType,
-  ShadowTransactionDetailResponseType,
-  ShadowTransactionPaymentResponseType,
-  ShadowTransactionResponseType,
 } from "../models/shadowTransaction.model";
 import prisma from "../libs/prisma";
 import { AppError } from "../types/response.type";
@@ -612,7 +604,7 @@ export class ShadowTransactionServices {
     shadowFeatureId: number;
     periode: number;
     customOmzet: number;
-  }): Promise<CustomShadowTransactionResponseType> {
+  }): Promise<ResponseCustomShadowTransactionType> {
     const { shadowFeatureId, periode, customOmzet } = params;
 
     // ============================================================
@@ -719,7 +711,7 @@ export class ShadowTransactionServices {
     // Ongkir tidak masuk ke target omzet.
     // ============================================================
 
-    const candidates: CandidateTransaction[] = transactions
+    const candidates: ICandidateTransactionType[] = transactions
       .map((transaction) => {
         const omzet = transaction.details.reduce(
           (total, detail) => total + Number(detail.subtotal),
@@ -802,7 +794,7 @@ export class ShadowTransactionServices {
       // KELOMPOKKAN BERDASARKAN TANGGAL
       // ==========================================================
 
-      const transactionsByDate = new Map<string, CandidateTransaction[]>();
+      const transactionsByDate = new Map<string, ICandidateTransactionType[]>();
 
       for (const candidate of candidates) {
         const dateKey = getDateKey(candidate?.completedAt ?? new Date());
@@ -820,7 +812,7 @@ export class ShadowTransactionServices {
       // AMBIL 1 TRANSAKSI TERKECIL SETIAP HARI
       // ==========================================================
 
-      const mandatoryTransactions: CandidateTransaction[] = [];
+      const mandatoryTransactions: ICandidateTransactionType[] = [];
 
       const mandatoryIds = new Set<number>();
 
@@ -1114,9 +1106,9 @@ export class ShadowTransactionServices {
   // ============================================================
 
   private static selectOptionalTransactions(
-    candidates: CandidateTransaction[],
+    candidates: ICandidateTransactionType[],
     target: number,
-  ): CandidateTransaction[] {
+  ): ICandidateTransactionType[] {
     if (target <= 0 || candidates.length === 0) {
       return [];
     }
@@ -1129,7 +1121,7 @@ export class ShadowTransactionServices {
      */
     const sorted = [...candidates].sort((a, b) => b.omzet - a.omzet);
 
-    const selected: CandidateTransaction[] = [];
+    const selected: ICandidateTransactionType[] = [];
 
     let currentTotal = 0;
 
@@ -1153,11 +1145,11 @@ export class ShadowTransactionServices {
   // ============================================================
 
   private static optimizeSelection(
-    selected: CandidateTransaction[],
-    allCandidates: CandidateTransaction[],
+    selected: ICandidateTransactionType[],
+    allCandidates: ICandidateTransactionType[],
     target: number,
     mandatoryIds: Set<number>,
-  ): CandidateTransaction[] {
+  ): ICandidateTransactionType[] {
     let current = [...selected];
 
     let currentTotal = current.reduce(
@@ -1271,8 +1263,8 @@ export class ShadowTransactionServices {
 
       let bestSwap:
         | {
-            remove: CandidateTransaction;
-            add: CandidateTransaction;
+            remove: ICandidateTransactionType;
+            add: ICandidateTransactionType;
             total: number;
             error: number;
           }

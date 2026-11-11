@@ -6,8 +6,8 @@ import {
 } from "../types/constant.types";
 
 import {
-  CreateStockOpnameDetailArrayType,
-  UpdateStockOpnameDetailType,
+  RequestCreateStockOpnameDetailType,
+  RequestUpdateStockOpnameDetailType,
 } from "../models/stokOpnameDetail.model";
 
 export class StockOpnameDetailValidation {
@@ -58,7 +58,7 @@ export class StockOpnameDetailValidation {
         )
         .min(1, "Minimal satu detail stock opname"),
     })
-    .strict() satisfies z.ZodType<CreateStockOpnameDetailArrayType>;
+    .strict() satisfies z.ZodType<RequestCreateStockOpnameDetailType>;
 
   // ============================================================
   // UPDATE STOCK OPNAME DETAIL
@@ -91,5 +91,5 @@ export class StockOpnameDetailValidation {
       {
         message: "Minimal satu data harus diubah",
       },
-    ) satisfies z.ZodType<UpdateStockOpnameDetailType>;
+    ) satisfies z.ZodType<RequestUpdateStockOpnameDetailType>;
 }

@@ -1,14 +1,14 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { aclMiddleware } from "../middlewares/acl.middleware";
-import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { validationParams } from "../middlewares/validationParams.middleware";
-import { GlobalValidation } from "../validations/global.validation";
 import { TransactionDetailOldControllers } from "../controllers/transactionDetailOld.controller";
+import { GlobalValidation } from "../validations/global.validation";
+import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 
 const transactionDetailOldRoute: Router = Router();
 
-// create
+// CREATE
 transactionDetailOldRoute.post(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -16,7 +16,7 @@ transactionDetailOldRoute.post(
   TransactionDetailOldControllers.createOld,
 );
 
-// delete by transaction id old
+// DELETE BY TRANSACTION ID OLD
 transactionDetailOldRoute.delete(
   "/transaction/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -24,5 +24,4 @@ transactionDetailOldRoute.delete(
   TransactionDetailOldControllers.deleteByTransactionId,
 );
 
-// export default
 export default transactionDetailOldRoute;

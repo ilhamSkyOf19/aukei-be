@@ -3,7 +3,7 @@ import { IBarangKeluarDetailType } from "./barangKeluarDetail.model";
 import { IJenisKeluarType } from "./jenisKeluar.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 
-interface IBarangKeluarType {
+export interface IBarangKeluarType {
   id: number;
   kodeReferensi: string;
   tanggalKeluar: Date;
@@ -21,45 +21,35 @@ interface IBarangKeluarType {
   updatedAt: Date;
 }
 
-// create rquest
-export interface CreateBarangKeluarForRequestType extends Pick<
+export type RequestCreateBarangKeluarType = Pick<
   IBarangKeluarType,
   "tanggalKeluar"
-> {
+> & {
   keterangan?: string;
   jenisKeluarId: number;
-}
+};
 
-// updatfe rquest2
-export interface UpdateBarangKeluarForRequestType extends Partial<CreateBarangKeluarForRequestType> {}
+export type RequestUpdateBarangKeluarType =
+  Partial<RequestCreateBarangKeluarType>;
 
-// create
-export interface CreateBarangKeluarForServiceType extends Pick<
+export type ServiceCreateBarangKeluarType = Pick<
   IBarangKeluarType,
   "tanggalKeluar"
-> {
+> & {
   kodeReferensi?: string;
   keterangan?: string;
   jenisKeluarId: number;
-}
+};
 
-// update
-export interface UpdateBarangKeluarForServiceType extends Partial<
-  Omit<CreateBarangKeluarForServiceType, "kodeReferensi">
-> {}
+export type ServiceUpdateBarangKeluarType = Partial<
+  Omit<ServiceCreateBarangKeluarType, "kodeReferensi">
+>;
 
-// response
-export interface ResponseBarangKeluarType extends Omit<
+export type ResponseBarangKeluarType = Omit<
   IBarangKeluarType,
   "detailBarangKeluars"
-> {}
+>;
 
-// to response
-export const toResponseBarangKeluar = (
-  barangKeluar: ResponseBarangKeluarType,
-): ResponseBarangKeluarType => barangKeluar;
-
-// response with meta
 export interface ResponseBarangKeluarWithMetaType {
   data: (ResponseBarangKeluarType & {
     tanggalDiajukan?: Date | null;
@@ -68,7 +58,6 @@ export interface ResponseBarangKeluarWithMetaType {
   meta: MetaType;
 }
 
-// find by id
 export interface ResponseBarangKeluarWithDetailType extends ResponseBarangKeluarType {
   detailBarangKeluars: Array<
     Omit<IBarangKeluarDetailType, "barangKeluarId"> & {
@@ -82,13 +71,7 @@ export interface ResponseBarangKeluarWithDetailType extends ResponseBarangKeluar
   tanggalDiajukan?: Date | null;
 }
 
-// to response detail
-export const toResponseBarangKeluarWithDetail = (
-  barangKeluar: ResponseBarangKeluarWithDetailType,
-): ResponseBarangKeluarWithDetailType => barangKeluar;
-
-// posted
-export interface PostedBarangKeluarForServiceType {
+export type ServicePostedBarangKeluarType = {
   barangKeluarId: number;
   produks: {
     id: number;
@@ -96,4 +79,4 @@ export interface PostedBarangKeluarForServiceType {
     barangKeluarDetailId: number;
   }[];
   status: STATUS_INVENTORI_TYPE;
-}
+};

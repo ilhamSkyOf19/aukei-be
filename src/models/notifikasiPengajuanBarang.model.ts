@@ -1,7 +1,7 @@
 import { MetaType, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { ResponsePengajuanBarangType } from "./pengajuanBarang.model";
 
-export interface ResponseNotifkasiPengajuanBarangType extends Pick<
+export type ResponseNotifikasiPengajuanBarangType = Pick<
   ResponsePengajuanBarangType,
   | "author"
   | "barangKeluarId"
@@ -10,15 +10,14 @@ export interface ResponseNotifkasiPengajuanBarangType extends Pick<
   | "keterangan"
   | "status"
   | "id"
-> {}
+>;
 
 export interface ResponseNotifikasiPengajuanBarangWithMetaType {
-  data: ResponseNotifkasiPengajuanBarangType[];
+  data: ResponseNotifikasiPengajuanBarangType[];
   meta: MetaType;
 }
 
-// push notifikasi
-export interface PushNotifikasiPengajuanBarangType {
+export interface ServicePushNotifikasiPengajuanBarangType {
   barangMasukId?: number;
   barangKeluarId?: number;
   authorId: number;

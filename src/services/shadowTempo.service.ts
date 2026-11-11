@@ -1,19 +1,15 @@
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
-  DataTempoForResponseType,
-  ResponseTempoWithInstallment,
+  ResponseTempoDataType,
   ResponseTempoWithPelangganWithMetaType,
 } from "../models/tempo.model";
 import {
-  INSTALLMENT_STATUS_TYPE,
   PAYMENT_METHOD_TYPE,
   TEMPO_STATUS_TYPE,
-  TRANSACTION_PAYMENT_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
-import { ResponseInstallmentType } from "../models/tempoInstallment.model";
 import { hitungStatistikTempo } from "../utils/tempoStatistik";
 
 export class ShadowTempoServices {
@@ -129,7 +125,7 @@ export class ShadowTempoServices {
       return null;
     }
 
-    const data: DataTempoForResponseType[] = result
+    const data: ResponseTempoDataType[] = result
       .filter(
         (
           item,

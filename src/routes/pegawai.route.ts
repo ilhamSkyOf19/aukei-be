@@ -8,15 +8,15 @@ import { GlobalValidation } from "../validations/global.validation";
 import { PegawaiControllers } from "../controllers/pegawai.controller";
 import { validation } from "../middlewares/validation.middleware";
 import {
-  CreatePegawaiForRequestType,
-  UpdatePegawaiForRequestType,
+  RequestCreatePegawaiType,
+  RequestUpdatePegawaiType,
 } from "../models/pegawai.model";
 import { PegawaiValidations } from "../validations/pegawai.validation";
 import { validationParams } from "../middlewares/validationParams.middleware";
 
 const pegawaiRoute: Router = Router();
 
-// find all
+// FIND ALL
 pegawaiRoute.get(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -24,15 +24,15 @@ pegawaiRoute.get(
   PegawaiControllers.findAll,
 );
 
-// create
+// CREATE
 pegawaiRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validation<CreatePegawaiForRequestType>(PegawaiValidations.CREATE),
+  validation<RequestCreatePegawaiType>(PegawaiValidations.CREATE),
   PegawaiControllers.create,
 );
 
-// update is active
+// UPDATE ACTIVE STATUS
 pegawaiRoute.patch(
   "/:id/active",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -41,16 +41,16 @@ pegawaiRoute.patch(
   PegawaiControllers.updateIsActive,
 );
 
-// update
+// UPDATE
 pegawaiRoute.patch(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation<UpdatePegawaiForRequestType>(PegawaiValidations.UPDATE),
+  validation<RequestUpdatePegawaiType>(PegawaiValidations.UPDATE),
   PegawaiControllers.update,
 );
 
-// delete many
+// DELETE MANY
 pegawaiRoute.delete(
   "/delete-many",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -58,7 +58,7 @@ pegawaiRoute.delete(
   PegawaiControllers.deleteMany,
 );
 
-// delete
+// DELETE
 pegawaiRoute.delete(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -66,5 +66,4 @@ pegawaiRoute.delete(
   PegawaiControllers.delete,
 );
 
-// exp
 export default pegawaiRoute;

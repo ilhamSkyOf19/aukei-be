@@ -1,11 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
-import { AuthRequest } from "../types/request.type";
 import { PeriodeShadowServices } from "../services/periodeShadow.service";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
-  CreatePeriodeShadowRequestType,
+  RequestCreatePeriodeShadowType,
+  RequestUpdatePeriodeShadowType,
   ResponsePeriodeShadowType,
-  UpdatePeriodeShadowRequestType,
 } from "../models/periodeShadow.model";
 
 export class PeriodeShadowControllers {
@@ -27,7 +26,7 @@ export class PeriodeShadowControllers {
         ResponsePeriodeShadowType & {
           lastGenerate?: Date | null;
         }
-      > | null>(data, res, 200, "Berhasil mengambil data periode shadow");
+      > | null>(data, res, 200, "Data periode shadow berhasil dimuat");
     } catch (error) {
       next(error);
     }
@@ -56,7 +55,7 @@ export class PeriodeShadowControllers {
         data,
         res,
         200,
-        "Berhasil mengambil data periode shadow",
+        "Data periode shadow berhasil dimuat",
       );
     } catch (error) {
       next(error);
@@ -64,22 +63,20 @@ export class PeriodeShadowControllers {
   }
 
   static async create(
-    req: Request<{}, {}, CreatePeriodeShadowRequestType>,
+    req: Request<{}, {}, RequestCreatePeriodeShadowType>,
     res: Response<ResponseStructure<ResponsePeriodeShadowType | null>>,
     next: NextFunction,
   ) {
     try {
-      const data = req.body;
-
       const result = await PeriodeShadowServices.create({
-        data,
+        data: req.body,
       });
 
       return ResponseResult.success<ResponsePeriodeShadowType | null>(
         result,
         res,
         201,
-        "Berhasil membuat periode shadow",
+        "Periode shadow berhasil dibuat",
       );
     } catch (error) {
       next(error);
@@ -87,7 +84,7 @@ export class PeriodeShadowControllers {
   }
 
   static async update(
-    req: Request<{}, {}, UpdatePeriodeShadowRequestType>,
+    req: Request<{}, {}, RequestUpdatePeriodeShadowType>,
     res: Response<
       ResponseStructure<ResponsePeriodeShadowType | null>,
       {
@@ -101,18 +98,16 @@ export class PeriodeShadowControllers {
     try {
       const { id } = res.locals.validatedParams;
 
-      const data = req.body;
-
       const result = await PeriodeShadowServices.update({
         id,
-        data,
+        data: req.body,
       });
 
       return ResponseResult.success<ResponsePeriodeShadowType | null>(
         result,
         res,
         200,
-        "Berhasil mengubah periode shadow",
+        "Periode shadow berhasil diperbarui",
       );
     } catch (error) {
       next(error);
@@ -138,7 +133,10 @@ export class PeriodeShadowControllers {
         id,
       });
 
-      return ResponseResult.successNoContent(res);
+      return ResponseResult.successNoContent(
+        res,
+        "Periode shadow berhasil dihapus",
+      );
     } catch (error) {
       next(error);
     }

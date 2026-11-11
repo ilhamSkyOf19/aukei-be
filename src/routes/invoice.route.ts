@@ -1,13 +1,14 @@
 import { Router } from "express";
 import { InvoiceControllers } from "../controllers/invoice.controller";
-import { validationParams } from "../middlewares/validationParams.middleware";
-import { GlobalValidation } from "../validations/global.validation";
 import { authMiddleware } from "../middlewares/auth.middleware";
+import { validationParams } from "../middlewares/validationParams.middleware";
 import { validationQuery } from "../middlewares/validationQuery.model";
 import { DiskonType } from "../models/invoice.model";
+import { GlobalValidation } from "../validations/global.validation";
 
 const invoiceRoute: Router = Router();
 
+// PRINT TRANSACTION
 invoiceRoute.get(
   "/print/:id",
   authMiddleware,
@@ -18,6 +19,7 @@ invoiceRoute.get(
   InvoiceControllers.print,
 );
 
+// PRINT DELIVERY INVOICE
 invoiceRoute.get(
   "/print-kirim-barang/:id",
   authMiddleware,
@@ -25,7 +27,7 @@ invoiceRoute.get(
   InvoiceControllers.printInvoiceKirimBarang,
 );
 
-// print kredit
+// PRINT CREDIT INVOICE
 invoiceRoute.get(
   "/print-kredit/:id",
   authMiddleware,
@@ -33,7 +35,7 @@ invoiceRoute.get(
   InvoiceControllers.printInvoiceKredit,
 );
 
-// print payment kredit
+// PRINT CREDIT PAYMENT
 invoiceRoute.get(
   "/print-kredit-payment/:id",
   authMiddleware,
@@ -41,7 +43,7 @@ invoiceRoute.get(
   InvoiceControllers.printInvoiceKreditPayment,
 );
 
-// print invoice barang masuk
+// PRINT GOODS RECEIPT INVOICE
 invoiceRoute.get(
   "/print-barang-masuk/:id",
   authMiddleware,
@@ -49,7 +51,7 @@ invoiceRoute.get(
   InvoiceControllers.printInvoiceBarangMasuk,
 );
 
-// print invoice barang keluar
+// PRINT GOODS ISSUE INVOICE
 invoiceRoute.get(
   "/print-barang-keluar/:id",
   authMiddleware,
@@ -57,7 +59,7 @@ invoiceRoute.get(
   InvoiceControllers.printInvoiceBarangKeluar,
 );
 
-// download pdf
+// DOWNLOAD TRANSACTION PDF
 invoiceRoute.get(
   "/:id/transaksi-pdf",
   authMiddleware,
@@ -68,6 +70,7 @@ invoiceRoute.get(
   InvoiceControllers.downloadInvoicePdf,
 );
 
+// DOWNLOAD CREDIT PDF
 invoiceRoute.get(
   "/kredit/:id/pdf",
   authMiddleware,
@@ -75,7 +78,7 @@ invoiceRoute.get(
   InvoiceControllers.downloadInvoiceKreditPdf,
 );
 
-// barang masuk
+// DOWNLOAD GOODS RECEIPT PDF
 invoiceRoute.get(
   "/barang-masuk/:id/pdf",
   authMiddleware,
@@ -83,7 +86,7 @@ invoiceRoute.get(
   InvoiceControllers.downloadInvoiceBarangMasukPdf,
 );
 
-// barang keluar
+// DOWNLOAD GOODS ISSUE PDF
 invoiceRoute.get(
   "/barang-keluar/:id/pdf",
   authMiddleware,
@@ -91,6 +94,7 @@ invoiceRoute.get(
   InvoiceControllers.downloadInvoiceBarangKeluarPdf,
 );
 
+// DOWNLOAD CREDIT PAYMENT PDF
 invoiceRoute.get(
   "/kredit-payment/:id/pdf",
   authMiddleware,

@@ -1,10 +1,10 @@
 import { NextFunction, Request, Response } from "express";
 import {
-  LoginPenggunaInternalType,
+  RequestLoginPenggunaInternalType,
   PayloadPenggunaInternalType,
-  RegisterPenggunaInternalType,
+  RequestRegisterPenggunaInternalType,
   ResponsePenggunaInternalType,
-  UpdateDataPenggunaType,
+  RequestUpdateDataPenggunaType,
 } from "../models/penggunaInternal.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { PenggunaInternalServices } from "../services/penggunaInternal.service";
@@ -23,8 +23,9 @@ import {
 import prisma from "../libs/prisma";
 
 export class AuthControllers {
+  // REGISTER
   static async register(
-    req: Request<{}, {}, RegisterPenggunaInternalType>,
+    req: Request<{}, {}, RequestRegisterPenggunaInternalType>,
     res: Response<ResponseStructure<ResponsePenggunaInternalType | null>>,
     next: NextFunction,
   ) {
@@ -37,22 +38,23 @@ export class AuthControllers {
         nama: nama.trim(),
         username: username.trim(),
         password: hashedPassword,
-        role: role,
+        role,
       });
 
       return ResponseResult.success<ResponsePenggunaInternalType | null>(
         service,
         res,
         201,
-        "success register user",
+        "Pengguna berhasil didaftarkan",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // LOGIN
   static async login(
-    req: Request<{}, {}, LoginPenggunaInternalType>,
+    req: Request<{}, {}, RequestLoginPenggunaInternalType>,
     res: Response,
     next: NextFunction,
   ) {
@@ -64,7 +66,11 @@ export class AuthControllers {
       });
 
       if (!service || !service.isActive) {
-        return ResponseResult.error(res, 400, "Data tidak valid");
+        return ResponseResult.error(
+          res,
+          400,
+          "Email/username atau kata sandi tidak valid",
+        );
       }
 
       const isMatch = await bcrypt.compare(
@@ -73,7 +79,11 @@ export class AuthControllers {
       );
 
       if (!isMatch) {
-        return ResponseResult.error(res, 400, "Data tidak valid");
+        return ResponseResult.error(
+          res,
+          400,
+          "Email/username atau kata sandi tidak valid",
+        );
       }
 
       const { password, ...payload } = service;
@@ -90,20 +100,20 @@ export class AuthControllers {
       });
 
       res.cookie("token", accessToken, accessCookieOptions);
-
       res.cookie("refreshToken", refreshToken, refreshCookieOptions);
 
       return ResponseResult.success<PayloadPenggunaInternalType | null>(
         payload,
         res,
         200,
-        "success login user",
+        "Berhasil masuk",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // GET CURRENT USER
   static async me(
     req: AuthRequest,
     res: Response<ResponseStructure<PayloadPenggunaInternalType | null>>,
@@ -112,26 +122,37 @@ export class AuthControllers {
     try {
       const data = req.data;
 
-      if (!data) return ResponseResult.unauthorized(res, "Token not found");
+      if (!data) {
+        return ResponseResult.unauthorized(
+          res,
+          "Sesi tidak valid atau telah berakhir",
+        );
+      }
 
       const service = await PenggunaInternalServices.findByIdAndRole({
         id: data.id,
         role: data.role,
       });
 
-      if (!service) return ResponseResult.unauthorized(res, "Token not found");
+      if (!service) {
+        return ResponseResult.unauthorized(
+          res,
+          "Sesi tidak valid atau telah berakhir",
+        );
+      }
 
       return ResponseResult.success<PayloadPenggunaInternalType | null>(
         service,
         res,
         200,
-        "success login user",
+        "Data pengguna berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // LOGOUT
   static async logout(req: Request, res: Response, next: NextFunction) {
     try {
       const rawRefreshToken = req.cookies?.refreshToken;
@@ -150,14 +171,15 @@ export class AuthControllers {
 
       clearAuthCookies(res);
 
-      return ResponseResult.success(null, res, 200, "Logout berhasil");
+      return ResponseResult.success(null, res, 200, "Berhasil keluar");
     } catch (error) {
       next(error);
     }
   }
 
+  // DELETE USER
   static async delete(
-    req: AuthRequest,
+    _req: AuthRequest,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
     next: NextFunction,
   ) {
@@ -166,20 +188,31 @@ export class AuthControllers {
 
       const findPengguna = await PenggunaInternalServices.findById(id);
 
-      if (!findPengguna)
-        return ResponseResult.error(res, 404, "User not found");
+      if (!findPengguna) {
+        return ResponseResult.error(res, 404, "Pengguna tidak ditemukan");
+      }
 
-      if (findPengguna.role === ROLE_INTERNAL_TYPE.OWNER)
-        return ResponseResult.forbidden(res, "Forbidden");
+      if (findPengguna.role === ROLE_INTERNAL_TYPE.OWNER) {
+        return ResponseResult.forbidden(
+          res,
+          "Anda tidak memiliki izin untuk melakukan tindakan ini",
+        );
+      }
 
       await PenggunaInternalServices.delete(findPengguna.id);
 
-      return ResponseResult.success(null, res, 200, "success delete user");
+      return ResponseResult.success(
+        null,
+        res,
+        200,
+        "Pengguna berhasil dihapus",
+      );
     } catch (error) {
       next(error);
     }
   }
 
+  // UPDATE PASSWORD
   static async updatePassword(
     req: AuthRequest<{}, {}, { password: string; confirmPassword: string }>,
     res: Response<ResponseStructure<PayloadPenggunaInternalType | null>>,
@@ -187,15 +220,17 @@ export class AuthControllers {
   ) {
     try {
       const { id } = req.data as PayloadPenggunaInternalType;
-
       const { password } = req.body;
+
       const hashedPassword = await bcrypt.hash(password, 10);
 
       const service = await PenggunaInternalServices.updatePassword(id, {
         password: hashedPassword,
       });
 
-      if (!service) return ResponseResult.error(res, 404, "User not found");
+      if (!service) {
+        return ResponseResult.error(res, 404, "Pengguna tidak ditemukan");
+      }
 
       const resetToken: string | null = req.cookies?.reset_token;
 
@@ -209,25 +244,27 @@ export class AuthControllers {
         service,
         res,
         200,
-        "success update password",
+        "Kata sandi berhasil diperbarui",
       );
     } catch (error) {
-      console.log(error);
+      next(error);
     }
   }
 
+  // UPDATE USER DATA
   static async updateDataPengguna(
     req: AuthRequest<
       {},
       {},
-      Partial<Pick<UpdateDataPenggunaType, "email" | "nama" | "username">>
+      Partial<
+        Pick<RequestUpdateDataPenggunaType, "email" | "nama" | "username">
+      >
     >,
     res: Response<ResponseStructure<PayloadPenggunaInternalType | null>>,
     next: NextFunction,
   ) {
     try {
       const { id } = req.data as PayloadPenggunaInternalType;
-
       const { email, nama, username } = req.body;
 
       const service = await PenggunaInternalServices.updateNameAndEmail({
@@ -239,19 +276,22 @@ export class AuthControllers {
         },
       });
 
-      if (!service) return ResponseResult.error(res, 404, "User not found");
+      if (!service) {
+        return ResponseResult.error(res, 404, "Pengguna tidak ditemukan");
+      }
 
       return ResponseResult.success<PayloadPenggunaInternalType | null>(
         service,
         res,
         200,
-        "success update password",
+        "Data pengguna berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // REFRESH TOKEN
   static async refresh(req: Request, res: Response, next: NextFunction) {
     try {
       const rawRefreshToken = req.cookies?.refreshToken;
@@ -282,7 +322,7 @@ export class AuthControllers {
 
         return ResponseResult.unauthorized(
           res,
-          "Sesi tidak valid atau kedaluwarsa",
+          "Sesi tidak valid atau telah berakhir",
         );
       }
 
@@ -319,15 +359,9 @@ export class AuthControllers {
       });
 
       res.cookie("token", newAccessToken, accessCookieOptions);
-
       res.cookie("refreshToken", newRefreshToken, refreshCookieOptions);
 
-      return ResponseResult.success(
-        null,
-        res,
-        200,
-        "Token berhasil diperbarui",
-      );
+      return ResponseResult.success(null, res, 200, "Sesi berhasil diperbarui");
     } catch (error) {
       if (
         error instanceof Error &&
@@ -337,7 +371,7 @@ export class AuthControllers {
 
         return ResponseResult.unauthorized(
           res,
-          "Refresh token sudah digunakan",
+          "Sesi tidak valid atau telah berakhir",
         );
       }
 

@@ -8,12 +8,13 @@ import { validationParams } from "../middlewares/validationParams.middleware";
 import { PelangganValidation } from "../validations/pelanggan.validation";
 import { validation } from "../middlewares/validation.middleware";
 import {
-  CreatePelangganType,
-  UpdatePelangganType,
+  RequestCreatePelangganType,
+  RequestUpdatePelangganType,
 } from "../models/pelanggan.model";
 
 const pelangganRoute: Router = Router();
 
+// FIND ALL WITH RIWAYAT
 pelangganRoute.get(
   "/with-riwayat",
   authMiddleware,
@@ -21,6 +22,7 @@ pelangganRoute.get(
   PelangganControllers.findAllWithRiwayat,
 );
 
+// FIND ALL
 pelangganRoute.get(
   "/",
   authMiddleware,
@@ -28,6 +30,7 @@ pelangganRoute.get(
   PelangganControllers.findAll,
 );
 
+// FIND ALL FOR KERANJANG
 pelangganRoute.get(
   "/for-keranjang",
   authMiddleware,
@@ -37,12 +40,14 @@ pelangganRoute.get(
   PelangganControllers.findAllForKeranjang,
 );
 
+// FIND WITHOUT NAME
 pelangganRoute.get(
   "/tanpa-nama",
   authMiddleware,
   PelangganControllers.findTanpaNama,
 );
 
+// FIND BY ID
 pelangganRoute.get(
   "/:id",
   authMiddleware,
@@ -50,13 +55,15 @@ pelangganRoute.get(
   PelangganControllers.findById,
 );
 
+// CREATE
 pelangganRoute.post(
   "/",
   authMiddleware,
-  validation<CreatePelangganType>(PelangganValidation.CREATE),
+  validation<RequestCreatePelangganType>(PelangganValidation.CREATE),
   PelangganControllers.create,
 );
 
+// UPDATE ACTIVE STATUS
 pelangganRoute.patch(
   "/:id/active",
   authMiddleware,
@@ -65,14 +72,16 @@ pelangganRoute.patch(
   PelangganControllers.updateIsActive,
 );
 
+// UPDATE
 pelangganRoute.patch(
   "/:id",
   authMiddleware,
   validationParams<{ id: number }>(PelangganValidation.PARAMS_ID),
-  validation<UpdatePelangganType>(PelangganValidation.UPDATE),
+  validation<RequestUpdatePelangganType>(PelangganValidation.UPDATE),
   PelangganControllers.update,
 );
 
+// DELETE MANY
 pelangganRoute.delete(
   "/many",
   authMiddleware,
@@ -80,6 +89,7 @@ pelangganRoute.delete(
   PelangganControllers.deleteMany,
 );
 
+// DELETE
 pelangganRoute.delete(
   "/:id",
   authMiddleware,

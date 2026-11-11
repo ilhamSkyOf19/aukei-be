@@ -17,15 +17,10 @@ export class RiwayatStockOpnameControllers {
     next: NextFunction,
   ) {
     try {
-      // get role
-      const role = req?.data?.role;
-
-      // service
       const service = await RiwayatStockOpnameServices.findAllForHighlight({
-        role: role!,
+        role: req.data?.role!,
       });
 
-      // return
       return ResponseResult.success<
         ResponseRiwayatStockOpnameForHighlightType[] | null
       >(service, res);
@@ -38,26 +33,16 @@ export class RiwayatStockOpnameControllers {
     req: AuthRequest,
     res: Response<
       ResponseStructure<ResponseRiwayatStockOpnameForNotifikasiWithMetaType | null>,
-      {
-        validatedQuery: PaginationType;
-      }
+      { validatedQuery: PaginationType }
     >,
     next: NextFunction,
   ) {
     try {
-      // get role
-      const role = req?.data?.role;
-
-      // get query
-      const query = res.locals.validatedQuery;
-
-      // service
       const service = await RiwayatStockOpnameServices.findAllForNotifikasi({
-        role: role!,
-        query,
+        role: req.data?.role!,
+        query: res.locals.validatedQuery,
       });
 
-      // return
       return ResponseResult.success<ResponseRiwayatStockOpnameForNotifikasiWithMetaType | null>(
         service,
         res,

@@ -1,16 +1,20 @@
 import { Router } from "express";
+
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { ShadowStatistikControllers } from "../controllers/shadowStatistik.controller";
 import { validationParams } from "../middlewares/validationParams.middleware";
-import { GlobalValidation } from "../validations/global.validation";
 import { validationQuery } from "../middlewares/validationQuery.model";
-import { TransactionValidation } from "../validations/transaction.validation";
+
+import { ShadowStatistikControllers } from "../controllers/shadowStatistik.controller";
+
 import { PaginationType } from "../models/pagination.model";
+
+import { GlobalValidation } from "../validations/global.validation";
+import { TransactionValidation } from "../validations/transaction.validation";
 import { StatistikValidations } from "../validations/statistik.validation";
 
 const shadowStatistikRoute: Router = Router();
 
-// statistik
+// Statistik tempo shadow
 shadowStatistikRoute.get(
   "/tempo/shadow/:id",
   authMiddleware,
@@ -18,7 +22,7 @@ shadowStatistikRoute.get(
   ShadowStatistikControllers.tempoStatistik,
 );
 
-// statistik
+// Statistik shadow dengan persentase
 shadowStatistikRoute.get(
   "/statistik/shadow/:id",
   authMiddleware,
@@ -30,77 +34,55 @@ shadowStatistikRoute.get(
   ShadowStatistikControllers.findShadowStatistikWithPersentaseType,
 );
 
-// =====================================================
-// CHART OMZET SHADOW
-// =====================================================
-
+// Chart omzet shadow
 shadowStatistikRoute.get(
   "/chart-omzet/shadow/:id",
   authMiddleware,
-
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-
   validationQuery<{
     startDate?: string;
     endDate?: string;
   }>(TransactionValidation.QUERY_STATISTIK),
-
   ShadowStatistikControllers.chartShadowOmzet,
 );
-// =====================================================
-// CHART KAS MASUK SHADOW
-// =====================================================
 
+// Chart kas masuk shadow
 shadowStatistikRoute.get(
   "/chart-kas-masuk/shadow/:id",
   authMiddleware,
-
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-
   validationQuery<{
     startDate?: string;
     endDate?: string;
   }>(TransactionValidation.QUERY_STATISTIK),
-
   ShadowStatistikControllers.chartKasMasuk,
 );
 
-// =====================================================
-// CHART MODAL SHADOW
-// =====================================================
-
+// Chart modal shadow
 shadowStatistikRoute.get(
   "/chart-modal/shadow/:id",
   authMiddleware,
-
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-
   validationQuery<{
     startDate?: string;
     endDate?: string;
   }>(TransactionValidation.QUERY_STATISTIK),
-
   ShadowStatistikControllers.chartModal,
 );
 
-// =====================================================
-// CHART LABA SHADOW
-// =====================================================
-
+// Chart laba shadow
 shadowStatistikRoute.get(
   "/chart-laba/shadow/:id",
   authMiddleware,
-
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-
   validationQuery<{
     startDate?: string;
     endDate?: string;
   }>(TransactionValidation.QUERY_STATISTIK),
-
   ShadowStatistikControllers.chartLaba,
 );
 
+// Statistik top pelanggan shadow
 shadowStatistikRoute.get(
   "/top-pelanggan/shadow/:id",
   authMiddleware,
@@ -117,6 +99,7 @@ shadowStatistikRoute.get(
   ShadowStatistikControllers.statistikTopPelanggan,
 );
 
+// Statistik top produk shadow
 shadowStatistikRoute.get(
   "/top-produk/shadow/:id",
   authMiddleware,
@@ -133,6 +116,7 @@ shadowStatistikRoute.get(
   ShadowStatistikControllers.statistikTopProduk,
 );
 
+// Laporan penjualan produk shadow
 shadowStatistikRoute.get(
   "/laporan-penjualan-produk/shadow/:id",
   authMiddleware,
@@ -147,6 +131,7 @@ shadowStatistikRoute.get(
   ShadowStatistikControllers.laporanPenjualanProduk,
 );
 
+// Laporan penjualan produk berdasarkan kategori shadow
 shadowStatistikRoute.get(
   "/laporan-penjualan-produk/kategori/:kategoriId/shadow/:shadowId",
   authMiddleware,

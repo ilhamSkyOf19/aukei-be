@@ -1,8 +1,8 @@
 import z from "zod";
 
 import {
-  CreateShadowCutTransactionType,
-  CreateShadowTransactionType,
+  RequestCreateShadowCutTransactionType,
+  RequestCreateShadowTransactionType,
 } from "../models/shadowTransaction.model";
 
 export class ShadowTransactionValidation {
@@ -30,7 +30,7 @@ export class ShadowTransactionValidation {
     .refine((data) => data.startDate <= data.endDate, {
       message: "startDate tidak boleh lebih besar dari endDate",
       path: ["startDate"],
-    }) satisfies z.ZodType<CreateShadowTransactionType>;
+    }) satisfies z.ZodType<RequestCreateShadowTransactionType>;
 
   static readonly CUT_ALL = z
     .object({
@@ -40,5 +40,5 @@ export class ShadowTransactionValidation {
 
       customOmzet: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     })
-    .strict() satisfies z.ZodType<CreateShadowCutTransactionType>;
+    .strict() satisfies z.ZodType<RequestCreateShadowCutTransactionType>;
 }

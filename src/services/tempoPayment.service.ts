@@ -1,8 +1,7 @@
 import prisma from "../libs/prisma";
 import {
-  CreateTempoPaymentType,
+  RequestCreateTempoPaymentType,
   ResponseTempoPaymentType,
-  toResponseTempoPaymentType,
 } from "../models/tempoPayment.model";
 import {
   INSTALLMENT_STATUS_TYPE,
@@ -17,7 +16,7 @@ export class TempoPaymentServices {
   // create
 
   static async payment(
-    req: CreateTempoPaymentType & {
+    req: RequestCreateTempoPaymentType & {
       kasirId: number;
       sisaTagihan: number;
       diBayar: number;
@@ -269,7 +268,7 @@ export class TempoPaymentServices {
 
     const { tempoInstallmentId, nominal, ...resultSlice } = result;
 
-    return toResponseTempoPaymentType({
+    return {
       ...resultSlice,
 
       nominal: Number(nominal),
@@ -282,6 +281,6 @@ export class TempoPaymentServices {
       >,
 
       kasir: result.kasir,
-    });
+    };
   }
 }

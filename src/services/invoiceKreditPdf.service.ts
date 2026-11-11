@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import { TempoScheduleItem } from "../models/invoice.model";
+import { ITempoScheduleItemType } from "../models/invoice.model";
 import { formatRupiah } from "../helpers/currency";
 import { paginate } from "../helpers/paginate";
 
@@ -44,7 +44,7 @@ export interface InvoiceKreditData {
   meta: InvoiceKreditMeta;
   customer: InvoiceKreditCustomer;
   kasir: InvoiceKreditKasir;
-  installments: TempoScheduleItem[];
+  installments: ITempoScheduleItemType[];
 }
 
 /* =========================================================
@@ -846,7 +846,7 @@ function drawTableHeader(doc: PDFKit.PDFDocument, y: number): number {
 function drawTableRow(
   doc: PDFKit.PDFDocument,
   y: number,
-  item: TempoScheduleItem,
+  item: ITempoScheduleItemType,
   rowOffset: number,
   index: number,
   isLastRow: boolean = false,
@@ -1060,7 +1060,7 @@ export function invoiceKreditPdf(data: InvoiceKreditData): Promise<Buffer> {
        * yang sudah digunakan project.
        */
 
-      const pages = paginate<TempoScheduleItem>(data.installments, 11, 6);
+      const pages = paginate<ITempoScheduleItemType>(data.installments, 11, 6);
 
       const totalPages = pages.length;
 

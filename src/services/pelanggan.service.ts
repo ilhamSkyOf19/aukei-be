@@ -2,14 +2,12 @@ import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
-  CreatePelangganType,
-  ResponsePelangganForKeranjangWithMetaType,
+  RequestCreatePelangganType,
+  ResponsePelangganKeranjangWithMetaType,
   ResponsePelangganType,
   ResponsePelangganWithMetaType,
   ResponsePelangganWithRiwayatAndMetaType,
-  toResponsePelanggan,
-  toResponsePelangganForKeranjang,
-  UpdatePelangganType,
+  RequestUpdatePelangganType,
 } from "../models/pelanggan.model";
 import { TRANSACTION_STATUS_TYPE } from "../types/constant.types";
 
@@ -24,7 +22,7 @@ export class PelangganServices {
   };
 
   static async create(
-    req: CreatePelangganType,
+    req: RequestCreatePelangganType,
   ): Promise<ResponsePelangganType | null> {
     const result = await prisma.pelanggan.create({
       data: {
@@ -33,12 +31,12 @@ export class PelangganServices {
       },
     });
 
-    return toResponsePelanggan(result);
+    return result;
   }
 
   static async update(params: {
     id: number;
-    req: UpdatePelangganType;
+    req: RequestUpdatePelangganType;
   }): Promise<ResponsePelangganType | null> {
     const { id, req } = params;
     const result = await prisma.pelanggan.update({
@@ -48,7 +46,7 @@ export class PelangganServices {
       data: req,
     });
 
-    return toResponsePelanggan(result);
+    return result;
   }
 
   static async updateActive(params: {
@@ -67,7 +65,7 @@ export class PelangganServices {
 
     if (!result) return null;
 
-    return toResponsePelanggan(result);
+    return result;
   }
 
   static async findById(id: number): Promise<ResponsePelangganType | null> {
@@ -79,7 +77,7 @@ export class PelangganServices {
 
     if (!result) return null;
 
-    return toResponsePelanggan(result);
+    return result;
   }
 
   static async findAll(
@@ -144,7 +142,7 @@ export class PelangganServices {
         const totalTransaksi = item._count.transactions;
 
         return {
-          ...toResponsePelanggan(item),
+          ...item,
           totalTransaksi,
           label: totalTransaksi > 5 ? "lama" : "baru",
         };
@@ -290,7 +288,7 @@ export class PelangganServices {
 
   static async findAllForKeranjang(
     query: Pick<PaginationType, "page" | "search">,
-  ): Promise<ResponsePelangganForKeranjangWithMetaType | null> {
+  ): Promise<ResponsePelangganKeranjangWithMetaType | null> {
     const { page = 1, search } = query;
 
     const currentPage = page < 1 ? 1 : page;
@@ -356,16 +354,14 @@ export class PelangganServices {
     });
 
     return {
-      data: result.map((item) =>
-        toResponsePelangganForKeranjang({
-          id: item.pelanggan.id,
-          keranjangId: item.id,
-          nama: item.pelanggan.nama,
-          updatedAtCart: item.updatedAt,
-          noWa: item.pelanggan.noWa,
-          totalItem: item._count.details,
-        }),
-      ),
+      data: result.map((item) => ({
+        id: item.pelanggan.id,
+        keranjangId: item.id,
+        nama: item.pelanggan.nama,
+        updatedAtCart: item.updatedAt,
+        noWa: item.pelanggan.noWa,
+        totalItem: item._count.details,
+      })),
 
       meta: {
         currentPage,
@@ -385,7 +381,7 @@ export class PelangganServices {
 
     if (!result) return null;
 
-    return toResponsePelanggan(result);
+    return result;
   }
 
   static async getCoundTransaction(params: {

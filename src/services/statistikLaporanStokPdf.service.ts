@@ -1,7 +1,7 @@
 // services/pdf/pantauanStok.service.ts
 
 import PDFDocument from "pdfkit";
-import { ProdukResponseType, STATUS_PERGERAKAN } from "../models/produk.model";
+import { ResponseProdukType, STATUS_PERGERAKAN } from "../models/produk.model";
 import { formatTanggalPanjang } from "../helpers/date";
 import { formatAngka } from "../helpers/currency";
 
@@ -15,7 +15,7 @@ interface PantauanStokSummary {
 interface PantauanStokPayload {
   summary: PantauanStokSummary;
   produk: Array<
-    ProdukResponseType & {
+    ResponseProdukType & {
       restockTerakhir: Date | null;
 
       statusPergerakan: STATUS_PERGERAKAN | null;
@@ -304,7 +304,7 @@ function buildProdukCols() {
 function drawProdukTable(
   doc: PDFKit.PDFDocument,
   produk: Array<
-    ProdukResponseType & {
+    ResponseProdukType & {
       restockTerakhir: Date | null;
       statusPergerakan: STATUS_PERGERAKAN | null;
     }

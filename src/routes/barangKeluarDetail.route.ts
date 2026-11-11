@@ -1,14 +1,10 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { aclMiddleware } from "../middlewares/acl.middleware";
-import {
-  ROLE_INTERNAL_TYPE,
-  STATUS_INVENTORI_TYPE,
-} from "../types/constant.types";
+import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
 import {
-  CreateBarangKeluarDetailType,
-  UpdateBarangKeluarDetailType,
+  RequestCreateBarangKeluarDetailType,
+  RequestUpdateBarangKeluarDetailType,
 } from "../models/barangKeluarDetail.model";
 import { BarangKeluarDetailValidation } from "../validations/barangKeluarDetail.validation";
 import { BarangKeluarDetailControllers } from "../controllers/barangKeluarDetail.controller";
@@ -16,26 +12,30 @@ import { validationParams } from "../middlewares/validationParams.middleware";
 
 const barangKeluarDetailRoute: Router = Router();
 
-// create
+// CREATE
 barangKeluarDetailRoute.post(
   "/",
   authMiddleware,
-  validation<CreateBarangKeluarDetailType>(BarangKeluarDetailValidation.CREATE),
+  validation<RequestCreateBarangKeluarDetailType>(
+    BarangKeluarDetailValidation.CREATE,
+  ),
   BarangKeluarDetailControllers.addBarangKeluar,
 );
 
-// update
+// UPDATE
 barangKeluarDetailRoute.patch(
   "/:id/status/:status",
   authMiddleware,
   validationParams<{ id: number; status: STATUS_INVENTORI_TYPE }>(
     BarangKeluarDetailValidation.PARAMS_ID_AND_STATUS,
   ),
-  validation<UpdateBarangKeluarDetailType>(BarangKeluarDetailValidation.UPDATE),
+  validation<RequestUpdateBarangKeluarDetailType>(
+    BarangKeluarDetailValidation.UPDATE,
+  ),
   BarangKeluarDetailControllers.updateBarangKeluar,
 );
 
-// delete
+// DELETE
 barangKeluarDetailRoute.delete(
   "/:id/status/:status",
   authMiddleware,
@@ -45,5 +45,4 @@ barangKeluarDetailRoute.delete(
   BarangKeluarDetailControllers.deleteBarangKeluar,
 );
 
-// exp
 export default barangKeluarDetailRoute;

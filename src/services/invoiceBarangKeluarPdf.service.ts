@@ -1,39 +1,3 @@
-/**
- * invoiceBarangKeluarPdfService.ts
- *
- * Service generate PDF "Barang Keluar" menggunakan PDFKit.
- *
- * Layout disamakan dengan:
- * - invoice-barang-keluar.ejs
- * - invoice-barang-keluar.css
- *
- * Ukuran:
- * - 9.5in x 6in
- *
- * OWNER:
- * - No
- * - Nama Barang
- * - Hrg. Modal
- * - Total Item
- * - Total Nilai
- *
- * NON OWNER:
- * - No
- * - Nama Barang
- * - Total Item
- *
- * SUMMARY:
- * - Keterangan 12px
- * - Total Item langsung di bawah kolom Total Item, 18px
- * - Total Nilai langsung di bawah kolom Total Nilai, 18px
- * - Terbilang 13px
- * - Grand Total sejajar dengan Terbilang
- * - Tidak ada border-top pada Grand Total
- *
- * Konversi:
- * 1 CSS px = 0.75 pt
- */
-
 import PDFDocument from "pdfkit";
 
 import { paginate } from "../helpers/paginate";

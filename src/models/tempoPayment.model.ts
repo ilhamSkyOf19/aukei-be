@@ -1,6 +1,8 @@
 import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 
+// TEMPO PAYMENT
+
 export interface ITempoPaymentType {
   id: number;
   installmentId: number;
@@ -13,17 +15,15 @@ export interface ITempoPaymentType {
   updatedAt: Date;
 }
 
-// create
-export interface CreateTempoPaymentType extends Pick<
+// REQUEST
+
+export type RequestCreateTempoPaymentType = Pick<
   ITempoPaymentType,
   "nominal" | "installmentId" | "metodePembayaran"
-> {
+> & {
   keterangan?: string;
-}
+};
 
-// response
-export interface ResponseTempoPaymentType extends ITempoPaymentType {}
+// RESPONSE
 
-export const toResponseTempoPaymentType = (
-  payment: ResponseTempoPaymentType,
-): ResponseTempoPaymentType => payment;
+export type ResponseTempoPaymentType = ITempoPaymentType;

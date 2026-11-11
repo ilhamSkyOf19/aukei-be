@@ -4,12 +4,12 @@ import { RETURN_STATUS, STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
-  AddReturnDetailByIdRequestType,
-  AddReturnDetailRequestType,
-  CreateReturnRequestType,
-  DeleteReturnDetailParamsType,
-  UpdateReturnDetailParamsType,
-  UpdateReturnDetailRequestType,
+  RequestAddReturnDetailByIdType,
+  RequestAddReturnDetailType,
+  RequestCreateReturnType,
+  ParamsDeleteReturnDetailType,
+  ParamsUpdateReturnDetailType,
+  RequestUpdateReturnDetailType,
 } from "../models/return.model";
 
 export class ReturnValidations {
@@ -27,7 +27,7 @@ export class ReturnValidations {
         .int()
         .positive(),
     })
-    .strict() satisfies z.ZodType<AddReturnDetailRequestType>;
+    .strict() satisfies z.ZodType<RequestAddReturnDetailType>;
 
   /**
    * ============================================================
@@ -45,7 +45,7 @@ export class ReturnValidations {
         .int()
         .positive(),
     })
-    .strict() satisfies z.ZodType<AddReturnDetailByIdRequestType>;
+    .strict() satisfies z.ZodType<RequestAddReturnDetailByIdType>;
 
   /**
    * ============================================================
@@ -64,7 +64,7 @@ export class ReturnValidations {
         .int()
         .positive(),
     })
-    .strict() satisfies z.ZodType<DeleteReturnDetailParamsType>;
+    .strict() satisfies z.ZodType<ParamsDeleteReturnDetailType>;
 
   /**
    * ============================================================
@@ -131,7 +131,7 @@ export class ReturnValidations {
         ids.add(detail.transactionDetailId);
       });
     })
-    .strict() satisfies z.ZodType<CreateReturnRequestType>;
+    .strict() satisfies z.ZodType<RequestCreateReturnType>;
 
   /**
    * ============================================================
@@ -281,7 +281,7 @@ export class ReturnValidations {
         .finite()
         .min(0, "totalRefund tidak boleh kurang dari 0."),
     })
-    .strict() satisfies z.ZodType<UpdateReturnDetailRequestType>;
+    .strict() satisfies z.ZodType<RequestUpdateReturnDetailType>;
 
   /**
    * ============================================================
@@ -300,7 +300,7 @@ export class ReturnValidations {
         .int()
         .positive(),
     })
-    .strict() satisfies z.ZodType<UpdateReturnDetailParamsType>;
+    .strict() satisfies z.ZodType<ParamsUpdateReturnDetailType>;
 
   /**
    * =========================================================

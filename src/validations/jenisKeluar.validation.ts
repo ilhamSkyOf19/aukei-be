@@ -1,7 +1,7 @@
 import z from "zod";
 import {
-  CreateJenisKeluarType,
-  UpdateJenisKeluarType,
+  RequestCreateJenisKeluarType,
+  RequestUpdateJenisKeluarType,
 } from "../models/jenisKeluar.model";
 
 export class JenisKeluarValidation {
@@ -14,12 +14,12 @@ export class JenisKeluarValidation {
     .object({
       nama: this.stringSchema(3, 100),
     })
-    .strict() satisfies z.ZodType<CreateJenisKeluarType>;
+    .strict() satisfies z.ZodType<RequestCreateJenisKeluarType>;
 
   // update
   static readonly UPDATE = z
     .object({
       nama: this.stringSchema(3, 100).optional(),
     })
-    .strict() satisfies z.ZodType<Pick<UpdateJenisKeluarType, "nama">>;
+    .strict() satisfies z.ZodType<Pick<RequestUpdateJenisKeluarType, "nama">>;
 }

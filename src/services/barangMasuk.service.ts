@@ -6,14 +6,12 @@ import {
   STATUS_INVENTORI_TYPE,
 } from "../types/constant.types";
 import {
-  CreateBarangMasukType,
+  ServiceCreateBarangMasukType,
   ResponseBarangMasukWithDetailType,
   ResponseBarangMasukType,
   ResponseBarangMasukWithMetaType,
-  toResponseBarangMasuk,
-  UpdateBarangMasukType,
-  toResponseBarangMasukWithDetail,
-  PostedBarangMasukForServiceType,
+  ServiceUpdateBarangMasukType,
+  ServicePostedBarangMasukType,
 } from "../models/barangMasuk.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
@@ -158,7 +156,7 @@ export class BarangMasukServices {
   }
 
   static async create(
-    req: CreateBarangMasukType & {
+    req: ServiceCreateBarangMasukType & {
       customKodeReferensi?: string;
       ownerAuthorId?: number;
       status?: STATUS_INVENTORI_TYPE;
@@ -180,16 +178,16 @@ export class BarangMasukServices {
       select: this.select,
     });
 
-    return toResponseBarangMasuk({
+    return {
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   static async update(params: {
     id: number;
-    req: UpdateBarangMasukType;
+    req: ServiceUpdateBarangMasukType;
   }): Promise<ResponseBarangMasukType | null> {
     const { id, req } = params;
 
@@ -203,11 +201,11 @@ export class BarangMasukServices {
       select: this.select,
     });
 
-    return toResponseBarangMasuk({
+    return {
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   static async findAll(
@@ -602,7 +600,7 @@ export class BarangMasukServices {
       }
     });
 
-    return toResponseBarangMasukWithDetail({
+    return {
       ...result,
 
       ownerAuthor: result.ownerAuthor
@@ -649,7 +647,7 @@ export class BarangMasukServices {
           },
         },
       })),
-    });
+    };
   }
 
   static async findManyByIds(
@@ -669,13 +667,11 @@ export class BarangMasukServices {
       return null;
     }
 
-    return result.map((item) =>
-      toResponseBarangMasuk({
-        ...item,
-        totalNilai: Number(item.totalNilai),
-        status: item.status as STATUS_INVENTORI_TYPE,
-      }),
-    );
+    return result.map((item) => ({
+      ...item,
+      totalNilai: Number(item.totalNilai),
+      status: item.status as STATUS_INVENTORI_TYPE,
+    }));
   }
 
   static async updateStatus(params: {
@@ -701,15 +697,15 @@ export class BarangMasukServices {
       return null;
     }
 
-    return toResponseBarangMasuk({
+    return {
       ...result,
       status: result.status as STATUS_INVENTORI_TYPE,
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   static async posted(
-    req: PostedBarangMasukForServiceType,
+    req: ServicePostedBarangMasukType,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     const { barangMasukId, status } = req;
 
@@ -885,7 +881,7 @@ export class BarangMasukServices {
       return null;
     }
 
-    return toResponseBarangMasukWithDetail({
+    return {
       ...result,
 
       ownerAuthor: result.ownerAuthor && {
@@ -915,11 +911,11 @@ export class BarangMasukServices {
           },
         },
       })),
-    });
+    };
   }
 
   static async postedTx(
-    req: PostedBarangMasukForServiceType,
+    req: ServicePostedBarangMasukType,
     tx: Prisma.TransactionClient,
   ): Promise<ResponseBarangMasukWithDetailType | null> {
     const { barangMasukId, status } = req;
@@ -1086,7 +1082,7 @@ export class BarangMasukServices {
       }
     });
 
-    return toResponseBarangMasukWithDetail({
+    return {
       ...findBarangMasuk,
 
       ownerAuthor: findBarangMasuk.ownerAuthor && {
@@ -1116,7 +1112,7 @@ export class BarangMasukServices {
           },
         },
       })),
-    });
+    };
   }
 
   static async cancelPosted(
@@ -1320,7 +1316,7 @@ export class BarangMasukServices {
       }
     });
 
-    return toResponseBarangMasukWithDetail({
+    return {
       ...result,
 
       ownerAuthor: result.ownerAuthor && {
@@ -1350,7 +1346,7 @@ export class BarangMasukServices {
           },
         },
       })),
-    });
+    };
   }
 
   static async cancelPostedTx(params: {
@@ -1549,7 +1545,7 @@ export class BarangMasukServices {
       }
     });
 
-    return toResponseBarangMasukWithDetail({
+    return {
       ...resultUpdate,
 
       ownerAuthor: resultUpdate.ownerAuthor && {
@@ -1579,7 +1575,7 @@ export class BarangMasukServices {
           },
         },
       })),
-    });
+    };
   }
 
   static async incrementTotalNilai(params: {
@@ -1607,13 +1603,13 @@ export class BarangMasukServices {
       return null;
     }
 
-    return toResponseBarangMasuk({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   static async decrementTotalNilai(params: {
@@ -1658,13 +1654,13 @@ export class BarangMasukServices {
       return null;
     }
 
-    return toResponseBarangMasuk({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   static async delete(id: number): Promise<boolean> {
@@ -1812,7 +1808,7 @@ export class BarangMasukServices {
       }
     });
 
-    return toResponseBarangMasukWithDetail({
+    return {
       ...result,
 
       ownerAuthor: result.ownerAuthor && {
@@ -1852,6 +1848,6 @@ export class BarangMasukServices {
           },
         },
       })),
-    });
+    };
   }
 }

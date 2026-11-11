@@ -1,4 +1,4 @@
-import { NextFunction, Request, Response } from "express";
+import { NextFunction, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
   ResponseRiwayatPengajuanReturnForHighlightType,
@@ -9,9 +9,9 @@ import { AuthRequest } from "../types/request.type";
 import { RiwayatPengajuanReturnServices } from "../services/riwayatPengajuanReturn.service";
 
 export class RiwayatPengajuanReturnControllers {
-  // find all
+  // FIND ALL
   static async findAll(
-    _req: Request,
+    _req: unknown,
     res: Response<
       ResponseStructure<ResponseRiwayatPengajuanReturnWithMetaType | null>,
       { validatedQuery: PaginationType; validatedParams: { id: number } }
@@ -19,13 +19,11 @@ export class RiwayatPengajuanReturnControllers {
     next: NextFunction,
   ) {
     try {
-      // service
       const service = await RiwayatPengajuanReturnServices.findAll({
         returnTransactionId: res.locals.validatedParams.id,
         query: res.locals.validatedQuery,
       });
 
-      // return
       return ResponseResult.success<ResponseRiwayatPengajuanReturnWithMetaType | null>(
         service,
         res,
@@ -35,7 +33,7 @@ export class RiwayatPengajuanReturnControllers {
     }
   }
 
-  // find all highlight
+  // FIND ALL FOR HIGHLIGHT
   static async findAllForHighlight(
     req: AuthRequest,
     res: Response<
@@ -44,15 +42,16 @@ export class RiwayatPengajuanReturnControllers {
     next: NextFunction,
   ) {
     try {
-      // get role
-      const role = req?.data?.role;
+      const role = req.data?.role;
 
-      // service
+      if (!role) {
+        throw new Error("Peran pengguna tidak ditemukan");
+      }
+
       const service = await RiwayatPengajuanReturnServices.findAllForHighlight({
-        role: role!,
+        role,
       });
 
-      // return
       return ResponseResult.success<
         ResponseRiwayatPengajuanReturnForHighlightType[] | null
       >(service, res);

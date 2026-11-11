@@ -1,15 +1,21 @@
 import { Router } from "express";
+
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { ProdukControllers } from "../controllers/produk.controller";
-import { validationParams } from "../middlewares/validationParams.middleware";
-import { ProdukValidation } from "../validations/produk.validation";
 import { aclMiddleware } from "../middlewares/acl.middleware";
-import { UpdateStatusType } from "../models/produk.model";
 import { validation } from "../middlewares/validation.middleware";
-import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
+import { validationParams } from "../middlewares/validationParams.middleware";
 import { validationQuery } from "../middlewares/validationQuery.model";
+
+import { ProdukControllers } from "../controllers/produk.controller";
+
+import { RequestUpdateStatusProdukType } from "../models/produk.model";
 import { PaginationType } from "../models/pagination.model";
+
+import { ProdukValidation } from "../validations/produk.validation";
 import { GlobalValidation } from "../validations/global.validation";
+
+import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
+
 import { FileService } from "../services/file.service";
 
 const produkRoute: Router = Router();
@@ -20,6 +26,7 @@ const upload = FileService.upload({
   allowMimeTypes: ["image/jpeg", "image/jpg", "image/png", "image/webp"],
 });
 
+// Mendapatkan pantauan stok produk
 produkRoute.get(
   "/pantauan-stok",
   authMiddleware,
@@ -29,6 +36,7 @@ produkRoute.get(
   ProdukControllers.pantauanStok,
 );
 
+// Mendapatkan harga modal produk
 produkRoute.get(
   "/:id/harga-modal",
   authMiddleware,
@@ -36,6 +44,7 @@ produkRoute.get(
   ProdukControllers.getModalHarga,
 );
 
+// Mendapatkan semua produk
 produkRoute.get(
   "/",
   authMiddleware,
@@ -45,6 +54,7 @@ produkRoute.get(
   ProdukControllers.findAll,
 );
 
+// Mendapatkan produk untuk pilihan
 produkRoute.get(
   "/for-choose",
   authMiddleware,
@@ -54,17 +64,17 @@ produkRoute.get(
   ProdukControllers.findAllForChoose,
 );
 
+// Mendapatkan produk untuk pilihan dengan infinite pagination
 produkRoute.get(
   "/for-choose-infinity",
   authMiddleware,
-  validationQuery<
-    PaginationType & {
-      kategori?: number;
-    }
-  >(ProdukValidation.QUERY_WITH_KATEGORI),
+  validationQuery<PaginationType & { kategori?: number }>(
+    ProdukValidation.QUERY_WITH_KATEGORI,
+  ),
   ProdukControllers.findAllForChooseInfinity,
 );
 
+// Mendapatkan produk untuk kasir berdasarkan pelanggan
 produkRoute.get(
   "/for-kasir",
   authMiddleware,
@@ -77,6 +87,7 @@ produkRoute.get(
   ProdukControllers.findAllForKasirWithPelanggan,
 );
 
+// Mendapatkan produk berdasarkan ID
 produkRoute.get(
   "/:id",
   authMiddleware,
@@ -84,6 +95,14 @@ produkRoute.get(
   ProdukControllers.findById,
 );
 
+// Generate hash gambar seluruh produk
+produkRoute.post(
+  "/generate-img-hash",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
+  ProdukControllers.generateAllImgHash,
+);
+
+// Membuat produk
 produkRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -91,6 +110,7 @@ produkRoute.post(
   ProdukControllers.create,
 );
 
+// Memperbarui harga jual produk
 produkRoute.patch(
   "/:id/harga-jual",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -99,6 +119,7 @@ produkRoute.patch(
   ProdukControllers.updateHargaJual,
 );
 
+// Menghapus gambar produk
 produkRoute.patch(
   "/:id/img",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -106,14 +127,16 @@ produkRoute.patch(
   ProdukControllers.deleteImage,
 );
 
+// Memperbarui status aktif produk
 produkRoute.patch(
   "/:id/active",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validation<UpdateStatusType>(ProdukValidation.UPDATE_STATUS),
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validation<RequestUpdateStatusProdukType>(ProdukValidation.UPDATE_STATUS),
   ProdukControllers.updateIsActive,
 );
 
+// Memperbarui data produk
 produkRoute.patch(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -122,6 +145,7 @@ produkRoute.patch(
   ProdukControllers.update,
 );
 
+// Menghapus produk
 produkRoute.delete(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -129,6 +153,7 @@ produkRoute.delete(
   ProdukControllers.delete,
 );
 
+// Memperbarui harga PPN seluruh produk
 produkRoute.put(
   "/update-harga-ppn",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],

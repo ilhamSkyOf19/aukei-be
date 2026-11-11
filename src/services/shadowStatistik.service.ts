@@ -2,31 +2,21 @@ import {
   ResponseChartMetodePembayaranType,
   ResponseChartType,
   ResponseDaftarLaporanProdukByKategoriType,
-  ResponseDaftarLaporanProdukDetailByKategoriType,
   ResponseLaporanProdukByKategoriType,
-  ResponseLaporanProdukDetailByKategoriType,
   ResponseRingkasanStatistikType,
   ResponseStatistikTopPelangganWithMetaType,
   ResponseStatistikTopProdukWithMetaType,
   ResponseStatistikType,
-  ReturnStatistik,
 } from "../models/statistik.model";
 import { Prisma } from "../../generated/prisma/client";
 import {
-  INSTALLMENT_STATUS_TYPE,
   PAYMENT_METHOD_TYPE,
-  RETURN_STATUS,
-  STATUS_INVENTORI_TYPE,
-  STATUS_STOCK_OPNAME_TYPE,
   TEMPO_STATUS_TYPE,
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import prisma from "../libs/prisma";
-import { Decimal } from "@prisma/client/runtime/client";
-import { ResponseStatistikTempo } from "../models/tempo.model";
-import { getChartPeriods } from "../helpers/helpers";
+import { ResponseStatistikTempoType } from "../models/tempo.model";
 import { PaginationType } from "../models/pagination.model";
-import { generateImgUrl } from "../utils/utils";
 import { StatistikServices } from "./statistik.service";
 import { TempoServices } from "./tempo.service";
 
@@ -53,7 +43,7 @@ export class ShadowStatistikServices {
   static async tempoStatistik(params: {
     pelangganId?: number;
     shadowFeatureId: number;
-  }): Promise<ResponseStatistikTempo> {
+  }): Promise<ResponseStatistikTempoType> {
     const transactionIds =
       await ShadowStatistikServices.getShadowTransactionIds(
         params.shadowFeatureId,

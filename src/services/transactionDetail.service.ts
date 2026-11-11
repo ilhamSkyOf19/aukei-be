@@ -1,9 +1,8 @@
 import prisma from "../libs/prisma";
 import {
   ResponseTransactionDetailType,
-  toResponseTransactionDetail,
-  UpdateHargaAndDiskonForServiceType,
-  UpdateTransactionDetailOldType,
+  ServiceUpdateTransactionDetailType,
+  RequestUpdateTransactionDetailOldType,
 } from "../models/transactionDetail.model";
 import {
   RETURN_STATUS,
@@ -84,7 +83,7 @@ export class TransactionDetailServices {
 
   // update
   static async update(
-    req: UpdateHargaAndDiskonForServiceType,
+    req: ServiceUpdateTransactionDetailType,
   ): Promise<ResponseTransactionDetailType | null> {
     const {
       laba,
@@ -93,6 +92,7 @@ export class TransactionDetailServices {
       diskon,
       hargaJual,
       subtotal,
+      quantity,
     } = req;
 
     // update
@@ -109,6 +109,7 @@ export class TransactionDetailServices {
         diskon,
         hargaJual,
         subtotal,
+        quantity,
       },
       select: {
         id: true,
@@ -144,7 +145,7 @@ export class TransactionDetailServices {
 
     if (!result) return null;
 
-    return toResponseTransactionDetail({
+    return {
       id: result.id,
       diskon: Number(result.diskon),
       hpp: Number(result.hpp),
@@ -165,7 +166,7 @@ export class TransactionDetailServices {
         hargaModalRataRata: Number(result.produk.hargaModalRataRata),
         hargaPpn: Number(result.produk.hargaPpn),
       },
-    });
+    };
   }
 
   //   get many transaction detail by transaction id
@@ -211,30 +212,28 @@ export class TransactionDetailServices {
 
     if (!result) return null;
 
-    return result.map((item) =>
-      toResponseTransactionDetail({
-        id: item.id,
-        diskon: Number(item.diskon),
-        hpp: Number(item.hpp),
-        laba: Number(item.laba),
-        quantity: item.quantity,
-        subtotal: Number(item.subtotal),
-        totalHarga: Number(item.totalHarga),
-        hargaJual: Number(item.hargaJual),
-        totalRetur: item.returnDetails.reduce(
-          (prev, curr) => prev + curr.quantityReturn,
-          0,
-        ),
-        produk: {
-          id: item.produk.id,
-          img: item.produk.img,
-          kode: item.kodeProduk,
-          nama: item.namaProduk,
-          hargaModalRataRata: Number(item.produk.hargaModalRataRata),
-          hargaPpn: Number(item.produk.hargaPpn),
-        },
-      }),
-    );
+    return result.map((item) => ({
+      id: item.id,
+      diskon: Number(item.diskon),
+      hpp: Number(item.hpp),
+      laba: Number(item.laba),
+      quantity: item.quantity,
+      subtotal: Number(item.subtotal),
+      totalHarga: Number(item.totalHarga),
+      hargaJual: Number(item.hargaJual),
+      totalRetur: item.returnDetails.reduce(
+        (prev, curr) => prev + curr.quantityReturn,
+        0,
+      ),
+      produk: {
+        id: item.produk.id,
+        img: item.produk.img,
+        kode: item.kodeProduk,
+        nama: item.namaProduk,
+        hargaModalRataRata: Number(item.produk.hargaModalRataRata),
+        hargaPpn: Number(item.produk.hargaPpn),
+      },
+    }));
   }
 
   //   check for return
@@ -294,9 +293,8 @@ export class TransactionDetailServices {
   }
 
   // UPDATE OLD
-  // UPDATE OLD
   static async updateOld(
-    req: UpdateTransactionDetailOldType,
+    req: RequestUpdateTransactionDetailOldType,
   ): Promise<ResponseTransactionDetailType[]> {
     const { transactionId } = req;
 
@@ -469,29 +467,27 @@ export class TransactionDetailServices {
       return transactionDetails;
     });
 
-    return result.map((item) =>
-      toResponseTransactionDetail({
-        id: item.id,
-        diskon: Number(item.diskon),
-        hpp: item.hpp !== null ? Number(item.hpp) : null,
-        laba: item.laba !== null ? Number(item.laba) : null,
-        quantity: item.quantity,
-        subtotal: Number(item.subtotal),
-        totalHarga: Number(item.totalHarga),
-        hargaJual: Number(item.hargaJual),
-        totalRetur: item.returnDetails.reduce(
-          (prev, curr) => prev + curr.quantityReturn,
-          0,
-        ),
-        produk: {
-          id: item.produk.id,
-          img: item.produk.img,
-          kode: item.kodeProduk,
-          nama: item.namaProduk,
-          hargaModalRataRata: Number(item.produk.hargaModalRataRata),
-          hargaPpn: Number(item.produk.hargaPpn),
-        },
-      }),
-    );
+    return result.map((item) => ({
+      id: item.id,
+      diskon: Number(item.diskon),
+      hpp: item.hpp !== null ? Number(item.hpp) : null,
+      laba: item.laba !== null ? Number(item.laba) : null,
+      quantity: item.quantity,
+      subtotal: Number(item.subtotal),
+      totalHarga: Number(item.totalHarga),
+      hargaJual: Number(item.hargaJual),
+      totalRetur: item.returnDetails.reduce(
+        (prev, curr) => prev + curr.quantityReturn,
+        0,
+      ),
+      produk: {
+        id: item.produk.id,
+        img: item.produk.img,
+        kode: item.kodeProduk,
+        nama: item.namaProduk,
+        hargaModalRataRata: Number(item.produk.hargaModalRataRata),
+        hargaPpn: Number(item.produk.hargaPpn),
+      },
+    }));
   }
 }

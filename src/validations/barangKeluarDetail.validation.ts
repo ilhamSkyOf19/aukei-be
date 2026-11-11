@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
-  CreateBarangKeluarDetailType,
-  UpdateBarangKeluarDetailType,
+  RequestCreateBarangKeluarDetailType,
+  RequestUpdateBarangKeluarDetailType,
 } from "../models/barangKeluarDetail.model";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
@@ -20,7 +20,7 @@ export class BarangKeluarDetailValidation {
       produkId: z.number().int().positive().max(2147483647),
       jumlahStok: z.number().int().positive().max(2147483647),
     })
-    .strict() satisfies z.ZodType<CreateBarangKeluarDetailType>;
+    .strict() satisfies z.ZodType<RequestCreateBarangKeluarDetailType>;
 
   // update barang Keluar detail
   static readonly UPDATE = z
@@ -28,5 +28,5 @@ export class BarangKeluarDetailValidation {
       produkId: z.number().int().positive().max(2147483647).optional(),
       jumlahStok: z.number().int().positive().max(2147483647).optional(),
     })
-    .strict() satisfies z.ZodType<UpdateBarangKeluarDetailType>;
+    .strict() satisfies z.ZodType<RequestUpdateBarangKeluarDetailType>;
 }

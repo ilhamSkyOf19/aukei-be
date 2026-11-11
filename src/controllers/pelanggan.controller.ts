@@ -1,19 +1,20 @@
 import { NextFunction, Request, Response } from "express";
 import {
-  CreatePelangganType,
-  ResponsePelangganForKeranjangWithMetaType,
+  RequestCreatePelangganType,
+  RequestUpdatePelangganType,
   ResponsePelangganType,
   ResponsePelangganWithMetaType,
+  ResponsePelangganKeranjangWithMetaType,
   ResponsePelangganWithRiwayatAndMetaType,
-  UpdatePelangganType,
 } from "../models/pelanggan.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { PelangganServices } from "../services/pelanggan.service";
 import { PaginationType } from "../models/pagination.model";
 
 export class PelangganControllers {
+  // CREATE
   static async create(
-    req: Request<{}, {}, CreatePelangganType>,
+    req: Request<{}, {}, RequestCreatePelangganType>,
     res: Response<ResponseStructure<ResponsePelangganType | null>>,
     next: NextFunction,
   ) {
@@ -25,23 +26,24 @@ export class PelangganControllers {
         noWa: noWa?.trim() ?? "-",
       });
 
-      //   check
-      if (!service)
-        return ResponseResult.error(res, 400, "gagal membuat pelanggan");
+      if (!service) {
+        return ResponseResult.error(res, 400, "Gagal membuat data pelanggan");
+      }
 
       return ResponseResult.success<ResponsePelangganType | null>(
         service,
         res,
         201,
-        "success create pelanggan",
+        "Pelanggan berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // UPDATE
   static async update(
-    req: Request<{}, {}, UpdatePelangganType>,
+    req: Request<{}, {}, RequestUpdatePelangganType>,
     res: Response<
       ResponseStructure<ResponsePelangganType | null>,
       { validatedParams: { id: number } }
@@ -56,18 +58,22 @@ export class PelangganControllers {
         req: req.body,
       });
 
+      if (!service) {
+        return ResponseResult.error(res, 404, "Data pelanggan tidak ditemukan");
+      }
+
       return ResponseResult.success<ResponsePelangganType | null>(
         service,
         res,
         200,
-        "success update pelanggan",
+        "Data pelanggan berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // update is active
+  // UPDATE STATUS AKTIF
   static async updateIsActive(
     req: Request<{}, {}, { status: boolean }>,
     res: Response<
@@ -77,29 +83,30 @@ export class PelangganControllers {
     next: NextFunction,
   ) {
     try {
-      const id = res?.locals.validatedParams.id;
+      const { id } = res.locals.validatedParams;
+      const { status } = req.body;
 
-      // get body
-      const status = req.body.status;
+      const service = await PelangganServices.updateActive({
+        id,
+        status,
+      });
 
-      // call service
-      const service = await PelangganServices.updateActive({ id, status });
-
-      // check status
-      if (!service)
-        return ResponseResult.error(res, 400, "pelanggan tidak ditemukan");
+      if (!service) {
+        return ResponseResult.error(res, 404, "Data pelanggan tidak ditemukan");
+      }
 
       return ResponseResult.success<ResponsePelangganType | null>(
         service,
         res,
         200,
-        "pelanggan berhasil diupdate",
+        "Status pelanggan berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND BY ID
   static async findById(
     _req: Request,
     res: Response<
@@ -109,26 +116,26 @@ export class PelangganControllers {
     next: NextFunction,
   ) {
     try {
-      // get id from validated params
       const { id } = res.locals.validatedParams;
 
       const service = await PelangganServices.findById(id);
 
       if (!service) {
-        return ResponseResult.error(res, 404, "pelanggan tidak ditemukan");
+        return ResponseResult.error(res, 404, "Data pelanggan tidak ditemukan");
       }
 
       return ResponseResult.success<ResponsePelangganType | null>(
         service,
         res,
         200,
-        "success get pelanggan",
+        "Data pelanggan berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND PELANGGAN TANPA NAMA
   static async findTanpaNama(
     _req: Request,
     res: Response<ResponseStructure<ResponsePelangganType | null>>,
@@ -138,32 +145,30 @@ export class PelangganControllers {
       const service = await PelangganServices.findTanpaNama();
 
       if (!service) {
-        return ResponseResult.error(res, 404, "pelanggan tidak ditemukan");
+        return ResponseResult.error(res, 404, "Data pelanggan tidak ditemukan");
       }
 
       return ResponseResult.success<ResponsePelangganType | null>(
         service,
         res,
         200,
-        "success get pelanggan",
+        "Data pelanggan berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND ALL
   static async findAll(
     _req: Request,
     res: Response<
       ResponseStructure<ResponsePelangganWithMetaType | null>,
-      {
-        validatedQuery: PaginationType;
-      }
+      { validatedQuery: PaginationType }
     >,
     next: NextFunction,
   ) {
     try {
-      // get query from validated query
       const { limit, page, search, sort } = res.locals.validatedQuery;
 
       const service = await PelangganServices.findAll({
@@ -176,25 +181,24 @@ export class PelangganControllers {
       return ResponseResult.success<ResponsePelangganWithMetaType | null>(
         service,
         res,
+        200,
+        "Data pelanggan berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // find all with riwayat
+  // FIND ALL WITH RIWAYAT
   static async findAllWithRiwayat(
     _req: Request,
     res: Response<
       ResponseStructure<ResponsePelangganWithRiwayatAndMetaType | null>,
-      {
-        validatedQuery: PaginationType;
-      }
+      { validatedQuery: PaginationType }
     >,
     next: NextFunction,
   ) {
     try {
-      // get query from validated query
       const { limit, page, search, sort } = res.locals.validatedQuery;
 
       const service = await PelangganServices.findAllWithRiwayat({
@@ -207,16 +211,19 @@ export class PelangganControllers {
       return ResponseResult.success<ResponsePelangganWithRiwayatAndMetaType | null>(
         service,
         res,
+        200,
+        "Data riwayat pelanggan berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // FIND ALL FOR KERANJANG
   static async findAllForKeranjang(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponsePelangganForKeranjangWithMetaType | null>,
+      ResponseStructure<ResponsePelangganKeranjangWithMetaType | null>,
       {
         validatedQuery: Pick<PaginationType, "page" | "search">;
       }
@@ -224,7 +231,6 @@ export class PelangganControllers {
     next: NextFunction,
   ) {
     try {
-      // get query from validated query
       const { page, search } = res.locals.validatedQuery;
 
       const service = await PelangganServices.findAllForKeranjang({
@@ -232,57 +238,64 @@ export class PelangganControllers {
         search,
       });
 
-      return ResponseResult.success<ResponsePelangganForKeranjangWithMetaType | null>(
+      return ResponseResult.success<ResponsePelangganKeranjangWithMetaType | null>(
         service,
         res,
+        200,
+        "Data pelanggan untuk keranjang berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // DELETE
   static async delete(
     _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
     next: NextFunction,
   ) {
     try {
-      // get id from validated params
       const { id } = res.locals.validatedParams;
 
       const service = await PelangganServices.delete(id);
 
       if (!service) {
-        return ResponseResult.error(res, 404, "pelanggan tidak ditemukan");
+        return ResponseResult.error(res, 404, "Data pelanggan tidak ditemukan");
       }
 
-      return ResponseResult.successNoContent(res, "success delete pelanggan");
+      return ResponseResult.successNoContent(res, "Pelanggan berhasil dihapus");
     } catch (error) {
       next(error);
     }
   }
 
-  // delete many
+  // DELETE MANY
   static async deleteMany(
     req: Request<{}, {}, { ids: number[] }>,
     res: Response<ResponseStructure<null>>,
     next: NextFunction,
   ) {
     try {
-      // get body
-      const ids = req.body.ids;
+      const { ids } = req.body;
 
-      // check data
       const checkExisting = await PelangganServices.checkManyByIds(ids);
 
-      if (!checkExisting)
-        return ResponseResult.error(res, 404, "pelanggan tidak ditemukan", [
-          "not_existing",
-        ]);
+      if (!checkExisting) {
+        return ResponseResult.error(
+          res,
+          404,
+          "Satu atau beberapa data pelanggan tidak ditemukan",
+          ["not_existing"],
+        );
+      }
 
       await PelangganServices.deleteMany(ids);
 
-      return ResponseResult.successNoContent(res, "success delete pelanggan");
+      return ResponseResult.successNoContent(
+        res,
+        "Data pelanggan berhasil dihapus",
+      );
     } catch (error) {
       next(error);
     }

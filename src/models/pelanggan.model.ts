@@ -9,53 +9,45 @@ export interface IPelangganType {
   updatedAt: Date;
 }
 
-export interface CreatePelangganType extends Pick<IPelangganType, "nama"> {
+export type RequestCreatePelangganType = Pick<IPelangganType, "nama"> & {
   noWa?: string;
-}
+};
 
-export interface UpdatePelangganType extends Partial<CreatePelangganType> {}
+export type RequestUpdatePelangganType = Partial<RequestCreatePelangganType>;
 
-export interface ResponsePelangganType extends IPelangganType {}
-
-export const toResponsePelanggan = (
-  pelanggan: ResponsePelangganType,
-): ResponsePelangganType => pelanggan;
+export type ResponsePelangganType = IPelangganType;
 
 export interface ResponsePelangganWithMetaType {
   data: Array<ResponsePelangganType & { label: "lama" | "baru" }>;
   meta: MetaType;
 }
 
-interface ResponsePelangganForKeranjangType extends Pick<
+export type ResponsePelangganKeranjangType = Pick<
   IPelangganType,
   "id" | "nama" | "noWa"
-> {
+> & {
   keranjangId: number;
   totalItem: number;
   updatedAtCart: Date;
-}
+};
 
-export interface ResponsePelangganForKeranjangWithMetaType {
-  data: ResponsePelangganForKeranjangType[];
+export interface ResponsePelangganKeranjangWithMetaType {
+  data: ResponsePelangganKeranjangType[];
   meta: MetaType;
 }
 
-export const toResponsePelangganForKeranjang = (
-  pelanggan: ResponsePelangganForKeranjangType,
-): ResponsePelangganForKeranjangType => ({
-  ...pelanggan,
-});
-
 export interface ResponsePelangganWithRiwayatAndMetaType {
-  data: (IPelangganType & {
-    label: "lama" | "baru";
-    totalTransaction?: number;
-    booking?: number;
-    kredit?: {
-      berjalan: number;
-      selesai: number;
-      terlambat: number;
-    };
-  })[];
+  data: Array<
+    IPelangganType & {
+      label: "lama" | "baru";
+      totalTransaction?: number;
+      booking?: number;
+      kredit?: {
+        berjalan: number;
+        selesai: number;
+        terlambat: number;
+      };
+    }
+  >;
   meta: MetaType;
 }

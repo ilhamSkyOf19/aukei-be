@@ -2,7 +2,7 @@ import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
-  CreateRiwayatPengajuanReturnType,
+  ServiceCreateRiwayatPengajuanReturnType,
   ResponseRiwayatPengajuanReturnForHighlightType,
   ResponseRiwayatPengajuanReturnForNotifikasiWithMetaType,
   ResponseRiwayatPengajuanReturnType,
@@ -14,7 +14,7 @@ import { AppError } from "../types/response.type";
 export class RiwayatPengajuanReturnServices {
   // create
   static async create(
-    req: CreateRiwayatPengajuanReturnType,
+    req: ServiceCreateRiwayatPengajuanReturnType,
   ): Promise<ResponseRiwayatPengajuanReturnType> {
     const result = await prisma.riwayatPengajuanReturn.create({
       data: req,

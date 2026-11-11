@@ -1,16 +1,17 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
-  CreatePegawaiForRequestType,
+  RequestCreatePegawaiType,
+  RequestUpdatePegawaiType,
   ResponsePegawaiType,
   ResponsePegawaiWithPaginationType,
-  UpdatePegawaiForRequestType,
 } from "../models/pegawai.model";
 import { PaginationType } from "../models/pagination.model";
 import { PegawaiServices } from "../services/pegawai.service";
 import bcrypt from "bcryptjs";
 
 export class PegawaiControllers {
+  // FIND ALL
   static async findAll(
     _req: Request,
     res: Response<
@@ -22,7 +23,6 @@ export class PegawaiControllers {
     try {
       const { limit, page, search, sort } = res.locals.validatedQuery;
 
-      // call service
       const service = await PegawaiServices.findAll({
         query: {
           limit,
@@ -32,15 +32,20 @@ export class PegawaiControllers {
         },
       });
 
-      return ResponseResult.success(service, res);
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Data pegawai berhasil dimuat",
+      );
     } catch (error) {
       next(error);
     }
   }
 
-  // create
+  // CREATE
   static async create(
-    req: Request<{}, {}, CreatePegawaiForRequestType>,
+    req: Request<{}, {}, RequestCreatePegawaiType>,
     res: Response<ResponseStructure<ResponsePegawaiType | null>>,
     next: NextFunction,
   ) {
@@ -53,23 +58,23 @@ export class PegawaiControllers {
         nama: nama.trim(),
         username: username.trim(),
         password: hashedPassword,
-        role: role,
+        role,
       });
 
       return ResponseResult.success<ResponsePegawaiType | null>(
         service,
         res,
         201,
-        "success create pegawai",
+        "Pegawai berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // update
+  // UPDATE
   static async update(
-    req: Request<{}, {}, UpdatePegawaiForRequestType>,
+    req: Request<{}, {}, RequestUpdatePegawaiType>,
     res: Response<
       ResponseStructure<ResponsePegawaiType | null>,
       { validatedParams: { id: number } }
@@ -77,44 +82,41 @@ export class PegawaiControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
-
-      // get body
       const { nama, password, role, username } = req.body;
 
-      // hash password if existing
-      let hashedPassword: string | undefined = undefined;
+      let hashedPassword: string | undefined;
 
-      // check if password is provided
       if (password) {
         hashedPassword = await bcrypt.hash(password, 10);
       }
 
-      // call service
       const service = await PegawaiServices.update({
         id,
         req: {
-          ...(nama && { nama }),
-          ...(username && { username }),
-          ...(role && { role }),
+          ...(nama !== undefined && { nama: nama.trim() }),
+          ...(username !== undefined && { username: username.trim() }),
+          ...(role !== undefined && { role }),
           password: hashedPassword,
         },
       });
 
-      // check service
       if (!service) {
-        return ResponseResult.error(res, 400, "Data tidak valid");
+        return ResponseResult.error(res, 400, "Data pegawai tidak valid");
       }
 
-      // response
-      return ResponseResult.success<ResponsePegawaiType | null>(service, res);
+      return ResponseResult.success<ResponsePegawaiType | null>(
+        service,
+        res,
+        200,
+        "Data pegawai berhasil diperbarui",
+      );
     } catch (error) {
       next(error);
     }
   }
 
-  // update is active
+  // UPDATE STATUS AKTIF
   static async updateIsActive(
     req: Request<{}, {}, { status: boolean }>,
     res: Response<
@@ -124,70 +126,80 @@ export class PegawaiControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
-      const id = res.locals.validatedParams.id;
+      const { id } = res.locals.validatedParams;
+      const { status } = req.body;
 
-      // get isActive
-      const status = req.body.status;
+      const service = await PegawaiServices.updateIsActive({
+        id,
+        status,
+      });
 
-      // get service
-      const service = await PegawaiServices.updateIsActive({ id, status });
+      if (!service) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal memperbarui status pegawai",
+        );
+      }
 
-      // check
-      if (!service)
-        return ResponseResult.error(res, 400, "data gagal diupdate");
-
-      return ResponseResult.success<ResponsePegawaiType | null>(service, res);
+      return ResponseResult.success<ResponsePegawaiType | null>(
+        service,
+        res,
+        200,
+        "Status pegawai berhasil diperbarui",
+      );
     } catch (error) {
       next(error);
     }
   }
 
-  // delete
+  // DELETE
   static async delete(
-    req: Request,
+    _req: Request,
     res: Response<ResponseStructure<null>, { validatedParams: { id: number } }>,
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
 
-      // call service
       const service = await PegawaiServices.delete({ id });
 
-      // check service
       if (!service) {
-        return ResponseResult.error(res, 400, "Data tidak valid");
+        return ResponseResult.error(res, 400, "Data pegawai tidak valid");
       }
 
-      // response
-      return ResponseResult.success(null, res);
+      return ResponseResult.success<null>(
+        null,
+        res,
+        200,
+        "Pegawai berhasil dihapus",
+      );
     } catch (error) {
       next(error);
     }
   }
 
-  // delete many
+  // DELETE MANY
   static async deleteMany(
     req: Request<{}, {}, { ids: number[] }>,
     res: Response<ResponseStructure<null>>,
     next: NextFunction,
   ) {
     try {
-      // get id
       const { ids } = req.body;
 
-      // call service
       const service = await PegawaiServices.deleteMany({ ids });
 
-      // check service
       if (!service) {
-        return ResponseResult.error(res, 400, "Data tidak valid");
+        return ResponseResult.error(res, 400, "Data pegawai tidak valid");
       }
 
-      // response
-      return ResponseResult.success(null, res);
+      return ResponseResult.success<null>(
+        null,
+        res,
+        200,
+        "Data pegawai berhasil dihapus",
+      );
     } catch (error) {
       next(error);
     }

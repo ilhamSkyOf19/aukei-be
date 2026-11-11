@@ -19,43 +19,33 @@ export interface IProduk {
   hargaPpn: number;
 }
 
-// create
-export interface CreateProdukType extends Pick<
+export type RequestCreateProdukType = Pick<
   IProduk,
   "nama" | "kode" | "hargaBeli" | "hargaJual" | "isiPerBox" | "stokMinimum"
-> {
+> & {
   kategoriId: number;
-}
+};
 
-// update
-export interface UpdateProdukType extends Partial<CreateProdukType> {
+export type RequestUpdateProdukType = Partial<RequestCreateProdukType> & {
   hargaModalRataRata?: number;
-}
+};
 
-export type ResponseUpdateHargaPpnType = {
+export type ResponseUpdateHargaPpnProdukType = {
   updated: number;
 };
-// response
-export interface ProdukResponseType extends IProduk {}
 
-// to response
-export const toProdukResponse = (
-  produk: ProdukResponseType,
-): ProdukResponseType => produk;
+export type ResponseProdukType = IProduk;
 
-// response with meta
 export interface ResponseProdukWithMetaType {
   meta: MetaType;
-  data: Array<ProdukResponseType>;
+  data: ResponseProdukType[];
 }
 
-// update status
-export interface UpdateStatusType {
+export type RequestUpdateStatusProdukType = {
   status: boolean;
-}
+};
 
-// resposne for choose
-export interface ResponseProdukForChooseType {
+export interface ResponseProdukOptionType {
   id: number;
   nama: string;
   kode?: string | null;
@@ -66,15 +56,14 @@ export interface ResponseProdukForChooseType {
   hargaModalRataRata: number;
 }
 
-export interface ResponseProdukForChooseWithMetaType {
+export interface ResponseProdukOptionWithMetaType {
   meta: MetaType & {
     hasNextPage: boolean;
   };
-  data: ResponseProdukForChooseType[];
+  data: ResponseProdukOptionType[];
 }
 
-// response produk for kasir
-interface ResponseProdukForKasirType extends Pick<
+export type ResponseProdukKasirType = Pick<
   IProduk,
   | "id"
   | "nama"
@@ -85,14 +74,13 @@ interface ResponseProdukForKasirType extends Pick<
   | "kategori"
   | "hargaModalRataRata"
   | "hargaPpn"
-> {
+> & {
   hargaJualTerakhirTransaksi?: number;
-}
+};
 
-// response for kasir with meta
-export interface ResponseProdukForKasirWithMetaType {
+export interface ResponseProdukKasirWithMetaType {
   meta: MetaType;
-  data: ResponseProdukForKasirType[];
+  data: ResponseProdukKasirType[];
 }
 
 export enum STATUS_PERGERAKAN {
@@ -104,9 +92,8 @@ export enum STATUS_PERGERAKAN {
 export interface ResponsePantauStokWithMetaType {
   meta: MetaType;
   data: Array<
-    ProdukResponseType & {
+    ResponseProdukType & {
       restockTerakhir: Date | null;
-
       statusPergerakan: STATUS_PERGERAKAN | null;
     }
   >;
@@ -115,4 +102,17 @@ export interface ResponsePantauStokWithMetaType {
 export interface ResponseGetModalType {
   totalModal: number;
   totalStok: number;
+}
+
+export interface ResponseGenerateImgHashType {
+  totalData: number;
+  totalBerhasil: number;
+  totalGagal: number;
+  totalDilewati: number;
+  errors: {
+    id: number;
+    nama: string;
+    img: string;
+    message: string;
+  }[];
 }

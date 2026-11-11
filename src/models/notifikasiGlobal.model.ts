@@ -1,16 +1,15 @@
-import { ResponseNotifkasiPengajuanBarangType } from "./notifikasiPengajuanBarang.model";
+import { ResponseNotifikasiPengajuanBarangType } from "./notifikasiPengajuanBarang.model";
 import { INotifikasiProdukType } from "./notifikasiProduk.model";
 import { INotifikasiTempo } from "./notifikasiTempo.model";
 import { ResponseRiwayatPengajuanReturnForHighlightType } from "./riwayatPengajuanReturn.model";
 import { ResponseRiwayatStockOpnameForNotifikasiType } from "./riwayatStockOpname.model";
 
-interface INotifikasiGlobalType {
+export interface INotifikasiGlobalType {
   notifikasiProduk: INotifikasiProdukType[];
   notifikasiTempoOverdue: INotifikasiTempo[];
-  notifikasiPengajuanBarang: ResponseNotifkasiPengajuanBarangType[];
+  notifikasiPengajuanBarang: ResponseNotifikasiPengajuanBarangType[];
   notifikasiPengajuanReturBarang: ResponseRiwayatPengajuanReturnForHighlightType[];
   notifikasiPengajuanStockOpname: ResponseRiwayatStockOpnameForNotifikasiType[];
 }
 
-// response
-export interface ResponseNotifikasiGlobalType extends INotifikasiGlobalType {}
+export type ResponseNotifikasiGlobalType = INotifikasiGlobalType;

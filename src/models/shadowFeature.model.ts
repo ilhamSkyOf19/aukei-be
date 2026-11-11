@@ -1,15 +1,4 @@
-export interface CreateShadowFeatureType {
-  nama?: string;
-}
-
-// update is active
-export interface UpdateIsActiveShadowFeatureType {
-  activedAt?: boolean;
-  deactivedAt?: boolean;
-}
-
-// response
-export interface ResponseShadowFeatureType {
+export interface IShadowFeatureType {
   id: number;
   nama?: string | null;
   isActive: boolean;
@@ -19,3 +8,12 @@ export interface ResponseShadowFeatureType {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export type RequestCreateShadowFeatureType = Pick<IShadowFeatureType, "nama">;
+
+export type RequestUpdateShadowFeatureStatusType = {
+  activedAt?: boolean;
+  deactivedAt?: boolean;
+};
+
+export type ResponseShadowFeatureType = IShadowFeatureType;

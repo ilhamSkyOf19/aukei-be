@@ -1,36 +1,26 @@
 import { NextFunction, Request, Response } from "express";
-
 import { ProdukServices } from "../services/produk.service";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
-
 import {
-  CreateBarangKeluarDetailType,
+  RequestCreateBarangKeluarDetailType,
+  RequestUpdateBarangKeluarDetailType,
   ResponseBarangKeluarDetailType,
-  UpdateBarangKeluarDetailType,
 } from "../models/barangKeluarDetail.model";
-
 import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
-
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
 
 export class BarangKeluarDetailControllers {
-  // ============================================================
   // ADD BARANG KELUAR DETAIL
-  // ============================================================
-
   static async addBarangKeluar(
-    req: Request<{}, {}, CreateBarangKeluarDetailType>,
+    req: Request<{}, {}, RequestCreateBarangKeluarDetailType>,
     res: Response<ResponseStructure<ResponseBarangKeluarDetailType | null>>,
     next: NextFunction,
   ) {
     try {
       const { barangKeluarId, jumlahStok, produkId } = req.body;
 
-      // --------------------------------------------------------
       // VALIDASI JUMLAH
-      // --------------------------------------------------------
-
       if (jumlahStok <= 0) {
         return ResponseResult.error(
           res,
@@ -40,22 +30,23 @@ export class BarangKeluarDetailControllers {
         );
       }
 
-      // --------------------------------------------------------
       // CEK STATUS BARANG KELUAR
-      // --------------------------------------------------------
-
       const statusBarangKeluar =
         await BarangKeluarDetailServices.getStatusById(barangKeluarId);
 
       if (!statusBarangKeluar) {
-        return ResponseResult.error(res, 404, "Barang keluar tidak ditemukan");
+        return ResponseResult.error(
+          res,
+          404,
+          "Data barang keluar tidak ditemukan",
+        );
       }
 
       if (statusBarangKeluar === STATUS_INVENTORI_TYPE.POSTED) {
         return ResponseResult.error(
           res,
           400,
-          "Tidak dapat menambahkan produk pada barang keluar yang sudah diposting",
+          "Produk tidak dapat ditambahkan karena barang keluar sudah diposting",
         );
       }
 
@@ -63,14 +54,11 @@ export class BarangKeluarDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Tidak dapat menambahkan produk pada barang keluar yang sedang diajukan",
+          "Produk tidak dapat ditambahkan karena pengajuan barang keluar sedang diproses",
         );
       }
 
-      // --------------------------------------------------------
       // CARI PRODUK
-      // --------------------------------------------------------
-
       const produk = await ProdukServices.findById({
         id: produkId,
       });
@@ -79,27 +67,15 @@ export class BarangKeluarDetailControllers {
         return ResponseResult.error(res, 404, "Produk tidak ditemukan");
       }
 
-      // --------------------------------------------------------
-      // VALIDASI STOK
-      // --------------------------------------------------------
-      //
-      // Ini hanya validasi awal untuk UX.
-      //
-      // Validasi final tetap dilakukan ketika POSTED
-      // di dalam transaction.
-      //
-      // --------------------------------------------------------
-
+      // VALIDASI STOK AWAL
+      // Validasi final tetap dilakukan ketika POSTED di dalam transaction.
       if (produk.stok < jumlahStok) {
-        return ResponseResult.error(res, 400, "Stok tidak mencukupi", [
+        return ResponseResult.error(res, 400, "Stok produk tidak mencukupi", [
           "stok_not_enough",
         ]);
       }
 
-      // --------------------------------------------------------
       // CEK DETAIL PRODUK DUPLIKAT
-      // --------------------------------------------------------
-
       const existingDetails =
         await BarangKeluarDetailServices.findByBarangKeluarId(barangKeluarId);
 
@@ -111,21 +87,14 @@ export class BarangKeluarDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Produk sudah ditambahkan pada barang keluar",
+          "Produk sudah ditambahkan pada daftar barang keluar",
           ["duplicate_produk"],
         );
       }
 
-      // --------------------------------------------------------
       // CREATE DETAIL
-      // --------------------------------------------------------
-      //
-      // hargaModalSatuan TIDAK dikirim.
-      //
+      // Harga modal satuan belum ditentukan.
       // HPP baru ditentukan saat POSTED.
-      //
-      // --------------------------------------------------------
-
       const service = await BarangKeluarDetailServices.addBarangKeluar({
         req: {
           barangKeluarId,
@@ -136,13 +105,14 @@ export class BarangKeluarDetailControllers {
       });
 
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal membuat barang keluar");
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal menambahkan detail barang keluar",
+        );
       }
 
-      // --------------------------------------------------------
       // UPDATE TOTAL NILAI BARANG KELUAR
-      // --------------------------------------------------------
-
       await BarangKeluarServices.incrementTotalNilai({
         id: service.barangKeluarId,
         totalNilai: service.jumlahStok * service.hargaModalSatuan,
@@ -152,19 +122,16 @@ export class BarangKeluarDetailControllers {
         service,
         res,
         201,
-        "Success create barang keluar",
+        "Produk berhasil ditambahkan pada barang keluar",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // UPDATE BARANG KELUAR DETAIL
-  // ============================================================
-
   static async updateBarangKeluar(
-    req: Request<{}, {}, UpdateBarangKeluarDetailType>,
+    req: Request<{}, {}, RequestUpdateBarangKeluarDetailType>,
     res: Response<
       ResponseStructure<ResponseBarangKeluarDetailType | null>,
       {
@@ -179,10 +146,7 @@ export class BarangKeluarDetailControllers {
     try {
       const { id, status } = res.locals.validatedParams;
 
-      // --------------------------------------------------------
-      // STATUS
-      // --------------------------------------------------------
-
+      // VALIDASI STATUS
       if (
         status === STATUS_INVENTORI_TYPE.POSTED ||
         status === STATUS_INVENTORI_TYPE.PENDING
@@ -190,20 +154,14 @@ export class BarangKeluarDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Barang keluar tidak dapat diubah",
+          "Detail barang keluar tidak dapat diubah pada status saat ini",
         );
       }
 
-      // --------------------------------------------------------
       // BODY
-      // --------------------------------------------------------
-
       const { jumlahStok, produkId } = req.body;
 
-      // --------------------------------------------------------
       // FIND DETAIL LAMA
-      // --------------------------------------------------------
-
       const detail = await BarangKeluarDetailServices.findById(id);
 
       if (!detail) {
@@ -214,10 +172,7 @@ export class BarangKeluarDetailControllers {
         );
       }
 
-      // --------------------------------------------------------
       // VALIDASI JUMLAH
-      // --------------------------------------------------------
-
       if (jumlahStok !== undefined && jumlahStok <= 0) {
         return ResponseResult.error(
           res,
@@ -227,13 +182,10 @@ export class BarangKeluarDetailControllers {
         );
       }
 
-      // harga modal
+      // HARGA MODAL
       let hargaModalRataRata: number = 0;
 
-      // --------------------------------------------------------
       // VALIDASI PRODUK
-      // --------------------------------------------------------
-
       if (produkId !== undefined) {
         const produk = await ProdukServices.findById({
           id: produkId,
@@ -246,27 +198,24 @@ export class BarangKeluarDetailControllers {
         hargaModalRataRata = Number(produk.hargaModalRataRata);
 
         if (detail.produk.id === produkId) {
-          return ResponseResult.error(res, 400, "Produk tidak boleh sama", [
-            "same_produk",
-          ]);
+          return ResponseResult.error(
+            res,
+            400,
+            "Produk yang dipilih sama dengan produk saat ini",
+            ["same_produk"],
+          );
         }
 
-        // ------------------------------------------------------
         // VALIDASI STOK PRODUK BARU
-        // ------------------------------------------------------
-
         const finalJumlahStok = jumlahStok ?? detail.jumlahStok;
 
         if (produk.stok < finalJumlahStok) {
-          return ResponseResult.error(res, 400, "Stok tidak mencukupi", [
+          return ResponseResult.error(res, 400, "Stok produk tidak mencukupi", [
             "stok_not_enough",
           ]);
         }
 
-        // ------------------------------------------------------
         // CEK DUPLIKAT
-        // ------------------------------------------------------
-
         const existingDetails =
           await BarangKeluarDetailServices.findByBarangKeluarId(
             detail.barangKeluarId,
@@ -280,48 +229,39 @@ export class BarangKeluarDetailControllers {
           return ResponseResult.error(
             res,
             400,
-            "Produk sudah ditambahkan pada barang keluar",
+            "Produk sudah ditambahkan pada daftar barang keluar",
             ["duplicate_produk"],
           );
         }
       }
 
-      // --------------------------------------------------------
       // VALIDASI STOK JIKA HANYA JUMLAH BERUBAH
-      // --------------------------------------------------------
-
       if (jumlahStok !== undefined && produkId === undefined) {
         if (detail.produk.stok < jumlahStok) {
-          return ResponseResult.error(res, 400, "Stok tidak mencukupi", [
+          return ResponseResult.error(res, 400, "Stok produk tidak mencukupi", [
             "stok_not_enough",
           ]);
         }
 
         if (detail.jumlahStok === jumlahStok) {
-          return ResponseResult.error(res, 400, "Jumlah stok tidak berubah", [
-            "same_jumlah_stok",
-          ]);
+          return ResponseResult.error(
+            res,
+            400,
+            "Jumlah stok tidak mengalami perubahan",
+            ["same_jumlah_stok"],
+          );
         }
       }
 
-      // --------------------------------------------------------
       // UPDATE
-      // --------------------------------------------------------
-      //
-      // Tidak ada hargaModalSatuan.
-      //
+      // Harga modal satuan tidak diubah.
       // HPP tetap null selama draft/rejected.
-      //
-      // --------------------------------------------------------
-
       const service = await BarangKeluarDetailServices.updateBarangKeluar({
         id,
-
         req: {
           ...(jumlahStok !== undefined && {
             jumlahStok,
           }),
-
           ...(produkId !== undefined && {
             produkId,
             hargaModalRataRata,
@@ -330,24 +270,25 @@ export class BarangKeluarDetailControllers {
       });
 
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal mengupdate barang keluar");
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal memperbarui detail barang keluar",
+        );
       }
 
       return ResponseResult.success<ResponseBarangKeluarDetailType | null>(
         service,
         res,
         200,
-        "Success update barang keluar",
+        "Detail barang keluar berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // DELETE BARANG KELUAR DETAIL
-  // ============================================================
-
   static async deleteBarangKeluar(
     _req: Request,
     res: Response<
@@ -364,10 +305,7 @@ export class BarangKeluarDetailControllers {
     try {
       const { id, status } = res.locals.validatedParams;
 
-      // --------------------------------------------------------
       // FIND DETAIL
-      // --------------------------------------------------------
-
       const detail = await BarangKeluarDetailServices.findById(id);
 
       if (!detail) {
@@ -378,10 +316,7 @@ export class BarangKeluarDetailControllers {
         );
       }
 
-      // --------------------------------------------------------
-      // STATUS
-      // --------------------------------------------------------
-
+      // VALIDASI STATUS
       if (
         status === STATUS_INVENTORI_TYPE.POSTED ||
         status === STATUS_INVENTORI_TYPE.PENDING
@@ -389,26 +324,24 @@ export class BarangKeluarDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Barang keluar tidak dapat dihapus",
+          "Detail barang keluar tidak dapat dihapus pada status saat ini",
         );
       }
 
-      // --------------------------------------------------------
       // DELETE
-      // --------------------------------------------------------
-
       const deleted = await BarangKeluarDetailServices.deleteById({
         id,
       });
 
       if (!deleted) {
-        return ResponseResult.error(res, 400, "Gagal menghapus barang keluar");
+        return ResponseResult.error(
+          res,
+          400,
+          "Gagal menghapus detail barang keluar",
+        );
       }
 
-      // --------------------------------------------------------
       // UPDATE TOTAL NILAI BARANG KELUAR
-      // --------------------------------------------------------
-
       await BarangKeluarServices.decrementTotalNilai({
         id: detail.barangKeluarId,
         totalNilai: detail.jumlahStok * detail.hargaModalSatuan,
@@ -416,7 +349,7 @@ export class BarangKeluarDetailControllers {
 
       return ResponseResult.successNoContent(
         res,
-        "Success delete barang keluar",
+        "Detail barang keluar berhasil dihapus",
       );
     } catch (error) {
       next(error);

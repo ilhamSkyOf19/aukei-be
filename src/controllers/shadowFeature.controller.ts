@@ -1,63 +1,53 @@
 import { NextFunction, Request, Response } from "express";
 import {
-  CreateShadowFeatureType,
+  RequestCreateShadowFeatureType,
+  RequestUpdateShadowFeatureStatusType,
   ResponseShadowFeatureType,
-  UpdateIsActiveShadowFeatureType,
 } from "../models/shadowFeature.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { ShadowFeatureServices } from "../services/shadowFeature.service";
 
 export class ShadowFeatureControllers {
-  // create
+  // CREATE
   static async create(
-    req: Request<{}, {}, CreateShadowFeatureType>,
+    req: Request<{}, {}, RequestCreateShadowFeatureType>,
     res: Response<ResponseStructure<ResponseShadowFeatureType | null>>,
     next: NextFunction,
   ) {
     try {
-      // get body
       const { nama } = req.body;
 
-      // service
       const service = await ShadowFeatureServices.create({
         nama,
       });
 
-      // return
       return ResponseResult.success<ResponseShadowFeatureType | null>(
         service,
         res,
         201,
-        "Success create shadow feature",
+        "Fitur bayangan berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  //   update activated
+  // UPDATE ACTIVE STATUS
   static async updateIsActive(
-    req: Request<{}, {}, UpdateIsActiveShadowFeatureType>,
+    req: Request<{}, {}, RequestUpdateShadowFeatureStatusType>,
     res: Response<
       ResponseStructure<ResponseShadowFeatureType | null>,
-      {
-        validatedParams: { id: number };
-      }
+      { validatedParams: { id: number } }
     >,
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
-
-      // get body
       const { activedAt, deactivedAt } = req.body;
 
-      //   check
       if (activedAt) {
         const findIsActive = await ShadowFeatureServices.findActive();
 
-        // deactived
         if (findIsActive) {
           await ShadowFeatureServices.updateIsActive({
             id: findIsActive.id,
@@ -68,7 +58,6 @@ export class ShadowFeatureControllers {
         }
       }
 
-      // service
       const service = await ShadowFeatureServices.updateIsActive({
         id,
         req: {
@@ -77,80 +66,70 @@ export class ShadowFeatureControllers {
         },
       });
 
-      // return
       return ResponseResult.success<ResponseShadowFeatureType | null>(
         service,
         res,
         200,
-        "Success update shadow feature",
+        "Status fitur bayangan berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  //   find activated
+  // FIND ACTIVE
   static async findActive(
     _req: Request,
     res: Response<ResponseStructure<ResponseShadowFeatureType | null>>,
     next: NextFunction,
   ) {
     try {
-      // service
       const service = await ShadowFeatureServices.findActive();
 
-      // return
       return ResponseResult.success<ResponseShadowFeatureType | null>(
         service,
         res,
         200,
-        "Success get active shadow feature",
+        "Fitur bayangan aktif berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  //   find for choose
+  // FIND FOR CHOOSE
   static async findForChoose(
     _req: Request,
     res: Response<ResponseStructure<ResponseShadowFeatureType[] | null>>,
     next: NextFunction,
   ) {
     try {
-      // call service
       const service = await ShadowFeatureServices.forChoose();
 
       return ResponseResult.success<ResponseShadowFeatureType[] | null>(
         service,
         res,
         200,
-        "success get shadow feature",
+        "Daftar fitur bayangan berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // update show navigation
+  // UPDATE SHOW NAVIGATION
   static async updateShowNavigation(
     req: Request<{}, {}, { showNavigation: boolean }>,
     res: Response<
       ResponseStructure<ResponseShadowFeatureType | null>,
-      {
-        validatedParams: { id: number };
-      }
+      { validatedParams: { id: number } }
     >,
     next: NextFunction,
   ) {
     try {
-      // get id
       const { id } = res.locals.validatedParams;
-
-      // get body
       const { showNavigation } = req.body;
 
-      // service
       const service = await ShadowFeatureServices.updateShowNavigation({
         id,
         req: {
@@ -158,12 +137,11 @@ export class ShadowFeatureControllers {
         },
       });
 
-      // return
       return ResponseResult.success<ResponseShadowFeatureType | null>(
         service,
         res,
         200,
-        "Success update shadow feature",
+        "Navigasi fitur bayangan berhasil diperbarui",
       );
     } catch (error) {
       next(error);

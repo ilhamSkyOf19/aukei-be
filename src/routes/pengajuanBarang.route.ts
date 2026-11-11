@@ -6,14 +6,14 @@ import {
   STATUS_INVENTORI_TYPE,
 } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
-import { PengajuanBarangValidations } from "../validations/pengajuanBarang.validation";
-import { PengajuanBarangControllers } from "../controllers/pengajuanBarang.controller";
 import { validationQuery } from "../middlewares/validationQuery.model";
 import { PaginationType } from "../models/pagination.model";
+import { PengajuanBarangValidations } from "../validations/pengajuanBarang.validation";
+import { PengajuanBarangControllers } from "../controllers/pengajuanBarang.controller";
 
 const pengajuanBarangRoute: Router = Router();
 
-// verifikasi
+// Verifikasi pengajuan barang
 pengajuanBarangRoute.post(
   "/verifikasi",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -26,7 +26,7 @@ pengajuanBarangRoute.post(
   PengajuanBarangControllers.verifikasi,
 );
 
-// cancel
+// Cancel verifikasi pengajuan barang
 pengajuanBarangRoute.post(
   "/cancel-verifikasi",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
@@ -37,7 +37,7 @@ pengajuanBarangRoute.post(
   PengajuanBarangControllers.cancelVerifikasi,
 );
 
-// pengajuan
+// Membuat pengajuan barang
 pengajuanBarangRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -49,12 +49,15 @@ pengajuanBarangRoute.post(
   PengajuanBarangControllers.pengajuan,
 );
 
-// get riwayat pengajuan
+// Mendapatkan riwayat pengajuan barang
 pengajuanBarangRoute.get(
   "/",
   authMiddleware,
   validationQuery<
-    PaginationType & { barangMasukId?: number; barangKeluarId?: number }
+    PaginationType & {
+      barangMasukId?: number;
+      barangKeluarId?: number;
+    }
   >(PengajuanBarangValidations.QUERY_RIWAYAT),
   PengajuanBarangControllers.findAll,
 );

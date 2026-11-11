@@ -1,9 +1,6 @@
 import z from "zod";
-import { DetailsForCreate } from "../models/transaction.model";
-import {
-  CreateKeranjangType,
-  UpdateKeranjangType,
-} from "../models/keranjang.model";
+import { RequestCreateTransactionDetailType } from "../models/transaction.model";
+import { RequestUpdateKeranjangType } from "../models/keranjang.model";
 
 export class KeranjangValidations {
   private static readonly detailsSchema = z
@@ -13,7 +10,7 @@ export class KeranjangValidations {
       hargaJual: z.number().int().max(2147483647),
       quantity: z.number().int().max(2147483647),
     })
-    .strict() satisfies z.ZodType<DetailsForCreate>;
+    .strict() satisfies z.ZodType<RequestCreateTransactionDetailType>;
 
   // update transaction
   static readonly UPDATE = z
@@ -31,7 +28,7 @@ export class KeranjangValidations {
         });
       }
     })
-    .strict() satisfies z.ZodType<UpdateKeranjangType>;
+    .strict() satisfies z.ZodType<RequestUpdateKeranjangType>;
 
   // id and pelanggan id params
   static readonly PARAMS_ID_AND_PELANGGAN_ID = z

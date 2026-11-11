@@ -18,7 +18,6 @@ export class SchedulerControllers {
     try {
       const result = await SchedulerService.updateTempoOverdue();
 
-      // push notifikasi
       await NotifikasiTempoServices.pushNotifikasiTempo(
         result.dataTempo.map((item) => ({
           installmentId: item.installmentId,
@@ -31,12 +30,16 @@ export class SchedulerControllers {
         result,
         res,
         200,
-        "Scheduler updated tempo successfully",
+        "Data tempo jatuh tempo berhasil diperbarui",
       );
     } catch (error) {
-      console.error("SchedulerControllers.updateTempoOverdue", error);
+      console.error("Gagal memperbarui tempo jatuh tempo:", error);
 
-      return ResponseResult.error(res, 500, "Internal server error");
+      return ResponseResult.error(
+        res,
+        500,
+        "Gagal memperbarui data tempo jatuh tempo",
+      );
     }
   }
 }

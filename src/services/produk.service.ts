@@ -3,17 +3,16 @@ import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import {
-  CreateProdukType,
-  ProdukResponseType,
+  RequestCreateProdukType,
+  ResponseProdukType,
   ResponseGetModalType,
   ResponsePantauStokWithMetaType,
-  ResponseProdukForChooseType,
-  ResponseProdukForChooseWithMetaType,
-  ResponseProdukForKasirWithMetaType,
+  ResponseProdukOptionType,
+  ResponseProdukOptionWithMetaType,
+  ResponseProdukKasirWithMetaType,
   ResponseProdukWithMetaType,
   STATUS_PERGERAKAN,
-  toProdukResponse,
-  UpdateProdukType,
+  RequestUpdateProdukType,
 } from "../models/produk.model";
 import {
   ROLE_INTERNAL_TYPE,
@@ -22,6 +21,12 @@ import {
 import { generateImgUrl } from "../utils/utils";
 import { AppError } from "../types/response.type";
 import { sortNamaProduk } from "../helpers/sort";
+import path from "node:path";
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import { generateImgHash } from "../helpers/generateImgHash";
+
+const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "produk");
 
 export class ProdukServices {
   private static select: Prisma.ProdukSelect = {
@@ -50,8 +55,11 @@ export class ProdukServices {
   };
 
   static async create(
-    req: CreateProdukType & { img: string },
-  ): Promise<ProdukResponseType | null> {
+    req: RequestCreateProdukType & { img: string },
+  ): Promise<ResponseProdukType | null> {
+    // Hitung hash hanya jika ada gambar baru
+    const imgHash = req.img ? await generateImgHash(req.img) : undefined;
+
     const result = await prisma.produk.create({
       data: {
         kategoriId: req.kategoriId,
@@ -62,6 +70,7 @@ export class ProdukServices {
         isiPerBox: req.isiPerBox,
         stokMinimum: req.stokMinimum,
         img: req.img,
+        imgHash,
       },
       select: this.select,
     });
@@ -73,19 +82,23 @@ export class ProdukServices {
       });
     }
 
-    return toProdukResponse({
+    return {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
       hargaPpn: Number(result.hargaPpn),
-    });
+    };
   }
 
   static async update(
     id: number,
-    req: UpdateProdukType & { img?: string },
-  ): Promise<ProdukResponseType | null> {
+    req: RequestUpdateProdukType & { img?: string },
+  ): Promise<ResponseProdukType | null> {
     const { kategoriId, hargaBeli, ...produk } = req;
+
+    // Hitung hash hanya jika ada gambar baru
+    const imgHash = req.img ? await generateImgHash(req.img) : undefined;
+
     const result = await prisma.produk.update({
       where: {
         id,
@@ -93,7 +106,7 @@ export class ProdukServices {
       data: {
         ...produk,
         kode: req.kode && req.kode !== "undefined" ? req.kode : null,
-        ...(req.img && { img: req.img }),
+        ...(req.img && { img: req.img, imgHash }),
         hargaBeliTerakhir: hargaBeli,
         ...(kategoriId && {
           kategori: {
@@ -113,12 +126,12 @@ export class ProdukServices {
       });
     }
 
-    return toProdukResponse({
+    return {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
       hargaPpn: Number(result.hargaPpn),
-    });
+    };
   }
 
   static async findAll(
@@ -204,7 +217,7 @@ export class ProdukServices {
     search: string;
     kategori: number;
     role: ROLE_INTERNAL_TYPE;
-  }): Promise<ResponseProdukForChooseType[] | null> {
+  }): Promise<ResponseProdukOptionType[] | null> {
     const { search, kategori, role } = params;
 
     const isOwner: boolean = role === ROLE_INTERNAL_TYPE.OWNER;
@@ -282,7 +295,7 @@ export class ProdukServices {
       kategori?: number;
       role: ROLE_INTERNAL_TYPE;
     },
-  ): Promise<ResponseProdukForChooseWithMetaType> {
+  ): Promise<ResponseProdukOptionWithMetaType> {
     const { page = 1, limit = 28, search, kategori, role } = params;
 
     const currentPage = Math.max(Number(page) || 1, 1);
@@ -363,7 +376,7 @@ export class ProdukServices {
       }
     });
 
-    const data: ResponseProdukForChooseType[] = result.map((item) => ({
+    const data: ResponseProdukOptionType[] = result.map((item) => ({
       ...item,
 
       kategori: item.kategori.nama,
@@ -393,7 +406,7 @@ export class ProdukServices {
   static async findById(params: {
     id: number;
     withActive?: boolean;
-  }): Promise<ProdukResponseType | null> {
+  }): Promise<ResponseProdukType | null> {
     const { id, withActive } = params;
 
     const result = await prisma.produk.findUnique({
@@ -413,18 +426,18 @@ export class ProdukServices {
       folderPath: "produk",
     });
 
-    return toProdukResponse({
+    return {
       ...result,
 
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
       hargaPpn: Number(result.hargaPpn),
-    });
+    };
   }
 
   static async findManyProdukById(
     ids: number[],
-  ): Promise<ProdukResponseType[]> {
+  ): Promise<ResponseProdukType[]> {
     const result = await prisma.produk.findMany({
       where: {
         id: {
@@ -434,20 +447,18 @@ export class ProdukServices {
       select: this.select,
     });
 
-    return result.map((item) =>
-      toProdukResponse({
-        ...item,
-        hargaBeli: item.hargaBeliTerakhir,
-        hargaModalRataRata: Number(item.hargaModalRataRata),
-        hargaPpn: Number(item.hargaPpn),
-      }),
-    );
+    return result.map((item) => ({
+      ...item,
+      hargaBeli: item.hargaBeliTerakhir,
+      hargaModalRataRata: Number(item.hargaModalRataRata),
+      hargaPpn: Number(item.hargaPpn),
+    }));
   }
 
   static async updateIsActive(params: {
     id: number;
     isActive: boolean;
-  }): Promise<ProdukResponseType | null> {
+  }): Promise<ResponseProdukType | null> {
     const { id, isActive } = params;
     const result = await prisma.produk.update({
       where: {
@@ -466,12 +477,12 @@ export class ProdukServices {
       folderPath: "produk",
     });
 
-    return toProdukResponse({
+    return {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
       hargaPpn: Number(result.hargaPpn),
-    });
+    };
   }
 
   static async delete(params: { id: number }): Promise<boolean> {
@@ -487,7 +498,7 @@ export class ProdukServices {
   static async decrementStok(params: {
     id: number;
     stok: number;
-  }): Promise<ProdukResponseType | null> {
+  }): Promise<ResponseProdukType | null> {
     const { id, stok } = params;
     const result = await prisma.produk.update({
       where: {
@@ -508,18 +519,18 @@ export class ProdukServices {
       folderPath: "produk",
     });
 
-    return toProdukResponse({
+    return {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
       hargaPpn: Number(result.hargaPpn),
-    });
+    };
   }
 
   static async incrementStok(params: {
     id: number;
     stok: number;
-  }): Promise<ProdukResponseType | null> {
+  }): Promise<ResponseProdukType | null> {
     const { id, stok } = params;
     const result = await prisma.produk.update({
       where: {
@@ -540,12 +551,12 @@ export class ProdukServices {
       folderPath: "produk",
     });
 
-    return toProdukResponse({
+    return {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
       hargaPpn: Number(result.hargaPpn),
-    });
+    };
   }
 
   static async findAllForKasirWithPelanggan(params: {
@@ -553,7 +564,7 @@ export class ProdukServices {
     kategori?: number;
     search?: string;
     page?: number;
-  }): Promise<ResponseProdukForKasirWithMetaType | null> {
+  }): Promise<ResponseProdukKasirWithMetaType | null> {
     const { pelangganId, kategori, search, page = 1 } = params;
 
     const limit = 28;
@@ -850,12 +861,12 @@ export class ProdukServices {
       }
 
       return {
-        ...toProdukResponse({
+        ...{
           ...item,
           hargaBeli: item.hargaBeliTerakhir,
           hargaModalRataRata: Number(item.hargaModalRataRata),
           hargaPpn: Number(item.hargaPpn),
-        }),
+        },
 
         restockTerakhir: tanggalRestock ?? null,
 
@@ -916,7 +927,7 @@ export class ProdukServices {
   static async updateHargaJual(
     id: number,
     hargaJual: number,
-  ): Promise<ProdukResponseType | null> {
+  ): Promise<ResponseProdukType | null> {
     const result = await prisma.produk.update({
       where: {
         id,
@@ -930,12 +941,12 @@ export class ProdukServices {
     if (!result)
       throw new AppError("Produk tidak ditemukan.", 404, ["not_found"]);
 
-    return toProdukResponse({
+    return {
       ...result,
       hargaBeli: result.hargaBeliTerakhir,
       hargaModalRataRata: Number(result.hargaModalRataRata),
       hargaPpn: Number(result.hargaPpn),
-    });
+    };
   }
 
   static async updateHargaPpnAllProduk(): Promise<{ updated: number }> {
@@ -980,5 +991,101 @@ export class ProdukServices {
     );
 
     return { updated: result.length };
+  }
+
+  static async generateAllImgHash() {
+    const produk = await prisma.produk.findMany({
+      where: {
+        img: {
+          not: undefined,
+        },
+      },
+      select: {
+        id: true,
+        nama: true,
+        img: true,
+        imgHash: true,
+      },
+    });
+
+    let totalBerhasil = 0;
+    let totalGagal = 0;
+    let totalDilewati = 0;
+
+    const errors: {
+      id: number;
+      nama: string;
+      img: string;
+      message: string;
+    }[] = [];
+
+    console.log(`Total produk dengan gambar: ${produk.length}`);
+
+    for (const item of produk) {
+      if (!item.img) {
+        totalDilewati++;
+        continue;
+      }
+
+      try {
+        // Ambil nama file dari path gambar
+        const filename = path.basename(item.img);
+
+        const filePath = path.join(UPLOAD_DIR, filename);
+
+        // Pastikan file gambar tersedia
+        const buffer = await fs.readFile(filePath);
+
+        // Generate SHA-256
+        const imgHash = crypto
+          .createHash("sha256")
+          .update(buffer)
+          .digest("hex");
+
+        // Lewati jika hash sudah sama
+        if (item.imgHash === imgHash) {
+          totalDilewati++;
+          continue;
+        }
+
+        // Simpan hash ke database
+        await prisma.produk.update({
+          where: {
+            id: item.id,
+          },
+          data: {
+            imgHash,
+          },
+        });
+
+        totalBerhasil++;
+
+        console.log(`[BERHASIL] ${item.nama} | ${filename}`);
+      } catch (error) {
+        totalGagal++;
+
+        const message =
+          error instanceof Error ? error.message : "Terjadi kesalahan";
+
+        errors.push({
+          id: item.id,
+          nama: item.nama,
+          img: item.img,
+          message,
+        });
+
+        console.error(`[GAGAL] ${item.nama} | ${item.img}: ${message}`);
+      }
+    }
+
+    const summary = {
+      totalData: produk.length,
+      totalBerhasil,
+      totalGagal,
+      totalDilewati,
+      errors,
+    };
+
+    return summary;
   }
 }

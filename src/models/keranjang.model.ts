@@ -1,36 +1,35 @@
 import { IPelangganType } from "./pelanggan.model";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
-import { DetailsForCreate, ITransactionType } from "./transaction.model";
 import {
-  CreateTransactionDetailForServiceType,
+  RequestCreateTransactionDetailType,
+  ITransactionType,
+} from "./transaction.model";
+import {
+  ServiceCreateTransactionDetailType,
   ITransactionDetailType,
 } from "./transactionDetail.model";
 
-// create keranjang
-export interface CreateKeranjangType {
+export interface RequestCreateKeranjangType {
   transactionId: number;
 }
 
-// update keranjang
-export interface UpdateKeranjangType {
-  details: DetailsForCreate[];
+export interface RequestUpdateKeranjangType {
+  details: RequestCreateTransactionDetailType[];
 }
 
-// response keranjang
-export interface ResponseKeranjangType extends Pick<
+export type ResponseKeranjangType = Pick<
   ITransactionType,
   "id" | "status" | "totalBayar" | "totalDiskon" | "totalItem"
-> {
+> & {
   details: Omit<
     ITransactionDetailType,
     "createdAt" | "updatedAt" | "hpp" | "laba"
   >[];
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa">;
   kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username">;
-}
+};
 
-// create
-export interface CreateKeranjangForServiceType extends Pick<
+export type ServiceCreateKeranjangType = Pick<
   ITransactionType,
   | "pelangganId"
   | "status"
@@ -38,17 +37,11 @@ export interface CreateKeranjangForServiceType extends Pick<
   | "totalDiskon"
   | "totalItem"
   | "kasirId"
-> {
-  details: CreateTransactionDetailForServiceType[];
-}
+> & {
+  details: ServiceCreateTransactionDetailType[];
+};
 
-// update
-export interface UpdateKeranjangForServiceType extends Omit<
-  CreateKeranjangForServiceType,
+export type ServiceUpdateKeranjangType = Omit<
+  ServiceCreateKeranjangType,
   "pelangganId"
-> {}
-
-// to response
-export const toResponseKeranjang = (
-  transaction: ResponseKeranjangType,
-): ResponseKeranjangType => transaction;
+>;

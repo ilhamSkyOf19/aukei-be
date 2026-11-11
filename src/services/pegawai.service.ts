@@ -2,11 +2,10 @@ import { Prisma } from "../../generated/prisma/client";
 import prisma from "../libs/prisma";
 import { PaginationType } from "../models/pagination.model";
 import {
-  CreatePegawaiForServiceType,
+  ServiceCreatePegawaiType,
   ResponsePegawaiType,
   ResponsePegawaiWithPaginationType,
-  toResponsePegawaiType,
-  UpdatePegawaiForServiceType,
+  ServiceUpdatePegawaiType,
 } from "../models/pegawai.model";
 import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 
@@ -58,12 +57,10 @@ export class PegawaiServices {
     });
 
     return {
-      data: result.map((item) =>
-        toResponsePegawaiType({
-          ...item,
-          role: item.role as Exclude<ROLE_INTERNAL_TYPE, "OWNER">,
-        }),
-      ),
+      data: result.map((item) => ({
+        ...item,
+        role: item.role as Exclude<ROLE_INTERNAL_TYPE, "OWNER">,
+      })),
       meta: {
         totalData,
         totalPage,
@@ -75,7 +72,7 @@ export class PegawaiServices {
 
   //   create
   static async create(
-    req: CreatePegawaiForServiceType,
+    req: ServiceCreatePegawaiType,
   ): Promise<ResponsePegawaiType | null> {
     // get req
     const { nama, password, role, username } = req;
@@ -91,16 +88,16 @@ export class PegawaiServices {
       select: this.select,
     });
 
-    return toResponsePegawaiType({
+    return {
       ...result,
       role: result.role as Exclude<ROLE_INTERNAL_TYPE, "OWNER">,
-    });
+    };
   }
 
   // update
   static async update(params: {
     id: number;
-    req: UpdatePegawaiForServiceType;
+    req: ServiceUpdatePegawaiType;
   }): Promise<ResponsePegawaiType | null> {
     // get params
     const { id, req } = params;
@@ -121,10 +118,10 @@ export class PegawaiServices {
       return null;
     }
 
-    return toResponsePegawaiType({
+    return {
       ...result,
       role: result.role as Exclude<ROLE_INTERNAL_TYPE, "OWNER">,
-    });
+    };
   }
 
   // update is active
@@ -149,10 +146,10 @@ export class PegawaiServices {
 
     if (!result) return null;
 
-    return toResponsePegawaiType({
+    return {
       ...result,
       role: result.role as ROLE_INTERNAL_TYPE.KASIR,
-    });
+    };
   }
 
   // delete

@@ -1,14 +1,14 @@
 import prisma from "../libs/prisma";
 import {
-  CreateShadowFeatureType,
+  RequestCreateShadowFeatureType,
   ResponseShadowFeatureType,
-  UpdateIsActiveShadowFeatureType,
+  RequestUpdateShadowFeatureStatusType,
 } from "../models/shadowFeature.model";
 
 export class ShadowFeatureServices {
   // create
   static async create(
-    req: CreateShadowFeatureType,
+    req: RequestCreateShadowFeatureType,
   ): Promise<ResponseShadowFeatureType | null> {
     // get req
     const { nama } = req;
@@ -46,7 +46,7 @@ export class ShadowFeatureServices {
   // update is active
   static async updateIsActive(params: {
     id: number;
-    req: UpdateIsActiveShadowFeatureType;
+    req: RequestUpdateShadowFeatureStatusType;
   }): Promise<ResponseShadowFeatureType | null> {
     // get req
     const {

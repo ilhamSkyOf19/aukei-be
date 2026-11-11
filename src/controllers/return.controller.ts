@@ -1,37 +1,28 @@
-import { NextFunction, Request, Response } from "express";
-import { ResponseResult, ResponseStructure } from "../types/response.type";
+import type { NextFunction, Request, Response } from "express";
 import {
-  AddReturnDetailByIdRequestType,
-  AddReturnDetailRequestType,
-  AddReturnDetailResponseType,
-  CreateReturnDetailRequestType,
-  CreateReturnRequestType,
-  DeleteReturnDetailParamsType,
+  RequestAddReturnDetailByIdType,
+  RequestAddReturnDetailType,
+  ParamsDeleteReturnDetailType,
+  ParamsUpdateReturnDetailType,
+  RequestUpdateReturnDetailType,
+  ResponseReturnDetailType,
+  ResponsePengajuanReturnType,
   ResponseDataReturBarangDetailType,
   ResponseFindAllReturnType,
-  ResponsePengajuanReturnType,
-  ResponseRegularReturnTransactionType,
-  ResponseRegularReturnTransactionWithMetaType,
-  ResponseReturnDetailType,
   ResponseReturnForByIdType,
-  ResponseUpdateStatusReturnTransactionType,
-  UpdateReturnDetailParamsType,
-  UpdateReturnDetailRequestType,
-  UpdateReturnDetailResponseType,
-  UpdateReturnRequestType,
+  ResponseUpdateReturnDetailType,
+  ResponseAddReturnDetailType,
 } from "../models/return.model";
-import { TransactionDetailServices } from "../services/transactionDetail.service";
+import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { AuthRequest } from "../types/request.type";
-import { RETURN_STATUS, STATUS_INVENTORI_TYPE } from "../types/constant.types";
-import { BarangMasukServices } from "../services/barangMasuk.service";
-import { BarangKeluarServices } from "../services/barangKeluar.service";
-import { RiwayatPengajuanReturnServices } from "../services/riwayatPengajuanReturn.service";
+import { RETURN_STATUS } from "../types/constant.types";
 import { PaginationType } from "../models/pagination.model";
 import { ReturnServices } from "../services/return.service";
 
 export class ReturnControllers {
+  // Tambahkan detail return
   static async addReturnDetail(
-    req: AuthRequest<{}, {}, AddReturnDetailRequestType>,
+    req: AuthRequest<{}, {}, RequestAddReturnDetailType>,
     res: Response,
     next: NextFunction,
   ) {
@@ -47,16 +38,17 @@ export class ReturnControllers {
         result,
         res,
         201,
-        "Produk berhasil ditambahkan ke return.",
+        "Produk berhasil ditambahkan ke daftar return",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // Tambahkan detail return berdasarkan ID
   static async addReturnDetailById(
-    req: AuthRequest<{}, {}, AddReturnDetailByIdRequestType>,
-    res: Response<ResponseStructure<AddReturnDetailResponseType | null>>,
+    req: AuthRequest<{}, {}, RequestAddReturnDetailByIdType>,
+    res: Response<ResponseStructure<ResponseAddReturnDetailType | null>>,
     next: NextFunction,
   ) {
     try {
@@ -67,22 +59,23 @@ export class ReturnControllers {
         createdById,
       );
 
-      return ResponseResult.success<AddReturnDetailResponseType>(
+      return ResponseResult.success<ResponseAddReturnDetailType>(
         result,
         res,
         201,
-        "Produk berhasil ditambahkan ke return.",
+        "Produk berhasil ditambahkan ke daftar return",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // Hapus detail return
   static async deleteReturnDetail(
     _req: AuthRequest,
     res: Response<
       ResponseStructure<null>,
-      { validatedParams: DeleteReturnDetailParamsType }
+      { validatedParams: ParamsDeleteReturnDetailType }
     >,
     next: NextFunction,
   ) {
@@ -101,6 +94,7 @@ export class ReturnControllers {
     }
   }
 
+  // Ambil status draft return berdasarkan transaksi
   static async findStatusDraftByTransactionId(
     req: AuthRequest,
     res: Response<
@@ -110,9 +104,7 @@ export class ReturnControllers {
     next: NextFunction,
   ) {
     try {
-      // get id
       const createdById = req?.data?.id;
-
       const { id } = res.locals.validatedParams;
 
       const result = await ReturnServices.findStatusDraftByTransactionId({
@@ -124,13 +116,14 @@ export class ReturnControllers {
         result,
         res,
         200,
-        "Detail return berhasil ditemukan.",
+        "Data detail return berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // Ambil seluruh detail return
   static async findReturnDetails(
     _req: AuthRequest,
     res: Response<
@@ -148,18 +141,19 @@ export class ReturnControllers {
         result,
         res,
         200,
-        "Detail return berhasil ditemukan.",
+        "Data detail return berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // Perbarui detail return
   static async updateReturnDetail(
-    req: AuthRequest<{}, {}, UpdateReturnDetailRequestType>,
+    req: AuthRequest<{}, {}, RequestUpdateReturnDetailType>,
     res: Response<
-      ResponseStructure<UpdateReturnDetailResponseType | null>,
-      { validatedParams: UpdateReturnDetailParamsType }
+      ResponseStructure<ResponseUpdateReturnDetailType | null>,
+      { validatedParams: ParamsUpdateReturnDetailType }
     >,
     next: NextFunction,
   ) {
@@ -173,18 +167,18 @@ export class ReturnControllers {
         req.body,
       );
 
-      return ResponseResult.success<UpdateReturnDetailResponseType | null>(
+      return ResponseResult.success(
         service,
         res,
         200,
-        "Produk return berhasil diperbarui.",
+        "Detail return berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // pengajuan
+  // Ajukan return
   static async pengajuan(
     req: AuthRequest<{}, {}, { id: number; keterangan?: string }>,
     res: Response<ResponseStructure<ResponsePengajuanReturnType | null>>,
@@ -192,7 +186,6 @@ export class ReturnControllers {
   ) {
     try {
       const { id, keterangan } = req.body;
-
       const authorId = req.data?.id!;
 
       const service = await ReturnServices.pengajuan({
@@ -205,14 +198,14 @@ export class ReturnControllers {
         service,
         res,
         200,
-        "Berhasil mengajukan return.",
+        "Pengajuan return berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // find all
+  // Ambil seluruh data return
   static async findAll(
     req: AuthRequest,
     res: Response<
@@ -227,13 +220,8 @@ export class ReturnControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
       const { status, ...query } = res.locals.validatedQuery;
-
-      // get role
       const role = req?.data?.role;
-
-      // get params
       const { id: transactionId } = res.locals.validatedParams;
 
       const service = await ReturnServices.findAll({
@@ -245,18 +233,18 @@ export class ReturnControllers {
         },
       });
 
-      return ResponseResult.success<ResponseFindAllReturnType | null>(
+      return ResponseResult.success(
         service,
         res,
         200,
-        "Data return berhasil ditemukan.",
+        "Data return berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // find all
+  // Ambil return berdasarkan ID
   static async findById(
     _req: Request,
     res: Response<
@@ -268,24 +256,22 @@ export class ReturnControllers {
     next: NextFunction,
   ) {
     try {
-      // get params
       const { id } = res.locals.validatedParams;
 
-      const service = await ReturnServices.findById({
-        id,
-      });
+      const service = await ReturnServices.findById({ id });
 
-      return ResponseResult.success<ResponseReturnForByIdType | null>(
+      return ResponseResult.success(
         service,
         res,
         200,
-        "Data return berhasil ditemukan.",
+        "Data return berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
+  // Posting return
   static async posted(
     req: AuthRequest<
       {},
@@ -307,37 +293,38 @@ export class ReturnControllers {
     next: NextFunction,
   ) {
     try {
-      // get body
       const { kodeReferensi } = req.body;
-
-      // get author
       const authorId = req?.data?.id;
 
-      // find data return transaction
       const findReturnTransaction =
         await ReturnServices.findByKodeReferensiOrIdAndStatus({
           kodeReferensi,
         });
 
       if (!findReturnTransaction) {
-        return ResponseResult.error(res, 400, "Data return tidak ditemukan.", [
+        return ResponseResult.error(res, 400, "Data return tidak ditemukan", [
           "not_found",
         ]);
       }
 
-      // verifikasi (stok dikembalikan otomatis di dalam service jika APPROVED)
       const service = await ReturnServices.posted({
         verifiedById: authorId!,
         returnTransactionId: findReturnTransaction.id,
         status: RETURN_STATUS.APPROVED,
       });
 
-      return ResponseResult.success(service, res, 200, "success posted");
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Return berhasil diposting",
+      );
     } catch (error) {
       next(error);
     }
   }
 
+  // Verifikasi return
   static async verifikasi(
     req: AuthRequest<
       {},
@@ -361,25 +348,20 @@ export class ReturnControllers {
     next: NextFunction,
   ) {
     try {
-      // get body
       const { status, kodeReferensi, keterangan } = req.body;
-
-      // get author
       const authorId = req?.data?.id;
 
-      // find data return transaction
       const findReturnTransaction =
         await ReturnServices.findByKodeReferensiOrIdAndStatus({
           kodeReferensi,
         });
 
       if (!findReturnTransaction) {
-        return ResponseResult.error(res, 400, "Data return tidak ditemukan.", [
+        return ResponseResult.error(res, 400, "Data return tidak ditemukan", [
           "not_found",
         ]);
       }
 
-      // verifikasi (stok dikembalikan otomatis di dalam service jika APPROVED)
       const service = await ReturnServices.verifikasi({
         verifiedById: authorId!,
         returnTransactionId: findReturnTransaction.id,
@@ -387,12 +369,18 @@ export class ReturnControllers {
         keterangan,
       });
 
-      return ResponseResult.success(service, res, 200, "success verifikasi");
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Return berhasil diverifikasi",
+      );
     } catch (error) {
       next(error);
     }
   }
 
+  // Hapus transaksi return
   static async deleteReturnTransaction(
     _req: AuthRequest,
     res: Response<
@@ -414,7 +402,12 @@ export class ReturnControllers {
 
       const service = await ReturnServices.deleteReturnTransaction(id);
 
-      return ResponseResult.success(service, res, 200, "success delete");
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Transaksi return berhasil dihapus",
+      );
     } catch (error) {
       next(error);
     }

@@ -1,17 +1,20 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { JenisKeluarControllers } from "../controllers/jenisKeluar.controller";
 import { aclMiddleware } from "../middlewares/acl.middleware";
-import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
 import { validation } from "../middlewares/validation.middleware";
-import { CreateJenisKeluarType } from "../models/jenisKeluar.model";
-import { JenisKeluarValidation } from "../validations/jenisKeluar.validation";
 import { validationParams } from "../middlewares/validationParams.middleware";
+import { ROLE_INTERNAL_TYPE } from "../types/constant.types";
+import {
+  RequestCreateJenisKeluarType,
+  RequestUpdateJenisKeluarType,
+} from "../models/jenisKeluar.model";
+import { JenisKeluarControllers } from "../controllers/jenisKeluar.controller";
+import { JenisKeluarValidation } from "../validations/jenisKeluar.validation";
 import { GlobalValidation } from "../validations/global.validation";
 
 const jenisKeluarRoute: Router = Router();
 
-// find by id
+// FIND BY ID
 jenisKeluarRoute.get(
   "/:id",
   authMiddleware,
@@ -19,27 +22,27 @@ jenisKeluarRoute.get(
   JenisKeluarControllers.findById,
 );
 
-// find all
+// FIND ALL
 jenisKeluarRoute.get("/", authMiddleware, JenisKeluarControllers.findAll);
 
-// create
+// CREATE
 jenisKeluarRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
-  validation<CreateJenisKeluarType>(JenisKeluarValidation.CREATE),
+  validation<RequestCreateJenisKeluarType>(JenisKeluarValidation.CREATE),
   JenisKeluarControllers.create,
 );
 
-// update
+// UPDATE
 jenisKeluarRoute.patch(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation<CreateJenisKeluarType>(JenisKeluarValidation.CREATE),
+  validation<RequestUpdateJenisKeluarType>(JenisKeluarValidation.UPDATE),
   JenisKeluarControllers.update,
 );
 
-// delete
+// DELETE
 jenisKeluarRoute.delete(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.OWNER])],

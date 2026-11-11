@@ -1,52 +1,48 @@
 import { Router } from "express";
+
 import { authMiddleware } from "../middlewares/auth.middleware";
-import { validationQuery } from "../middlewares/validationQuery.model";
-import { GlobalValidation } from "../validations/global.validation";
 import { validationParams } from "../middlewares/validationParams.middleware";
+import { validationQuery } from "../middlewares/validationQuery.model";
+
 import { StatistikPdfShadowControllers } from "../controllers/shadowStatistikPdf.controller";
+
+import { GlobalValidation } from "../validations/global.validation";
 
 const statistikPdfShadowRoute: Router = Router();
 
-// statistik all export
+// Export seluruh statistik shadow
 statistikPdfShadowRoute.get(
   "/all/shadow/:id",
   authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validationQuery<{ startDate?: string; endDate?: string }>(
-    GlobalValidation.QUERY_ONLY_RANGE_DATE,
-  ),
+  validationQuery<{
+    startDate?: string;
+    endDate?: string;
+  }>(GlobalValidation.QUERY_ONLY_RANGE_DATE),
   StatistikPdfShadowControllers.exportAllShadow,
 );
 
-// statistik booking export
-// statistikPdfShadowRoute.get(
-//   "/booking",
-//   [authMiddleware],
-//   validationQuery<{ startDate?: string; endDate?: string }>(
-//     GlobalValidation.QUERY_ONLY_RANGE_DATE,
-//   ),
-//   StatistikPdfControllers.exportBooking,
-// );
-
-// top produk export
+// Export laporan top produk shadow
 statistikPdfShadowRoute.get(
   "/top-produk/shadow/:id",
   authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validationQuery<{ startDate?: string; endDate?: string }>(
-    GlobalValidation.QUERY_ONLY_RANGE_DATE,
-  ),
+  validationQuery<{
+    startDate?: string;
+    endDate?: string;
+  }>(GlobalValidation.QUERY_ONLY_RANGE_DATE),
   StatistikPdfShadowControllers.exportLaporanTopProduk,
 );
 
-// top pelanggan export
+// Export laporan top pelanggan shadow
 statistikPdfShadowRoute.get(
   "/top-pelanggan/shadow/:id",
   authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validationQuery<{ startDate?: string; endDate?: string }>(
-    GlobalValidation.QUERY_ONLY_RANGE_DATE,
-  ),
+  validationQuery<{
+    startDate?: string;
+    endDate?: string;
+  }>(GlobalValidation.QUERY_ONLY_RANGE_DATE),
   StatistikPdfShadowControllers.exportLaporanTopPelanggan,
 );
 

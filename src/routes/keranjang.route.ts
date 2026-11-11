@@ -6,43 +6,40 @@ import { validation } from "../middlewares/validation.middleware";
 import { validationParams } from "../middlewares/validationParams.middleware";
 import { GlobalValidation } from "../validations/global.validation";
 import { KeranjangControllers } from "../controllers/keranjang.controller";
-import {
-  CreateKeranjangType,
-  UpdateKeranjangType,
-} from "../models/keranjang.model";
+import { RequestUpdateKeranjangType } from "../models/keranjang.model";
 import { KeranjangValidations } from "../validations/keranjang.validation";
 
 const keranjangRoute: Router = Router();
 
-// create for keranjang
+// CREATE KERANJANG
 keranjangRoute.post(
   "/",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   KeranjangControllers.create,
 );
 
-// update for keranjang
+// UPDATE KERANJANG
 keranjangRoute.patch(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation<UpdateKeranjangType>(KeranjangValidations.UPDATE),
+  validation<RequestUpdateKeranjangType>(KeranjangValidations.UPDATE),
   KeranjangControllers.update,
 );
 
-// find for keranjang by id pelanggan
+// FIND KERANJANG BY PELANGGAN
 keranjangRoute.get(
   "/pelanggan/:keranjangId",
-  [authMiddleware],
+  authMiddleware,
   validationParams<{ keranjangId: number }>(
     GlobalValidation.PARAMS_KERANJANG_ID,
   ),
   KeranjangControllers.findById,
 );
 
-// delete by id and pelanggan id
+// DELETE KERANJANG BY ID AND PELANGGAN
 keranjangRoute.delete(
-  "/:id/pelanggan/:pelangganId", // revisi pelanggan id
+  "/:id/pelanggan/:pelangganId",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number; pelangganId: number }>(
     KeranjangValidations.PARAMS_ID_AND_PELANGGAN_ID,
@@ -50,7 +47,7 @@ keranjangRoute.delete(
   KeranjangControllers.deleteByIdAndByPelanggan,
 );
 
-// delete by id and pelanggan id
+// DELETE PRODUCT FROM KERANJANG
 keranjangRoute.delete(
   "/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
@@ -58,5 +55,4 @@ keranjangRoute.delete(
   KeranjangControllers.deleteProdukInKeranjang,
 );
 
-// exp
 export default keranjangRoute;

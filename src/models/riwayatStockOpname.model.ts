@@ -1,130 +1,53 @@
 import { MetaType, STATUS_STOCK_OPNAME_TYPE } from "../types/constant.types";
 import { IPenggunaInternalType } from "./penggunaInternal.model";
 
-// ============================================================
-// RIWAYAT STOCK OPNAME
-// ============================================================
-
 export interface IRiwayatStockOpnameType {
   id: number;
-
   stockOpnameId: number;
-
   authorId: number;
-
   status: STATUS_STOCK_OPNAME_TYPE;
-
   keterangan: string | null;
-
   createdAt: Date;
-
   updatedAt: Date;
 }
 
-export interface ResponseRiwayatStockOpnameType {
-  id: number;
-
-  stockOpnameId: number;
-
-  status: STATUS_STOCK_OPNAME_TYPE;
-
-  keterangan: string;
-
-  createdAt: Date;
-
-  updatedAt: Date;
-
+export type ResponseRiwayatStockOpnameType = Omit<
+  IRiwayatStockOpnameType,
+  "authorId"
+> & {
   author: Pick<
     IPenggunaInternalType,
     "id" | "nama" | "username" | "role" | "isActive"
   >;
-}
+};
 
-// ============================================================
-// CREATE RIWAYAT STOCK OPNAME
-// ============================================================
-
-export interface CreateRiwayatStockOpnameType {
+export interface ServiceCreateRiwayatStockOpnameType {
   stockOpnameId: number;
-
   authorId: number;
-
   status: STATUS_STOCK_OPNAME_TYPE;
-
   keterangan?: string | null;
 }
 
-// ============================================================
-// RESPONSE RIWAYAT STOCK OPNAME
-// ============================================================
-
-export interface ResponseRiwayatStockOpnameType extends IRiwayatStockOpnameType {
-  author: Pick<
-    IPenggunaInternalType,
-    "id" | "nama" | "username" | "role" | "isActive"
-  >;
-}
-
-// ============================================================
-// RESPONSE RIWAYAT WITH META
-// ============================================================
-
 export interface ResponseRiwayatStockOpnameWithMetaType {
   data: ResponseRiwayatStockOpnameType[];
-
   meta: MetaType;
 }
 
-// ============================================================
-// RESPONSE RIWAYAT STOCK OPNAME FOR HIGHLIGHT
-// ============================================================
-
 export interface ResponseRiwayatStockOpnameForHighlightType {
   id: number;
-
   stockOpnameId: number;
-
   kodeReferensi: string;
-
   status: STATUS_STOCK_OPNAME_TYPE;
-
   keterangan: string;
-
   createdAt: Date;
-
   updatedAt: Date;
-
   author: Pick<IPenggunaInternalType, "id" | "nama" | "role">;
 }
 
-// ============================================================
-// RESPONSE RIWAYAT STOCK OPNAME FOR NOTIFIKASI
-// ============================================================
-
-export interface ResponseRiwayatStockOpnameForNotifikasiType {
-  id: number;
-
-  stockOpnameId: number;
-
-  kodeReferensi: string;
-
-  status: STATUS_STOCK_OPNAME_TYPE;
-
-  keterangan: string;
-
-  createdAt: Date;
-
-  updatedAt: Date;
-
-  author: Pick<IPenggunaInternalType, "id" | "nama" | "role">;
-}
-
-// ============================================================
-// RESPONSE NOTIFIKASI WITH META
-// ============================================================
+export type ResponseRiwayatStockOpnameForNotifikasiType =
+  ResponseRiwayatStockOpnameForHighlightType;
 
 export interface ResponseRiwayatStockOpnameForNotifikasiWithMetaType {
   data: ResponseRiwayatStockOpnameForNotifikasiType[];
-
   meta: MetaType;
 }

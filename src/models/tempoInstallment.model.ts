@@ -4,6 +4,8 @@ import {
   ResponseTempoPaymentType,
 } from "./tempoPayment.model";
 
+// TEMPO INSTALLMENT
+
 export interface ITempoInstallmentType {
   id: number;
   tempoId: number;
@@ -17,20 +19,24 @@ export interface ITempoInstallmentType {
   payments: Omit<ITempoPaymentType, "installmentId" | "metodePembayaran">[];
 }
 
-export interface CreateInstallmentType extends Pick<
+// REQUEST
+
+export type RequestCreateTempoInstallmentType = Pick<
   ITempoInstallmentType,
   "cicilanKe" | "jatuhTempo" | "nominal" | "status"
-> {}
+>;
 
-// response
-export interface ResponseInstallmentType extends Pick<
+// RESPONSE
+
+export type ResponseTempoInstallmentType = Pick<
   ITempoInstallmentType,
   "id" | "jatuhTempo" | "nominal" | "tanggalLunas" | "cicilanKe" | "status"
-> {
+> & {
   diBayar: number;
-}
+};
 
-// riwayat pembayaran
+// PAYMENT HISTORY
+
 export interface ResponseHistoryPaymentWithMetaType {
   data: {
     cicilanKe: number;

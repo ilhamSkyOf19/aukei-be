@@ -4,19 +4,16 @@ import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { BarangMasukServices } from "../services/barangMasuk.service";
 import { BarangMasukDetailServices } from "../services/barangMasukDetail.service";
 import {
-  CreateBarangMasukDetailType,
+  RequestCreateBarangMasukDetailType,
   ResponseBarangMasukDetailType,
-  UpdateBarangMasukDetailType,
+  RequestUpdateBarangMasukDetailType,
 } from "../models/barangMasukDetail.model";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 
 export class BarangMasukDetailControllers {
-  // ============================================================
   // ADD PRODUK BARANG MASUK
-  // ============================================================
-
   static async addBarangMasuk(
-    req: Request<{}, {}, CreateBarangMasukDetailType>,
+    req: Request<{}, {}, RequestCreateBarangMasukDetailType>,
     res: Response<ResponseStructure<null>>,
     next: NextFunction,
   ) {
@@ -24,79 +21,49 @@ export class BarangMasukDetailControllers {
       const { barangMasukId, jumlahBox, produkId, hargaBeli, jumlahStok } =
         req.body;
 
-      // --------------------------------------------------------
-      // VALIDASI JUMLAH BOX
-      // --------------------------------------------------------
-
+      // Validasi jumlah box
       if (jumlahBox && jumlahBox <= 0) {
         return ResponseResult.error(res, 400, "Jumlah box harus lebih dari 0", [
           "invalid_jumlah_box",
         ]);
       }
 
-      // --------------------------------------------------------
-      // CEK BARANG MASUK
-      // --------------------------------------------------------
-
+      // Periksa barang masuk
       const statusBarangMasuk =
         await BarangMasukServices.getStatusById(barangMasukId);
 
       if (!statusBarangMasuk) {
-        return ResponseResult.error(res, 404, "Barang masuk tidak ditemukan");
+        return ResponseResult.error(
+          res,
+          404,
+          "Data barang masuk tidak ditemukan",
+        );
       }
 
-      // Barang masuk yang sudah POSTED tidak boleh ditambah.
       if (statusBarangMasuk === STATUS_INVENTORI_TYPE.POSTED) {
         return ResponseResult.error(
           res,
           400,
-          "Tidak dapat menambahkan produk pada barang masuk yang sudah diposting",
+          "Produk tidak dapat ditambahkan karena barang masuk sudah diposting",
         );
       }
 
-      // --------------------------------------------------------
-      // CARI PRODUK
-      // --------------------------------------------------------
-
+      // Cari produk
       const findProduks = await ProdukServices.findManyProdukById(produkId);
 
       if (!findProduks || !findProduks.length) {
         return ResponseResult.error(res, 404, "Produk tidak ditemukan");
       }
 
-      // --------------------------------------------------------
-      // VALIDASI DUPLIKASI PRODUK
-      // --------------------------------------------------------
-      //
-      // Karena schema:
-      //
-      // @@unique([barangMasukId, produkId])
-      //
-      // satu produk hanya boleh muncul satu kali dalam
-      // satu barang masuk.
-      //
-      // --------------------------------------------------------
-
-      const existingDetails = await BarangMasukDetailServices.findManyByIds([]);
-
-      void existingDetails;
-
-      // --------------------------------------------------------
-      // TAMBAH DETAIL
-      // --------------------------------------------------------
-
+      // Tambahkan detail barang masuk
       const service = await BarangMasukDetailServices.addBarangMasuk({
         req: findProduks.map((produk) => ({
           produkId: produk.id,
           jumlahBox,
           barangMasukId,
-
           hargaBeli: hargaBeli ?? produk.hargaBeli,
-
           isiPerBox: produk.isiPerBox,
-
-          jumlahStok: jumlahStok,
-
+          jumlahStok,
           hargaBeliSebelumnya: produk.hargaBeli,
         })),
       });
@@ -105,26 +72,15 @@ export class BarangMasukDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Gagal membuat detail barang masuk",
+          "Gagal menambahkan detail barang masuk",
         );
       }
 
-      // --------------------------------------------------------
-      // HITUNG TOTAL NILAI
-      // --------------------------------------------------------
-      //
-      // quantity:
-      //
-      // jumlahBox × isiPerBox
-      //
-      // Tidak ada lagi jumlahStok yang disimpan.
-      //
-      // --------------------------------------------------------
-
+      // Hitung total nilai barang masuk
       const totalNilai = findProduks.reduce((sum, produk) => {
         const harga = hargaBeli ?? produk.hargaBeli;
 
-        let quantity: number = 0;
+        let quantity = 0;
 
         if (jumlahBox && !jumlahStok) {
           quantity = jumlahBox * produk.isiPerBox;
@@ -137,10 +93,6 @@ export class BarangMasukDetailControllers {
         return sum + harga * quantity;
       }, 0);
 
-      // --------------------------------------------------------
-      // UPDATE TOTAL NILAI BARANG MASUK
-      // --------------------------------------------------------
-
       await BarangMasukServices.incrementTotalNilai({
         id: barangMasukId,
         totalNilai,
@@ -150,19 +102,16 @@ export class BarangMasukDetailControllers {
         null,
         res,
         201,
-        "Success create barang masuk",
+        "Detail barang masuk berhasil ditambahkan",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // UPDATE PRODUK BARANG MASUK
-  // ============================================================
-
   static async updateBarangMasuk(
-    req: Request<{}, {}, UpdateBarangMasukDetailType>,
+    req: Request<{}, {}, RequestUpdateBarangMasukDetailType>,
     res: Response<
       ResponseStructure<ResponseBarangMasukDetailType | null>,
       {
@@ -176,13 +125,9 @@ export class BarangMasukDetailControllers {
   ) {
     try {
       const { id, status: statusRaw } = res.locals.validatedParams;
-
       const status = statusRaw.toUpperCase() as STATUS_INVENTORI_TYPE;
 
-      // ============================================================
-      // VALIDASI STATUS
-      // ============================================================
-
+      // Validasi status
       if (
         status === STATUS_INVENTORI_TYPE.POSTED ||
         status === STATUS_INVENTORI_TYPE.PENDING
@@ -190,20 +135,13 @@ export class BarangMasukDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Barang masuk tidak bisa diubah pada status ini",
+          "Detail barang masuk tidak dapat diubah pada status ini",
         );
       }
 
-      // ============================================================
-      // REQUEST
-      // ============================================================
-
       const { jumlahBox, jumlahStok, produkId, hargaBeli } = req.body;
 
-      // ============================================================
-      // FIND OLD DETAIL
-      // ============================================================
-
+      // Cari detail lama
       const oldDetail = await BarangMasukDetailServices.findById(id);
 
       if (!oldDetail) {
@@ -214,24 +152,17 @@ export class BarangMasukDetailControllers {
         );
       }
 
-      // ============================================================
-      // VALIDASI QUANTITY
-      // ============================================================
-
+      // Validasi jumlah box
       if (jumlahBox !== undefined && jumlahBox <= 0) {
         return ResponseResult.error(res, 400, "Jumlah box harus lebih dari 0", [
           "invalid_jumlah_box",
         ]);
       }
 
-      // ============================================================
-      // FIND NEW PRODUCT
-      // ============================================================
-
+      // Cari produk baru jika produk diubah
       let newProductData: {
         hargaBeli: number;
         isiPerBox: number;
-
         hargaBeliSebelumnya?: number;
       } | null = null;
 
@@ -252,31 +183,19 @@ export class BarangMasukDetailControllers {
 
         newProductData = {
           hargaBeli: hargaBeli ?? newProduk.hargaBeli,
-
           isiPerBox: newProduk.isiPerBox,
-
           hargaBeliSebelumnya: newProduk.hargaBeli,
         };
       }
 
-      // ============================================================
-      // FINAL PRODUCT DATA
-      // ============================================================
-
+      // Tentukan data produk akhir
       const finalHargaBeli =
         newProductData?.hargaBeli ?? hargaBeli ?? oldDetail.hargaBeli;
 
       const finalIsiPerBox = newProductData?.isiPerBox ?? oldDetail.isiPerBox;
 
-      // ============================================================
-      // OLD TOTAL
-      // ============================================================
-
+      // Jumlah stok lama
       const oldQuantity = oldDetail.jumlahStok;
-
-      // ============================================================
-      // DEFAULT
-      // ============================================================
 
       let finalQuantity = oldQuantity;
 
@@ -285,165 +204,52 @@ export class BarangMasukDetailControllers {
         totalItem?: number;
       } = {};
 
-      // ============================================================
-      // UPDATE JUMLAH BOX
-      // ============================================================
-
+      // Perbarui jumlah box
       if (jumlahBox !== undefined) {
-        /**
-         * Jika user mengisi jumlahBox,
-         * maka otomatis masuk mode BOX.
-         *
-         * jumlahBox = 2
-         * isiPerBox = 10
-         *
-         * totalItem = 20
-         */
-
         finalQuantity = jumlahBox * finalIsiPerBox;
 
         quantityData.jumlahBox = jumlahBox;
-
         quantityData.totalItem = finalQuantity;
       }
-
-      // ============================================================
-      // UPDATE JUMLAH STOK
-      // ============================================================
+      // Perbarui jumlah stok
       else if (jumlahStok !== undefined) {
-        /**
-         * Jika sebelumnya mode STOK:
-         *
-         * jumlahBox = 0
-         *
-         * Maka tidak perlu melakukan
-         * perhitungan box.
-         */
-
         const oldHasJumlahBox = oldDetail.jumlahBox > 0;
 
         if (!oldHasJumlahBox) {
-          /**
-           * OLD:
-           * jumlahBox = 0
-           *
-           * NEW:
-           * jumlahStok = 11
-           *
-           * HASIL:
-           * jumlahBox = 0
-           * totalItem = 11
-           */
-
           finalQuantity = jumlahStok;
 
           quantityData.jumlahBox = 0;
-
           quantityData.totalItem = finalQuantity;
         } else if (jumlahStok % finalIsiPerBox === 0) {
-          /**
-           * Jika sebelumnya mode BOX,
-           * cek apakah stok baru habis dibagi
-           * isiPerBox.
-           */
-          /**
-           * Contoh:
-           *
-           * jumlahStok = 20
-           * isiPerBox = 10
-           *
-           * 20 % 10 = 0
-           *
-           * Maka:
-           * jumlahBox = 2
-           * totalItem = 20
-           */
-
           const newJumlahBox = jumlahStok / finalIsiPerBox;
 
           finalQuantity = jumlahStok;
 
           quantityData.jumlahBox = newJumlahBox;
-
           quantityData.totalItem = finalQuantity;
         } else {
-          /**
-           * Jika tidak habis dibagi,
-           * pindah ke mode STOK.
-           */
-          /**
-           * Contoh:
-           *
-           * jumlahStok = 11
-           * isiPerBox = 10
-           *
-           * 11 % 10 = 1
-           *
-           * Maka:
-           * jumlahBox = 0
-           * totalItem = 11
-           */
-
           finalQuantity = jumlahStok;
 
           quantityData.jumlahBox = 0;
-
           quantityData.totalItem = finalQuantity;
         }
       }
-
-      // ============================================================
-      // JIKA TIDAK UPDATE QUANTITY
-      // ============================================================
+      // Perbarui total item jika produk berubah dalam mode box
       else if (oldDetail.jumlahBox > 0) {
-        /**
-         * Tidak ada perubahan quantity.
-         *
-         * Tetapi jika produk berubah,
-         * isiPerBox bisa ikut berubah.
-         *
-         * Contoh:
-         *
-         * old:
-         * jumlahBox = 2
-         * isiPerBox = 10
-         *
-         * new:
-         * isiPerBox = 12
-         *
-         * maka:
-         * totalItem = 2 × 12 = 24
-         */
-
         finalQuantity = oldDetail.jumlahBox * finalIsiPerBox;
-
         quantityData.totalItem = finalQuantity;
       }
 
-      /**
-       * Jika oldDetail.jumlahBox === 0
-       * dan tidak ada jumlahBox/jumlahStok baru,
-       * maka mode STOK dipertahankan.
-       *
-       * totalItem tidak diubah.
-       */
-
-      // ============================================================
-      // UPDATE DATABASE
-      // ============================================================
-
+      // Perbarui data detail barang masuk
       const service = await BarangMasukDetailServices.updateBarangMasuk({
         id,
-
         req: {
           produkId,
           hargaBeli,
-
           ...(newProductData && {
             isiPerBox: newProductData.isiPerBox,
             hargaBeliSebelumnya: newProductData.hargaBeli,
           }),
-
           ...quantityData,
         },
       });
@@ -452,37 +258,27 @@ export class BarangMasukDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Gagal mengupdate detail barang masuk",
+          "Gagal memperbarui detail barang masuk",
         );
       }
 
-      // ============================================================
-      // RECALCULATE TOTAL NILAI BARANG MASUK
-      // ============================================================
-
+      // Hitung ulang total nilai barang masuk
       await BarangMasukServices.recalculateTotalNilai({
         id: service.barangMasukId,
       });
-
-      // ============================================================
-      // RESPONSE
-      // ============================================================
 
       return ResponseResult.success(
         service,
         res,
         200,
-        "Success update barang masuk",
+        "Detail barang masuk berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // DELETE PRODUK BARANG MASUK
-  // ============================================================
-
   static async deleteBarangMasuk(
     _req: Request,
     res: Response<
@@ -498,13 +294,9 @@ export class BarangMasukDetailControllers {
   ) {
     try {
       const { id, status: statusRaw } = res.locals.validatedParams;
-
       const status = statusRaw.toUpperCase() as STATUS_INVENTORI_TYPE;
 
-      // --------------------------------------------------------
-      // FIND DETAIL
-      // --------------------------------------------------------
-
+      // Cari detail barang masuk
       const detail = await BarangMasukDetailServices.findById(id);
 
       if (!detail) {
@@ -515,10 +307,7 @@ export class BarangMasukDetailControllers {
         );
       }
 
-      // --------------------------------------------------------
-      // STATUS VALIDATION
-      // --------------------------------------------------------
-
+      // Validasi status
       if (
         status === STATUS_INVENTORI_TYPE.POSTED ||
         status === STATUS_INVENTORI_TYPE.PENDING
@@ -526,22 +315,15 @@ export class BarangMasukDetailControllers {
         return ResponseResult.error(
           res,
           400,
-          "Barang masuk tidak dapat dihapus pada status ini",
+          "Detail barang masuk tidak dapat dihapus pada status ini",
         );
       }
 
-      // --------------------------------------------------------
-      // HITUNG NILAI DETAIL
-      // --------------------------------------------------------
-
+      // Hitung nilai detail
       const quantity = detail.jumlahBox * detail.isiPerBox;
-
       const totalNilai = detail.hargaBeli * quantity;
 
-      // --------------------------------------------------------
-      // DELETE DETAIL
-      // --------------------------------------------------------
-
+      // Hapus detail barang masuk
       const deleted = await BarangMasukDetailServices.deleteById({
         id,
       });
@@ -554,10 +336,7 @@ export class BarangMasukDetailControllers {
         );
       }
 
-      // --------------------------------------------------------
-      // KURANGI TOTAL NILAI
-      // --------------------------------------------------------
-
+      // Kurangi total nilai barang masuk
       await BarangMasukServices.decrementTotalNilai({
         id: detail.barangMasukId,
         totalNilai,
@@ -567,7 +346,7 @@ export class BarangMasukDetailControllers {
         null,
         res,
         200,
-        "Success delete barang masuk",
+        "Detail barang masuk berhasil dihapus",
       );
     } catch (error) {
       next(error);

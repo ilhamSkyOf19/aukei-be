@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import {
-  CreateStockOpnameForRequestType,
-  UpdateStockOpnameForRequestType,
+  RequestCreateStockOpnameType,
+  RequestUpdateStockOpnameType,
 } from "../models/stockOpname.model";
 
 export class StockOpnameValidation {
@@ -21,7 +21,7 @@ export class StockOpnameValidation {
 
       keterangan: z.string().trim().max(300).optional(),
     })
-    .strict() satisfies z.ZodType<CreateStockOpnameForRequestType>;
+    .strict() satisfies z.ZodType<RequestCreateStockOpnameType>;
 
   // ==================================================
   // UPDATE
@@ -39,5 +39,5 @@ export class StockOpnameValidation {
 
       keterangan: z.string().trim().max(300).optional(),
     })
-    .strict() satisfies z.ZodType<UpdateStockOpnameForRequestType>;
+    .strict() satisfies z.ZodType<RequestUpdateStockOpnameType>;
 }

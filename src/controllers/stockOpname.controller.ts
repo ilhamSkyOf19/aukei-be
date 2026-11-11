@@ -1,46 +1,28 @@
 import { NextFunction, Request, Response } from "express";
-
 import {
-  CreateStockOpnameForRequestType,
+  RequestCreateStockOpnameType,
+  RequestUpdateStockOpnameType,
   ResponseStockOpnameType,
   ResponseStockOpnameWithDetailType,
   ResponseStockOpnameWithMetaType,
-  UpdateStockOpnameForRequestType,
 } from "../models/stockOpname.model";
-
 import { ResponseResult, ResponseStructure } from "../types/response.type";
-
 import { StockOpnameServices } from "../services/stockOpname.service";
-
 import { PaginationType } from "../models/pagination.model";
-
 import { AuthRequest } from "../types/request.type";
-
 import { formatRangeDate } from "../helpers/date";
 import { STATUS_STOCK_OPNAME_TYPE } from "../types/constant.types";
 
-// ============================================================
-// STOCK OPNAME CONTROLLERS
-// ============================================================
-
 export class StockOpnameControllers {
-  // ============================================================
   // CREATE
-  // ============================================================
-
   static async create(
-    req: AuthRequest<{}, {}, CreateStockOpnameForRequestType>,
+    req: AuthRequest<{}, {}, RequestCreateStockOpnameType>,
     res: Response<ResponseStructure<ResponseStockOpnameType | null>>,
     next: NextFunction,
   ) {
     try {
       const { tanggalOpname, keterangan } = req.body;
-
       const { id } = req.data!;
-
-      // --------------------------------------------------------
-      // AMBIL NOMOR REFERENSI TERAKHIR HARI INI
-      // --------------------------------------------------------
 
       const getLastNumber =
         await StockOpnameServices.findLastTodayStockOpname();
@@ -49,17 +31,10 @@ export class StockOpnameControllers {
         ? String(getLastNumber.lastNumber + 1).padStart(4, "0")
         : "0001";
 
-      // --------------------------------------------------------
-      // CREATE STOCK OPNAME
-      // --------------------------------------------------------
-
       const service = await StockOpnameServices.create({
         adminOpnameId: id,
-
         tanggalOpname,
-
         keterangan,
-
         kodeReferensi,
       });
 
@@ -71,20 +46,16 @@ export class StockOpnameControllers {
         service,
         res,
         201,
-        "Success create stok opname",
+        "Stok opname berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // UPDATE
-  // ============================================================
-
   static async update(
-    req: Request<{}, {}, UpdateStockOpnameForRequestType>,
-
+    req: Request<{}, {}, RequestUpdateStockOpnameType>,
     res: Response<
       ResponseStructure<ResponseStockOpnameType | null>,
       {
@@ -93,7 +64,6 @@ export class StockOpnameControllers {
         };
       }
     >,
-
     next: NextFunction,
   ) {
     try {
@@ -102,7 +72,7 @@ export class StockOpnameControllers {
       const status = await StockOpnameServices.getStatusById(id);
 
       if (!status) {
-        return ResponseResult.error(res, 404, "Stock opname tidak ditemukan");
+        return ResponseResult.error(res, 404, "Stok opname tidak ditemukan");
       }
 
       if (
@@ -112,13 +82,12 @@ export class StockOpnameControllers {
         return ResponseResult.error(
           res,
           400,
-          "Stock opname tidak dapat diubah pada status ini",
+          "Stok opname tidak dapat diubah pada status ini",
         );
       }
 
       const service = await StockOpnameServices.update({
         id,
-
         req: req.body,
       });
 
@@ -126,16 +95,14 @@ export class StockOpnameControllers {
         service,
         res,
         200,
-        "Success update stock opname",
+        "Stok opname berhasil diperbarui",
       );
     } catch (error) {
       next(error);
     }
   }
-  // ============================================================
-  // FIND ALL
-  // ============================================================
 
+  // FIND ALL
   static async findAll(
     _req: Request,
     res: Response<
@@ -164,7 +131,6 @@ export class StockOpnameControllers {
         page,
         search,
         sort,
-
         endDate: endDateValidated,
         startDate: startDateValidated,
       });
@@ -173,17 +139,14 @@ export class StockOpnameControllers {
         service,
         res,
         200,
-        "Success get all stok opname",
+        "Data stok opname berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // FIND ALL WITH AUTHOR
-  // ============================================================
-
   static async findAllWithAuthor(
     _req: Request,
     res: Response<
@@ -212,7 +175,6 @@ export class StockOpnameControllers {
         page,
         search,
         sort,
-
         endDate: endDateValidated,
         startDate: startDateValidated,
       });
@@ -221,17 +183,14 @@ export class StockOpnameControllers {
         service,
         res,
         200,
-        "Success get all stok opname",
+        "Data stok opname berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // FIND ALL BY AUTHOR
-  // ============================================================
-
   static async findAllByAuthor(
     req: AuthRequest,
     res: Response<
@@ -259,13 +218,11 @@ export class StockOpnameControllers {
 
       const service = await StockOpnameServices.findAllByAuthor({
         authorId: id!,
-
         query: {
           limit,
           page,
           search,
           sort,
-
           endDate: endDateValidated,
           startDate: startDateValidated,
         },
@@ -275,17 +232,14 @@ export class StockOpnameControllers {
         service,
         res,
         200,
-        "Success get all stok opname",
+        "Data stok opname berhasil dimuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
-  // DELETE STOCK OPNAME
-  // ============================================================
-
+  // DELETE
   static async delete(
     _req: Request,
     res: Response<
@@ -301,27 +255,11 @@ export class StockOpnameControllers {
     try {
       const { id } = res.locals.validatedParams;
 
-      // --------------------------------------------------------
-      // FIND STOCK OPNAME
-      // --------------------------------------------------------
-
       const findStockOpname = await StockOpnameServices.findDetail(id);
 
       if (!findStockOpname) {
-        return ResponseResult.error(res, 404, "Stock opname tidak ditemukan");
+        return ResponseResult.error(res, 404, "Stok opname tidak ditemukan");
       }
-
-      // --------------------------------------------------------
-      // STATUS VALIDATION
-      // --------------------------------------------------------
-      //
-      // Stock opname yang sudah APPROVED
-      // tidak boleh dihapus.
-      //
-      // PENDING juga sebaiknya tidak boleh dihapus
-      // karena sedang menunggu verifikasi owner.
-      //
-      // --------------------------------------------------------
 
       if (
         findStockOpname.status === STATUS_STOCK_OPNAME_TYPE.APPROVED ||
@@ -330,130 +268,89 @@ export class StockOpnameControllers {
         return ResponseResult.error(
           res,
           400,
-          "Tidak dapat menghapus stock opname pada status ini",
+          "Stok opname tidak dapat dihapus pada status ini",
         );
       }
-
-      // --------------------------------------------------------
-      // DELETE
-      // --------------------------------------------------------
 
       const service = await StockOpnameServices.delete(id);
 
       if (!service) {
-        return ResponseResult.error(res, 400, "Gagal menghapus stock opname");
+        return ResponseResult.error(res, 400, "Gagal menghapus stok opname");
       }
 
       return ResponseResult.successNoContent(
         res,
-        "Success delete stock opname",
+        "Stok opname berhasil dihapus",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // POSTED
-  // ============================================================
-
   static async posted(
     req: AuthRequest,
     res: Response<
       ResponseStructure<ResponseStockOpnameWithDetailType | null>,
-      { validatedParams: { id: number } }
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
       const { id } = res.locals.validatedParams;
-
       const verifiedById = req.data?.id;
 
       if (!verifiedById) {
         return ResponseResult.error(res, 401, "Pengguna tidak terautentikasi");
       }
 
-      /**
-       * --------------------------------------------------------
-       * POSTED STOCK OPNAME
-       * --------------------------------------------------------
-       *
-       * Proses ini akan:
-       *
-       * - Menghitung penyesuaian berdasarkan selisih
-       * - Menambah stok jika selisih positif
-       * - Mengurangi stok jika selisih negatif
-       * - Menghitung kerugian jika diperlukan
-       * - Mengubah status menjadi APPROVED
-       *
-       * --------------------------------------------------------
-       */
       const posted = await StockOpnameServices.posted({
         stockOpnameId: id,
-
         verifiedById,
       });
 
       if (!posted) {
-        return ResponseResult.error(res, 400, "Gagal posted stock opname");
+        return ResponseResult.error(res, 400, "Gagal memposting stok opname");
       }
 
       return ResponseResult.success<ResponseStockOpnameWithDetailType | null>(
         posted,
         res,
         200,
-        "Success posted stock opname",
+        "Stok opname berhasil diposting",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // CANCEL POSTED
-  // ============================================================
-
   static async cancelPosted(
     _req: Request,
     res: Response<
       ResponseStructure<ResponseStockOpnameWithDetailType | null>,
-      { validatedParams: { id: number } }
+      {
+        validatedParams: {
+          id: number;
+        };
+      }
     >,
     next: NextFunction,
   ) {
     try {
       const { id } = res.locals.validatedParams;
 
-      /**
-       * --------------------------------------------------------
-       * CANCEL POSTED OLEH OWNER
-       * --------------------------------------------------------
-       *
-       * Stock opname yang sudah APPROVED
-       * akan di-rollback.
-       *
-       * Penyesuaian stok dikembalikan berdasarkan:
-       *
-       * selisih > 0
-       * rollback dengan decrement stok
-       *
-       * selisih < 0
-       * rollback dengan increment stok
-       *
-       * Setelah rollback:
-       *
-       * APPROVED -> DRAFT
-       *
-       * --------------------------------------------------------
-       */
       const service = await StockOpnameServices.cancelPosted(id);
 
       if (!service) {
         return ResponseResult.error(
           res,
           400,
-          "Gagal cancel posted stock opname",
+          "Gagal membatalkan posting stok opname",
         );
       }
 
@@ -461,17 +358,14 @@ export class StockOpnameControllers {
         service,
         res,
         200,
-        "Success cancel posted stock opname",
+        "Posting stok opname berhasil dibatalkan",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  // ============================================================
   // FIND DETAIL
-  // ============================================================
-
   static async findDetail(
     _req: Request,
     res: Response<
@@ -487,29 +381,17 @@ export class StockOpnameControllers {
     try {
       const { id } = res.locals.validatedParams;
 
-      // --------------------------------------------------------
-      // FIND DETAIL
-      // --------------------------------------------------------
-
       const service = await StockOpnameServices.findDetail(id);
 
-      // --------------------------------------------------------
-      // NOT FOUND
-      // --------------------------------------------------------
-
       if (!service) {
-        return ResponseResult.error(res, 404, "Stock opname tidak ditemukan");
+        return ResponseResult.error(res, 404, "Stok opname tidak ditemukan");
       }
-
-      // --------------------------------------------------------
-      // SUCCESS
-      // --------------------------------------------------------
 
       return ResponseResult.success<ResponseStockOpnameWithDetailType | null>(
         service,
         res,
         200,
-        "Success get detail stock opname",
+        "Detail stok opname berhasil dimuat",
       );
     } catch (error) {
       next(error);

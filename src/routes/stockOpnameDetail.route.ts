@@ -1,40 +1,33 @@
 import { Router } from "express";
 
 import { authMiddleware } from "../middlewares/auth.middleware";
+import { validation } from "../middlewares/validation.middleware";
+import { validationParams } from "../middlewares/validationParams.middleware";
 
 import { STATUS_STOCK_OPNAME_TYPE } from "../types/constant.types";
 
-import { validation } from "../middlewares/validation.middleware";
+import {
+  RequestCreateStockOpnameDetailType,
+  RequestUpdateStockOpnameDetailType,
+} from "../models/stokOpnameDetail.model";
 
 import { StockOpnameDetailValidation } from "../validations/stockOpnameDetail.validation";
 
 import { StockOpnameDetailControllers } from "../controllers/stockOpnameDetail.controller";
 
-import { validationParams } from "../middlewares/validationParams.middleware";
-import {
-  CreateStockOpnameDetailArrayType,
-  UpdateStockOpnameDetailType,
-} from "../models/stokOpnameDetail.model";
-
 const stockOpnameDetailRoute: Router = Router();
 
-// ============================================================
-// CREATE
-// ============================================================
-
+// Membuat detail stock opname
 stockOpnameDetailRoute.post(
   "/",
   authMiddleware,
-  validation<CreateStockOpnameDetailArrayType>(
+  validation<RequestCreateStockOpnameDetailType>(
     StockOpnameDetailValidation.CREATE,
   ),
   StockOpnameDetailControllers.create,
 );
 
-// ============================================================
-// UPDATE
-// ============================================================
-
+// Memperbarui detail stock opname
 stockOpnameDetailRoute.patch(
   "/:id/status/:status",
   authMiddleware,
@@ -42,14 +35,13 @@ stockOpnameDetailRoute.patch(
     id: number;
     status: Lowercase<Extract<STATUS_STOCK_OPNAME_TYPE, "DRAFT" | "REJECTED">>;
   }>(StockOpnameDetailValidation.PARAMS_ID_AND_STATUS),
-  validation<UpdateStockOpnameDetailType>(StockOpnameDetailValidation.UPDATE),
+  validation<RequestUpdateStockOpnameDetailType>(
+    StockOpnameDetailValidation.UPDATE,
+  ),
   StockOpnameDetailControllers.update,
 );
 
-// ============================================================
-// DELETE
-// ============================================================
-
+// Menghapus detail stock opname
 stockOpnameDetailRoute.delete(
   "/:id/status/:status",
   authMiddleware,
@@ -59,9 +51,5 @@ stockOpnameDetailRoute.delete(
   }>(StockOpnameDetailValidation.PARAMS_ID_AND_STATUS),
   StockOpnameDetailControllers.deleteStockOpname,
 );
-
-// ============================================================
-// EXPORT
-// ============================================================
 
 export default stockOpnameDetailRoute;

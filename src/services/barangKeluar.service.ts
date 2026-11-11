@@ -14,14 +14,12 @@ import { Prisma } from "../../generated/prisma/client";
 import { generateImgUrl } from "../utils/utils";
 
 import {
-  CreateBarangKeluarForServiceType,
-  PostedBarangKeluarForServiceType,
+  ServiceCreateBarangKeluarType,
+  ServicePostedBarangKeluarType,
   ResponseBarangKeluarType,
   ResponseBarangKeluarWithDetailType,
   ResponseBarangKeluarWithMetaType,
-  toResponseBarangKeluar,
-  toResponseBarangKeluarWithDetail,
-  UpdateBarangKeluarForServiceType,
+  ServiceUpdateBarangKeluarType,
 } from "../models/barangKeluar.model";
 
 import { AppError } from "../types/response.type";
@@ -183,7 +181,7 @@ export class BarangKeluarServices {
   // ============================================================
 
   static async create(
-    req: CreateBarangKeluarForServiceType & {
+    req: ServiceCreateBarangKeluarType & {
       customKodeReferensi?: string;
       status?: STATUS_INVENTORI_TYPE;
       ownerAuthorId?: number;
@@ -208,13 +206,13 @@ export class BarangKeluarServices {
       select: this.select,
     });
 
-    return toResponseBarangKeluar({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   // ============================================================
@@ -223,7 +221,7 @@ export class BarangKeluarServices {
 
   static async update(params: {
     id: number;
-    req: UpdateBarangKeluarForServiceType;
+    req: ServiceUpdateBarangKeluarType;
   }): Promise<ResponseBarangKeluarType | null> {
     const { id, req } = params;
 
@@ -239,13 +237,13 @@ export class BarangKeluarServices {
       select: this.select,
     });
 
-    return toResponseBarangKeluar({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   // ============================================================
@@ -662,7 +660,7 @@ export class BarangKeluarServices {
 
     const { riwayatPengajuanBarangs, detailBarangKeluars, ...data } = result;
 
-    return toResponseBarangKeluarWithDetail({
+    return {
       ...data,
 
       ownerAuthor: result.ownerAuthor
@@ -688,7 +686,7 @@ export class BarangKeluarServices {
       totalNilai: Number(data.totalNilai),
 
       detailBarangKeluars: this.mapDetailResponse(detailBarangKeluars),
-    });
+    };
   }
 
   // ============================================================
@@ -716,15 +714,13 @@ export class BarangKeluarServices {
       return null;
     }
 
-    return result.map((item) =>
-      toResponseBarangKeluar({
-        ...item,
+    return result.map((item) => ({
+      ...item,
 
-        totalNilai: Number(item.totalNilai),
+      totalNilai: Number(item.totalNilai),
 
-        status: item.status as STATUS_INVENTORI_TYPE,
-      }),
-    );
+      status: item.status as STATUS_INVENTORI_TYPE,
+    }));
   }
 
   // ============================================================
@@ -756,13 +752,13 @@ export class BarangKeluarServices {
       return null;
     }
 
-    return toResponseBarangKeluar({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   // ============================================================
@@ -876,7 +872,7 @@ export class BarangKeluarServices {
   // ============================================================
 
   static async posted(
-    req: PostedBarangKeluarForServiceType,
+    req: ServicePostedBarangKeluarType,
   ): Promise<ResponseBarangKeluarWithDetailType | null> {
     const { barangKeluarId, status } = req;
 
@@ -911,7 +907,7 @@ export class BarangKeluarServices {
       return null;
     }
 
-    return toResponseBarangKeluarWithDetail({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
@@ -919,7 +915,7 @@ export class BarangKeluarServices {
       totalNilai: Number(result.totalNilai),
 
       detailBarangKeluars: this.mapDetailResponse(result.detailBarangKeluars),
-    });
+    };
   }
 
   // ============================================================
@@ -936,7 +932,7 @@ export class BarangKeluarServices {
   // ============================================================
 
   static async postedTx(
-    req: PostedBarangKeluarForServiceType,
+    req: ServicePostedBarangKeluarType,
     tx: Prisma.TransactionClient,
     decrementStok = true,
   ): Promise<ResponseBarangKeluarWithDetailType | null> {
@@ -971,7 +967,7 @@ export class BarangKeluarServices {
       return null;
     }
 
-    return toResponseBarangKeluarWithDetail({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
@@ -979,7 +975,7 @@ export class BarangKeluarServices {
       totalNilai: Number(result.totalNilai),
 
       detailBarangKeluars: this.mapDetailResponse(result.detailBarangKeluars),
-    });
+    };
   }
 
   // ============================================================
@@ -1129,7 +1125,7 @@ export class BarangKeluarServices {
       return null;
     }
 
-    return toResponseBarangKeluarWithDetail({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
@@ -1137,7 +1133,7 @@ export class BarangKeluarServices {
       totalNilai: Number(result.totalNilai),
 
       detailBarangKeluars: this.mapDetailResponse(result.detailBarangKeluars),
-    });
+    };
   }
 
   // ============================================================
@@ -1182,7 +1178,7 @@ export class BarangKeluarServices {
       return null;
     }
 
-    return toResponseBarangKeluarWithDetail({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
@@ -1190,7 +1186,7 @@ export class BarangKeluarServices {
       totalNilai: Number(result.totalNilai),
 
       detailBarangKeluars: this.mapDetailResponse(result.detailBarangKeluars),
-    });
+    };
   }
 
   // ============================================================
@@ -1222,13 +1218,13 @@ export class BarangKeluarServices {
       return null;
     }
 
-    return toResponseBarangKeluar({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   // ============================================================
@@ -1285,13 +1281,13 @@ export class BarangKeluarServices {
       return null;
     }
 
-    return toResponseBarangKeluar({
+    return {
       ...result,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-    });
+    };
   }
 
   // ============================================================

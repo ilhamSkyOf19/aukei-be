@@ -1,5 +1,5 @@
 import z from "zod";
-import { CreateTempoPaymentType } from "../models/tempoPayment.model";
+import { RequestCreateTempoPaymentType } from "../models/tempoPayment.model";
 import { PAYMENT_METHOD_TYPE } from "../types/constant.types";
 
 export class TempoPaymentValidations {
@@ -19,5 +19,5 @@ export class TempoPaymentValidations {
       ]),
       keterangan: z.string().max(300).optional(),
     })
-    .strict() satisfies z.ZodType<CreateTempoPaymentType>;
+    .strict() satisfies z.ZodType<RequestCreateTempoPaymentType>;
 }

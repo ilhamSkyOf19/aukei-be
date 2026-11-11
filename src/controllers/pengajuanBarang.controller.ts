@@ -1,6 +1,9 @@
 import { NextFunction, Request, Response } from "express";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import {
+  RequestCancelVerifikasiPengajuanBarangType,
+  RequestCreatePengajuanBarangType,
+  RequestVerifikasiPengajuanBarangType,
   ResponsePengajuanBarangType,
   ResponsePengajuanBarangWithMetaType,
 } from "../models/pengajuanBarang.model";
@@ -16,48 +19,40 @@ import { NotifikasiProdukServices } from "../services/notifikasiProduk.service";
 import { NotifikasiPengajuanBarangServices } from "../services/notifikasiPengajuanBarang.service";
 
 export class PengajuanBarangControllers {
-  // pengajuan
+  // Pengajuan barang
   static async pengajuan(
-    req: AuthRequest<
-      {},
-      {},
-      { barangMasukId?: number; barangKeluarId?: number; keterangan?: string }
-    >,
+    req: AuthRequest<{}, {}, RequestCreatePengajuanBarangType>,
     res: Response<ResponseStructure<ResponsePengajuanBarangType | null>>,
     next: NextFunction,
   ) {
     try {
-      // get body
-      const {
-        barangKeluarId,
-        barangMasukId,
-        keterangan: keterangan,
-      } = req.body;
-
-      //   get kasir id
+      const { barangKeluarId, barangMasukId, keterangan } = req.body;
       const authorId = req?.data?.id;
 
       let statusPengajuan: STATUS_INVENTORI_TYPE | null = null;
 
-      //   check barang masuk
+      // Validasi barang masuk
       if (barangMasukId) {
         const findBarangMasuk =
           await BarangMasukServices.findDetail(barangMasukId);
 
-        // chekc
-        if (!findBarangMasuk)
-          return ResponseResult.error(res, 400, "barang masuk tidak ditemukan");
-
-        // check barang masuk details
-        if (!findBarangMasuk.detailBarangMasuks.length)
+        if (!findBarangMasuk) {
           return ResponseResult.error(
             res,
             400,
-            "Mohon untuk melengkapi data barang sebelum mengajukan",
+            "Data barang masuk tidak ditemukan",
+          );
+        }
+
+        if (!findBarangMasuk.detailBarangMasuks.length) {
+          return ResponseResult.error(
+            res,
+            400,
+            "Lengkapi daftar barang sebelum mengajukan",
             ["empty_barang_masuk"],
           );
+        }
 
-        // update status
         const resultUpdate = await BarangMasukServices.updateStatus({
           id: findBarangMasuk.id,
           status: STATUS_INVENTORI_TYPE.PENDING,
@@ -66,39 +61,38 @@ export class PengajuanBarangControllers {
         statusPengajuan = resultUpdate?.status ?? null;
       }
 
-      //   check barang keluar
+      // Validasi barang keluar
       if (barangKeluarId) {
         const findBarangKeluar =
           await BarangKeluarServices.findDetail(barangKeluarId);
 
-        // chekc
-        if (!findBarangKeluar)
+        if (!findBarangKeluar) {
           return ResponseResult.error(
             res,
             400,
-            "barang keluar tidak ditemukan",
+            "Data barang keluar tidak ditemukan",
           );
+        }
 
-        if (!findBarangKeluar.detailBarangKeluars.length)
+        if (!findBarangKeluar.detailBarangKeluars.length) {
           return ResponseResult.error(
             res,
             400,
-            "Mohon untuk melengkapi data barang sebelum mengajukan",
+            "Lengkapi daftar barang sebelum mengajukan",
             ["empty_barang_keluar"],
           );
+        }
 
-        // check stok barang
         if (
           findBarangKeluar.detailBarangKeluars.some(
             (item) => item.jumlahStok > item.produk.stok,
           )
         ) {
-          return ResponseResult.error(res, 400, "Stok barang tidak mencukupi", [
+          return ResponseResult.error(res, 400, "Stok produk tidak mencukupi", [
             "stok_not_enough",
           ]);
         }
 
-        // update status
         const resultUpdate = await BarangKeluarServices.updateStatus({
           id: findBarangKeluar.id,
           status: STATUS_INVENTORI_TYPE.PENDING,
@@ -107,17 +101,21 @@ export class PengajuanBarangControllers {
         statusPengajuan = resultUpdate?.status ?? null;
       }
 
-      //   generate keterangan
+      // Buat keterangan pengajuan
       const finalKeterangan = barangMasukId
-        ? `mengajukan barang masuk, harap lakukan verifikasi`
+        ? "Mengajukan barang masuk, harap lakukan verifikasi"
         : barangKeluarId
-          ? `mengajukan barang keluar, harap lakukan verifikasi`
+          ? "Mengajukan barang keluar, harap lakukan verifikasi"
           : "";
 
-      if (statusPengajuan === null)
-        return ResponseResult.error(res, 400, "Status tidak ditemukan");
+      if (statusPengajuan === null) {
+        return ResponseResult.error(
+          res,
+          400,
+          "Status pengajuan tidak ditemukan",
+        );
+      }
 
-      // service
       const service = await PengajuanBarangServices.createRiwayat({
         barangKeluarId,
         barangMasukId,
@@ -126,12 +124,11 @@ export class PengajuanBarangControllers {
         status: statusPengajuan,
       });
 
-      // check service
       if (!service) {
         return ResponseResult.error(res, 400, "Gagal mengajukan barang");
       }
 
-      // push notifkasi
+      // Kirim notifikasi pengajuan
       if (service.status !== STATUS_INVENTORI_TYPE.DRAFT) {
         if (barangKeluarId) {
           await NotifikasiPengajuanBarangServices.upsertBarangKeluar({
@@ -154,48 +151,38 @@ export class PengajuanBarangControllers {
         service,
         res,
         200,
-        "Success mengajukan barang masuk",
+        "Pengajuan barang berhasil dibuat",
       );
     } catch (error) {
       next(error);
     }
   }
 
-  //   verifikasi
+  // Verifikasi pengajuan
   static async verifikasi(
-    req: AuthRequest<
-      {},
-      {},
-      {
-        barangMasukId?: number;
-        barangKeluarId?: number;
-        status: Exclude<STATUS_INVENTORI_TYPE, "DRAF" | "PENDING">;
-        keterangan?: string;
-      }
-    >,
+    req: AuthRequest<{}, {}, RequestVerifikasiPengajuanBarangType>,
     res: Response<ResponseStructure<ResponsePengajuanBarangType | null>>,
     next: NextFunction,
   ) {
     try {
-      // get body
       const { status, barangKeluarId, barangMasukId, keterangan } = req.body;
-
-      //   get author
-      const { id: authorId, nama } = req?.data as { id: number; nama: string };
+      const { id: authorId, nama } = req?.data as {
+        id: number;
+        nama: string;
+      };
 
       if (barangMasukId) {
-        // check status
         if (status === STATUS_INVENTORI_TYPE.REJECTED) {
           const findBarangMasuk =
             await BarangMasukServices.findDetail(barangMasukId);
 
-          // chekc
-          if (!findBarangMasuk)
+          if (!findBarangMasuk) {
             return ResponseResult.error(
               res,
               400,
-              "barang masuk tidak ditemukan",
+              "Data barang masuk tidak ditemukan",
             );
+          }
 
           await BarangMasukServices.updateStatus({
             id: findBarangMasuk.id,
@@ -205,7 +192,6 @@ export class PengajuanBarangControllers {
           const postedBarangMasuk =
             await BarangMasukControllers.utilsPosted(barangMasukId);
 
-          // check
           if (postedBarangMasuk.data === null) {
             return ResponseResult.error(
               res,
@@ -218,18 +204,17 @@ export class PengajuanBarangControllers {
       }
 
       if (barangKeluarId) {
-        // check status
         if (status === STATUS_INVENTORI_TYPE.REJECTED) {
           const findBarangKeluar =
             await BarangKeluarServices.findDetail(barangKeluarId);
 
-          // chekc
-          if (!findBarangKeluar)
+          if (!findBarangKeluar) {
             return ResponseResult.error(
               res,
               400,
-              "barang Keluar tidak ditemukan",
+              "Data barang keluar tidak ditemukan",
             );
+          }
 
           await BarangKeluarServices.updateStatus({
             id: findBarangKeluar.id,
@@ -239,7 +224,6 @@ export class PengajuanBarangControllers {
           const postedBarangKeluar =
             await BarangKeluarControllers.utilsPosted(barangKeluarId);
 
-          // check
           if (postedBarangKeluar.data === null) {
             return ResponseResult.error(
               res,
@@ -251,7 +235,7 @@ export class PengajuanBarangControllers {
         }
       }
 
-      //   generate keterangan
+      // Buat keterangan verifikasi
       const finalKeterangan = barangMasukId
         ? status === STATUS_INVENTORI_TYPE.REJECTED
           ? (keterangan ?? "")
@@ -262,7 +246,6 @@ export class PengajuanBarangControllers {
             : `${nama} menyetujui pengajuan barang keluar`
           : "";
 
-      //   create riwayat
       const service = await PengajuanBarangServices.createRiwayat({
         barangKeluarId,
         barangMasukId,
@@ -271,7 +254,7 @@ export class PengajuanBarangControllers {
         status,
       });
 
-      // push notifkasi
+      // Kirim notifikasi pengajuan barang masuk
       if (barangMasukId) {
         await NotifikasiPengajuanBarangServices.upsertBarangMasuk({
           authorId,
@@ -281,6 +264,7 @@ export class PengajuanBarangControllers {
         });
       }
 
+      // Kirim notifikasi pengajuan barang keluar
       if (barangKeluarId) {
         await NotifikasiPengajuanBarangServices.upsertBarangKeluar({
           authorId,
@@ -290,7 +274,6 @@ export class PengajuanBarangControllers {
         });
       }
 
-      //   return
       return ResponseResult.success<ResponsePengajuanBarangType | null>(
         service,
         res,
@@ -300,16 +283,9 @@ export class PengajuanBarangControllers {
     }
   }
 
-  // cancel posted
+  // Batalkan verifikasi
   static async cancelVerifikasi(
-    req: AuthRequest<
-      {},
-      {},
-      {
-        barangMasukId?: number;
-        barangKeluarId?: number;
-      }
-    >,
+    req: AuthRequest<{}, {}, RequestCancelVerifikasiPengajuanBarangType>,
     res: Response<ResponseStructure<null>>,
     next: NextFunction,
   ) {
@@ -324,10 +300,7 @@ export class PengajuanBarangControllers {
           }[]
         | null = null;
 
-      // ==========================================================
-      // BARANG MASUK
-      // ==========================================================
-
+      // Batalkan posting barang masuk
       if (barangMasukId) {
         const serviceBarangMasuk =
           await BarangMasukControllers.utilsCancelPosted(
@@ -347,18 +320,13 @@ export class PengajuanBarangControllers {
         dataCancelPosted = serviceBarangMasuk.data.detailBarangMasuks.map(
           (item) => ({
             produkId: item.produk.id,
-
             stokCurrent: item.produk.stok,
-
             stokMinimum: item.stokMinimum ?? 0,
           }),
         );
       }
 
-      // ==========================================================
-      // BARANG KELUAR
-      // ==========================================================
-
+      // Batalkan posting barang keluar
       if (barangKeluarId) {
         const serviceBarangKeluar =
           await BarangKeluarControllers.utilsCancelPosted(
@@ -373,26 +341,17 @@ export class PengajuanBarangControllers {
         dataCancelPosted = serviceBarangKeluar.data.detailBarangKeluars.map(
           (item) => ({
             produkId: item.produk.id,
-
             stokCurrent: item.produk.stok,
-
             stokMinimum: item.stokMinimum ?? 0,
           }),
         );
       }
 
-      // ==========================================================
-      // VALIDASI
-      // ==========================================================
-
       if (!dataCancelPosted) {
         return ResponseResult.error(res, 400, "Data tidak ditemukan");
       }
 
-      // ==========================================================
-      // NOTIFIKASI PRODUK
-      // ==========================================================
-
+      // Kirim notifikasi perubahan stok produk
       await NotifikasiProdukServices.pushNotifikasiRaw(
         dataCancelPosted.map((item) => ({
           produkId: item.produkId,
@@ -401,10 +360,7 @@ export class PengajuanBarangControllers {
         })),
       );
 
-      // ==========================================================
-      // HAPUS RIWAYAT POSTED TERAKHIR
-      // ==========================================================
-
+      // Hapus riwayat posting terakhir
       const deleteLastDataPosted =
         await PengajuanBarangServices.deleteLastDataPosted({
           barangKeluarId,
@@ -412,33 +368,29 @@ export class PengajuanBarangControllers {
         });
 
       if (!deleteLastDataPosted) {
-        return ResponseResult.error(res, 400, "Data riwayat tidak ditemukan");
+        return ResponseResult.error(
+          res,
+          400,
+          "Riwayat posting tidak ditemukan",
+        );
       }
 
-      // ==========================================================
-      // NOTIFIKASI PENGAJUAN
-      // ==========================================================
-
+      // Perbarui notifikasi pengajuan barang masuk
       if (barangMasukId) {
         await NotifikasiPengajuanBarangServices.upsertBarangMasuk({
           authorId: deleteLastDataPosted.author.id,
-
           keterangan: deleteLastDataPosted.keterangan,
-
           status: STATUS_INVENTORI_TYPE.PENDING,
-
           barangMasukId,
         });
       }
 
+      // Perbarui notifikasi pengajuan barang keluar
       if (barangKeluarId) {
         await NotifikasiPengajuanBarangServices.upsertBarangKeluar({
           authorId: deleteLastDataPosted.author.id,
-
           keterangan: deleteLastDataPosted.keterangan,
-
           status: STATUS_INVENTORI_TYPE.PENDING,
-
           barangKeluarId,
         });
       }
@@ -449,7 +401,7 @@ export class PengajuanBarangControllers {
     }
   }
 
-  // find all riwayat by id
+  // Ambil seluruh riwayat pengajuan
   static async findAll(
     _req: Request,
     res: Response<
@@ -464,23 +416,20 @@ export class PengajuanBarangControllers {
     next: NextFunction,
   ) {
     try {
-      // get query
       const { barangKeluarId, barangMasukId, limit, page, search, sort } =
         res.locals.validatedQuery;
 
-      // call service
       const service = await PengajuanBarangServices.findAll({
         query: { limit, page, search, sort },
         barangKeluarId,
         barangMasukId,
       });
 
-      // return
       return ResponseResult.success<ResponsePengajuanBarangWithMetaType | null>(
         service,
         res,
         200,
-        "success",
+        "Data riwayat pengajuan berhasil dimuat",
       );
     } catch (error) {
       next(error);

@@ -1,4 +1,3 @@
-import { endOfDay, format, startOfDay } from "date-fns";
 import { Request, Response } from "express";
 import { TransactionServices } from "../services/transaction.service";
 import { generateRiwayatTransaksiPelangganPDF } from "../services/riwayatTransaksiPdf.service";
@@ -17,14 +16,7 @@ export class RiwayatTransaksiPdfControllers {
   ): Promise<void> => {
     try {
       const pelangganId = res.locals.validatedParams.id;
-
-      const { endDate: rawEndDate, startDate: rawStartDate } =
-        res.locals.validatedQuery;
-
-      const { startDate, endDate } = formatRangeDate({
-        startDate: rawStartDate,
-        endDate: rawEndDate,
-      });
+      const { startDate, endDate } = formatRangeDate(res.locals.validatedQuery);
 
       const service = await TransactionServices.findAllByPelangganForExport({
         pelangganId,
@@ -36,7 +28,7 @@ export class RiwayatTransaksiPdfControllers {
 
       if (!service) {
         res.status(404).json({
-          message: "Data riwayat tidak ditemukan",
+          message: "Data riwayat transaksi tidak ditemukan",
         });
 
         return;
@@ -54,14 +46,13 @@ export class RiwayatTransaksiPdfControllers {
       );
 
       doc.pipe(res);
-
       doc.end();
     } catch (error) {
-      console.error("Error download riwayat transaksi masuk PDF:", error);
+      console.error("Gagal mengunduh riwayat transaksi PDF:", error);
 
       if (!res.headersSent) {
         res.status(500).json({
-          message: "Gagal membuat PDF riwayat transaksi",
+          message: "Gagal membuat file PDF riwayat transaksi",
         });
       }
     }
