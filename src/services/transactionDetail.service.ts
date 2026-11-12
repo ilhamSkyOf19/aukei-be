@@ -82,6 +82,7 @@ export class TransactionDetailServices {
   }
 
   // update
+
   static async update(
     req: ServiceUpdateTransactionDetailType,
   ): Promise<ResponseTransactionDetailType | null> {
@@ -93,9 +94,31 @@ export class TransactionDetailServices {
       hargaJual,
       subtotal,
       quantity,
+      produkId,
+      hpp,
     } = req;
 
-    // update
+    // Cari produk baru jika produkId dikirim
+    const produk =
+      produkId !== undefined
+        ? await prisma.produk.findUnique({
+            where: {
+              id: produkId,
+            },
+            select: {
+              id: true,
+              nama: true,
+              kode: true,
+              isActive: true,
+            },
+          })
+        : null;
+
+    if (produkId !== undefined && !produk) {
+      return null;
+    }
+
+    // Update detail transaksi
     const result = await prisma.transactionDetail.update({
       where: {
         id: transactionDetailId,
@@ -105,11 +128,18 @@ export class TransactionDetailServices {
       },
       data: {
         laba,
+        hpp,
         totalHarga,
         diskon,
         hargaJual,
         subtotal,
         quantity,
+
+        ...(produk && {
+          produkId: produk.id,
+          namaProduk: produk.nama,
+          kodeProduk: produk.kode,
+        }),
       },
       select: {
         id: true,
@@ -489,5 +519,89 @@ export class TransactionDetailServices {
         hargaPpn: Number(item.produk.hargaPpn),
       },
     }));
+  }
+
+  static async delete(params: { id: number }): Promise<boolean> {
+    return await prisma.$transaction(async (tx) => {
+      // ==============================================
+      // CEK DETAIL TRANSAKSI
+      // ==============================================
+
+      const findDetail = await tx.transactionDetail.findFirst({
+        where: {
+          id: params.id,
+          transaction: {
+            status: TRANSACTION_STATUS_TYPE.BOOKING,
+          },
+        },
+        select: {
+          id: true,
+          transactionId: true,
+        },
+      });
+
+      if (!findDetail) return false;
+
+      // ==============================================
+      // HAPUS DETAIL TRANSAKSI
+      // ==============================================
+
+      await tx.transactionDetail.delete({
+        where: {
+          id: findDetail.id,
+        },
+      });
+
+      // ==============================================
+      // HITUNG ULANG TOTAL TRANSAKSI
+      // ==============================================
+
+      const aggregate = await tx.transactionDetail.aggregate({
+        where: {
+          transactionId: findDetail.transactionId,
+        },
+        _sum: {
+          quantity: true,
+          diskon: true,
+          subtotal: true,
+        },
+      });
+
+      const totalItem = aggregate._sum.quantity ?? 0;
+      const totalDiskon = Number(aggregate._sum.diskon ?? 0);
+      const totalBayar = Number(aggregate._sum.subtotal ?? 0);
+
+      // ==============================================
+      // UPDATE TRANSAKSI
+      // ==============================================
+
+      await tx.transaction.update({
+        where: {
+          id: findDetail.transactionId,
+        },
+        data: {
+          totalItem,
+          totalDiskon,
+          totalBayar,
+        },
+      });
+
+      return true;
+    });
+  }
+
+  // get count details by transaction id
+  static async getCountDetailsByTransactionId(params: {
+    transactionId: number;
+  }): Promise<{ count: number }> {
+    const { transactionId } = params;
+
+    const result = await prisma.transactionDetail.count({
+      where: {
+        transactionId,
+      },
+    });
+
+    return { count: result };
   }
 }

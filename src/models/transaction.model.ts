@@ -132,8 +132,15 @@ export interface ResponseTempoFieldType extends Pick<
 
 export interface ResponseTransactionType extends Omit<
   ITransactionType,
-  "tempo" | "pelangganId" | "kasirId"
+  "tempo" | "pelangganId" | "kasirId" | "details"
 > {
+  details: Array<
+    Omit<ITransactionDetailType, "createdAt" | "updatedAt"> & {
+      hargaJualOld: number;
+      kategori: string;
+      hargaJualTerakhir?: number | null;
+    }
+  >;
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa" | "isActive">;
   kasir: Pick<
     IPenggunaInternalType,

@@ -18,7 +18,7 @@ transactionDetailRoute.patch(
   validation<RequestUpdateTransactionDetailType>(
     TransactionDetailValidations.UPDATE,
   ),
-  TransactionDetailControllers.updateHargaAndDiskonAndQty,
+  TransactionDetailControllers.updateProdukDetail,
 );
 
 // update
@@ -27,6 +27,14 @@ transactionDetailRoute.patch(
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   TransactionDetailControllers.updateOld,
+);
+
+// delete
+transactionDetailRoute.delete(
+  "/:id",
+  [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  TransactionDetailControllers.delete,
 );
 
 export default transactionDetailRoute;

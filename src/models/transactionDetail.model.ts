@@ -23,7 +23,9 @@ export interface ITransactionDetailType {
 // REQUEST
 
 export type RequestUpdateTransactionDetailType = Partial<
-  Pick<ITransactionDetailType, "quantity" | "hargaJual" | "diskon">
+  Pick<ITransactionDetailType, "quantity" | "hargaJual" | "diskon"> & {
+    produkId: number;
+  }
 >;
 
 export interface RequestUpdateTransactionDetailOldType {
@@ -50,6 +52,8 @@ export interface ServiceUpdateTransactionDetailType {
   diskon?: number;
   laba: number;
   totalHarga: number;
+  produkId?: number;
+  hpp?: number;
 }
 
 // RESPONSE

@@ -197,6 +197,59 @@ export class TransactionServices {
   //   },
   // };
 
+  static async getHargaJualTerakhirMap(
+    pelangganId: number | null,
+    produkIds: number[],
+    excludeTransactionId?: number,
+  ): Promise<Map<number, number>> {
+    if (!pelangganId || produkIds.length === 0) {
+      return new Map();
+    }
+
+    const lastHargaJual = await prisma.transactionDetail.findMany({
+      where: {
+        produkId: {
+          in: [...new Set(produkIds)],
+        },
+        transaction: {
+          pelangganId,
+          status: TRANSACTION_STATUS_TYPE.COMPLETED,
+          ...(excludeTransactionId && {
+            id: {
+              not: excludeTransactionId,
+            },
+          }),
+        },
+      },
+      orderBy: [
+        {
+          transaction: {
+            completedAt: "desc",
+          },
+        },
+        {
+          transaction: {
+            id: "desc",
+          },
+        },
+      ],
+      select: {
+        produkId: true,
+        hargaJual: true,
+      },
+    });
+
+    const hargaJualTerakhirMap = new Map<number, number>();
+
+    for (const item of lastHargaJual) {
+      if (!hargaJualTerakhirMap.has(item.produkId)) {
+        hargaJualTerakhirMap.set(item.produkId, Number(item.hargaJual));
+      }
+    }
+
+    return hargaJualTerakhirMap;
+  }
+
   static selectFull = {
     id: true,
     nomorTransaksi: true,
@@ -248,6 +301,12 @@ export class TransactionServices {
             img: true,
             hargaModalRataRata: true,
             hargaPpn: true,
+            hargaJual: true,
+            kategori: {
+              select: {
+                nama: true,
+              },
+            },
           },
         },
         namaProduk: true,
@@ -296,17 +355,19 @@ export class TransactionServices {
         },
       },
     },
-  };
+  } satisfies Prisma.TransactionSelect;
 
   static mapTransactionDetails(
     details: TransactionDetails,
+    hargaJualTerakhirMap: Map<number, number> = new Map(),
   ): ResponseTransactionType["details"] {
     return details.map((item) => ({
-      ...item,
+      id: item.id,
       hpp: Number(item.hpp),
       laba: Number(item.laba),
+
       produk: {
-        ...item.produk,
+        id: item.produk.id,
         img: generateImgUrl({
           filename: item.produk.img,
           folderPath: "produk",
@@ -316,12 +377,21 @@ export class TransactionServices {
         hargaPpn: Number(item.produk.hargaPpn),
         kode: item.kodeProduk,
       },
+
+      kategori: item.produk.kategori.nama,
+
       quantity: Number(item.quantity),
-      harga: Number(item.hargaJual),
+
+      hargaJualOld: Number(item.produk.hargaJual),
       hargaJual: Number(item.hargaJual),
+
+      // Harga transaksi terakhir pelanggan.
+      hargaJualTerakhir: hargaJualTerakhirMap.get(item.produk.id) ?? 0,
+
       totalHarga: Number(item.totalHarga),
       diskon: Number(item.diskon),
       subtotal: Number(item.subtotal),
+
       totalRetur: item.returnDetails.reduce(
         (prev, curr) => prev + curr.quantityReturn,
         0,
@@ -859,6 +929,12 @@ export class TransactionServices {
                 img: true,
                 hargaModalRataRata: true,
                 hargaPpn: true,
+                hargaJual: true,
+                kategori: {
+                  select: {
+                    nama: true,
+                  },
+                },
               },
             },
             namaProduk: true,
@@ -885,6 +961,12 @@ export class TransactionServices {
 
     if (!result) return null;
 
+    const hargaJualTerakhirMap = await this.getHargaJualTerakhirMap(
+      result.pelanggan?.id ?? null,
+      result.details.map((item) => item.produk.id),
+      result.id,
+    );
+
     const {
       details: _details,
       pelanggan: _pelanggan,
@@ -894,7 +976,10 @@ export class TransactionServices {
       ...rest
     } = result;
 
-    const responseDetails = this.mapTransactionDetails(_details);
+    const responseDetails = this.mapTransactionDetails(
+      _details,
+      hargaJualTerakhirMap,
+    );
 
     const pelanggan = {
       ..._pelanggan,
@@ -2162,6 +2247,12 @@ export class TransactionServices {
                 img: true,
                 hargaModalRataRata: true,
                 hargaPpn: true,
+                hargaJual: true,
+                kategori: {
+                  select: {
+                    nama: true,
+                  },
+                },
               },
             },
             namaProduk: true,
@@ -2547,6 +2638,7 @@ export class TransactionServices {
               img: true,
               hargaModalRataRata: true,
               hargaPpn: true,
+              hargaJual: true,
             },
           },
 
