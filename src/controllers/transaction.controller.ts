@@ -1,5 +1,9 @@
 import { NextFunction, Request, Response } from "express";
-import { ResponseResult, ResponseStructure } from "../types/response.type";
+import {
+  AppError,
+  ResponseResult,
+  ResponseStructure,
+} from "../types/response.type";
 import {
   RequestCreateTransactionType,
   RequestAddTransactionDetailType,
@@ -16,6 +20,8 @@ import {
   ResponseTransaksiBookingWithPelangganWithMetaType,
   ResponseTransaksiDraftType,
   ResponseTransactionDetailType,
+  RequestUpdateUangMukaBookingType,
+  ResponseUpdateUangMukaBookingType,
 } from "../models/transaction.model";
 import { PelangganServices } from "../services/pelanggan.service";
 import { TransactionServices } from "../services/transaction.service";
@@ -82,7 +88,11 @@ export class TransactionControllers {
 
       if (!notShouldCalculateHpp) {
         if (produk.stok < item.quantity) {
-          throw new Error(`Stok produk ${produk.nama} tidak mencukupi`);
+          throw new AppError(
+            `Stok produk ${produk.nama} tidak mencukupi`,
+            400,
+            ["stock_not_enough"],
+          );
         }
 
         const hargaModalRataRata = Number(produk.hargaModalRataRata);
@@ -280,7 +290,9 @@ export class TransactionControllers {
     next: NextFunction,
   ) {
     try {
-      const service = await TransactionServices.findTransaksiDraft();
+      const service = await TransactionServices.findTransaksiDraftOrBooking(
+        TRANSACTION_STATUS_TYPE.DRAFT,
+      );
 
       return ResponseResult.success<ResponseTransaksiDraftType | null>(
         service,
@@ -381,7 +393,9 @@ export class TransactionControllers {
 
       if (!transactionId) {
         const findTransaksiDraft =
-          await TransactionServices.findTransaksiDraft();
+          await TransactionServices.findTransaksiDraftOrBooking(
+            TRANSACTION_STATUS_TYPE.DRAFT,
+          );
 
         if (findTransaksiDraft) {
           result = await TransactionServices.updatePilihPelanggan({
@@ -530,7 +544,9 @@ export class TransactionControllers {
     try {
       const { detail } = req.body;
 
-      const transaction = await TransactionServices.findTransaksiDraft();
+      const transaction = await TransactionServices.findTransaksiDraftOrBooking(
+        TRANSACTION_STATUS_TYPE.DRAFT,
+      );
 
       if (!transaction) {
         return ResponseResult.error(
@@ -590,11 +606,13 @@ export class TransactionControllers {
     next: NextFunction,
   ) {
     try {
-      const { detail } = req.body;
+      const { detail, fromUpdateBooking } = req.body;
       const { id } = res.locals.validatedParams;
 
       const calculated = await TransactionControllers.details({
-        statusTransaction: TRANSACTION_STATUS_TYPE.COMPLETED,
+        statusTransaction: fromUpdateBooking
+          ? TRANSACTION_STATUS_TYPE.BOOKING
+          : TRANSACTION_STATUS_TYPE.COMPLETED,
         details: [
           {
             produkId: Number(detail.produkId),
@@ -1294,6 +1312,31 @@ export class TransactionControllers {
 
       const service = await TransactionServices.cancelUpdatePembayaran({
         transactionId,
+      });
+
+      return ResponseResult.success(service, res);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async updateUangMukaBooking(
+    req: Request<{}, {}, RequestUpdateUangMukaBookingType>,
+    res: Response<
+      ResponseStructure<ResponseUpdateUangMukaBookingType | null>,
+      { validatedParams: { id: number } }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { uangMuka, metodePembayaran } = req.body;
+
+      const { id } = res.locals.validatedParams;
+
+      const service = await TransactionServices.updateUangMukaBooking({
+        transactionId: id,
+        uangMuka,
+        metodePembayaran,
       });
 
       return ResponseResult.success(service, res);

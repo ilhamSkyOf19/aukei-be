@@ -73,6 +73,7 @@ export interface RequestCreateTransactionType extends Pick<
 
 export interface RequestAddTransactionDetailType {
   detail: RequestCreateTransactionDetailType;
+  fromUpdateBooking?: boolean;
 }
 
 export interface RequestUpdateTransactionDetailType {
@@ -84,6 +85,11 @@ export interface RequestUpdateTransactionDetailType {
 export interface RequestUpdateTransactionPaymentType {
   nominal: number;
   ongkir?: number;
+}
+
+export interface RequestUpdateUangMukaBookingType {
+  uangMuka: number;
+  metodePembayaran?: Exclude<PAYMENT_METHOD_TYPE, "TEMPO">;
 }
 
 // SERVICE
@@ -116,6 +122,12 @@ export interface ServiceCreateTransactionType extends Omit<
 export interface ServiceAddTransactionDetailType {
   transactionId: number;
   detail: ServiceCreateTransactionDetailType;
+}
+
+export interface ServiceUpdateUangMukaBookingType {
+  metodePembayaran?: Exclude<PAYMENT_METHOD_TYPE, "TEMPO">;
+  transactionId: number;
+  uangMuka: number;
 }
 
 // RESPONSE
@@ -326,4 +338,10 @@ export interface ResponseTransaksiDraftType extends Pick<
   pelanggan: Pick<IPelangganType, "id" | "nama" | "noWa"> | null;
   kasir: Pick<IPenggunaInternalType, "id" | "nama" | "username">;
   tempo?: Omit<ResponseTempoWithInstallmentType, "diskon"> | null;
+}
+
+export interface ResponseUpdateUangMukaBookingType {
+  id: number;
+  uangMuka: number;
+  kembalian: number;
 }

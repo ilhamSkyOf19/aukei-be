@@ -3,6 +3,7 @@ import {
   RequestCreateTransactionType,
   RequestCreateTransactionDetailType,
   RequestUpdateTransactionDetailType,
+  RequestUpdateUangMukaBookingType,
 } from "../models/transaction.model";
 import {
   INSTALLMENT_STATUS_TYPE,
@@ -294,9 +295,11 @@ export class TransactionValidation {
       detail: this.detailsSchema.omit({
         quantityDelivered: true,
       }),
+      fromUpdateBooking: z.boolean().optional(),
     })
     .strict() satisfies z.ZodType<{
     detail: RequestCreateTransactionDetailType;
+    fromUpdateBooking?: boolean;
   }>;
 
   // update produk detail
@@ -338,4 +341,15 @@ export class TransactionValidation {
       ongkir: z.number().nonnegative(),
     })
     .strict() satisfies z.ZodType<{ ongkir: number }>;
+
+  static readonly UPDATE_UANG_MUKA_BOOKING = z
+    .object({
+      uangMuka: z.number().nonnegative(),
+      metodePembayaran: z.enum([
+        PAYMENT_METHOD_TYPE.TRANSFER,
+        PAYMENT_METHOD_TYPE.CASH,
+        PAYMENT_METHOD_TYPE.QRIS,
+      ]),
+    })
+    .strict() satisfies z.ZodType<RequestUpdateUangMukaBookingType>;
 }

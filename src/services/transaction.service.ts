@@ -19,6 +19,8 @@ import {
   ServiceAddTransactionDetailType,
   RequestUpdateTransactionPaymentType,
   RequestUpdateTransactionDetailType,
+  ResponseUpdateUangMukaBookingType,
+  ServiceUpdateUangMukaBookingType,
 } from "../models/transaction.model";
 import {
   HPP_STATUS,
@@ -48,6 +50,7 @@ import {
   hitungStatistikRiwayatPelanggan,
   toRiwayatPelangganStatisticItem,
 } from "../utils/statistikTransactionPelanggan";
+import { ResponseUpdateStatusReturnTransactionType } from "../models/return.model";
 
 type TransactionDetails = Prisma.TransactionGetPayload<{
   select: typeof TransactionServices.selectFull;
@@ -143,7 +146,6 @@ export class TransactionServices {
     },
   } satisfies Prisma.TransactionSelect;
 
-  // private static select = {
   //   id: true,
   //   nomorTransaksi: true,
   //   completedAt: true,
@@ -2961,33 +2963,6 @@ export class TransactionServices {
 
       const detailIds = details.map((detail) => detail.id);
 
-      // ==============================================
-      // CEK RETURN APPROVED
-      // ==============================================
-      //
-      // Return APPROVED sebelumnya sudah menambahkan
-      // quantityReturn ke stok.
-      //
-      // Karena seluruh TransactionDetail akan dihapus,
-      // efek stok dari seluruh Return APPROVED tersebut
-      // harus dibatalkan terlebih dahulu.
-      //
-      // Contoh:
-      //
-      // Detail A -> Return APPROVED 3
-      // Detail B -> Return APPROVED 2
-      //
-      // Sebelumnya:
-      // stok += 3
-      // stok += 2
-      //
-      // Saat delete all:
-      // stok -= 3
-      // stok -= 2
-      //
-      // Setelah itu seluruh TransactionDetail dan
-      // ReturnDetail dapat dihapus.
-
       const approvedReturns = await tx.returnDetail.findMany({
         where: {
           transactionDetailId: {
@@ -3293,10 +3268,14 @@ export class TransactionServices {
   }
 
   // find transaksi draft
-  static async findTransaksiDraft(): Promise<ResponseTransaksiDraftType | null> {
+  static async findTransaksiDraftOrBooking(
+    status?: TRANSACTION_STATUS_TYPE,
+  ): Promise<ResponseTransaksiDraftType | null> {
     const result = await prisma.transaction.findFirst({
       where: {
-        status: TRANSACTION_STATUS_TYPE.DRAFT,
+        status: status ?? {
+          in: [TRANSACTION_STATUS_TYPE.DRAFT, TRANSACTION_STATUS_TYPE.BOOKING],
+        },
       },
       orderBy: {
         createdAt: "desc",
@@ -5263,6 +5242,85 @@ export class TransactionServices {
         success: true,
       };
     });
+  }
+
+  static async updateUangMukaBooking(
+    req: ServiceUpdateUangMukaBookingType,
+  ): Promise<ResponseUpdateUangMukaBookingType | null> {
+    const { transactionId, uangMuka, metodePembayaran } = req;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const transaction = await tx.transaction.findUnique({
+        where: {
+          id: transactionId,
+        },
+        select: {
+          id: true,
+          totalBayar: true,
+          status: true,
+        },
+      });
+
+      if (!transaction) {
+        throw new AppError("Transaction not found");
+      }
+
+      if (transaction.status !== TRANSACTION_STATUS_TYPE.BOOKING) {
+        throw new AppError("Transaction status must be BOOKING");
+      }
+
+      // get transaction payment
+      const transactionPayment = await tx.transactionPayment.findFirst({
+        where: {
+          transactionId: transactionId,
+        },
+      });
+
+      if (!transactionPayment) {
+        throw new AppError("Transaction payment not found");
+      }
+
+      const sisaPembayaran: number = Number(transaction.totalBayar) - uangMuka;
+
+      // update uang muka transaction payment
+      await tx.transactionPayment.update({
+        where: {
+          id: transactionPayment.id,
+        },
+        data: {
+          dibayar: uangMuka,
+          kembalian: sisaPembayaran,
+          metodePembayaran,
+          jenis:
+            sisaPembayaran > 0
+              ? TRANSACTION_PAYMENT_STATUS_TYPE.BOOKING_DP
+              : TRANSACTION_PAYMENT_STATUS_TYPE.PELUNASAN,
+        },
+      });
+
+      // update uang muka transaction
+      const update = await tx.transaction.update({
+        where: {
+          id: transaction.id,
+        },
+        data: {
+          totalDiBayar: uangMuka,
+          metodePembayaran,
+        },
+        select: {
+          id: true,
+          totalDiBayar: true,
+        },
+      });
+
+      return {
+        id: update.id,
+        uangMuka: Number(update.totalDiBayar),
+        kembalian: sisaPembayaran,
+      };
+    });
+
+    return result;
   }
 }
 

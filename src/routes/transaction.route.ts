@@ -18,6 +18,7 @@ import {
   RequestAddTransactionDetailType,
   RequestCreateTransactionType,
   RequestUpdateTransactionDetailType,
+  RequestUpdateUangMukaBookingType,
 } from "../models/transaction.model";
 
 import { TransactionValidation } from "../validations/transaction.validation";
@@ -222,9 +223,9 @@ transactionRoute.post(
   "/tambah-produk-by-transaction/:id",
   [authMiddleware, aclMiddleware([ROLE_INTERNAL_TYPE.KASIR])],
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
-  validation<Pick<RequestAddTransactionDetailType, "detail">>(
-    TransactionValidation.TAMBAH_PRODUK_DETAIL,
-  ),
+  validation<
+    Pick<RequestAddTransactionDetailType, "detail" | "fromUpdateBooking">
+  >(TransactionValidation.TAMBAH_PRODUK_DETAIL),
   TransactionControllers.tambahProdukByTransactionId,
 );
 
@@ -285,6 +286,17 @@ transactionRoute.patch(
   authMiddleware,
   validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
   TransactionControllers.cancelTransaction,
+);
+
+// update uang muka booking
+transactionRoute.patch(
+  "/:id/update-uang-muka-booking",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validation<RequestUpdateUangMukaBookingType>(
+    TransactionValidation.UPDATE_UANG_MUKA_BOOKING,
+  ),
+  TransactionControllers.updateUangMukaBooking,
 );
 
 export default transactionRoute;
