@@ -2,7 +2,9 @@ import { NextFunction, Request, Response } from "express";
 import {
   RequestCreateStockOpnameType,
   RequestUpdateStockOpnameType,
+  ResponseDaftarProdukStockOpnameType,
   ResponseStockOpnameType,
+  ResponseStockOpnameWithDetailAndStatistikType,
   ResponseStockOpnameWithDetailType,
   ResponseStockOpnameWithMetaType,
 } from "../models/stockOpname.model";
@@ -369,7 +371,7 @@ export class StockOpnameControllers {
   static async findDetail(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseStockOpnameWithDetailType | null>,
+      ResponseStructure<ResponseStockOpnameWithDetailAndStatistikType | null>,
       {
         validatedParams: {
           id: number;
@@ -387,7 +389,49 @@ export class StockOpnameControllers {
         return ResponseResult.error(res, 404, "Stok opname tidak ditemukan");
       }
 
-      return ResponseResult.success<ResponseStockOpnameWithDetailType | null>(
+      return ResponseResult.success<ResponseStockOpnameWithDetailAndStatistikType | null>(
+        service,
+        res,
+        200,
+        "Detail stok opname berhasil dimuat",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async findDetailDaftarProdukStockOpname(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseDaftarProdukStockOpnameType | null>,
+      {
+        validatedParams: {
+          id: number;
+        };
+        validatedQuery: Pick<PaginationType, "page" | "limit" | "sort">;
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { id } = res.locals.validatedParams;
+
+      const { limit, page, sort } = res.locals.validatedQuery;
+
+      const service = await StockOpnameServices.findDetailGetDaftarProduk({
+        id,
+        query: {
+          limit,
+          page,
+          sort,
+        },
+      });
+
+      if (!service) {
+        return ResponseResult.error(res, 404, "Stok opname tidak ditemukan");
+      }
+
+      return ResponseResult.success<ResponseDaftarProdukStockOpnameType | null>(
         service,
         res,
         200,

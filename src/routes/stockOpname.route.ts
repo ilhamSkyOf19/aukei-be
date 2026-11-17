@@ -69,6 +69,16 @@ stockOpnameRoute.get(
   StockOpnameControllers.findDetail,
 );
 
+stockOpnameRoute.get(
+  "/:id/daftar-produk",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationQuery<Pick<PaginationType, "limit" | "page" | "sort">>(
+    GlobalValidation.QUERY_NON_SEARCH,
+  ),
+  StockOpnameControllers.findDetailDaftarProdukStockOpname,
+);
+
 // Mendapatkan semua stock opname
 stockOpnameRoute.get(
   "/",

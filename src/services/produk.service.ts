@@ -20,7 +20,6 @@ import {
 } from "../types/constant.types";
 import { generateImgUrl } from "../utils/utils";
 import { AppError } from "../types/response.type";
-import { sortNamaProduk } from "../helpers/sort";
 import path from "node:path";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
@@ -142,9 +141,12 @@ export class ProdukServices {
     const { page = 1, limit = 8, search, sort, kategori } = query;
 
     const currentPage = page < 1 ? 1 : page;
+    const sortDirection = sort === "desc" ? "DESC" : "ASC";
 
     const conditional: Prisma.ProdukWhereInput = {
-      ...(kategori && { kategoriId: kategori }),
+      ...(kategori && {
+        kategoriId: kategori,
+      }),
       ...(search && {
         OR: [
           {
@@ -152,13 +154,11 @@ export class ProdukServices {
               contains: search,
             },
           },
-
           {
             kode: {
               contains: search,
             },
           },
-
           {
             kategori: {
               nama: {
@@ -170,40 +170,94 @@ export class ProdukServices {
       }),
     };
 
-    const totalData = await prisma.produk.count({
-      where: conditional,
-    });
+    const skip = (currentPage - 1) * limit;
+
+    const [totalData, orderedIds] = await Promise.all([
+      prisma.produk.count({
+        where: conditional,
+      }),
+
+      prisma.$queryRaw<{ id: number }[]>`
+      SELECT p.id
+      FROM produk AS p
+      WHERE
+        ${kategori ? Prisma.sql`p.kategoriId = ${kategori}` : Prisma.sql`1 = 1`}
+        ${
+          search
+            ? Prisma.sql`
+              AND (
+                p.nama LIKE ${`%${search}%`}
+                OR p.kode LIKE ${`%${search}%`}
+                OR EXISTS (
+                  SELECT 1
+                  FROM kategori_produk AS k
+                  WHERE k.id = p.kategoriId
+                    AND k.nama LIKE ${`%${search}%`}
+                )
+              )
+            `
+            : Prisma.empty
+        }
+      ORDER BY
+        REGEXP_REPLACE(p.nama, '[0-9]+', '') ${Prisma.raw(sortDirection)},
+        CAST(
+          COALESCE(
+            REGEXP_SUBSTR(p.nama, '[0-9]+'),
+            '0'
+          ) AS UNSIGNED
+        ) ${Prisma.raw(sortDirection)},
+        p.nama ${Prisma.raw(sortDirection)},
+        p.id ASC
+      LIMIT ${limit}
+      OFFSET ${skip}
+    `,
+    ]);
 
     const totalPage = Math.ceil(totalData / limit);
 
+    if (orderedIds.length === 0) {
+      return {
+        data: [],
+        meta: {
+          totalData,
+          totalPage,
+          currentPage,
+          limit,
+        },
+      };
+    }
+
     const result = await prisma.produk.findMany({
-      where: conditional,
+      where: {
+        ...conditional,
+        id: {
+          in: orderedIds.map(({ id }) => id),
+        },
+      },
       select: this.select,
     });
 
-    const sortedResult = sortNamaProduk(result, sort ?? "asc");
+    const resultMap = new Map(result.map((item) => [item.id, item]));
 
-    const paginatedResult = sortedResult.slice(
-      (currentPage - 1) * limit,
-      currentPage * limit,
-    );
+    const sortedResult = orderedIds
+      .map(({ id }) => resultMap.get(id))
+      .filter((item) => item !== undefined);
 
-    paginatedResult.forEach((item) => {
-      if (item.img) {
-        item.img = generateImgUrl({
-          filename: item.img,
-          folderPath: "produk",
-        });
-      }
-    });
+    const data = sortedResult.map((item) => ({
+      ...item,
+      img: item.img
+        ? generateImgUrl({
+            filename: item.img,
+            folderPath: "produk",
+          })
+        : item.img,
+      hargaBeli: item.hargaBeliTerakhir,
+      hargaModalRataRata: Number(item.hargaModalRataRata),
+      hargaPpn: Number(item.hargaPpn),
+    }));
 
     return {
-      data: paginatedResult.map((item) => ({
-        ...item,
-        hargaBeli: item.hargaBeliTerakhir,
-        hargaModalRataRata: Number(item.hargaModalRataRata),
-        hargaPpn: Number(item.hargaPpn),
-      })),
+      data,
       meta: {
         totalData,
         totalPage,
@@ -232,7 +286,6 @@ export class ProdukServices {
               contains: search,
             },
           },
-
           {
             kode: {
               contains: search,
@@ -241,12 +294,58 @@ export class ProdukServices {
         ],
       }),
 
-      ...(kategori && { kategoriId: kategori }),
+      ...(kategori && {
+        kategoriId: kategori,
+      }),
     };
 
-    const result = await prisma.produk.findMany({
-      where: conditional,
+    const conditions: Prisma.Sql[] = [Prisma.sql`p.isActive = true`];
 
+    if (search) {
+      const searchValue = `%${search}%`;
+
+      conditions.push(
+        Prisma.sql`
+        (
+          p.nama LIKE ${searchValue}
+          OR p.kode LIKE ${searchValue}
+        )
+      `,
+      );
+    }
+
+    if (kategori) {
+      conditions.push(Prisma.sql`p.kategoriId = ${kategori}`);
+    }
+
+    const orderedIds = await prisma.$queryRaw<{ id: number }[]>`
+    SELECT p.id
+    FROM produk AS p
+    WHERE ${Prisma.join(conditions, " AND ")}
+    ORDER BY
+      REGEXP_REPLACE(p.nama, '[0-9]+', '') ASC,
+      CAST(
+        COALESCE(
+          REGEXP_SUBSTR(p.nama, '[0-9]+'),
+          '0'
+        ) AS UNSIGNED
+      ) ASC,
+      p.nama ASC,
+      p.id ASC
+    LIMIT 12
+  `;
+
+    if (orderedIds.length === 0) {
+      return [];
+    }
+
+    const result = await prisma.produk.findMany({
+      where: {
+        ...conditional,
+        id: {
+          in: orderedIds.map(({ id }) => id),
+        },
+      },
       select: {
         id: true,
         nama: true,
@@ -265,21 +364,20 @@ export class ProdukServices {
       },
     });
 
-    const sortedResult = sortNamaProduk(result, "asc");
+    const resultMap = new Map(result.map((item) => [item.id, item]));
 
-    const limitedResult = sortedResult.slice(0, 12);
+    const sortedResult = orderedIds
+      .map(({ id }) => resultMap.get(id))
+      .filter((item) => item !== undefined);
 
-    limitedResult.forEach((item) => {
-      if (item.img) {
-        item.img = generateImgUrl({
-          filename: item.img,
-          folderPath: "produk",
-        });
-      }
-    });
-
-    return limitedResult.map((item) => ({
+    return sortedResult.map((item) => ({
       ...item,
+      img: item.img
+        ? generateImgUrl({
+            filename: item.img,
+            folderPath: "produk",
+          })
+        : item.img,
       kategori: item.kategori.nama,
       hargaBeli: item.hargaBeliTerakhir,
       hargaModalRataRata: isOwner
@@ -328,35 +426,45 @@ export class ProdukServices {
       }),
     };
 
-    const [result, total] = await prisma.$transaction([
-      prisma.produk.findMany({
-        where: conditional,
+    const searchValue = search?.trim();
 
-        skip,
+    const conditions: Prisma.Sql[] = [Prisma.sql`p.isActive = true`];
 
-        take: currentLimit,
+    if (searchValue) {
+      const searchPattern = `%${searchValue}%`;
 
-        orderBy: {
-          nama: "asc",
-        },
+      conditions.push(
+        Prisma.sql`
+        (
+          p.nama LIKE ${searchPattern}
+          OR p.kode LIKE ${searchPattern}
+        )
+      `,
+      );
+    }
 
-        select: {
-          id: true,
-          nama: true,
-          kode: true,
-          img: true,
-          stok: true,
+    if (kategori) {
+      conditions.push(Prisma.sql`p.kategoriId = ${kategori}`);
+    }
 
-          kategori: {
-            select: {
-              nama: true,
-            },
-          },
-
-          hargaBeliTerakhir: true,
-          hargaModalRataRata: true,
-        },
-      }),
+    const [orderedIds, total] = await prisma.$transaction([
+      prisma.$queryRaw<{ id: number }[]>`
+      SELECT p.id
+      FROM produk AS p
+      WHERE ${Prisma.join(conditions, " AND ")}
+      ORDER BY
+        REGEXP_REPLACE(p.nama, '[0-9]+', '') ASC,
+        CAST(
+          COALESCE(
+            REGEXP_SUBSTR(p.nama, '[0-9]+'),
+            '0'
+          ) AS UNSIGNED
+        ) ASC,
+        p.nama ASC,
+        p.id ASC
+      LIMIT ${currentLimit}
+      OFFSET ${skip}
+    `,
 
       prisma.produk.count({
         where: conditional,
@@ -367,17 +475,59 @@ export class ProdukServices {
 
     const hasNextPage = currentPage < totalPages;
 
-    result.forEach((item) => {
-      if (item.img) {
-        item.img = generateImgUrl({
-          filename: item.img,
-          folderPath: "produk",
-        });
-      }
+    if (orderedIds.length === 0) {
+      return {
+        data: [],
+        meta: {
+          currentPage,
+          limit: currentLimit,
+          totalData: total,
+          totalPage: totalPages,
+          hasNextPage,
+        },
+      };
+    }
+
+    const result = await prisma.produk.findMany({
+      where: {
+        ...conditional,
+        id: {
+          in: orderedIds.map(({ id }) => id),
+        },
+      },
+      select: {
+        id: true,
+        nama: true,
+        kode: true,
+        img: true,
+        stok: true,
+
+        kategori: {
+          select: {
+            nama: true,
+          },
+        },
+
+        hargaBeliTerakhir: true,
+        hargaModalRataRata: true,
+      },
     });
 
-    const data: ResponseProdukOptionType[] = result.map((item) => ({
+    const resultMap = new Map(result.map((item) => [item.id, item]));
+
+    const sortedResult = orderedIds
+      .map(({ id }) => resultMap.get(id))
+      .filter((item) => item !== undefined);
+
+    const data: ResponseProdukOptionType[] = sortedResult.map((item) => ({
       ...item,
+
+      img: item.img
+        ? generateImgUrl({
+            filename: item.img,
+            folderPath: "produk",
+          })
+        : item.img,
 
       kategori: item.kategori.nama,
 
@@ -392,7 +542,6 @@ export class ProdukServices {
 
     return {
       data,
-
       meta: {
         currentPage,
         limit: currentLimit,

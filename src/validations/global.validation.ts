@@ -15,6 +15,18 @@ export class GlobalValidation {
     })
     .strict() satisfies z.ZodType<PaginationType>;
 
+  static readonly QUERY_NON_SEARCH = z
+    .object({
+      page: z.coerce.number().optional(),
+
+      limit: z.coerce.number().optional(),
+
+      sort: z.enum(SORT_ORDER).optional(),
+    })
+    .strict() satisfies z.ZodType<
+    Pick<PaginationType, "limit" | "page" | "sort">
+  >;
+
   static readonly QUERY_SEARCH_AND_PAGE = z
     .object({
       page: z.coerce.number().optional(),

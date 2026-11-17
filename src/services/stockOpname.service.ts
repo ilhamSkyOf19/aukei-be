@@ -11,6 +11,8 @@ import {
   ResponseStockOpnameWithDetailType,
   ResponseStockOpnameWithMetaType,
   ServiceUpdateStockOpnameType,
+  ResponseDaftarProdukStockOpnameType,
+  ResponseStockOpnameWithDetailAndStatistikType,
 } from "../models/stockOpname.model";
 import {
   JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE,
@@ -24,6 +26,7 @@ import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { AppError } from "../types/response.type";
 import { NotifikasiProdukServices } from "./notifikasiProduk.service";
 import { generateImgUrl } from "../utils/utils";
+import { ResponseDaftarLaporanProdukDetailByKategoriType } from "../models/statistik.model";
 
 export class StockOpnameServices {
   static select = {
@@ -823,7 +826,7 @@ export class StockOpnameServices {
   static async findDetail(
     id: number,
     tx?: Prisma.TransactionClient,
-  ): Promise<ResponseStockOpnameWithDetailType | null> {
+  ): Promise<ResponseStockOpnameWithDetailAndStatistikType | null> {
     const result = await (tx ?? prisma).stockOpname.findUnique({
       where: {
         id,
@@ -863,7 +866,6 @@ export class StockOpnameServices {
         // ======================================================
         // DETAIL PRODUK
         // ======================================================
-
         details: {
           select: {
             id: true,
@@ -964,8 +966,48 @@ export class StockOpnameServices {
     // RESPONSE
     // ==========================================================
 
+    let totalProduk: number = 0;
+    let totalItem: number = 0;
+    let totalItemMinus: number = 0;
+    let totalItemSurplus: number = 0;
+    let totalNilaiMinus: number = 0;
+    let totalNilaiSurplus: number = 0;
+    const produkIdChooses: number[] = [];
+
+    for (const detail of result.details) {
+      totalProduk += 1;
+
+      totalItem += detail.stokFisik ?? 0;
+
+      totalItemMinus +=
+        (detail.selisih ?? 0) < 0 ? Math.abs(detail.selisih ?? 0) : 0;
+
+      totalItemSurplus += (detail.selisih ?? 0) > 0 ? (detail.selisih ?? 0) : 0;
+
+      totalNilaiMinus +=
+        (detail.selisih ?? 0) < 0
+          ? Math.abs(detail.selisih ?? 0) *
+            (Number(detail.hargaModalSatuan) ?? 0)
+          : 0;
+
+      totalNilaiSurplus +=
+        (detail.selisih ?? 0) > 0
+          ? (detail.selisih ?? 0) * (Number(detail.hargaModalSatuan) ?? 0)
+          : 0;
+
+      produkIdChooses.push(detail.produk.id);
+    }
+
     return {
       ...result,
+
+      totalProduk,
+      totalItem,
+      totalItemMinus,
+      totalItemSurplus,
+      totalNilaiMinus,
+      totalNilaiSurplus,
+      produkIdChooses,
 
       status: result.status as STATUS_STOCK_OPNAME_TYPE,
 
@@ -983,7 +1025,170 @@ export class StockOpnameServices {
           }
         : null,
 
-      details: result.details.map((item) => ({
+      riwayat: result.riwayat.map((item) => ({
+        id: item.id,
+
+        stockOpnameId: item.stockOpnameId,
+
+        authorId: item.authorId,
+
+        status: item.status as STATUS_STOCK_OPNAME_TYPE,
+
+        keterangan: item.keterangan,
+
+        createdAt: item.createdAt,
+
+        updatedAt: item.updatedAt,
+
+        author: {
+          id: item.author.id,
+
+          nama: item.author.nama,
+
+          username: item.author.username,
+
+          isActive: item.author.isActive,
+
+          role: item.author.role as ROLE_INTERNAL_TYPE,
+        },
+      })),
+    };
+  }
+
+  static async findDetailGetDaftarProduk(params: {
+    query: PaginationType;
+    id: number;
+    tx?: Prisma.TransactionClient;
+  }): Promise<ResponseDaftarProdukStockOpnameType | null> {
+    const {
+      id,
+      query: { limit = 8, page = 1, sort },
+      tx,
+    } = params;
+
+    const db = tx ?? prisma;
+
+    const currentPage = page;
+    const currentLimit = limit;
+    const skip = (currentPage - 1) * currentLimit;
+
+    // ==========================================================
+    // CONDITIONAL
+    // ==========================================================
+
+    const conditional: Prisma.StockOpnameDetailWhereInput = {
+      stockOpnameId: id,
+    };
+
+    // ==========================================================
+    // SORT DIRECTION
+    // ==========================================================
+
+    const sortDirection = sort === "desc" ? "DESC" : "ASC";
+
+    // ==========================================================
+    // TOTAL DATA & ORDERED IDS
+    // ==========================================================
+
+    const [totalData, orderedIds] = await Promise.all([
+      db.stockOpnameDetail.count({
+        where: conditional,
+      }),
+
+      db.$queryRaw<{ id: number }[]>`
+      SELECT sod.id
+      FROM stock_opname_detail AS sod
+      INNER JOIN produk AS p
+        ON p.id = sod.produkId
+      WHERE sod.stockOpnameId = ${id}
+      ORDER BY
+        REGEXP_REPLACE(p.nama, '[0-9]+', '')
+          ${Prisma.raw(sortDirection)},
+        CAST(
+          COALESCE(
+            REGEXP_SUBSTR(p.nama, '[0-9]+'),
+            '0'
+          ) AS UNSIGNED
+        ) ${Prisma.raw(sortDirection)},
+        p.nama ${Prisma.raw(sortDirection)},
+        sod.id ASC
+      LIMIT ${currentLimit}
+      OFFSET ${skip}
+    `,
+    ]);
+
+    const totalPage = Math.ceil(totalData / currentLimit);
+
+    // ==========================================================
+    // DATA TIDAK DITEMUKAN
+    // ==========================================================
+
+    if (orderedIds.length === 0) {
+      return {
+        details: [],
+        meta: {
+          totalData,
+          totalPage,
+          currentPage,
+          limit: currentLimit,
+        },
+      };
+    }
+
+    // ==========================================================
+    // GET DETAIL
+    // ==========================================================
+
+    const result = await db.stockOpnameDetail.findMany({
+      where: {
+        ...conditional,
+        id: {
+          in: orderedIds.map(({ id }) => id),
+        },
+      },
+
+      select: {
+        id: true,
+        stockOpnameId: true,
+        stokSistem: true,
+        stokFisik: true,
+        selisih: true,
+        status: true,
+        jenisPenyesuaian: true,
+        hargaModalSatuan: true,
+        totalKerugian: true,
+        keteranganPenyesuaian: true,
+        createdAt: true,
+        updatedAt: true,
+
+        produk: {
+          select: {
+            id: true,
+            kode: true,
+            nama: true,
+            hargaModalRataRata: true,
+            img: true,
+          },
+        },
+      },
+    });
+
+    // ==========================================================
+    // RESTORE SORTING ORDER
+    // ==========================================================
+
+    const resultMap = new Map(result.map((item) => [item.id, item]));
+
+    const resultSorted = orderedIds
+      .map(({ id }) => resultMap.get(id))
+      .filter((item) => item !== undefined);
+
+    // ==========================================================
+    // RESPONSE
+    // ==========================================================
+
+    return {
+      details: resultSorted.map((item) => ({
         id: item.id,
 
         stockOpnameId: item.stockOpnameId,
@@ -1028,33 +1233,12 @@ export class StockOpnameServices {
         },
       })),
 
-      riwayat: result.riwayat.map((item) => ({
-        id: item.id,
-
-        stockOpnameId: item.stockOpnameId,
-
-        authorId: item.authorId,
-
-        status: item.status as STATUS_STOCK_OPNAME_TYPE,
-
-        keterangan: item.keterangan,
-
-        createdAt: item.createdAt,
-
-        updatedAt: item.updatedAt,
-
-        author: {
-          id: item.author.id,
-
-          nama: item.author.nama,
-
-          username: item.author.username,
-
-          isActive: item.author.isActive,
-
-          role: item.author.role as ROLE_INTERNAL_TYPE,
-        },
-      })),
+      meta: {
+        totalData,
+        totalPage,
+        currentPage,
+        limit: currentLimit,
+      },
     };
   }
 
@@ -1723,30 +1907,6 @@ export class StockOpnameServices {
           role: item.author.role as ROLE_INTERNAL_TYPE,
         },
       })),
-
-      details: result.stockOpnameResult.details.map((item) => ({
-        ...item,
-
-        status: item.status as STATUS_DETAIL_STOCK_OPNAME_TYPE,
-
-        jenisPenyesuaian:
-          item.jenisPenyesuaian as JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE | null,
-
-        hargaModalSatuan:
-          item.hargaModalSatuan !== null ? Number(item.hargaModalSatuan) : null,
-
-        totalKerugian: Number(item.totalKerugian),
-
-        produk: {
-          ...item.produk,
-          img: generateImgUrl({
-            filename: item.produk.img,
-            folderPath: "produk",
-          }),
-
-          hargaModalRataRata: Number(item.produk.hargaModalRataRata),
-        },
-      })),
     };
   }
 
@@ -2353,31 +2513,6 @@ export class StockOpnameServices {
           ...item.author,
 
           role: item.author.role as ROLE_INTERNAL_TYPE,
-        },
-      })),
-
-      details: stockOpnameResult.details.map((item) => ({
-        ...item,
-
-        status: item.status as STATUS_DETAIL_STOCK_OPNAME_TYPE,
-
-        jenisPenyesuaian:
-          item.jenisPenyesuaian as JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE | null,
-
-        hargaModalSatuan:
-          item.hargaModalSatuan !== null ? Number(item.hargaModalSatuan) : null,
-
-        totalKerugian: Number(item.totalKerugian),
-
-        produk: {
-          ...item.produk,
-
-          img: generateImgUrl({
-            filename: item.produk.img,
-            folderPath: "produk",
-          }),
-
-          hargaModalRataRata: Number(item.produk.hargaModalRataRata),
         },
       })),
     };
