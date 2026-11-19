@@ -12,6 +12,9 @@ import {
   ResponseBarangMasukWithMetaType,
   ServiceUpdateBarangMasukType,
   ServicePostedBarangMasukType,
+  ResponseBarangMasukDaftarProdukWithMetaType,
+  ResponseBarangMasukWithDaftarProdukType,
+  ResponseBarangMasukForInvoiceType,
 } from "../models/barangMasuk.model";
 import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 import { Prisma } from "../../generated/prisma/client";
@@ -543,35 +546,13 @@ export class BarangMasukServices {
         },
 
         detailBarangMasuks: {
-          orderBy: {
-            createdAt: "desc",
-          },
           select: {
             id: true,
             jumlahBox: true,
-            createdAt: true,
-            updatedAt: true,
-            hargaBeli: true,
-            isiPerBox: true,
             totalItem: true,
-
             produk: {
               select: {
                 id: true,
-                nama: true,
-
-                kategori: {
-                  select: {
-                    id: true,
-                    nama: true,
-                    keterangan: true,
-                  },
-                },
-
-                img: true,
-                kode: true,
-                isActive: true,
-                stok: true,
               },
             },
           },
@@ -591,17 +572,23 @@ export class BarangMasukServices {
       (item) => item.status === STATUS_INVENTORI_TYPE.PENDING,
     )?.createdAt;
 
-    result.detailBarangMasuks.forEach((item) => {
-      if (item.produk.img) {
-        item.produk.img = generateImgUrl({
-          filename: item.produk.img,
-          folderPath: "produk",
-        });
-      }
-    });
+    let totalBox: number = 0;
+    let totalPcs: number = 0;
+    let totalBarangMasuk: number = 0;
+
+    for (const detail of result.detailBarangMasuks) {
+      totalBarangMasuk += 1;
+      totalBox += detail.jumlahBox;
+      totalPcs += detail.totalItem;
+    }
 
     return {
       ...result,
+
+      totalBox,
+      totalPcs,
+      totalBarangMasuk,
+      produkIdChooses: result.detailBarangMasuks.map((item) => item.produk.id),
 
       ownerAuthor: result.ownerAuthor
         ? {
@@ -624,28 +611,49 @@ export class BarangMasukServices {
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
+    };
+  }
 
-      detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
-        ...item,
+  static async findForUtils(
+    id: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<ResponseBarangMasukWithDaftarProdukType | null> {
+    const result = await (tx ?? prisma).barangMasuk.findUnique({
+      where: {
+        id,
+      },
 
-        jumlahStok: item.totalItem,
-
-        produk: {
-          ...item.produk,
-
-          kode:
-            item.produk.kode && item.produk.kode !== "undefined"
-              ? item.produk.kode
-              : "-",
-
-          hargaBeli: item.hargaBeli,
-
-          isiPerBox: item.isiPerBox,
-
-          kategori: {
-            ...item.produk.kategori,
+      select: {
+        id: true,
+        status: true,
+        postedAt: true,
+        updatedAt: true,
+        detailBarangMasuks: {
+          select: {
+            produk: {
+              select: {
+                id: true,
+                stok: true,
+                stokMinimum: true,
+              },
+            },
           },
         },
+      },
+    });
+
+    if (!result) {
+      return null;
+    }
+
+    return {
+      postedAt: result.postedAt,
+      updatedAt: result.updatedAt,
+      status: result.status as STATUS_INVENTORI_TYPE,
+      produkDetails: result.detailBarangMasuks.map((item) => ({
+        produkId: item.produk.id,
+        currentStok: item.produk.stok,
+        stokMinimum: item.produk.stokMinimum,
       })),
     };
   }
@@ -828,34 +836,7 @@ export class BarangMasukServices {
             select: {
               id: true,
               jumlahBox: true,
-              createdAt: true,
-              updatedAt: true,
-              hargaBeli: true,
-              isiPerBox: true,
-
-              produk: {
-                select: {
-                  id: true,
-                  nama: true,
-
-                  kategori: {
-                    select: {
-                      id: true,
-                      nama: true,
-                      keterangan: true,
-                    },
-                  },
-
-                  img: true,
-                  kode: true,
-                  hargaBeliTerakhir: true,
-                  hargaModalRataRata: true,
-                  stok: true,
-                  stokMinimum: true,
-                  isiPerBox: true,
-                  isActive: true,
-                },
-              },
+              totalItem: true,
             },
           },
         },
@@ -864,16 +845,6 @@ export class BarangMasukServices {
       if (!findBarangMasuk) {
         return null;
       }
-
-      findBarangMasuk.detailBarangMasuks.forEach((item) => {
-        if (item.produk.img) {
-          item.produk.img = generateImgUrl({
-            filename: item.produk.img,
-            folderPath: "produk",
-          });
-        }
-      });
-
       return findBarangMasuk;
     });
 
@@ -881,8 +852,22 @@ export class BarangMasukServices {
       return null;
     }
 
+    let totalBox: number = 0;
+    let totalPcs: number = 0;
+    let totalBarangMasuk: number = 0;
+
+    for (const detail of result.detailBarangMasuks) {
+      totalBarangMasuk += 1;
+      totalBox += detail.jumlahBox;
+      totalPcs += detail.totalItem;
+    }
+
     return {
       ...result,
+
+      totalBox,
+      totalPcs,
+      totalBarangMasuk,
 
       ownerAuthor: result.ownerAuthor && {
         ...result.ownerAuthor,
@@ -893,24 +878,6 @@ export class BarangMasukServices {
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-
-      detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
-        ...item,
-
-        stokMinimum: item.produk.stokMinimum,
-
-        jumlahStok: item.jumlahBox * item.isiPerBox,
-
-        produk: {
-          ...item.produk,
-
-          hargaBeli: item.hargaBeli,
-
-          kategori: {
-            ...item.produk.kategori,
-          },
-        },
-      })),
     };
   }
 
@@ -1036,34 +1003,7 @@ export class BarangMasukServices {
           select: {
             id: true,
             jumlahBox: true,
-            createdAt: true,
-            updatedAt: true,
-            hargaBeli: true,
-            isiPerBox: true,
-
-            produk: {
-              select: {
-                id: true,
-                nama: true,
-
-                kategori: {
-                  select: {
-                    id: true,
-                    nama: true,
-                    keterangan: true,
-                  },
-                },
-
-                img: true,
-                kode: true,
-                hargaBeliTerakhir: true,
-                hargaModalRataRata: true,
-                stok: true,
-                stokMinimum: true,
-                isiPerBox: true,
-                isActive: true,
-              },
-            },
+            totalItem: true,
           },
         },
       },
@@ -1073,17 +1013,22 @@ export class BarangMasukServices {
       return null;
     }
 
-    findBarangMasuk.detailBarangMasuks.forEach((item) => {
-      if (item.produk.img) {
-        item.produk.img = generateImgUrl({
-          filename: item.produk.img,
-          folderPath: "produk",
-        });
-      }
-    });
+    let totalBox: number = 0;
+    let totalPcs: number = 0;
+    let totalBarangMasuk: number = 0;
+
+    for (const detail of findBarangMasuk.detailBarangMasuks) {
+      totalBarangMasuk += 1;
+      totalBox += detail.jumlahBox;
+      totalPcs += detail.totalItem;
+    }
 
     return {
       ...findBarangMasuk,
+
+      totalBox,
+      totalPcs,
+      totalBarangMasuk,
 
       ownerAuthor: findBarangMasuk.ownerAuthor && {
         ...findBarangMasuk.ownerAuthor,
@@ -1094,24 +1039,6 @@ export class BarangMasukServices {
       status: findBarangMasuk.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(findBarangMasuk.totalNilai),
-
-      detailBarangMasuks: findBarangMasuk.detailBarangMasuks.map((item) => ({
-        ...item,
-
-        stokMinimum: item.produk.stokMinimum,
-
-        jumlahStok: item.jumlahBox * item.isiPerBox,
-
-        produk: {
-          ...item.produk,
-
-          hargaBeli: item.hargaBeli,
-
-          kategori: {
-            ...item.produk.kategori,
-          },
-        },
-      })),
     };
   }
 
@@ -1268,36 +1195,7 @@ export class BarangMasukServices {
           select: {
             id: true,
             jumlahBox: true,
-            createdAt: true,
-            updatedAt: true,
-            hargaBeli: true,
-            hargaBeliSebelumnya: true,
-            isiPerBox: true,
             totalItem: true,
-
-            produk: {
-              select: {
-                id: true,
-                nama: true,
-
-                kategori: {
-                  select: {
-                    id: true,
-                    nama: true,
-                    keterangan: true,
-                  },
-                },
-
-                img: true,
-                kode: true,
-                hargaBeliTerakhir: true,
-                hargaModalRataRata: true,
-                stok: true,
-                stokMinimum: true,
-                isiPerBox: true,
-                isActive: true,
-              },
-            },
           },
         },
       },
@@ -1307,17 +1205,22 @@ export class BarangMasukServices {
       return null;
     }
 
-    result.detailBarangMasuks.forEach((item) => {
-      if (item.produk.img) {
-        item.produk.img = generateImgUrl({
-          filename: item.produk.img,
-          folderPath: "produk",
-        });
-      }
-    });
+    let totalBox: number = 0;
+    let totalPcs: number = 0;
+    let totalBarangMasuk: number = 0;
+
+    for (const detail of result.detailBarangMasuks) {
+      totalBarangMasuk += 1;
+      totalBox += detail.jumlahBox;
+      totalPcs += detail.totalItem;
+    }
 
     return {
       ...result,
+
+      totalBox,
+      totalPcs,
+      totalBarangMasuk,
 
       ownerAuthor: result.ownerAuthor && {
         ...result.ownerAuthor,
@@ -1328,24 +1231,6 @@ export class BarangMasukServices {
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-
-      detailBarangMasuks: result.detailBarangMasuks.map((item) => ({
-        ...item,
-
-        stokMinimum: item.produk.stokMinimum,
-
-        jumlahStok: item.totalItem,
-
-        produk: {
-          ...item.produk,
-
-          hargaBeli: item.hargaBeli,
-
-          kategori: {
-            ...item.produk.kategori,
-          },
-        },
-      })),
     };
   }
 
@@ -1499,35 +1384,7 @@ export class BarangMasukServices {
           select: {
             id: true,
             jumlahBox: true,
-            createdAt: true,
-            updatedAt: true,
-            hargaBeli: true,
-            hargaBeliSebelumnya: true,
-            isiPerBox: true,
-
-            produk: {
-              select: {
-                id: true,
-                nama: true,
-
-                kategori: {
-                  select: {
-                    id: true,
-                    nama: true,
-                    keterangan: true,
-                  },
-                },
-
-                img: true,
-                kode: true,
-                hargaBeliTerakhir: true,
-                hargaModalRataRata: true,
-                stok: true,
-                stokMinimum: true,
-                isiPerBox: true,
-                isActive: true,
-              },
-            },
+            totalItem: true,
           },
         },
       },
@@ -1536,17 +1393,22 @@ export class BarangMasukServices {
     if (!resultUpdate) {
       return null;
     }
-    resultUpdate.detailBarangMasuks.forEach((item) => {
-      if (item.produk.img) {
-        item.produk.img = generateImgUrl({
-          filename: item.produk.img,
-          folderPath: "produk",
-        });
-      }
-    });
+    let totalBox: number = 0;
+    let totalPcs: number = 0;
+    let totalBarangMasuk: number = 0;
+
+    for (const detail of resultUpdate.detailBarangMasuks) {
+      totalBarangMasuk += 1;
+      totalBox += detail.jumlahBox;
+      totalPcs += detail.totalItem;
+    }
 
     return {
       ...resultUpdate,
+
+      totalBox,
+      totalPcs,
+      totalBarangMasuk,
 
       ownerAuthor: resultUpdate.ownerAuthor && {
         ...resultUpdate.ownerAuthor,
@@ -1557,24 +1419,6 @@ export class BarangMasukServices {
       status: resultUpdate.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(resultUpdate.totalNilai),
-
-      detailBarangMasuks: resultUpdate.detailBarangMasuks.map((item) => ({
-        ...item,
-
-        stokMinimum: item.produk.stokMinimum,
-
-        jumlahStok: item.jumlahBox * item.isiPerBox,
-
-        produk: {
-          ...item.produk,
-
-          hargaBeli: item.hargaBeli,
-
-          kategori: {
-            ...item.produk.kategori,
-          },
-        },
-      })),
     };
   }
 
@@ -1713,10 +1557,10 @@ export class BarangMasukServices {
     return result.id;
   }
 
-  static async findByIdForInvoice(
+  static async findDetailWithDaftarBarang(
     id: number,
     tx?: Prisma.TransactionClient,
-  ): Promise<ResponseBarangMasukWithDetailType | null> {
+  ): Promise<ResponseBarangMasukForInvoiceType | null> {
     const result = await (tx ?? prisma).barangMasuk.findUnique({
       where: {
         id,

@@ -11,8 +11,6 @@ import { PaginationType, SORT_ORDER } from "../models/pagination.model";
 
 import { Prisma } from "../../generated/prisma/client";
 
-import { generateImgUrl } from "../utils/utils";
-
 import {
   ServiceCreateBarangKeluarType,
   ServicePostedBarangKeluarType,
@@ -20,9 +18,11 @@ import {
   ResponseBarangKeluarWithDetailType,
   ResponseBarangKeluarWithMetaType,
   ServiceUpdateBarangKeluarType,
+  ResponseBarangKeluarWithDaftarProdukType,
 } from "../models/barangKeluar.model";
 
 import { AppError } from "../types/response.type";
+import { BarangKeluarDetailServices } from "./barangKeluarDetail.service";
 
 export class BarangKeluarServices {
   // ============================================================
@@ -63,6 +63,12 @@ export class BarangKeluarServices {
       select: {
         id: true,
         nama: true,
+        kode: true,
+        stok: true,
+        isActive: true,
+        isiPerBox: true,
+        hargaModalRataRata: true,
+        stokMinimum: true,
 
         kategori: {
           select: {
@@ -73,12 +79,6 @@ export class BarangKeluarServices {
         },
 
         img: true,
-        kode: true,
-        stok: true,
-        stokMinimum: true,
-        isiPerBox: true,
-        isActive: true,
-        hargaModalRataRata: true,
       },
     },
   };
@@ -86,55 +86,6 @@ export class BarangKeluarServices {
   // ============================================================
   // FORMAT DETAIL RESPONSE
   // ============================================================
-
-  private static mapDetailResponse<
-    T extends {
-      id: number;
-      jumlahStok: number;
-      createdAt: Date;
-      updatedAt: Date;
-      hargaModalSatuan: unknown;
-      produk: {
-        id: number;
-        nama: string;
-        img: string;
-        kode?: string | null;
-        stok: number;
-        stokMinimum: number;
-        isiPerBox: number;
-        isActive: boolean;
-        hargaModalRataRata: unknown;
-        kategori: {
-          id: number;
-          nama: string;
-          keterangan: string | null;
-        };
-      };
-    },
-  >(items: T[]) {
-    return items.map((item) => ({
-      ...item,
-
-      hargaModalSatuan: Number(item.hargaModalSatuan),
-
-      stokMinimum: item.produk.stokMinimum,
-
-      produk: {
-        ...item.produk,
-
-        hargaModalRataRata: Number(item.produk.hargaModalRataRata),
-
-        ...(item.produk.img
-          ? {
-              img: generateImgUrl({
-                filename: item.produk.img,
-                folderPath: "produk",
-              }),
-            }
-          : {}),
-      },
-    }));
-  }
 
   // ============================================================
   // FIND LAST TODAY BARANG KELUAR
@@ -638,10 +589,15 @@ export class BarangKeluarServices {
         },
 
         detailBarangKeluars: {
-          orderBy: {
-            createdAt: "desc",
+          select: {
+            id: true,
+            jumlahStok: true,
+            produk: {
+              select: {
+                id: true,
+              },
+            },
           },
-          select: this.detailSelect,
         },
       },
     });
@@ -658,10 +614,22 @@ export class BarangKeluarServices {
       (item) => item.status === STATUS_INVENTORI_TYPE.PENDING,
     )?.createdAt;
 
-    const { riwayatPengajuanBarangs, detailBarangKeluars, ...data } = result;
+    let totalBarangKeluar: number = 0;
+    let jumlahStokKeluar: number = 0;
+
+    for (const detail of result.detailBarangKeluars) {
+      totalBarangKeluar += 1;
+      jumlahStokKeluar += detail.jumlahStok;
+    }
+
+    const { riwayatPengajuanBarangs, ...data } = result;
 
     return {
       ...data,
+
+      totalBarangKeluar,
+      jumlahStokKeluar,
+      produkIdChooses: data.detailBarangKeluars.map((item) => item.produk.id),
 
       ownerAuthor: result.ownerAuthor
         ? {
@@ -684,8 +652,6 @@ export class BarangKeluarServices {
       status: data.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(data.totalNilai),
-
-      detailBarangKeluars: this.mapDetailResponse(detailBarangKeluars),
     };
   }
 
@@ -897,7 +863,15 @@ export class BarangKeluarServices {
           ...this.select,
 
           detailBarangKeluars: {
-            select: this.detailSelect,
+            select: {
+              id: true,
+              jumlahStok: true,
+              produk: {
+                select: {
+                  id: true,
+                },
+              },
+            },
           },
         },
       });
@@ -907,14 +881,23 @@ export class BarangKeluarServices {
       return null;
     }
 
+    let totalBarangKeluar: number = 0;
+    let jumlahStokKeluar: number = 0;
+
+    for (const detail of result.detailBarangKeluars) {
+      totalBarangKeluar += 1;
+      jumlahStokKeluar += detail.jumlahStok;
+    }
+
     return {
       ...result,
+
+      totalBarangKeluar,
+      jumlahStokKeluar,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-
-      detailBarangKeluars: this.mapDetailResponse(result.detailBarangKeluars),
     };
   }
 
@@ -958,7 +941,15 @@ export class BarangKeluarServices {
         ...this.select,
 
         detailBarangKeluars: {
-          select: this.detailSelect,
+          select: {
+            id: true,
+            jumlahStok: true,
+            produk: {
+              select: {
+                id: true,
+              },
+            },
+          },
         },
       },
     });
@@ -967,14 +958,23 @@ export class BarangKeluarServices {
       return null;
     }
 
+    let totalBarangKeluar: number = 0;
+    let jumlahStokKeluar: number = 0;
+
+    for (const detail of result.detailBarangKeluars) {
+      totalBarangKeluar += 1;
+      jumlahStokKeluar += detail.jumlahStok;
+    }
+
     return {
       ...result,
+
+      totalBarangKeluar,
+      jumlahStokKeluar,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-
-      detailBarangKeluars: this.mapDetailResponse(result.detailBarangKeluars),
     };
   }
 
@@ -1115,7 +1115,15 @@ export class BarangKeluarServices {
           ...this.select,
 
           detailBarangKeluars: {
-            select: this.detailSelect,
+            select: {
+              id: true,
+              jumlahStok: true,
+              produk: {
+                select: {
+                  id: true,
+                },
+              },
+            },
           },
         },
       });
@@ -1125,14 +1133,23 @@ export class BarangKeluarServices {
       return null;
     }
 
+    let totalBarangKeluar: number = 0;
+    let jumlahStokKeluar: number = 0;
+
+    for (const detail of result.detailBarangKeluars) {
+      totalBarangKeluar += 1;
+      jumlahStokKeluar += detail.jumlahStok;
+    }
+
     return {
       ...result,
+
+      totalBarangKeluar,
+      jumlahStokKeluar,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-
-      detailBarangKeluars: this.mapDetailResponse(result.detailBarangKeluars),
     };
   }
 
@@ -1169,7 +1186,15 @@ export class BarangKeluarServices {
         ...this.select,
 
         detailBarangKeluars: {
-          select: this.detailSelect,
+          select: {
+            id: true,
+            jumlahStok: true,
+            produk: {
+              select: {
+                id: true,
+              },
+            },
+          },
         },
       },
     });
@@ -1178,14 +1203,23 @@ export class BarangKeluarServices {
       return null;
     }
 
+    let totalBarangKeluar: number = 0;
+    let jumlahStokKeluar: number = 0;
+
+    for (const detail of result.detailBarangKeluars) {
+      totalBarangKeluar += 1;
+      jumlahStokKeluar += detail.jumlahStok;
+    }
+
     return {
       ...result,
+
+      totalBarangKeluar,
+      jumlahStokKeluar,
 
       status: result.status as STATUS_INVENTORI_TYPE,
 
       totalNilai: Number(result.totalNilai),
-
-      detailBarangKeluars: this.mapDetailResponse(result.detailBarangKeluars),
     };
   }
 
@@ -1346,5 +1380,108 @@ export class BarangKeluarServices {
     }
 
     return result.id;
+  }
+
+  static async findWithDaftarBarang(
+    id: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<ResponseBarangKeluarWithDaftarProdukType | null> {
+    const result = await (tx ?? prisma).barangKeluar.findUnique({
+      where: {
+        id,
+      },
+
+      select: {
+        ...this.select,
+
+        ownerAuthor: {
+          select: {
+            id: true,
+            nama: true,
+            username: true,
+            role: true,
+          },
+        },
+
+        riwayatPengajuanBarangs: {
+          where: {
+            status: {
+              in: [STATUS_INVENTORI_TYPE.PENDING, STATUS_INVENTORI_TYPE.DRAFT],
+            },
+          },
+
+          select: {
+            createdAt: true,
+            status: true,
+
+            author: {
+              select: {
+                id: true,
+                nama: true,
+                username: true,
+                isActive: true,
+                role: true,
+              },
+            },
+          },
+
+          orderBy: {
+            createdAt: "desc",
+          },
+
+          take: 1,
+        },
+
+        detailBarangKeluars: {
+          orderBy: {
+            createdAt: "desc",
+          },
+          select: this.detailSelect,
+        },
+      },
+    });
+
+    if (!result) {
+      return null;
+    }
+
+    const author = result.riwayatPengajuanBarangs.find(
+      (item) => item.author.role === ROLE_INTERNAL_TYPE.KASIR,
+    )?.author;
+
+    const tanggalDiajukan = result.riwayatPengajuanBarangs.find(
+      (item) => item.status === STATUS_INVENTORI_TYPE.PENDING,
+    )?.createdAt;
+
+    const { riwayatPengajuanBarangs, detailBarangKeluars, ...data } = result;
+
+    return {
+      ...data,
+
+      ownerAuthor: result.ownerAuthor
+        ? {
+            ...result.ownerAuthor,
+            role: result.ownerAuthor.role as ROLE_INTERNAL_TYPE,
+          }
+        : null,
+
+      tanggalDiajukan,
+
+      author: author
+        ? {
+            id: author.id,
+            nama: author.nama,
+            username: author.username,
+            isActive: author.isActive,
+          }
+        : undefined,
+
+      status: data.status as STATUS_INVENTORI_TYPE,
+
+      totalNilai: Number(data.totalNilai),
+
+      detailBarangKeluars:
+        BarangKeluarDetailServices.mapDetailResponse(detailBarangKeluars),
+    };
   }
 }

@@ -9,8 +9,19 @@ import {
 import { BarangKeluarDetailValidation } from "../validations/barangKeluarDetail.validation";
 import { BarangKeluarDetailControllers } from "../controllers/barangKeluarDetail.controller";
 import { validationParams } from "../middlewares/validationParams.middleware";
+import { validationQuery } from "../middlewares/validationQuery.model";
+import { PaginationType } from "../models/pagination.model";
+import { GlobalValidation } from "../validations/global.validation";
 
 const barangKeluarDetailRoute: Router = Router();
+
+barangKeluarDetailRoute.get(
+  "/barang-keluar/:id",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  BarangKeluarDetailControllers.findByBarangKeluarId,
+);
 
 // CREATE
 barangKeluarDetailRoute.post(

@@ -9,8 +9,20 @@ import {
 import { BarangMasukDetailValidation } from "../validations/barangMasukDetail.validation";
 import { BarangMasukDetailControllers } from "../controllers/barangMasukDetail.controller";
 import { validationParams } from "../middlewares/validationParams.middleware";
+import { GlobalValidation } from "../validations/global.validation";
+import { PaginationType } from "../models/pagination.model";
+import { validationQuery } from "../middlewares/validationQuery.model";
 
 const barangMasukDetailRoute: Router = Router();
+
+// FIND DAFTAR BARANG MASUK BY ID
+barangMasukDetailRoute.get(
+  "/barang-masuk/:id",
+  authMiddleware,
+  validationParams<{ id: number }>(GlobalValidation.PARAMS_ID),
+  validationQuery<PaginationType>(GlobalValidation.QUERY),
+  BarangMasukDetailControllers.findByBarangMasukId,
+);
 
 // CREATE
 barangMasukDetailRoute.post(

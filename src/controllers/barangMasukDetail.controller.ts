@@ -7,10 +7,53 @@ import {
   RequestCreateBarangMasukDetailType,
   ResponseBarangMasukDetailType,
   RequestUpdateBarangMasukDetailType,
+  ResponseBarangMasukDaftarProdukWithMetaType,
 } from "../models/barangMasukDetail.model";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import { PaginationType } from "../models/pagination.model";
 
 export class BarangMasukDetailControllers {
+  static async findByBarangMasukId(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseBarangMasukDaftarProdukWithMetaType | null>,
+      { validatedParams: { id: number }; validatedQuery: PaginationType }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { id } = res.locals.validatedParams;
+
+      const { limit, page, sort, search } = res.locals.validatedQuery;
+
+      const service = await BarangMasukDetailServices.findByBarangMasukId({
+        id,
+        query: {
+          limit,
+          page,
+          sort,
+          search,
+        },
+      });
+
+      if (!service) {
+        return ResponseResult.error(
+          res,
+          404,
+          "Data barang masuk tidak ditemukan",
+        );
+      }
+
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Detail barang masuk berhasil dimuat",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
   // ADD PRODUK BARANG MASUK
   static async addBarangMasuk(
     req: Request<{}, {}, RequestCreateBarangMasukDetailType>,

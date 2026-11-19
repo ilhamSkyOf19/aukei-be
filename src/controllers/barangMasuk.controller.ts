@@ -6,6 +6,7 @@ import {
   ResponseBarangMasukWithDetailType,
   ResponseBarangMasukType,
   ResponseBarangMasukWithMetaType,
+  ResponseBarangMasukDaftarProdukWithMetaType,
 } from "../models/barangMasuk.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { BarangMasukServices } from "../services/barangMasuk.service";
@@ -30,7 +31,7 @@ export class BarangMasukControllers {
     message: string;
     customField?: string[];
   }> {
-    const findBarangMasuk = await BarangMasukServices.findDetail(id, tx);
+    const findBarangMasuk = await BarangMasukServices.findForUtils(id, tx);
 
     if (!findBarangMasuk) {
       return {
@@ -46,7 +47,7 @@ export class BarangMasukControllers {
       };
     }
 
-    if (!findBarangMasuk.detailBarangMasuks.length) {
+    if (!findBarangMasuk.produkDetails.length) {
       return {
         data: null,
         message: "Lengkapi daftar barang masuk sebelum memposting",
@@ -75,9 +76,9 @@ export class BarangMasukControllers {
     }
 
     await NotifikasiProdukServices.pushNotifikasiRaw(
-      service.detailBarangMasuks.map((item) => ({
-        produkId: item.produk.id,
-        stokCurrent: item.produk.stok,
+      findBarangMasuk.produkDetails.map((item) => ({
+        produkId: item.produkId,
+        stokCurrent: item.currentStok,
         stokMinimum: item.stokMinimum ?? 0,
       })),
       tx,
@@ -99,7 +100,7 @@ export class BarangMasukControllers {
     customField?: string[];
   }> {
     return prisma.$transaction(async (tx) => {
-      const findBarangMasuk = await BarangMasukServices.findDetail(id, tx);
+      const findBarangMasuk = await BarangMasukServices.findForUtils(id, tx);
 
       if (!findBarangMasuk) {
         return {
@@ -129,7 +130,7 @@ export class BarangMasukControllers {
         };
       }
 
-      if (!findBarangMasuk.detailBarangMasuks.length) {
+      if (!findBarangMasuk.produkDetails.length) {
         return {
           data: null,
           message: "Detail barang masuk tidak ditemukan",
@@ -407,6 +408,15 @@ export class BarangMasukControllers {
     try {
       const { id } = res.locals.validatedParams;
 
+      const findBarangMasuk = await BarangMasukServices.findForUtils(id);
+
+      if (!findBarangMasuk) {
+        return {
+          data: null,
+          message: "Data barang masuk tidak ditemukan",
+        };
+      }
+
       const service = await BarangMasukControllers.utilsCancelPosted(
         id,
         STATUS_INVENTORI_TYPE.DRAFT,
@@ -422,9 +432,9 @@ export class BarangMasukControllers {
       }
 
       await NotifikasiProdukServices.pushNotifikasiRaw(
-        service.data.detailBarangMasuks.map((item) => ({
-          produkId: item.produk.id,
-          stokCurrent: item.produk.stok,
+        findBarangMasuk.produkDetails.map((item) => ({
+          produkId: item.produkId,
+          stokCurrent: item.currentStok,
           stokMinimum: item.stokMinimum ?? 0,
         })),
       );

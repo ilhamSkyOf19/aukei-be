@@ -12,7 +12,8 @@ import {
   ResponseStockOpnameWithMetaType,
   ServiceUpdateStockOpnameType,
   ResponseDaftarProdukStockOpnameType,
-  ResponseStockOpnameWithDetailAndStatistikType,
+  ResponseStockOpnameWithStatistikType,
+  ResponseStockOpnameForCancelPostedType,
 } from "../models/stockOpname.model";
 import {
   JENIS_PENYESUAIAN_STOCK_OPNAME_TYPE,
@@ -826,7 +827,7 @@ export class StockOpnameServices {
   static async findDetail(
     id: number,
     tx?: Prisma.TransactionClient,
-  ): Promise<ResponseStockOpnameWithDetailAndStatistikType | null> {
+  ): Promise<ResponseStockOpnameWithStatistikType | null> {
     const result = await (tx ?? prisma).stockOpname.findUnique({
       where: {
         id,
@@ -1913,66 +1914,30 @@ export class StockOpnameServices {
   static async cancelPosted(
     stockOpnameId: number,
     status?: STATUS_STOCK_OPNAME_TYPE.PENDING | STATUS_STOCK_OPNAME_TYPE.DRAFT,
-  ): Promise<ResponseStockOpnameWithDetailType | null> {
-    /**
-     * ============================================================
-     * TRANSACTION
-     * ============================================================
-     *
-     * Seluruh perubahan data utama dilakukan di dalam transaction:
-     *
-     * - rollback stok
-     * - rollback harga modal
-     * - reset hasil posting
-     * - update status stock opname
-     *
-     * Notifikasi sengaja dilakukan setelah transaction selesai
-     * agar transaction tidak terlalu lama.
-     *
-     * ============================================================
-     */
+  ): Promise<ResponseStockOpnameForCancelPostedType | null> {
     const result = await prisma.$transaction(async (tx) => {
-      /**
-       * --------------------------------------------------------
-       * 1. AMBIL STOCK OPNAME + DETAIL
-       * --------------------------------------------------------
-       */
       const stockOpname = await tx.stockOpname.findUnique({
         where: {
           id: stockOpnameId,
         },
-
         select: {
           id: true,
-
           status: true,
-
           details: {
             select: {
               id: true,
-
               produkId: true,
-
               stokSistem: true,
-
               stokFisik: true,
-
               selisih: true,
-
               status: true,
-
               jenisPenyesuaian: true,
-
               hargaModalSatuan: true,
-
               totalKerugian: true,
-
               produk: {
                 select: {
                   id: true,
-
                   stok: true,
-
                   hargaModalRataRata: true,
                 },
               },
@@ -1981,78 +1946,29 @@ export class StockOpnameServices {
         },
       });
 
-      /**
-       * --------------------------------------------------------
-       * 2. VALIDASI DATA
-       * --------------------------------------------------------
-       */
       if (!stockOpname) {
         return null;
       }
 
-      /**
-       * --------------------------------------------------------
-       * 3. VALIDASI STATUS
-       * --------------------------------------------------------
-       */
       if (stockOpname.status !== STATUS_STOCK_OPNAME_TYPE.APPROVED) {
         throw new AppError("Stock opname belum diposting.", 400, [
           "stock_opname_belum_posted",
         ]);
       }
 
-      /**
-       * --------------------------------------------------------
-       * 4. GROUP PRODUK
-       * --------------------------------------------------------
-       *
-       * Group dilakukan untuk menghindari masalah jika
-       * terdapat lebih dari satu detail dengan produk yang sama.
-       *
-       * Setiap produk hanya akan di-update satu kali.
-       */
       const produkMap = new Map<
         number,
         {
           produkId: number;
-
-          /**
-           * Stok produk saat cancel dimulai.
-           */
           stokSekarang: number;
-
-          /**
-           * Harga modal rata-rata produk saat cancel.
-           */
           hargaModalRataRata: number;
-
-          /**
-           * Total stok yang sebelumnya ditambahkan
-           * melalui stock opname.
-           */
           totalPlus: number;
-
-          /**
-           * Total stok yang sebelumnya dikurangi
-           * melalui stock opname.
-           */
           totalMinus: number;
-
-          /**
-           * Total nilai stok plus.
-           *
-           * Digunakan untuk reverse weighted average.
-           */
           totalNilaiPlus: number;
         }
       >();
 
       for (const detail of stockOpname.details) {
-        /**
-         * ------------------------------------------------------
-         * SKIP JIKA TIDAK ADA PENYESUAIAN
-         * ------------------------------------------------------
-         */
         if (
           detail.stokFisik === null ||
           detail.selisih === null ||
@@ -2062,18 +1978,9 @@ export class StockOpnameServices {
         }
 
         const jumlahPenyesuaian = Math.abs(detail.selisih);
-
         const existing = produkMap.get(detail.produkId);
 
-        /**
-         * ------------------------------------------------------
-         * JIKA PRODUK SUDAH ADA
-         * ------------------------------------------------------
-         */
         if (existing) {
-          /**
-           * SELISIH PLUS
-           */
           if (detail.selisih > 0) {
             existing.totalPlus += jumlahPenyesuaian;
 
@@ -2081,9 +1988,6 @@ export class StockOpnameServices {
               jumlahPenyesuaian * Number(detail.hargaModalSatuan ?? 0);
           }
 
-          /**
-           * SELISIH MINUS
-           */
           if (detail.selisih < 0) {
             existing.totalMinus += jumlahPenyesuaian;
           }
@@ -2091,22 +1995,12 @@ export class StockOpnameServices {
           continue;
         }
 
-        /**
-         * ------------------------------------------------------
-         * DATA AWAL PRODUK
-         * ------------------------------------------------------
-         */
         produkMap.set(detail.produkId, {
           produkId: detail.produkId,
-
           stokSekarang: detail.produk.stok,
-
           hargaModalRataRata: Number(detail.produk.hargaModalRataRata),
-
           totalPlus: detail.selisih > 0 ? jumlahPenyesuaian : 0,
-
           totalMinus: detail.selisih < 0 ? jumlahPenyesuaian : 0,
-
           totalNilaiPlus:
             detail.selisih > 0
               ? jumlahPenyesuaian * Number(detail.hargaModalSatuan ?? 0)
@@ -2114,63 +2008,11 @@ export class StockOpnameServices {
         });
       }
 
-      /**
-       * --------------------------------------------------------
-       * 5. ROLLBACK STOK + HARGA MODAL
-       * --------------------------------------------------------
-       *
-       * OPTIMASI:
-       *
-       * Sebelumnya satu produk dapat melakukan:
-       *
-       * UPDATE
-       * ↓
-       * SELECT
-       * ↓
-       * UPDATE
-       *
-       * Sekarang:
-       *
-       * HITUNG HASIL AKHIR
-       * ↓
-       * UPDATE SEKALI
-       *
-       * Alur bisnis tetap sama:
-       *
-       * 1. Rollback plus terlebih dahulu.
-       * 2. Kemudian rollback minus.
-       */
       for (const item of produkMap.values()) {
-        /**
-         * ------------------------------------------------------
-         * DATA HASIL AKHIR
-         * ------------------------------------------------------
-         */
         let finalStock = item.stokSekarang;
-
         let finalAverageCost = item.hargaModalRataRata;
 
-        /**
-         * ======================================================
-         * A. ROLLBACK STOK PLUS
-         * ======================================================
-         *
-         * Saat posted:
-         *
-         * stok bertambah
-         * harga modal dihitung weighted average
-         *
-         * Saat cancel:
-         *
-         * stok dikurangi kembali
-         * harga modal dihitung mundur
-         */
         if (item.totalPlus > 0) {
-          /**
-           * ----------------------------------------------------
-           * VALIDASI STOK
-           * ----------------------------------------------------
-           */
           if (finalStock < item.totalPlus) {
             throw new AppError(
               `Stok produk ID ${item.produkId} tidak mencukupi untuk membatalkan stock opname.`,
@@ -2179,229 +2021,117 @@ export class StockOpnameServices {
             );
           }
 
-          /**
-           * ----------------------------------------------------
-           * HARGA SATUAN PENYESUAIAN
-           * ----------------------------------------------------
-           *
-           * Menggunakan rata-rata dari seluruh nilai
-           * stok plus yang sebelumnya ditambahkan.
-           */
           const cancelledUnitCost = item.totalNilaiPlus / item.totalPlus;
 
-          /**
-           * ----------------------------------------------------
-           * REVERSE WEIGHTED AVERAGE
-           * ----------------------------------------------------
-           */
           const rollbackResult = this.calculateWeightedAverageAfterCancel({
             currentStock: finalStock,
-
             currentAverageCost: finalAverageCost,
-
             cancelledQuantity: item.totalPlus,
-
             cancelledUnitCost,
           });
 
-          /**
-           * ----------------------------------------------------
-           * SIMPAN HASIL ROLLBACK PLUS
-           * ----------------------------------------------------
-           */
           finalStock = rollbackResult.stock;
-
           finalAverageCost = rollbackResult.averageCost;
         }
 
-        /**
-         * ======================================================
-         * B. ROLLBACK STOK MINUS
-         * ======================================================
-         *
-         * Saat posted:
-         *
-         * stok berkurang
-         *
-         * Saat cancel:
-         *
-         * stok ditambahkan kembali.
-         *
-         * Harga modal rata-rata tetap menggunakan hasil
-         * setelah rollback plus.
-         *
-         * Jika tidak ada rollback plus, nilainya tetap
-         * menggunakan harga modal awal.
-         */
         if (item.totalMinus > 0) {
           finalStock += item.totalMinus;
         }
 
-        /**
-         * ----------------------------------------------------
-         * UPDATE PRODUK SEKALI
-         * ----------------------------------------------------
-         */
         await tx.produk.update({
           where: {
             id: item.produkId,
           },
-
           data: {
             stok: finalStock,
-
             hargaModalRataRata: finalAverageCost,
           },
         });
       }
 
-      /**
-       * --------------------------------------------------------
-       * 6. RESET DATA HASIL POSTING
-       * --------------------------------------------------------
-       *
-       * Harga modal satuan dan total kerugian adalah
-       * hasil dari proses posting sebelumnya.
-       */
       await tx.stockOpnameDetail.updateMany({
         where: {
           stockOpnameId,
         },
-
         data: {
           hargaModalSatuan: null,
-
           totalKerugian: 0,
         },
       });
 
-      /**
-       * --------------------------------------------------------
-       * 7. UPDATE STATUS STOCK OPNAME
-       * --------------------------------------------------------
-       *
-       * Select tetap dipertahankan agar struktur response
-       * service tidak berubah.
-       */
       const stockOpnameResult = await tx.stockOpname.update({
         where: {
           id: stockOpnameId,
         },
-
         data: {
           status: status ?? STATUS_STOCK_OPNAME_TYPE.DRAFT,
-
           verifiedById: null,
-
           verifiedAt: null,
-
           alasanReject: null,
         },
-
         select: {
           ...this.select,
-
           adminOpname: {
             select: {
               id: true,
-
               nama: true,
-
               username: true,
-
               role: true,
-
               isActive: true,
             },
           },
-
           verifiedBy: {
             select: {
               id: true,
-
               nama: true,
-
               username: true,
-
               role: true,
-
               isActive: true,
             },
           },
-
           details: {
             select: {
               id: true,
-
               stockOpnameId: true,
-
               stokSistem: true,
-
               stokFisik: true,
-
               selisih: true,
-
               status: true,
-
               jenisPenyesuaian: true,
-
               hargaModalSatuan: true,
-
               totalKerugian: true,
-
               keteranganPenyesuaian: true,
-
               createdAt: true,
-
               updatedAt: true,
-
               produk: {
                 select: {
                   id: true,
-
                   kode: true,
-
                   nama: true,
-
-                  img: true,
-
                   hargaModalRataRata: true,
                 },
               },
             },
           },
-
           riwayat: {
             select: {
               id: true,
-
               stockOpnameId: true,
-
               authorId: true,
-
               status: true,
-
               keterangan: true,
-
               createdAt: true,
-
               updatedAt: true,
-
               author: {
                 select: {
                   id: true,
-
                   nama: true,
-
                   username: true,
-
                   role: true,
-
                   isActive: true,
                 },
               },
             },
-
             orderBy: {
               createdAt: "desc",
             },
@@ -2409,111 +2139,69 @@ export class StockOpnameServices {
         },
       });
 
-      /**
-       * --------------------------------------------------------
-       * 8. RETURN DATA MINIMAL UNTUK PROSES SETELAH COMMIT
-       * --------------------------------------------------------
-       *
-       * produkIds dikembalikan agar query stok terbaru
-       * dan notifikasi dapat dilakukan di luar transaction.
-       */
       return {
         stockOpnameResult,
-
         produkIds: [...produkMap.keys()],
       };
     });
 
-    /**
-     * ============================================================
-     * 9. VALIDASI RESULT
-     * ============================================================
-     */
     if (!result) {
       return null;
     }
 
-    /**
-     * ============================================================
-     * 10. AMBIL STOK PRODUK TERBARU
-     * ============================================================
-     *
-     * Dilakukan SETELAH transaction berhasil commit.
-     *
-     * Tidak perlu menahan transaction hanya untuk
-     * mengambil data notifikasi.
-     */
-    if (result.produkIds.length > 0) {
-      const produkTerbaru = await prisma.produk.findMany({
-        where: {
-          id: {
-            in: result.produkIds,
-          },
-        },
+    const produkTerbaru =
+      result.produkIds.length > 0
+        ? await prisma.produk.findMany({
+            where: {
+              id: {
+                in: result.produkIds,
+              },
+            },
+            select: {
+              id: true,
+              stok: true,
+              stokMinimum: true,
+            },
+          })
+        : [];
 
-        select: {
-          id: true,
-
-          stok: true,
-
-          stokMinimum: true,
-        },
-      });
-
-      /**
-       * ==========================================================
-       * 11. PUSH NOTIFIKASI PRODUK
-       * ==========================================================
-       *
-       * Dilakukan setelah transaction selesai.
-       */
+    if (produkTerbaru.length > 0) {
       await NotifikasiProdukServices.pushNotifikasiRaw(
         produkTerbaru.map((item) => ({
           produkId: item.id,
-
           stokCurrent: item.stok,
-
           stokMinimum: item.stokMinimum,
         })),
       );
     }
 
-    /**
-     * ============================================================
-     * 12. RESPONSE MAPPING
-     * ============================================================
-     */
     const stockOpnameResult = result.stockOpnameResult;
 
     return {
       ...stockOpnameResult,
-
       adminOpname: {
         ...stockOpnameResult.adminOpname,
-
         role: stockOpnameResult.adminOpname.role as ROLE_INTERNAL_TYPE,
       },
-
       verifiedBy: stockOpnameResult.verifiedBy
         ? {
             ...stockOpnameResult.verifiedBy,
-
             role: stockOpnameResult.verifiedBy.role as ROLE_INTERNAL_TYPE,
           }
         : null,
-
       status: stockOpnameResult.status as STATUS_STOCK_OPNAME_TYPE,
-
       riwayat: stockOpnameResult.riwayat.map((item) => ({
         ...item,
-
         status: item.status as STATUS_STOCK_OPNAME_TYPE,
-
         author: {
           ...item.author,
-
           role: item.author.role as ROLE_INTERNAL_TYPE,
         },
+      })),
+      details: produkTerbaru.map((item) => ({
+        produkId: item.id,
+        stokSistem: item.stok,
+        stokMinimum: item.stokMinimum,
       })),
     };
   }

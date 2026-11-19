@@ -20,7 +20,8 @@ export class KeranjangControllers {
   ) {
     try {
       // Cari transaksi draft
-      const findTransaction = await TransactionServices.findTransaksiDraft();
+      const findTransaction =
+        await TransactionServices.findTransaksiDraftOrBooking();
 
       if (!findTransaction) {
         return ResponseResult.error(res, 400, "Transaksi tidak ditemukan");

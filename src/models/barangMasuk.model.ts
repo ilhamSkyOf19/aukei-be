@@ -56,17 +56,56 @@ export interface ResponseBarangMasukWithMetaType {
   meta: MetaType;
 }
 
-export interface ResponseBarangMasukWithDetailType extends ResponseBarangMasukType {
-  detailBarangMasuks: Array<
-    Omit<IBarangMasukDetailType, "barangMasukId"> & {
-      stokMinimum?: number;
-    }
-  >;
+export interface ResponseBarangMasukWithDetailType extends Omit<
+  ResponseBarangMasukType,
+  "detailBarangMasuks"
+> {
+  totalBarangMasuk: number;
+  totalBox: number;
+  totalPcs: number;
+  produkIdChooses?: number[];
   ownerAuthor?: Pick<
     IPenggunaInternalType,
     "id" | "nama" | "username" | "role"
   > | null;
   tanggalDiajukan?: Date | null;
+}
+
+export interface ResponseBarangMasukForInvoiceType extends Omit<
+  ResponseBarangMasukType,
+  "detailBarangMasuks"
+> {
+  detailBarangMasuks: Array<
+    Omit<IBarangMasukDetailType, "barangMasukId"> & {
+      stokMinimum?: number;
+    }
+  >;
+
+  ownerAuthor?: Pick<
+    IPenggunaInternalType,
+    "id" | "nama" | "username" | "role"
+  > | null;
+  tanggalDiajukan?: Date | null;
+}
+
+export interface ResponseBarangMasukWithDaftarProdukType extends Pick<
+  ResponseBarangMasukType,
+  "status" | "postedAt" | "updatedAt"
+> {
+  produkDetails: Array<{
+    produkId: number;
+    currentStok: number;
+    stokMinimum: number;
+  }>;
+}
+
+export interface ResponseBarangMasukDaftarProdukWithMetaType {
+  detailBarangMasuks: Array<
+    Omit<IBarangMasukDetailType, "barangMasukId"> & {
+      stokMinimum?: number;
+    }
+  >;
+  meta: MetaType;
 }
 
 export interface ServicePostedBarangMasukType {

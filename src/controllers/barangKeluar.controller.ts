@@ -32,7 +32,10 @@ export class BarangKeluarControllers {
     customField?: string[];
   }> {
     // Find barang keluar
-    const findBarangKeluar = await BarangKeluarServices.findDetail(id, tx);
+    const findBarangKeluar = await BarangKeluarServices.findWithDaftarBarang(
+      id,
+      tx,
+    );
 
     if (!findBarangKeluar) {
       return {
@@ -50,16 +53,16 @@ export class BarangKeluarControllers {
       };
     }
 
-    const findBarangKeluarDetails =
-      await BarangKeluarDetailServices.findManyByIds(
-        findBarangKeluar.detailBarangKeluars.map((item) => item.id),
-        tx,
-      );
-
-    if (!findBarangKeluarDetails) {
+    // check stock
+    if (
+      findBarangKeluar?.detailBarangKeluars?.some(
+        (item) => item.jumlahStok > item.produk.stok,
+      )
+    ) {
       return {
         data: null,
-        message: "Detail barang keluar tidak ditemukan",
+        message: "Stok produk tidak mencukupi",
+        customField: ["stok_not_enough"],
       };
     }
 
@@ -69,7 +72,7 @@ export class BarangKeluarControllers {
       service = await BarangKeluarServices.postedTx(
         {
           barangKeluarId: id,
-          produks: findBarangKeluarDetails.map((item) => ({
+          produks: findBarangKeluar.detailBarangKeluars.map((item) => ({
             id: item.produk.id,
             stok: item.jumlahStok,
             barangKeluarDetailId: item.id,
@@ -82,7 +85,7 @@ export class BarangKeluarControllers {
     } else {
       service = await BarangKeluarServices.posted({
         barangKeluarId: id,
-        produks: findBarangKeluarDetails.map((item) => ({
+        produks: findBarangKeluar.detailBarangKeluars.map((item) => ({
           id: item.produk.id,
           stok: item.jumlahStok,
           barangKeluarDetailId: item.id,
@@ -100,7 +103,7 @@ export class BarangKeluarControllers {
 
     // Push notification
     await NotifikasiProdukServices.pushNotifikasiRaw(
-      service.detailBarangKeluars.map((item) => ({
+      findBarangKeluar.detailBarangKeluars.map((item) => ({
         produkId: item.produk.id,
         stokCurrent: item.produk.stok,
         stokMinimum: item.stokMinimum!,
@@ -406,6 +409,17 @@ export class BarangKeluarControllers {
     try {
       const { id } = res.locals.validatedParams;
 
+      const findBarangKeluar =
+        await BarangKeluarServices.findWithDaftarBarang(id);
+
+      if (!findBarangKeluar) {
+        return ResponseResult.error(
+          res,
+          404,
+          "Data barang keluar tidak ditemukan",
+        );
+      }
+
       const service = await BarangKeluarControllers.utilsCancelPosted(id);
 
       if (service.data === null) {
@@ -413,7 +427,7 @@ export class BarangKeluarControllers {
       }
 
       await NotifikasiProdukServices.pushNotifikasiRaw(
-        service.data.detailBarangKeluars.map((item) => ({
+        findBarangKeluar.detailBarangKeluars.map((item) => ({
           produkId: item.produk.id,
           stokCurrent: item.produk.stok,
           stokMinimum: item.stokMinimum!,
@@ -440,7 +454,8 @@ export class BarangKeluarControllers {
     try {
       const { id } = res.locals.validatedParams;
 
-      const findBarangKeluar = await BarangKeluarServices.findDetail(id);
+      const findBarangKeluar =
+        await BarangKeluarServices.findWithDaftarBarang(id);
 
       if (!findBarangKeluar) {
         return ResponseResult.error(

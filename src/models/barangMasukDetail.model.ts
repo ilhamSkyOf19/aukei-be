@@ -1,3 +1,4 @@
+import { MetaType } from "../types/constant.types";
 import { IProduk } from "./produk.model";
 
 export interface IBarangMasukDetailType {
@@ -39,3 +40,12 @@ export type RequestUpdateBarangMasukDetailType = Partial<
 };
 
 export type ResponseBarangMasukDetailType = IBarangMasukDetailType;
+
+export interface ResponseBarangMasukDaftarProdukWithMetaType {
+  detailBarangMasuks: Array<
+    Omit<IBarangMasukDetailType, "barangMasukId"> & {
+      stokMinimum?: number;
+    }
+  >;
+  meta: MetaType;
+}

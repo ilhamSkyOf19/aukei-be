@@ -34,7 +34,7 @@ export class PengajuanBarangControllers {
       // Validasi barang masuk
       if (barangMasukId) {
         const findBarangMasuk =
-          await BarangMasukServices.findDetail(barangMasukId);
+          await BarangMasukServices.findDetailWithDaftarBarang(barangMasukId);
 
         if (!findBarangMasuk) {
           return ResponseResult.error(
@@ -64,7 +64,7 @@ export class PengajuanBarangControllers {
       // Validasi barang keluar
       if (barangKeluarId) {
         const findBarangKeluar =
-          await BarangKeluarServices.findDetail(barangKeluarId);
+          await BarangKeluarServices.findWithDaftarBarang(barangKeluarId);
 
         if (!findBarangKeluar) {
           return ResponseResult.error(
@@ -302,6 +302,18 @@ export class PengajuanBarangControllers {
 
       // Batalkan posting barang masuk
       if (barangMasukId) {
+        // find barang masuk
+        const findBarangMasuk =
+          await BarangMasukServices.findDetailWithDaftarBarang(barangMasukId);
+
+        if (!findBarangMasuk) {
+          return ResponseResult.error(
+            res,
+            400,
+            "Data barang masuk tidak ditemukan",
+          );
+        }
+
         const serviceBarangMasuk =
           await BarangMasukControllers.utilsCancelPosted(
             barangMasukId,
@@ -317,17 +329,27 @@ export class PengajuanBarangControllers {
           );
         }
 
-        dataCancelPosted = serviceBarangMasuk.data.detailBarangMasuks.map(
-          (item) => ({
-            produkId: item.produk.id,
-            stokCurrent: item.produk.stok,
-            stokMinimum: item.stokMinimum ?? 0,
-          }),
-        );
+        dataCancelPosted = findBarangMasuk.detailBarangMasuks.map((item) => ({
+          produkId: item.produk.id,
+          stokCurrent: item.produk.stok,
+          stokMinimum: item.stokMinimum ?? 0,
+        }));
       }
 
       // Batalkan posting barang keluar
       if (barangKeluarId) {
+        // find barang keluar id
+        const findBarangKeluar =
+          await BarangKeluarServices.findWithDaftarBarang(barangKeluarId);
+
+        if (!findBarangKeluar) {
+          return ResponseResult.error(
+            res,
+            400,
+            "Data barang keluar tidak ditemukan",
+          );
+        }
+
         const serviceBarangKeluar =
           await BarangKeluarControllers.utilsCancelPosted(
             barangKeluarId,
@@ -338,13 +360,11 @@ export class PengajuanBarangControllers {
           return ResponseResult.error(res, 400, serviceBarangKeluar.message);
         }
 
-        dataCancelPosted = serviceBarangKeluar.data.detailBarangKeluars.map(
-          (item) => ({
-            produkId: item.produk.id,
-            stokCurrent: item.produk.stok,
-            stokMinimum: item.stokMinimum ?? 0,
-          }),
-        );
+        dataCancelPosted = findBarangKeluar.detailBarangKeluars.map((item) => ({
+          produkId: item.produk.id,
+          stokCurrent: item.produk.stok,
+          stokMinimum: item.stokMinimum ?? 0,
+        }));
       }
 
       if (!dataCancelPosted) {

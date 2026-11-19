@@ -15,7 +15,7 @@ import { InvoiceServices } from "../services/invoice.service";
 import { formatTanggalPanjang } from "../helpers/date";
 import { formatPhoneNumber } from "../helpers/helpers";
 import { BarangMasukServices } from "../services/barangMasuk.service";
-import { ResponseBarangMasukWithDetailType } from "../models/barangMasuk.model";
+import { ResponseBarangMasukForInvoiceType } from "../models/barangMasuk.model";
 import { IBarangMasukDetailType } from "../models/barangMasukDetail.model";
 import {
   COMPANY_INFO,
@@ -23,7 +23,7 @@ import {
   TRANSACTION_STATUS_TYPE,
 } from "../types/constant.types";
 import { terbilang } from "../helpers/terbilang";
-import { ResponseBarangKeluarWithDetailType } from "../models/barangKeluar.model";
+import { ResponseBarangKeluarWithDaftarProdukType } from "../models/barangKeluar.model";
 import { IBarangKeluarDetailType } from "../models/barangKeluarDetail.model";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
 import { generateInvoicePdf } from "../services/invoicePdf.service";
@@ -141,7 +141,7 @@ export class InvoiceControllers {
 
   // RENDER INVOICE BARANG MASUK
   static renderInvoiceBarangMasuk(
-    invoice: ResponseBarangMasukWithDetailType,
+    invoice: ResponseBarangMasukForInvoiceType,
     res: Response,
     role?: ROLE_INTERNAL_TYPE,
   ): void {
@@ -189,7 +189,7 @@ export class InvoiceControllers {
 
   // RENDER INVOICE BARANG KELUAR
   static renderInvoiceBarangKeluar(
-    invoice: ResponseBarangKeluarWithDetailType,
+    invoice: ResponseBarangKeluarWithDaftarProdukType,
     res: Response,
     role?: ROLE_INTERNAL_TYPE,
   ): void {
@@ -324,7 +324,7 @@ export class InvoiceControllers {
     const { id } = res.locals.validatedParams;
     const role = req.data?.role;
 
-    const invoice = await BarangMasukServices.findDetail(id);
+    const invoice = await BarangMasukServices.findDetailWithDaftarBarang(id);
 
     if (!invoice) {
       return ResponseResult.error(
@@ -345,7 +345,7 @@ export class InvoiceControllers {
     const { id } = res.locals.validatedParams;
     const role = req.data?.role;
 
-    const invoice = await BarangKeluarServices.findDetail(id);
+    const invoice = await BarangKeluarServices.findWithDaftarBarang(id);
 
     if (!invoice) {
       return res.status(404).json({
@@ -505,7 +505,7 @@ export class InvoiceControllers {
       const id = res.locals.validatedParams.id;
       const role = req.data?.role;
 
-      const invoice = await BarangMasukServices.findDetail(id);
+      const invoice = await BarangMasukServices.findDetailWithDaftarBarang(id);
 
       if (!invoice) {
         res.status(404).json({
@@ -563,7 +563,7 @@ export class InvoiceControllers {
       const id = res.locals.validatedParams.id;
       const role = req.data?.role;
 
-      const invoice = await BarangKeluarServices.findDetail(id);
+      const invoice = await BarangKeluarServices.findWithDaftarBarang(id);
 
       if (!invoice) {
         res.status(404).json({

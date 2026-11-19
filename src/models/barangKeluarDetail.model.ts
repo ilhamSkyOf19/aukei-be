@@ -1,3 +1,4 @@
+import { MetaType } from "../types/constant.types";
 import { IProduk } from "./produk.model";
 
 export interface IBarangKeluarDetailType {
@@ -14,6 +15,7 @@ export interface IBarangKeluarDetailType {
     | "isActive"
     | "isiPerBox"
     | "hargaModalRataRata"
+    | "stokMinimum"
   >;
   jumlahStok: number;
   hargaModalSatuan: number;
@@ -21,15 +23,24 @@ export interface IBarangKeluarDetailType {
   updatedAt: Date;
 }
 
-export type RequestCreateBarangKeluarDetailType = Pick<
+export interface RequestCreateBarangKeluarDetailType extends Pick<
   IBarangKeluarDetailType,
   "barangKeluarId" | "jumlahStok"
-> & {
+> {
   produkId: number;
-};
+}
 
-export type RequestUpdateBarangKeluarDetailType = Partial<
+export interface RequestUpdateBarangKeluarDetailType extends Partial<
   Omit<RequestCreateBarangKeluarDetailType, "barangKeluarId">
->;
+> {}
 
-export type ResponseBarangKeluarDetailType = IBarangKeluarDetailType;
+export interface ResponseBarangKeluarDetailType extends IBarangKeluarDetailType {}
+
+export interface ResponseBarangKeluarDetailWithMetaType {
+  detailBarangKeluars: Array<
+    Omit<IBarangKeluarDetailType, "barangKeluarId"> & {
+      stokMinimum?: number;
+    }
+  >;
+  meta: MetaType;
+}

@@ -59,8 +59,19 @@ export interface ResponseBarangKeluarWithMetaType {
 }
 
 export interface ResponseBarangKeluarWithDetailType extends ResponseBarangKeluarType {
+  totalBarangKeluar: number;
+  jumlahStokKeluar: number;
+  produkIdChooses?: number[];
+  ownerAuthor?: Pick<
+    IPenggunaInternalType,
+    "id" | "nama" | "username" | "role"
+  > | null;
+  tanggalDiajukan?: Date | null;
+}
+
+export interface ResponseBarangKeluarWithDaftarProdukType extends ResponseBarangKeluarType {
   detailBarangKeluars: Array<
-    Omit<IBarangKeluarDetailType, "barangKeluarId"> & {
+    Omit<IBarangKeluarDetailType, "barangKeluarId" | "stokMinimum"> & {
       stokMinimum?: number;
     }
   >;

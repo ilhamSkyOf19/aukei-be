@@ -5,12 +5,46 @@ import {
   RequestCreateBarangKeluarDetailType,
   RequestUpdateBarangKeluarDetailType,
   ResponseBarangKeluarDetailType,
+  ResponseBarangKeluarDetailWithMetaType,
 } from "../models/barangKeluarDetail.model";
 import { BarangKeluarDetailServices } from "../services/barangKeluarDetail.service";
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
 import { BarangKeluarServices } from "../services/barangKeluar.service";
+import { PaginationType } from "../models/pagination.model";
 
 export class BarangKeluarDetailControllers {
+  static async findByBarangKeluarId(
+    _req: Request,
+    res: Response<
+      ResponseStructure<ResponseBarangKeluarDetailWithMetaType | null>,
+      {
+        validatedParams: { id: number };
+        validatedQuery: PaginationType;
+      }
+    >,
+    next: NextFunction,
+  ) {
+    try {
+      const { id } = res.locals.validatedParams;
+
+      const query = res.locals.validatedQuery;
+
+      const service =
+        await BarangKeluarDetailServices.findByBarangKeluarIdWithMeta({
+          barangKeluarId: id,
+          query,
+        });
+
+      return ResponseResult.success(
+        service,
+        res,
+        200,
+        "Data barang keluar berhasil dimuat",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
   // ADD BARANG KELUAR DETAIL
   static async addBarangKeluar(
     req: Request<{}, {}, RequestCreateBarangKeluarDetailType>,

@@ -196,9 +196,9 @@ export class PengajuanStockOpnameControllers {
         // Kirim notifikasi perubahan stok produk
         await NotifikasiProdukServices.pushNotifikasiRaw(
           service.details.map((item) => ({
-            produkId: item.produk.id,
+            produkId: item.produkId,
             stokCurrent: item.stokSistem,
-            stokMinimum: 0,
+            stokMinimum: item.stokMinimum,
           })),
         );
       }

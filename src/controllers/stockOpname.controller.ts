@@ -4,9 +4,10 @@ import {
   RequestUpdateStockOpnameType,
   ResponseDaftarProdukStockOpnameType,
   ResponseStockOpnameType,
-  ResponseStockOpnameWithDetailAndStatistikType,
+  ResponseStockOpnameWithStatistikType,
   ResponseStockOpnameWithDetailType,
   ResponseStockOpnameWithMetaType,
+  ResponseStockOpnameForCancelPostedType,
 } from "../models/stockOpname.model";
 import { ResponseResult, ResponseStructure } from "../types/response.type";
 import { StockOpnameServices } from "../services/stockOpname.service";
@@ -334,7 +335,7 @@ export class StockOpnameControllers {
   static async cancelPosted(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseStockOpnameWithDetailType | null>,
+      ResponseStructure<ResponseStockOpnameForCancelPostedType | null>,
       {
         validatedParams: {
           id: number;
@@ -356,7 +357,7 @@ export class StockOpnameControllers {
         );
       }
 
-      return ResponseResult.success<ResponseStockOpnameWithDetailType | null>(
+      return ResponseResult.success<ResponseStockOpnameForCancelPostedType | null>(
         service,
         res,
         200,
@@ -371,7 +372,7 @@ export class StockOpnameControllers {
   static async findDetail(
     _req: Request,
     res: Response<
-      ResponseStructure<ResponseStockOpnameWithDetailAndStatistikType | null>,
+      ResponseStructure<ResponseStockOpnameWithStatistikType | null>,
       {
         validatedParams: {
           id: number;
@@ -389,7 +390,7 @@ export class StockOpnameControllers {
         return ResponseResult.error(res, 404, "Stok opname tidak ditemukan");
       }
 
-      return ResponseResult.success<ResponseStockOpnameWithDetailAndStatistikType | null>(
+      return ResponseResult.success<ResponseStockOpnameWithStatistikType | null>(
         service,
         res,
         200,

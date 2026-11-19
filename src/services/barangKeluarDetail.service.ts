@@ -5,9 +5,12 @@ import {
   RequestCreateBarangKeluarDetailType,
   ResponseBarangKeluarDetailType,
   RequestUpdateBarangKeluarDetailType,
+  ResponseBarangKeluarDetailWithMetaType,
 } from "../models/barangKeluarDetail.model";
+import { PaginationType } from "../models/pagination.model";
 
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import { generateImgUrl } from "../utils/utils";
 
 export class BarangKeluarDetailServices {
   // SELECT
@@ -28,6 +31,7 @@ export class BarangKeluarDetailServices {
         isActive: true,
         isiPerBox: true,
         hargaModalRataRata: true,
+        stokMinimum: true,
 
         kategori: {
           select: {
@@ -42,30 +46,61 @@ export class BarangKeluarDetailServices {
     },
   };
 
-  // FORMAT RESPONSE
-  private static toResponse(data: {
-    id: number;
-    jumlahStok: number;
-    barangKeluarId: number;
-    createdAt: Date;
-    updatedAt: Date;
-    hargaModalSatuan: unknown;
-    produk: {
+  static mapDetailResponse<
+    T extends {
       id: number;
-      nama: string;
-      kode?: string | null;
-      stok: number;
-      isActive: boolean;
-      isiPerBox: number;
-      hargaModalRataRata: unknown;
-      kategori: {
+      jumlahStok: number;
+      createdAt: Date;
+      updatedAt: Date;
+      hargaModalSatuan: unknown;
+      produk: {
         id: number;
         nama: string;
-        keterangan: string | null;
+        img: string;
+        kode?: string | null;
+        stok: number;
+        stokMinimum: number;
+        isiPerBox: number;
+        isActive: boolean;
+        hargaModalRataRata: unknown;
+        kategori: {
+          id: number;
+          nama: string;
+          keterangan: string | null;
+        };
       };
-      img: string;
-    };
-  }): ResponseBarangKeluarDetailType {
+    },
+  >(items: T[]) {
+    return items.map((item) => ({
+      ...item,
+
+      hargaModalSatuan: Number(item.hargaModalSatuan),
+
+      stokMinimum: item.produk.stokMinimum,
+
+      produk: {
+        ...item.produk,
+
+        hargaModalRataRata: Number(item.produk.hargaModalRataRata),
+
+        ...(item.produk.img
+          ? {
+              img: generateImgUrl({
+                filename: item.produk.img,
+                folderPath: "produk",
+              }),
+            }
+          : {}),
+      },
+    }));
+  }
+
+  // FORMAT RESPONSE
+  private static toResponse(
+    data: Prisma.DetailBarangKeluarGetPayload<{
+      select: typeof BarangKeluarDetailServices.select;
+    }>,
+  ): ResponseBarangKeluarDetailType {
     return {
       ...data,
       hargaModalSatuan: Number(data.hargaModalSatuan),
@@ -288,6 +323,100 @@ export class BarangKeluarDetailServices {
     });
 
     return result.map((item) => this.toResponse(item));
+  }
+
+  static async findByBarangKeluarIdWithMeta(params: {
+    barangKeluarId: number;
+    tx?: Prisma.TransactionClient;
+    query: PaginationType;
+  }): Promise<ResponseBarangKeluarDetailWithMetaType | null> {
+    const {
+      barangKeluarId,
+      query: { limit = 8, page = 1, sort, search },
+      tx,
+    } = params;
+
+    const db = tx ?? prisma;
+
+    const currentPage = page;
+    const currentLimit = limit;
+    const skip = (currentPage - 1) * currentLimit;
+
+    const sortDirection = sort === "desc" ? "DESC" : "ASC";
+
+    const conditional: Prisma.DetailBarangKeluarWhereInput = {
+      barangKeluarId,
+    };
+
+    const [totalData, orderedIds] = await Promise.all([
+      db.detailBarangKeluar.count({
+        where: conditional,
+      }),
+
+      db.$queryRaw<{ id: number }[]>`
+              SELECT dbk.id
+              FROM detail_barang_keluar AS dbk
+              INNER JOIN produk AS p
+              ON p.id = dbk.produkId
+              WHERE dbk.barangKeluarId = ${barangKeluarId}
+              ${search ? Prisma.sql`AND p.nama LIKE ${`%${search}%`}` : Prisma.empty}
+                ORDER BY 
+                REGEXP_REPLACE(p.nama, '[0-9]+', '')
+                ${Prisma.raw(sortDirection)},
+                CAST(
+                  COALESCE(
+                    REGEXP_SUBSTR(p.nama, '[^0-9]+'),
+                    '0'
+                  ) AS UNSIGNED
+                ) ${Prisma.raw(sortDirection)},
+                p.nama ${Prisma.raw(sortDirection)},
+                dbk.id ASC
+                LIMIT ${currentLimit}
+                OFFSET ${skip}
+              `,
+    ]);
+    const totalPage = Math.ceil(totalData / currentLimit);
+
+    if (orderedIds.length === 0) {
+      return {
+        detailBarangKeluars: [],
+        meta: {
+          totalData,
+          totalPage,
+          currentPage,
+          limit: currentLimit,
+        },
+      };
+    }
+
+    const result = await db.detailBarangKeluar.findMany({
+      where: {
+        ...conditional,
+        id: {
+          in: orderedIds.map((item) => item.id),
+        },
+      },
+      select: this.select,
+    });
+    if (!result) {
+      return null;
+    }
+
+    const resultMap = new Map(result.map((item) => [item.id, item]));
+
+    const resultSorted = orderedIds
+      .map((item) => resultMap.get(item.id))
+      .filter((item) => item !== undefined);
+
+    return {
+      detailBarangKeluars: this.mapDetailResponse(resultSorted),
+      meta: {
+        totalData,
+        totalPage,
+        currentPage,
+        limit: currentLimit,
+      },
+    };
   }
 
   // DELETE BY ID

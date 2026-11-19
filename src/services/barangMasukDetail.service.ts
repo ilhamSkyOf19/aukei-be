@@ -3,12 +3,166 @@ import prisma from "../libs/prisma";
 
 import {
   RequestCreateBarangMasukDetailType,
+  ResponseBarangMasukDaftarProdukWithMetaType,
   ResponseBarangMasukDetailType,
 } from "../models/barangMasukDetail.model";
+import { PaginationType } from "../models/pagination.model";
 
 import { STATUS_INVENTORI_TYPE } from "../types/constant.types";
+import { generateImgUrl } from "../utils/utils";
 
 export class BarangMasukDetailServices {
+  static async findByBarangMasukId(params: {
+    id: number;
+    tx?: Prisma.TransactionClient;
+    query: PaginationType;
+  }): Promise<ResponseBarangMasukDaftarProdukWithMetaType | null> {
+    const {
+      id,
+      query: { limit = 8, page = 1, sort, search },
+      tx,
+    } = params;
+
+    const db = tx ?? prisma;
+
+    const currentPage = page;
+    const currentLimit = limit;
+    const skip = (currentPage - 1) * currentLimit;
+
+    const conditional: Prisma.DetailBarangMasukWhereInput = {
+      barangMasukId: id,
+    };
+
+    const sortDirection = sort === "desc" ? "DESC" : "ASC";
+
+    const [totalData, orderedIds] = await Promise.all([
+      db.detailBarangMasuk.count({
+        where: conditional,
+      }),
+
+      db.$queryRaw<{ id: number }[]>`
+              SELECT dbm.id
+              FROM detail_barang_masuk AS dbm
+              INNER JOIN produk AS p
+              ON p.id = dbm.produkId
+              WHERE dbm.barangMasukId = ${id}
+                 ${
+                   search
+                     ? Prisma.sql`AND p.nama LIKE ${`%${search}%`}`
+                     : Prisma.empty
+                 }
+              ORDER BY
+              REGEXP_REPLACE(p.nama, '[0-9]+', '')
+              ${Prisma.raw(sortDirection)},
+              CAST(
+                COALESCE(
+                  REGEXP_SUBSTR(p.nama, '[^0-9]+'),
+                  '0'
+                ) AS UNSIGNED
+              ) ${Prisma.raw(sortDirection)},
+              p.nama ${Prisma.raw(sortDirection)},
+              dbm.id ASC
+              LIMIT ${currentLimit}
+              OFFSET ${skip}
+              `,
+    ]);
+
+    const totalPage = Math.ceil(totalData / currentLimit);
+
+    if (orderedIds.length === 0) {
+      return {
+        detailBarangMasuks: [],
+        meta: {
+          totalData,
+          totalPage,
+          currentPage,
+          limit: currentLimit,
+        },
+      };
+    }
+
+    const result = await db.detailBarangMasuk.findMany({
+      where: {
+        ...conditional,
+        id: {
+          in: orderedIds.map((item) => item.id),
+        },
+      },
+      select: {
+        id: true,
+        jumlahBox: true,
+        createdAt: true,
+        updatedAt: true,
+        hargaBeli: true,
+        isiPerBox: true,
+        totalItem: true,
+
+        produk: {
+          select: {
+            id: true,
+            nama: true,
+
+            kategori: {
+              select: {
+                id: true,
+                nama: true,
+                keterangan: true,
+              },
+            },
+
+            img: true,
+            kode: true,
+            isActive: true,
+            stok: true,
+          },
+        },
+      },
+    });
+
+    const resultMap = new Map(result.map((item) => [item.id, item]));
+
+    const resultSorted = orderedIds
+      .map((item) => resultMap.get(item.id))
+      .filter((item) => item !== undefined);
+
+    return {
+      detailBarangMasuks: resultSorted.map((item) => ({
+        ...item,
+
+        jumlahStok: item.totalItem,
+
+        produk: {
+          ...item.produk,
+
+          img: generateImgUrl({
+            filename: item.produk.img,
+            folderPath: "produk",
+          }),
+
+          kode:
+            item.produk.kode && item.produk.kode !== "undefined"
+              ? item.produk.kode
+              : "-",
+
+          hargaBeli: item.hargaBeli,
+
+          isiPerBox: item.isiPerBox,
+
+          kategori: {
+            ...item.produk.kategori,
+          },
+        },
+      })),
+
+      meta: {
+        currentPage,
+        limit,
+        totalData,
+        totalPage,
+      },
+    };
+  }
+
   // ADD BARANG MASUK DETAIL
   static async addBarangMasuk(params: {
     req: Array<
